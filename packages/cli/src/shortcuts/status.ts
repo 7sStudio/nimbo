@@ -1,4 +1,4 @@
-// `nimbo status`: workspace.info, and kernel.status and realm.status of every open notebook.
+// `nimbo status`: workspace.info (the kernels' Node with it), and kernel.status and realm.status of every open notebook.
 import type { KernelStatus, RealmStatus } from "@jsnb/core";
 import { notebookGet, workspaceInfo } from "@jsnb/core";
 
@@ -44,6 +44,31 @@ const realmText = (realm: RealmStatus | undefined): string => {
   return realm.attached ? `page attached (${realm.kind ?? "tab"})` : "no page";
 };
 
+const nodeFroms = {
+  setting: "the kernel.nodePath setting",
+  ".nvmrc": ".nvmrc",
+  ".node-version": ".node-version",
+  daemon: "the daemon's own",
+} as const;
+
+/** The kernels' Node and why, and a version .nvmrc asks for that nothing installed matches. */
+function nodeText(info: {
+  readonly nodeVersion: string;
+  readonly nodeFrom: keyof typeof nodeFroms;
+  readonly nodeWanted: {
+    readonly file: string;
+    readonly spec: string;
+    readonly version: string | null;
+  } | null;
+}): string {
+  const wanted = info.nodeWanted;
+  const missing =
+    wanted !== null && wanted.version === null
+      ? `; ${wanted.file} asks for ${wanted.spec}, not installed (nimbo node install)`
+      : "";
+  return `Kernels start on Node ${info.nodeVersion} (${nodeFroms[info.nodeFrom]})${missing}\n`;
+}
+
 /** workspace.info, and each open notebook's kernel, page and conflict (notebook.get). */
 async function reportOf(session: Session) {
   const info = await session.call(workspaceInfo, {});
@@ -81,7 +106,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     return exitCodes.ok;
   }
   const { info } = report;
-  const head = `Daemon pid ${String(info.pid)} for ${info.root}, started ${info.startedAt} (server ${info.serverVersion}, API ${String(info.apiVersion)})\n`;
+  const head = `Daemon pid ${String(info.pid)} for ${info.root}, started ${info.startedAt} (server ${info.serverVersion}, API ${String(info.apiVersion)})\n${nodeText(info)}`;
   const rows = report.notebooks.map((n) => [
     n.path,
     n.open ? "open" : "closed",
