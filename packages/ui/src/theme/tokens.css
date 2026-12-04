@@ -48,9 +48,8 @@
     /* a cell header stuck to the top of the page while it scrolls through an expanded result: a soft edge below */
     --shadow-stick: 0 0.375rem 0.625rem -0.375rem var(--shade);
 
-    /* the selected cell's blue, an azure kept apart from the client cell's indigo, and the blue a selected surface
-       mixes in, deeper in dark so a tint adds hue there rather than light */
-    --focus: light-dark(oklch(52% 0.16 248), oklch(70% 0.14 248));
+    /* the ink on the selected cell's blue (--focus, a shared token), and the blue a selected surface mixes in, deeper
+       in dark so a tint adds hue there rather than light */
     --focus-fg: light-dark(oklch(100% 0 0), oklch(20.09% 0.0081 274.5));
     --focus-tint: light-dark(oklch(52% 0.16 248), oklch(55% 0.17 252));
 
