@@ -28,6 +28,9 @@ export type NotebooksOptions = {
   readonly ids: IdGenerator;
   readonly now: () => Date;
   readonly settings: () => Settings;
+  /** The Node binary kernels start on (the setting, else .nvmrc or .node-version's match), null for the daemon's;
+   * kernel.nodePath's value without it. */
+  readonly nodePath?: () => string | null;
   readonly port: () => number;
   readonly kernelEntry: KernelEntry | undefined;
   readonly engines: JsonEngines;

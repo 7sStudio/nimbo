@@ -15,6 +15,7 @@ import { kernelHandlers } from "./handlers/kernel.js";
 import { languageHandlers } from "./handlers/language.js";
 import { notebookHandlers } from "./handlers/notebook.js";
 import { notebookFileHandlers } from "./handlers/notebookFiles.js";
+import { nodeHandlers } from "./handlers/node.js";
 import { packagesHandlers } from "./handlers/packages.js";
 import { realmHandlers } from "./handlers/realm.js";
 import { runHandlers } from "./handlers/runs.js";
@@ -39,6 +40,7 @@ export function createCommandTable(services: Services): ReadonlyMap<string, Boun
     ...keybindingsHandlers(services),
     ...secretsHandlers(services),
     ...packagesHandlers(services),
+    ...nodeHandlers(services),
     ...eventsHandlers(services),
     ...examplesHandlers(services),
     ...feedbackHandlers(services),
