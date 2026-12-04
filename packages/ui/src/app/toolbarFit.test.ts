@@ -104,8 +104,8 @@ describe("the notebook toolbar's fit", () => {
     expect(wide.every((group) => group.length > 0)).toBe(true);
     expect(wide.flat()).not.toContain("clear");
     expect(wide.flat()).toContain("clearCell");
-    expect(wide).toHaveLength(5);
-    expect(moreOf(at(100), present)).toHaveLength(7);
+    expect(wide).toHaveLength(4);
+    expect(moreOf(at(100), present)).toHaveLength(6);
   });
 
   it("keeps Run Stale in the menu while nothing is stale and it has no button", () => {

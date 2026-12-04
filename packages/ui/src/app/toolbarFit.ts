@@ -114,10 +114,7 @@ export type Fixed =
   | "restartPage"
   | "clearCell"
   | "collapseAll"
-  | "expandAll"
-  | "save"
-  | "exportHtml"
-  | "kernelLog";
+  | "expandAll";
 
 /** What "…" holds, in groups: the items the bar does not show now and the actions that never have a button. Run
  * Stale is there while it is in the menu or has no button (nothing is stale); empty groups are left out. */
@@ -143,7 +140,6 @@ export function moreOf(
     ],
     ["clearCell", ...(away("clear") ? (["clear"] as const) : [])],
     ["collapseAll", "expandAll"],
-    ["save", "exportHtml", "kernelLog"],
     away("lastRun") ? ["lastRun"] : [],
   ];
   return groups.filter((group) => group.length > 0);

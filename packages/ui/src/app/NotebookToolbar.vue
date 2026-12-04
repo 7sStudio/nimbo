@@ -212,9 +212,6 @@ const fixed: Readonly<Record<Fixed, () => Item>> = {
   clearCell: () => entry("Clear Cell Output", "ui.cell.clearOutput"),
   collapseAll: () => entry("Collapse All Sections", "ui.sections.collapseAll"),
   expandAll: () => entry("Expand All Sections", "ui.sections.expandAll"),
-  save: () => entry("Save", "notebook.save"),
-  exportHtml: () => entry("Export as HTML…", "ui.notebook.exportHtml"),
-  kernelLog: () => entry("Kernel Log", "ui.panel.open", { which: "kernelLog" }),
 };
 const isFixed = (key: ToolKey | Fixed): key is Fixed => key in fixed;
 const toItem = (key: ToolKey | Fixed): Item | null => {
