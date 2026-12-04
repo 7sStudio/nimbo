@@ -15,6 +15,7 @@ import { useDebugStore } from "../store/debug.js";
 import { cellCommands } from "./cells.js";
 import type { DebugSession } from "./debug.js";
 import { debugCommands, debugSession } from "./debug.js";
+import { editorCommands } from "./editor.js";
 import type { Args, Command } from "./command.js";
 import { registryCommands } from "./registry.js";
 import { uiCommands } from "./ui.js";
@@ -116,6 +117,7 @@ export function createDispatcher(): Dispatcher {
     ...uiCommands(),
     ...cellCommands(),
     ...debugCommands(),
+    ...editorCommands(),
     ...workspaceCommands(),
   ];
   const byId = new Map(commands.map((command) => [command.id, command]));
