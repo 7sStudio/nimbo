@@ -9,6 +9,8 @@ type Editor = {
   readonly write: (text: string) => void;
   /** Runs an editor command on the view and gives the focus back to it; false when it did nothing. */
   readonly run: (action: EditorAction) => boolean;
+  /** Gives the focus to the view with the selection it had. */
+  readonly focus: () => void;
 };
 
 const editors = new Map<string, Editor>();
@@ -35,3 +37,10 @@ export const hasEditor = (cell: string): boolean => editors.has(cell);
 /** Runs `action` in the editor of `cell`; false when there is none or the command did nothing. */
 export const runInEditor = (cell: string, action: EditorAction): boolean =>
   editors.get(cell)?.run(action) ?? false;
+
+/** Focuses the editor of `cell` with its selection; false when the page shows none. */
+export function focusEditor(cell: string): boolean {
+  const editor = editors.get(cell);
+  editor?.focus();
+  return editor !== undefined;
+}

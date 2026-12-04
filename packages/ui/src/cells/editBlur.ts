@@ -1,5 +1,6 @@
 // What an editor's blur comes to: once the focus has settled, a click elsewhere on the
-// page leaves edit mode; the focus on the cell's own markdown toolbar or in the menu it opened keeps it; a focus lost to
+// page leaves edit mode; the focus on the cell's own markdown toolbar, in the menu it opened or in the command palette
+// keeps it (the palette offers the editor's commands and gives the focus back, as VS Code's does); a focus lost to
 // nowhere after no press, or after a press in the cell's own row (a Move re-orders the list and the browser blurs the
 // moved editor), goes back to the cell's editor, or leaves edit mode when the cell has none any more.
 import type { CellId } from "@jsnb/core";
@@ -35,15 +36,16 @@ export type BlurOutcome = "stay" | "refocus" | "leave";
 
 /** What a blur sees once the focus settled: the page's mode and overlay, the focused element, the last press. */
 export type Blurred = {
-  readonly ui: Pick<Ui, "overlay" | "mode">;
+  readonly ui: Pick<Ui, "overlay" | "mode" | "palette">;
   readonly active: Element | null;
   readonly press: Press;
   readonly now: number;
 };
 
-/** True when the focus stays with `cell`: its editor, its own markdown card's toolbar, or the menu it opened. */
+/** True when the focus stays with `cell`: its editor, its own markdown card's toolbar, the menu it opened, or the
+ * palette. */
 function staysWith(cell: CellId, { ui, active }: Blurred): boolean {
-  if (active?.closest(".cm-editor") != null) return true;
+  if (active?.closest(".cm-editor") != null || ui.palette.open) return true;
   const card = active?.closest('[data-part="markdown-card"]');
   if (card?.closest("[data-cell]")?.getAttribute("data-cell") === cell) return true;
   return ui.overlay !== null && "cell" in ui.overlay && ui.overlay.cell === cell;

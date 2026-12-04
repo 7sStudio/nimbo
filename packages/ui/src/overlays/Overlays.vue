@@ -3,6 +3,7 @@
 import type { Component } from "vue";
 import { defineAsyncComponent, watch } from "vue";
 
+import { holdKeys } from "../primitives/command/typeAhead";
 import { useFeedbackStore } from "../store/feedback";
 import { useNotebookStore } from "../store/notebook";
 import type { Overlay } from "../store/overlay";
@@ -19,6 +20,12 @@ watch(
     if (!present) ui.overlay = null;
   },
 );
+// Side effect: from the key that opens a quick pick on, the keys are its own, never the editor's under it; at once, in
+// that key's own handler, since the quick pick mounts later
+watch(() => ui.palette.open || ui.overlay?.kind === "gitPick", holdKeys, {
+  flush: "sync",
+  immediate: true,
+});
 
 function lazy(load: () => Promise<Component>): Component {
   return defineAsyncComponent({
