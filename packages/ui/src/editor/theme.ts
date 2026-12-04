@@ -101,10 +101,14 @@ const findRowRules = {
     outline: "none",
   },
   ".cm-findField::placeholder": { color: "var(--muted)", fontFamily: "var(--font)" },
-  ".cm-findField:focus-visible, .cm-findButton:focus-visible": { borderColor: "var(--accent)" },
+  // the field's or button's own hairline takes the focus blue, and the page's ring stays off: the focus shows once
+  ".cm-findField:focus-visible, .cm-findButton:focus-visible": {
+    borderColor: "var(--focus)",
+    boxShadow: "none",
+  },
   ".cm-findCount": {
-    color: "var(--fg)",
-    fontWeight: "500",
+    color: "var(--muted)",
+    fontVariantNumeric: "tabular-nums",
     paddingInline: "0.375rem 0.25rem",
     whiteSpace: "nowrap",
   },
