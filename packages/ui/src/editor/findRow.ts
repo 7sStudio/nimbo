@@ -1,8 +1,8 @@
 // Find in a cell (Cmd F in edit mode): a row under the header of the cell being edited, in
-// place of CodeMirror's own search panel and with every capability it had: the field and "1 of 2", Previous and Next
-// (Shift Enter and Enter), Match case, Whole word and Regex, "Replace with", Replace and All (replace all), Close (Esc),
-// and every match selected at once with Alt Enter in the field. CodeMirror's search state drives it (setSearchQuery,
-// findNext, replaceAll…), so its keys (Cmd G, F3) and its match highlight work as before.
+// place of CodeMirror's own search panel and with every capability it had: the field with its count ("3 / 12") at its
+// end, Previous and Next (Shift Enter and Enter), Match case, Whole word and Regex, "Replace with", Replace and All
+// (replace all), Close (Esc), and every match selected at once with Alt Enter in the field. CodeMirror's search state
+// drives it (setSearchQuery, findNext, replaceAll…), so its keys (Cmd G, F3) and its match highlight work as before.
 import type { SearchQuery as Query } from "@codemirror/search";
 import {
   closeSearchPanel,
@@ -21,10 +21,10 @@ import { runScopeHandlers } from "@codemirror/view";
 
 import { button, element, icons, svg } from "./findDom.js";
 
-/** The most matches counted; past it the row says "1000 or more". */
+/** The most matches counted; at it the count says "999+". */
 const countLimit = 1000;
+const capped = `${String(countLimit - 1)}+`;
 
-/** Where the selection is among the query's matches, in words: "1 of 2", "3 matches", "No matches". */
 /** How many matches there are (up to the limit) and which one the selection is, 0 for none. */
 function tally(
   state: EditorState,
@@ -41,20 +41,33 @@ function tally(
   return { total, current };
 }
 
+const totalOf = (total: number): string => (total >= countLimit ? capped : String(total));
+
+/** The count in the field's end: "3 / 12", "? / 12" while the selection is on no match, "0" for none, nothing for no
+ * query or a pattern that is not valid (the field says that). */
+export function countText(state: EditorState, query: Query): string {
+  if (query.search === "" || !query.valid) return "";
+  const { total, current } = tally(state, query);
+  if (total === 0) return "0";
+  const at = current > 0 && current < countLimit ? String(current) : "?";
+  return `${at} / ${totalOf(total)}`;
+}
+
+/** The same in words, for a screen reader: "3 of 12", "12 matches", "No matches", "Not a valid pattern". */
 export function countWords(state: EditorState, query: Query): string {
   if (query.search === "") return "";
   if (!query.valid) return "Not a valid pattern";
   const { total, current } = tally(state, query);
   if (total === 0) return "No matches";
-  const count = total >= countLimit ? `${String(countLimit)} or more` : String(total);
-  if (current > 0) return `${String(current)} of ${count}`;
-  return `${count} ${total === 1 ? "match" : "matches"}`;
+  if (current > 0) return `${String(current)} of ${totalOf(total)}`;
+  return `${totalOf(total)} ${total === 1 ? "match" : "matches"}`;
 }
 
 type Parts = {
   readonly find: HTMLInputElement;
   readonly replace: HTMLInputElement;
   readonly count: HTMLElement;
+  readonly said: HTMLElement;
   readonly toggles: Readonly<Record<"case" | "word" | "regexp", HTMLButtonElement>>;
 };
 
@@ -70,6 +83,10 @@ function queryOf(parts: Parts): Query {
   });
 }
 
+/** `label` with its keys, for a tooltip: the field's own keys, the same words on every platform (the editor reads no
+ * binding table). */
+const withKeys = (label: string, keys: string): string => `${label}, ${keys}`;
+
 /** The fields, the count and the toggles, from the query in the editor's state. */
 function show(parts: Parts, query: Query, state: EditorState): void {
   if (parts.find.value !== query.search) parts.find.value = query.search;
@@ -77,7 +94,12 @@ function show(parts: Parts, query: Query, state: EditorState): void {
   parts.toggles.case.setAttribute("aria-pressed", String(query.caseSensitive));
   parts.toggles.word.setAttribute("aria-pressed", String(query.wholeWord));
   parts.toggles.regexp.setAttribute("aria-pressed", String(query.regexp));
-  parts.count.textContent = countWords(state, query);
+  const invalid = query.search !== "" && !query.valid;
+  if (invalid) parts.find.setAttribute("aria-invalid", "true");
+  else parts.find.removeAttribute("aria-invalid");
+  parts.find.title = invalid ? "Not a valid pattern" : withKeys("Select every match", "Alt Enter");
+  parts.count.textContent = countText(state, query);
+  parts.said.textContent = countWords(state, query);
 }
 
 /** Enter, Shift Enter and Alt Enter in the fields; the search panel's own keys (Escape, Cmd G, F3) first. */
@@ -97,75 +119,76 @@ function keysOf(view: EditorView, parts: Parts) {
 
 /** The row's fields, its count and its three toggles, each toggle committing the query when pressed. */
 function partsOf(commit: () => void): Parts {
-  const field = (name: string, placeholder: string, label: string, title: string) =>
+  const field = (name: string, placeholder: string, label: string) =>
     element("input", {
       class: "cm-findField",
       name,
       placeholder,
       "aria-label": label,
-      title,
       autocomplete: "off",
       spellcheck: "false",
       "main-field": name === "search" ? "true" : "false",
     });
-  const toggle = (label: string) => {
+  const toggle = (label: string, glyph: string) => {
     const made: HTMLButtonElement = button(
-      "",
+      label,
       label,
       () => {
         made.setAttribute("aria-pressed", String(made.getAttribute("aria-pressed") !== "true"));
         commit();
       },
-      [label],
+      [element("span", { class: "cm-findGlyph", "aria-hidden": "true" }, [glyph])],
     );
+    made.classList.add("cm-findToggle");
     return made;
   };
   const parts: Parts = {
-    find: field(
-      "search",
-      "Find",
-      "Find in the cell",
-      "Enter next, Shift Enter previous, Alt Enter selects every match",
-    ),
-    replace: field("replace", "Replace with", "Replace with", "Enter replaces the next match"),
-    count: element("span", { class: "cm-findCount", "aria-live": "polite" }),
-    toggles: { case: toggle("Match case"), word: toggle("Whole word"), regexp: toggle("Regex") },
+    find: field("search", "Find", "Find in the cell"),
+    replace: field("replace", "Replace with", "Replace with"),
+    count: element("span", { class: "cm-findCount", "aria-hidden": "true" }),
+    said: element("span", { class: "cm-findSaid", "aria-live": "polite" }),
+    toggles: {
+      case: toggle("Match case", "Aa"),
+      word: toggle("Whole word", "ab"),
+      regexp: toggle("Regex", ".*"),
+    },
   };
+  parts.toggles.word.classList.add("cm-findToggle-word");
   parts.find.addEventListener("input", commit);
   parts.replace.addEventListener("input", commit);
   return parts;
 }
 
-/** The row in its order: icon, field, count, Previous, Next, the toggles, replace (unless read-only), Close. */
+/** The row in its order: icon, field and its count, Previous, Next, the toggles, replace (unless read-only), Close. */
 function rowOf(view: EditorView, parts: Parts): HTMLElement {
+  const text = (label: string, title: string, run: () => void, words: string) => {
+    const made = button(label, title, run, [words]);
+    made.classList.add("cm-findText");
+    return made;
+  };
   const writes = view.state.readOnly
     ? []
     : [
         parts.replace,
-        button("", "Replace the next match, Enter in the field", () => replaceNext(view), [
-          "Replace",
-        ]),
-        button("Replace all", "Replace every match", () => replaceAll(view), ["All"]),
+        text("", withKeys("Replace the next match", "Enter"), () => replaceNext(view), "Replace"),
+        text("Replace all", "Replace every match", () => replaceAll(view), "All"),
       ];
   return element("div", { class: "cm-findRow", role: "search", "aria-label": "Find in the cell" }, [
     svg(icons.search),
-    parts.find,
-    parts.count,
-    button("Previous match", "Previous match, Shift Enter", () => findPrevious(view), [
+    element("span", { class: "cm-findBox" }, [parts.find, parts.count]),
+    parts.said,
+    button("Previous match", withKeys("Previous match", "Shift Enter"), () => findPrevious(view), [
       svg(icons.up),
-      "Previous",
     ]),
-    button("Next match", "Next match, Enter", () => findNext(view), [svg(icons.down), "Next"]),
+    button("Next match", withKeys("Next match", "Enter"), () => findNext(view), [svg(icons.down)]),
     element(
       "span",
       { class: "cm-findToggles", role: "group", "aria-label": "Find options" },
       Object.values(parts.toggles),
     ),
     ...writes,
-    button("Close find", "Close find, Esc", () => closeSearchPanel(view), [
+    button("Close find", withKeys("Close find", "Esc"), () => closeSearchPanel(view), [
       svg(icons.close),
-      "Close",
-      element("kbd", {}, ["Esc"]),
     ]),
   ]);
 }

@@ -6,7 +6,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { countWords, findRow } from "./findRow.js";
+import { countText, countWords, findRow } from "./findRow.js";
 
 let view: EditorView | undefined;
 afterEach(() => {
@@ -73,6 +73,36 @@ describe("the find row's count", () => {
     expect(said({ search: "amount" }, on)).toBe("2 of 3");
     expect(said({ search: "(", regexp: true })).toBe("Not a valid pattern");
   });
+
+  it("shows it tersely in the field: where the selection is over the total, 0 for none, 999+ past the limit", () => {
+    const state = EditorState.create({ doc: "amount, amount, Amount" });
+    const shown = (spec: ConstructorParameters<typeof SearchQuery>[0], at = state) =>
+      countText(at, new SearchQuery(spec));
+    expect(shown({ search: "" })).toBe("");
+    expect(shown({ search: "(", regexp: true })).toBe("");
+    expect(shown({ search: "nothing" })).toBe("0");
+    expect(shown({ search: "amount" })).toBe("? / 3");
+    const on = state.update({ selection: EditorSelection.single(8, 14) }).state;
+    expect(shown({ search: "amount" }, on)).toBe("2 / 3");
+    const many = EditorState.create({ doc: "a".repeat(1200) });
+    expect(shown({ search: "a" }, many)).toBe("? / 999+");
+    expect(countWords(many, new SearchQuery({ search: "a" }))).toBe("999+ matches");
+  });
+
+  it("keeps the field still: the count sits in its end, the words for a screen reader apart", () => {
+    const { row, named, type, enter } = withRow("amount = amount");
+    const field = need(row.querySelector('input[name="search"]'), "find field");
+    const count = need(row.querySelector(".cm-findCount"), "count");
+    expect(count.parentElement).toBe(field.parentElement);
+    expect(count.getAttribute("aria-hidden")).toBe("true");
+    type("search", "amount");
+    enter("search");
+    expect(row.querySelector('[aria-live="polite"]')?.textContent).toBe("1 of 2");
+    named("Regex").click();
+    type("search", "(");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(count.textContent).toBe("");
+  });
 });
 
 describe("the find row", () => {
@@ -82,12 +112,12 @@ describe("the find row", () => {
     type("search", "amount");
     expect(getSearchQuery(shown.state).search).toBe("amount");
     enter("search");
-    expect(row.querySelector(".cm-findCount")?.textContent).toBe("1 of 3");
+    expect(row.querySelector(".cm-findCount")?.textContent).toBe("1 / 3");
     enter("search", { shiftKey: true });
-    expect(row.querySelector(".cm-findCount")?.textContent).toBe("3 of 3");
+    expect(row.querySelector(".cm-findCount")?.textContent).toBe("3 / 3");
     named("Next match").click();
     named("Previous match").click();
-    expect(row.querySelector(".cm-findCount")?.textContent).toBe("3 of 3");
+    expect(row.querySelector(".cm-findCount")?.textContent).toBe("3 / 3");
     named("Close find").click();
     expect(shown.dom.querySelector(".cm-findRow")).toBeNull();
   });

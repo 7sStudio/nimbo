@@ -86,7 +86,7 @@ export async function editorParts(page: Page, n: number): Promise<void> {
   await page.keyboard.press("ControlOrMeta+f");
   const find = code.getByRole("search", { name: "Find in the cell" });
   await page.keyboard.type("n");
-  await expect(find.locator(".cm-findCount")).toHaveText(/ of | match/u);
+  await expect(find.locator(".cm-findCount")).toHaveText(/^(?:\d+|\?) \/ \d+$/u);
   await find.getByRole("button", { name: "Next match" }).click();
   await find.getByRole("button", { name: "Previous match" }).click();
   await find.getByRole("button", { name: "Match case" }).click();
