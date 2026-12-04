@@ -68,43 +68,69 @@ function tagsOf(command: AnyCommand): string {
   return mutating || destructive ? named.join(", ") : ["read-only", ...named].join(", ");
 }
 
-/** `nimbo <domain> <verb> --help`. */
+/** A description's first sentence, and the rest after it (empty when it is one sentence). */
+function sentences(description: string): { readonly first: string; readonly rest: string } {
+  const end = /[.!?](?=\s+[A-Z`(])/u.exec(description);
+  if (end === null) return { first: description, rest: "" };
+  return {
+    first: description.slice(0, end.index + 1),
+    rest: description.slice(end.index + 1).trim(),
+  };
+}
+
+/** `nimbo <area> <verb> --help`: the first sentence as the summary, the usage, then the rest of the description. */
 export function commandHelp(command: AnyCommand): Block[] {
+  const { first, rest } = sentences(command.description);
   return [
-    text(command.description),
+    text(first),
     heading("Usage:"),
     rows([[`nimbo ${wordsOf(command)} [flags]`, ""]]),
+    ...(rest === "" ? [] : [blank, text(rest)]),
     heading("Flags:"),
     ...flagBlocks(command),
     blank,
     text(
       `Tags: ${tagsOf(command)}${command.tags.destructive ? " (asks y/N on a terminal; --yes skips it)" : ""}`,
     ),
-    note(
-      `Registry command: ${command.name}. Global flags: --json, --yes / -y, --help / -h, --color.`,
-    ),
+    note(`API: ${command.name}. Global flags: --json, --yes / -y, --help / -h, --color.`),
   ];
 }
 
-/** A description's first sentence: what a list of verbs shows, the verb's own help the rest. */
-function firstSentence(description: string): string {
-  const end = /[.!?](?=\s+[A-Z`(])/u.exec(description);
-  return end === null ? description : description.slice(0, end.index + 1);
-}
+/** What each area's commands are for, in a few words; an area missing here still has its page. */
+const areaSummaries: Readonly<Record<string, string>> = {
+  workspace: "the workspace and its daemon: info, stop, recent folders, switch folder",
+  notebook: "create, open, run, save, export, rename and close notebooks",
+  bridge: "read the events server cells emitted",
+  cell: "add, edit, move, run and read cells and their outputs",
+  kernel: "the server kernel: status, interrupt, restart, scope, log, routes",
+  realm: "the page that runs client cells: status and restart",
+  packages: "list, add, remove and search packages",
+  node: "list, choose and install Node versions for the kernels",
+  secrets: "list and set the secrets in the workspace's .env",
+  debug: "debug cells: breakpoints, stepping, the stack and variables",
+  settings: "read and change settings",
+  keybindings: "list and change keyboard shortcuts",
+  examples: "list and copy the example notebooks",
+  feedback: "read and update the feedback notes left on the app",
+  git: "source control: status, diff, stage, commit, branches, pull and push",
+  cache: "clear the cache of package bundles",
+  sql: "check or install DuckDB, for SQL queries from the CLI and agents",
+  language: "rename a name across the notebook's cells",
+};
 
-/** `nimbo <domain> --help`; undefined for a domain with no public command. */
+/** `nimbo <area> --help`; undefined for an area with no public command. */
 export function domainHelp(domain: string): Block[] | undefined {
   const commands = commandsByDomain().get(domain);
   if (commands === undefined) return undefined;
   return [
-    text(`The ${domain} commands of the registry.`),
+    text(areaSummaries[domain] ?? `the ${domain} commands`),
     heading("Usage:"),
     rows([[`nimbo ${domain} <verb> [flags]`, ""]]),
-    heading("Verbs:"),
-    rows(commands.map((command) => [verbOf(command), firstSentence(command.description)])),
+    heading("Commands:"),
+    rows(commands.map((command) => [verbOf(command), sentences(command.description).first])),
     blank,
     note(
-      `Run nimbo ${domain} <verb> --help for a verb's whole description and its flags. A verb is the registry's name in kebab-case (cell.outputQuery is nimbo cell output-query).`,
+      `Run nimbo ${domain} <verb> --help for a command's whole description and flags. A verb is the API command's name in kebab-case: cell.outputQuery is nimbo cell output-query.`,
     ),
   ];
 }

@@ -16,19 +16,25 @@ import { outputLines } from "./diffOutputs.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut, stringOf, withSession } from "./shortcut.js";
 
-const help = `nimbo diff [path] [--staged] [--base <rev>] [--stat]: the changes git sees, a notebook cell by cell (git.diff)
+const help = `nimbo diff [path] [--staged] [--base <rev>] [--stat]: show the changes git sees, a notebook cell by cell
 
 With no path, every changed file under the workspace folder: the working tree against the index, or with --staged
 the index against HEAD. A notebook prints each changed cell (number, id, type, what changed, +added -removed) with
 its source hunks and, when its saved run changed, the value's changed paths and the printed lines; another text
-file prints its hunks.
+file prints its hunks. Outside a git repository, or without git, it says so and exits 4.
+
+Examples:
+  nimbo diff demo.jsnb --stat   one line for the notebook: what changed and the line counts
+  nimbo diff --staged           what a commit would take
 
 Flags:
   --staged            the index against HEAD (what a commit would take)
   --base <rev>        a revision against the working tree
   --cell <id>         one cell of a notebook only
   --stat              one line per file: what changed and the line counts
-  --json              print git.diff's output as JSON (an array with no path)
+  --json              print the file's diff as JSON; with no path, an array of one per changed file
+
+API: git.diff
 `;
 
 type Diff = z.output<typeof gitDiff.output>;
@@ -206,7 +212,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const diffShortcut: Shortcut = {
   name: "diff",
-  summary: "git.diff: the changes git sees, a notebook cell by cell",
+  summary: "show the changes git sees, a notebook cell by cell",
   help,
   run,
 };

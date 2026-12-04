@@ -34,19 +34,25 @@ const options = {
   "wait-auto": { type: "boolean" },
 } as const;
 
-const help = `nimbo run <cell...> | --all | --above <cell> | --deps <cell> | --stale: run cells
+const help = `nimbo run <cell...> | --all | --above <cell> | --deps <cell> | --stale: run cells and wait for them
 
-With cells, runs each with cell.run in the order given, waiting for each. With a selection, runs the notebook's cells
-with notebook.run: --all every cell, --above <cell> the cells above it, --deps <cell> it and the cells that depend on
-it, --stale the stale cells. Each output shows its first 30 lines; nimbo outputs <cell> prints the rest. Exits 1
-when a run ended in error. With execution.autoRunDependents on, a cell's run also lists the dependents it ran
-(auto-run:), waiting for them in the same timeout unless --no-wait-auto.
+With cells, runs each in the order given, waiting for each. With a selection, runs the notebook's cells in notebook
+order: --all every cell, --above <cell> the cells above it, --deps <cell> it and the cells that depend on it,
+--stale the stale cells. Prints each run's outputs, their first 30 lines; nimbo outputs <cell> prints the rest.
+Exits 1 when a run ended in error. With execution.autoRunDependents on, a cell's run also lists the dependents it
+ran (auto-run:), waiting for them in the same timeout unless --no-wait-auto.
+
+Examples:
+  nimbo run c_a1b2c3 c_d4e5f6   run two cells, in that order
+  nimbo run --stale             run the cells edited, or using a name that changed, since their last run
 
 Flags:
 ${notebookFlagHelp}
   --timeout-ms <n>        how long to wait for each run (default 30000); a run still going is reported, not stopped
   --no-wait-auto          answer once each cell's own run ended; the dependents it started go on
-  --json                  print { executions, autoRun? } (cells) or notebook.run's output (a selection) as JSON
+  --json                  print { executions, autoRun? } (cells) or { executions, skipped } (a selection) as JSON
+
+API: cell.run (cells), notebook.run (a selection)
 `;
 
 /** The selection the flags ask for, or undefined for cells given by id; more than one is a usage error. */
@@ -126,7 +132,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const runShortcut: Shortcut = {
   name: "run",
-  summary: "cell.run for each cell, waiting; or notebook.run with a selection",
+  summary: "run cells and wait for them (or --all, --stale, …)",
   help,
   run,
 };

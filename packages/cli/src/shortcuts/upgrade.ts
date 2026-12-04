@@ -44,7 +44,7 @@ import { readShortcut, stringOf } from "./shortcut.js";
 
 const run = promisify(execFile);
 
-const help = `${productName} upgrade: install the latest release beside this one
+const help = `${productName} upgrade: upgrade to the latest release
 
 Shows the installed and the available version, asks, then downloads the release for this machine, checks its
 SHA-256, unpacks it beside the installed version and points the command at it. A version a daemon still runs
@@ -52,11 +52,11 @@ from is kept until that daemon stops (the workspaces to restart are named, and y
 other old version is removed. Nothing is checked in the background: this command is the only way an update
 happens.
 
-Options:
+Flags:
   --check           only say whether a newer release exists
   --version <v>     install release <v> (a downgrade or a repair too)
   -y, --yes         do not ask
-  --json            the outcome as JSON
+  --json            print the outcome as JSON
 
 NIMBO_INSTALL_BASE overrides the releases URL (an https URL, a file:// URL or a folder).
 `;
@@ -432,7 +432,7 @@ async function runUpgrade(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const upgradeShortcut: Shortcut = {
   name: "upgrade",
-  summary: `install the latest ${productName} release beside this one`,
+  summary: `upgrade to the latest ${productName} release`,
   help,
   run: runUpgrade,
 };

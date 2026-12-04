@@ -44,7 +44,7 @@ found are chosen), and for Claude Code in which scope; shows what it will run or
 already there with another command is kept unless you agree to replace it (--replace). It prints the JSON entry
 for any other client. The server finds the workspace from the folder the agent runs it in.
 
-Options:
+Flags:
   --agent <ids>      only these, comma-separated: claude-code, vscode, cursor, claude-desktop
   --scope <scope>    Claude Code's scope: user (default), project or local
   --replace          replace an entry that runs another command

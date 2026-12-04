@@ -15,7 +15,7 @@ import { firstLine, table } from "../render/table.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut, stringOf, withSession } from "./shortcut.js";
 
-const help = `nimbo search <query...>: search the npm registry for packages (packages.search)
+const help = `nimbo search <query...>: search the npm registry for packages
 
 Asks the registry of the packages.searchRegistry setting, else the one the workspace installs from
 (npm_config_registry, the workspace's .npmrc, ~/.npmrc, else registry.npmjs.org), through the .npmrc's proxy and
@@ -28,7 +28,9 @@ nimbo add <name>[@version] installs one.
 Flags:
   --limit <n>   how many results, 1 to 50; default 20
   --from <n>    skip that many results first
-  --json        print packages.search's output ({ registry, total, results, exactOnly? }) as JSON
+  --json        print { registry, total, results, exactOnly? } as JSON
+
+API: packages.search
 `;
 
 /** A whole number flag, or undefined when absent. */
@@ -94,7 +96,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const searchShortcut: Shortcut = {
   name: "search",
-  summary: "packages.search: find packages on the npm registry",
+  summary: "search the npm registry for packages",
   help,
   run,
 };

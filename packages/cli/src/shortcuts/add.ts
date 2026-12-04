@@ -14,17 +14,22 @@ import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut, withSession } from "./shortcut.js";
 
-const help = `nimbo add <pkg...>: add packages to the workspace (packages.add)
+const help = `nimbo add <pkg...>: install packages into the workspace
 
 Runs the workspace's package manager (the packages.manager setting, else the lockfile's) with name[@version] specs,
 or paths of local package folders or .tgz tarballs (./, ../ or /, from the folder you are in; package.json names them
-from the workspace root, and a path outside the workspace is said), its output on stderr as it comes. There is no
-silent install: a cell that imports a missing package says so and names this command.
+from the workspace root, and a path outside the workspace is said), its output on stderr as it comes, then prints
++ name@version for each package added. There is no silent install: a cell that imports a missing package says so
+and names this command. nimbo search <query> finds packages.
 
-nimbo search <query> finds packages.
+Examples:
+  nimbo add lodash zod@3   two packages from the registry
+  nimbo add ./libs/mylib   a package folder of your own
 
 Flags:
-  --json   print packages.add's output ({ added, notice? }) as JSON
+  --json   print { added, notice? } as JSON
+
+API: packages.add
 `;
 
 /**
@@ -99,7 +104,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const addShortcut: Shortcut = {
   name: "add",
-  summary: "packages.add, with the package manager's progress",
+  summary: "install packages into the workspace",
   help,
   run,
 };

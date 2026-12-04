@@ -116,20 +116,26 @@ export function planOf(args: ShortcutArgs): Plan {
   };
 }
 
-export const help = `nimbo outputs <cell> [flags]: the outputs of a cell's last run
+export const help = `nimbo outputs <cell> [flags]: print a cell's last outputs, or query one of its values
 
-With no flag, every output of the run as the page shows it. A query flag runs on the daemon (cell.outputQuery)
-against one value output (the last one, or --index); --format prints that value, or the query's answer, as:
-  pretty   the tree the page shows (output-view's model), fully open; SQL rows as a table (the default)
+With no flag, every output of the run as the page shows it. A query flag (--where, --query, --jq or --sql, one at a
+time) asks the daemon about one value output (the last one, or --index), so a large value never travels whole;
+--format prints that value, or the query's answer, as:
+  pretty   the tree the page shows, fully open; SQL rows as a table (the default)
   json     plain JSON
   ndjson   one line per item of an array, one line for anything else
   csv      a table, a header row first: SQL rows (their columns), or a non-empty array of records (the union of
            their keys) or of arrays of one length; any other value is an error (exit 2)
 A machine format is only ever the whole answer: one past the query's limit or time is an error (exit 4).
 
+Examples:
+  nimbo outputs c_a1b2c3 --where 'status = failed'           the items whose status is failed
+  nimbo outputs c_a1b2c3 --sql 'select count(*) from t'      SQL over the value's rows
+  nimbo outputs c_a1b2c3 --jq '.[].id' --format ndjson       one id per line
+
 Flags:
 ${notebookFlagHelp}
-  --where <chips>         Filter: key op value, comma-separated (status = failed, amount > 1000)
+  --where <chips>         keep the items that match: key op value, comma-separated (status = failed, amount > 1000)
   --at <jsonpath>         with --where: the node whose children are filtered (default $; $.data for a list)
   --query <jsonpath>      JSONPath (RFC 9535): the paths and the nodes they select
   --jq <program>          jq: the program's outputs
@@ -140,5 +146,7 @@ ${notebookFlagHelp}
   --format <format>       pretty, json, ndjson or csv
   --index <n>             the output to read, when it is not the last value output
   --full                  the whole value as the daemon streams it (past the 256 KB cap), never held in memory
-  --json                  print the command's output verbatim (cell.outputs, or cell.outputQuery's answer)
+  --json                  print the answer as JSON: { execution } without a query, else the query's answer
+
+API: cell.outputs, cell.outputQuery (the query flags)
 `;

@@ -18,15 +18,21 @@ import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { notebookOption, readShortcut, stringOf, withSession } from "./shortcut.js";
 
-const help = `nimbo events [--follow] [-n <notebook>]: the daemon's event stream as JSON lines
+const help = `nimbo events [--follow] [-n <notebook>]: print the daemon's events as JSON lines
 
+Each change the daemon makes or sees (a cell edited, a run's status and outputs, a package installed) is an event.
 Without --follow, prints the stream's current position, { "notebook": …, "seq": … } (the workspace stream's when
 -n is left out). With --follow, prints every event envelope { notebook, seq, ts, type, data } as it arrives, of the
 whole workspace or of -n's notebook, until Ctrl-C (exit 0); a gap in a workspace stream is reported on stderr.
 
+Example:
+  nimbo events --follow -n demo.jsnb   watch one notebook's events as they come
+
 Flags:
   -n, --notebook <path>   one notebook's events (no default: without it, the whole workspace)
   --follow                keep printing events as they come
+
+API: events.subscribe
 `;
 
 type Line = (event: EventEnvelope) => void;
@@ -115,7 +121,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const eventsShortcut: Shortcut = {
   name: "events",
-  summary: "the event stream as JSON lines",
+  summary: "print the daemon's events as JSON lines",
   help,
   run,
 };

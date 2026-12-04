@@ -240,7 +240,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const sqlShortcut: Shortcut = {
   name: "sql",
-  summary: "DuckDB for SQL from the CLI and agents: whether it is installed, and its install",
+  summary: "check or install DuckDB, for SQL queries from the CLI and agents",
   help: domainHelp("sql") ?? [],
   run,
 };

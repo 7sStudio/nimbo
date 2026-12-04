@@ -16,14 +16,17 @@ import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut, withSession } from "./shortcut.js";
 
-const installHelp = `nimbo node install <version>: install a Node version (node.install)
+const installHelp = `nimbo node install <version>: install a Node version
 
 Runs the version manager of this machine (nvm, else fnm, mise or asdf when it is the only one) with the version
-(22, 22.3 or 22.3.0), its output on stderr as it comes; Ctrl-C leaves the install running, nimbo node cancel stops
-it. nimbo node versions lists the ones on offer; nimbo node use makes the kernels run on one.
+(22, 22.3 or 22.3.0), its output on stderr as it comes, then prints + Node <version> (<manager>) and its path;
+Ctrl-C leaves the install running, nimbo node cancel stops it. nimbo node versions lists the ones on offer; nimbo
+node use makes the kernels run on one.
 
 Flags:
-  --json   print node.install's output ({ manager, version, path }) as JSON
+  --json   print { manager, version, path } as JSON
+
+API: node.install
 `;
 
 /** The verb and the rest: `nimbo --json node install 22` arrives as `node --json install 22`. */
@@ -93,7 +96,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const nodeShortcut: Shortcut = {
   name: "node",
-  summary: "node.install, with the version manager's progress; the other node verbs as generated",
+  summary: "list, choose and install Node versions for the kernels",
   help: domainHelp("node") ?? [],
   run,
 };

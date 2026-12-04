@@ -40,12 +40,19 @@ async function openOrCreate(
 
 const help = `nimbo open [path] [--no-browser] [--background]: open a notebook, or the Home page, in the browser
 
-When no daemon runs for the workspace, runs it in this terminal until Ctrl-C, which stops it cleanly (notebooks
-saved), its log on stderr one line per event (NIMBO_LOG=debug for more); when one already runs (another terminal, an agent's command), uses it and returns. Creates the notebook when
-the file does not exist, opens it and hands its page to the browser. path is the notebook's path from the workspace root, as -n takes it, whatever the working
-folder (an absolute path inside the workspace works too); without it, the notebook -n would default to (NIMBO_NOTEBOOK,
-the only open notebook, the only .jsnb file); when none of them names one, the Home page, which lists the workspace's
-notebooks and creates, opens, renames and deletes them.
+Creates the notebook when the file does not exist, opens it and shows its page in the browser. When no daemon runs
+for the workspace, runs it in this terminal until Ctrl-C, which stops it cleanly (notebooks saved), its log on
+stderr one line per event (NIMBO_LOG=debug for more); when one already runs (another terminal, an agent's command),
+uses it and returns.
+
+path is the notebook's path from the workspace root, as -n takes it, whatever the working folder (an absolute path
+inside the workspace works too); without it, the notebook -n would default to (NIMBO_NOTEBOOK, the only open
+notebook, the only .jsnb file); when none of them names one, the Home page, which lists the workspace's notebooks
+and creates, opens, renames and deletes them.
+
+Examples:
+  nimbo open demo.jsnb                open demo.jsnb, created if new
+  nimbo open --background demo.jsnb   the same, the daemon detached: the command returns
 
 Flags:
   --no-browser   print the page's address (it carries the daemon's token) instead of opening it
@@ -227,8 +234,7 @@ export const openHome = (io: Io): Promise<ExitCode> =>
 
 export const openShortcut: Shortcut = {
   name: "open",
-  summary:
-    "open the notebook (created if needed) or the Home page in the browser; the daemon runs here until Ctrl+C",
+  summary: "open a notebook (created if new) or the Home page in the browser",
   help,
   run,
 };
