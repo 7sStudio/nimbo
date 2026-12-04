@@ -57,8 +57,8 @@ describe("theme.css", () => {
     expect(selectors.filter((selector) => !selector.startsWith(".jsnb-ov"))).toEqual([]);
   });
 
-  it("pins a theme through data-theme and defines the search highlight", () => {
+  it("pins a theme through data-theme and leaves find's highlights to the palette", () => {
     expect(css).toMatch(/\.jsnb-ov\[data-theme="dark"\]\s*\{\s*color-scheme: dark;/);
-    expect(css).toMatch(/--match: color-mix\(in oklch, var\(--warn\) 30%, transparent\);/);
+    expect(code).not.toMatch(/--match(?:-current)?:/);
   });
 });

@@ -294,11 +294,8 @@ export const editorTheme = EditorView.theme({
   ".cm-searchMatch": { backgroundColor: "var(--match)" },
   // the other places the selected word appears: the find match's tone, never CodeMirror's own green
   ".cm-selectionMatch": { backgroundColor: "var(--match)" },
-  // the match the find row stands on: the warm selection with a hairline, never orange (the caret's and Run all's)
-  ".cm-searchMatch.cm-searchMatch-selected": {
-    backgroundColor: "var(--sel)",
-    boxShadow: "0 0 0 1px var(--guide-on)",
-  },
+  // the match the find row stands on: the fuller amber, flat, as in an output's find
+  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--match-current)" },
   ...bracketRules,
   ...findRowRules,
   ...completionRules,

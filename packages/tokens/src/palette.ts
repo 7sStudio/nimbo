@@ -87,7 +87,11 @@ const editor = {
   guide: tone("20.09% 0.0081 274.5 / 11%", "#15161a1c", "100% 0 0 / 12%", "#ffffff1f"),
   "guide-on": tone("20.09% 0.0081 274.5 / 44%", "#15161a70", "100% 0 0 / 44%", "#ffffff70"),
   sel: tone("89.89% 0.0579 48.1", "#ffd3bd", "41.57% 0.1073 43.1", "#7a3413"),
-  match: tone("90.58% 0.0762 73.7", "#ffd9a8", "42.48% 0.0813 68.5", "#6b4514"),
+  // find's matches in a pale (light) or dim (dark) yellow under --fg, and the current one in a full amber under
+  // dark ink in both themes, apart from the peach selection
+  match: tone("93.5% 0.075 97", "#f7eab1", "37% 0.065 88", "#4e3d10"),
+  "match-current": tone("82% 0.16 78", "#fcb52c", "78% 0.15 78", "#ebaa2d"),
+  "match-current-fg": fixed("20.09% 0.0081 274.5", "#15161a"),
   "bracket-1": tone("47.72% 0.287 264.4", "#0431fa", "88.68% 0.1822 95.3", "#ffd700"),
   "bracket-2": tone("52.68% 0.1457 143.2", "#2a7f2a", "70.21% 0.1813 328.7", "#da70d6"),
   "bracket-3": tone("42.39% 0.1046 45.6", "#7b3814", "73.98% 0.1449 244.3", "#4db3ff"),
@@ -159,7 +163,7 @@ export const colorGroups: readonly {
     colors: floating,
   },
   {
-    note: "the editor: the current line's band, the indent guides, the warm selection, the find match, the brackets",
+    note: "the editor: the current line's band, the indent guides, the warm selection, the find matches and the current one, the brackets",
     colors: editor,
   },
   { note: "syntax, the design's k c s n f p u", colors: syntax },
