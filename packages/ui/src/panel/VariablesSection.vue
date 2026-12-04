@@ -170,7 +170,7 @@ const output = (each: BindingValue) => ({
             :data-variable="binding.name"
             :class="[
               columns,
-              'ui:cursor-pointer ui:items-baseline ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:py-0.75 ui:text-start ui:font-mono ui:text-[0.71875rem] ui:text-fg-2 ui:inline-full ui:hover:bg-sheet ui:focus-visible:border-accent ui:aria-expanded:bg-sheet',
+              'ui:cursor-pointer ui:items-baseline ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:py-0.75 ui:text-start ui:font-mono ui:text-[0.71875rem] ui:text-fg-2 ui:inline-full ui:hover:bg-sheet ui:aria-expanded:bg-sheet',
             ]"
             @click="toggle(binding)"
           >

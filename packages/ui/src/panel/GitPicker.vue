@@ -58,7 +58,7 @@ const keyOf = (item: GitPickItem) => `${item.label} ${item.description ?? ""}`;
         <CommandInput
           :placeholder="props.overlay.placeholder"
           :aria-label="props.overlay.placeholder"
-          class="ui:border-0 ui:focus-visible:shadow-none"
+          class="ui:border-0"
           ><Kbd>Esc</Kbd></CommandInput
         >
         <CommandList :aria-label="props.overlay.placeholder">

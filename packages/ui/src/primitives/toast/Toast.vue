@@ -32,7 +32,7 @@ defineEmits<{ act: [] }>();
     <ToastAction v-if="props.action" :alt-text="props.action.alt" as-child>
       <button
         type="button"
-        class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border-2 ui:bg-surface ui:px-2 ui:text-small ui:font-medium ui:block-6 ui:hover:bg-surface-2 ui:focus-visible:border-accent"
+        class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border-2 ui:bg-surface ui:px-2 ui:text-small ui:font-medium ui:block-6 ui:hover:bg-surface-2"
         @click="$emit('act')"
       >
         {{ props.action.label }}
@@ -40,7 +40,7 @@ defineEmits<{ act: [] }>();
     </ToastAction>
     <ToastClose
       aria-label="Dismiss"
-      class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-surface-2 ui:hover:text-fg ui:focus-visible:border-accent"
+      class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-surface-2 ui:hover:text-fg"
     >
       <X class="ui:block-3.5 ui:inline-3.5" />
     </ToastClose>

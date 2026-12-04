@@ -59,7 +59,7 @@ function step(by: 1 | -1): void {
           :aria-selected="ui.layout.bottom.tab === tab.id"
           aria-controls="bottom-body"
           :tabindex="ui.layout.bottom.tab === tab.id ? 0 : -1"
-          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-0.5 ui:text-ui ui:text-muted ui:block-6 ui:hover:text-fg ui:focus-visible:border-accent ui:aria-selected:font-semibold ui:aria-selected:text-fg"
+          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-0.5 ui:text-ui ui:text-muted ui:block-6 ui:hover:text-fg ui:aria-selected:font-semibold ui:aria-selected:text-fg"
           @click="dispatcher.dispatch('ui.panel.open', { which: tab.id })"
         >
           {{ tab.title }}

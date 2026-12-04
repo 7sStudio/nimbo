@@ -74,7 +74,7 @@ watch(isEmpty, (empty) => {
         :aria-expanded="open"
         :aria-controls="`section-${props.name}-body`"
         :class="[
-          'ui:-ms-1 ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-0.5 ui:text-start ui:block-6 ui:min-inline-0 ui:focus-visible:border-accent',
+          'ui:-ms-1 ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-0.5 ui:text-start ui:block-6 ui:min-inline-0',
           props.info ? 'ui:shrink' : 'ui:flex-1',
         ]"
         @click="toggle"
@@ -107,7 +107,7 @@ watch(isEmpty, (empty) => {
               type="button"
               data-part="info"
               :aria-label="`About ${props.title}`"
-              class="ui:inline-flex ui:shrink-0 ui:cursor-help ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-5 ui:inline-5 ui:hover:text-fg ui:focus-visible:border-accent"
+              class="ui:inline-flex ui:shrink-0 ui:cursor-help ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-5 ui:inline-5 ui:hover:text-fg"
             >
               <Info class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
             </button>

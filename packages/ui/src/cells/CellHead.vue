@@ -189,7 +189,7 @@ function fold(event: MouseEvent): void {
         :aria-expanded="props.menu === 'type'"
         :disabled="props.off"
         data-testid="type-chip"
-        class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.75 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-fg-2 ui:block-5.5 ui:hover:bg-well ui:focus-visible:border-accent ui:disabled:cursor-default"
+        class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.75 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-fg-2 ui:block-5.5 ui:hover:bg-well ui:disabled:cursor-default"
         @click="emit('command', 'ui.typeMenu.open')"
       >
         <TypeIcon

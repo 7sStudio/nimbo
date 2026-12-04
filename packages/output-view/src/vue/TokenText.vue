@@ -38,7 +38,7 @@ const rest = computed(() => placed.value.slice(1));
           v-if="run.mark"
           data-part="match"
           :data-current="current ? '' : undefined"
-          class="ov:bg-match ov:text-fg ov:data-current:bg-match-current"
+          class="ov:bg-match ov:text-fg ov:data-current:bg-match-current ov:data-current:text-match-current-fg"
           >{{ quoted ? escaped(run.text) : run.text }}</mark
         ><template v-else>{{ quoted ? escaped(run.text) : run.text }}</template></template
       >{{ quoted ? '"' : "" }}</span

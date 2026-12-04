@@ -62,7 +62,7 @@ const rowClass =
     tabindex="0"
     data-testid="folder-rows"
     :aria-activedescendant="props.rows.length > 0 ? rowId(props.selected) : undefined"
-    class="ui:flex ui:flex-col ui:overflow-y-auto ui:border ui:border-transparent ui:bg-sheet-2 ui:py-1 ui:block-[18rem] ui:focus-visible:border-accent"
+    class="ui:flex ui:flex-col ui:overflow-y-auto ui:border ui:border-transparent ui:bg-sheet-2 ui:py-1 ui:block-[18rem]"
     @keydown="onKey"
   >
     <div

@@ -1,4 +1,4 @@
-<!-- CommandInput: the search input of the command palette; shadcn-vue copy on our tokens. -->
+<!-- CommandInput: the search input of the command palette and the pickers; shadcn-vue copy on our tokens. The focus always lives in it while its overlay is open, so it draws no focus line. -->
 <script setup lang="ts">
 import type { ListboxFilterProps } from "reka-ui";
 import type { HTMLAttributes } from "vue";
@@ -38,7 +38,7 @@ const { filterState } = useCommand();
       auto-focus
       :class="
         cn(
-          'ui:flex ui:rounded-control ui:bg-transparent ui:py-3 ui:text-ui ui:block-10 ui:inline-full ui:placeholder:text-muted ui:disabled:cursor-not-allowed ui:disabled:opacity-45',
+          'ui:flex ui:rounded-control ui:bg-transparent ui:py-3 ui:text-ui ui:block-10 ui:inline-full ui:placeholder:text-muted ui:focus-visible:outline-transparent ui:disabled:cursor-not-allowed ui:disabled:opacity-45',
           props.class,
         )
       "

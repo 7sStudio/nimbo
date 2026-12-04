@@ -148,7 +148,8 @@ const lineBefore = (cell: CellId | null) =>
         :tabindex="tabStop === cell.id ? 0 : -1"
         :data-selected="cell.selected ? '' : undefined"
         :data-dragged="drag.dragging.value === cell.id ? '' : undefined"
-        class="ui:group/item ui:relative ui:rounded-none ui:focus-visible:shadow-none ui:data-dragged:opacity-40"
+        class="ui:group/item ui:relative ui:rounded-none ui:data-dragged:opacity-40"
+        :class="cell.current ? 'ui:focus-visible:outline-transparent' : ''"
         @mousedown="point(cell.id)"
         @pointerdown="(event: PointerEvent) => press(cell.id, event)"
       >

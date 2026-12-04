@@ -54,15 +54,13 @@
     --tip-bg: var(--pop);
     --tip-fg: var(--pop-fg);
 
-    /* the -soft twins, find's highlights (warn at 30 %, the current match fuller), the selection and the rule around a
-       tooltip's shortcut, the viewer's own: they come after the palette's --match and --sel, so they win over them */
+    /* the -soft twins, the selection and the rule around a tooltip's shortcut, the viewer's own: they come after the
+       palette's --sel, so they win over it; find's --match and --match-current are the palette's, as in the editor */
     --accent-soft: color-mix(in oklch, var(--accent) 12%, transparent);
     --client-soft: color-mix(in oklch, var(--client) 12%, transparent);
     --ok-soft: color-mix(in oklch, var(--ok) 12%, transparent);
     --warn-soft: color-mix(in oklch, var(--warn) 12%, transparent);
     --err-soft: color-mix(in oklch, var(--err) 12%, transparent);
-    --match: color-mix(in oklch, var(--warn) 30%, transparent);
-    --match-current: color-mix(in oklch, var(--warn) 55%, transparent);
     --sel: color-mix(in oklch, var(--accent) 20%, transparent);
     --tip-rule: color-mix(in oklch, var(--tip-fg) 20%, transparent);
   }

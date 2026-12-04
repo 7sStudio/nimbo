@@ -141,7 +141,5 @@ export const languageRules = {
     color: "var(--fg)",
     fontFamily: "var(--mono)",
     fontSize: "0.75rem",
-    outline: "none",
   },
-  ".cm-nimboRename input:focus-visible": { borderColor: "var(--accent)" },
 };

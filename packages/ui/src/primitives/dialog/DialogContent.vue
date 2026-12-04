@@ -46,7 +46,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
       <DialogClose
         v-if="showCloseButton"
         data-slot="dialog-close"
-        class="ui:absolute ui:inset-e-4 ui:inset-bs-4 ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:bg-surface-2 ui:hover:text-fg ui:focus-visible:border-accent ui:disabled:pointer-events-none"
+        class="ui:absolute ui:inset-e-4 ui:inset-bs-4 ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:bg-surface-2 ui:hover:text-fg ui:disabled:pointer-events-none"
       >
         <X class="ui:block-4 ui:inline-4" />
         <span class="ui:visually-hidden">Close</span>

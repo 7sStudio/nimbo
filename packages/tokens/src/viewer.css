@@ -49,12 +49,14 @@
     --chip-fg: light-dark(oklch(100% 0 0), oklch(20.09% 0.0081 274.5));
     --shade: light-dark(oklch(20.09% 0.0081 274.5 / 25%), oklch(0% 0 0 / 60%));
 
-    /* the editor: the current line's band, the indent guides, the warm selection, the find match, the brackets */
+    /* the editor: the current line's band, the indent guides, the warm selection, the find matches and the current one, the brackets */
     --line: light-dark(oklch(20.09% 0.0081 274.5 / 7%), oklch(100% 0 0 / 5%));
     --guide: light-dark(oklch(20.09% 0.0081 274.5 / 11%), oklch(100% 0 0 / 12%));
     --guide-on: light-dark(oklch(20.09% 0.0081 274.5 / 44%), oklch(100% 0 0 / 44%));
     --sel: light-dark(oklch(89.89% 0.0579 48.1), oklch(41.57% 0.1073 43.1));
-    --match: light-dark(oklch(90.58% 0.0762 73.7), oklch(42.48% 0.0813 68.5));
+    --match: light-dark(oklch(93.5% 0.075 97), oklch(37% 0.065 88));
+    --match-current: light-dark(oklch(82% 0.16 78), oklch(78% 0.15 78));
+    --match-current-fg: oklch(20.09% 0.0081 274.5);
     --bracket-1: light-dark(oklch(47.72% 0.287 264.4), oklch(88.68% 0.1822 95.3));
     --bracket-2: light-dark(oklch(52.68% 0.1457 143.2), oklch(70.21% 0.1813 328.7));
     --bracket-3: light-dark(oklch(42.39% 0.1046 45.6), oklch(73.98% 0.1449 244.3));

@@ -156,7 +156,7 @@ const count = computed(() => props.rows.length);
           :tabindex="index === focused ? 0 : -1"
           :aria-selected="index === focused"
           :class="[
-            'ui:focus-visible:bg-select ui:shrink-0 ui:select-none ui:block-8 ui:hover:bg-head ui:aria-selected:bg-well',
+            'ui:shrink-0 ui:select-none ui:block-8 ui:hover:bg-head ui:aria-selected:bg-well',
             index % 2 === 1 ? 'ui:bg-sheet-2' : '',
           ]"
           @click="focused = index"

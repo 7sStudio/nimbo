@@ -105,7 +105,7 @@ watch(
           <button
             v-if="line.to.cell !== null"
             type="button"
-            class="ui:cursor-pointer ui:rounded-none ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:font-inherit ui:text-fg-2 ui:hover:text-fg ui:hover:underline ui:focus-visible:border-accent"
+            class="ui:cursor-pointer ui:rounded-none ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:font-inherit ui:text-fg-2 ui:hover:text-fg ui:hover:underline"
             :aria-label="`${line.to.words}: go to the cell`"
             @click="dispatcher.dispatch('ui.select', { cell: line.to.cell })"
           >

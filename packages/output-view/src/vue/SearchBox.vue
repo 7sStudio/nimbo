@@ -1,5 +1,6 @@
 <!-- The find box (⌘F): the text, the counter, previous and next, the keys / values / both scope in full
-screen, and close. ↩ and ⇧↩ step through the matches, Esc closes. -->
+screen, and close. ↩ and ⇧↩ step through the matches, Esc closes. In the header's row it counts at its least (the
+field at 8rem) and grows to its whole width (11rem) as the row has room, sharing the room with the summary. -->
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 
@@ -39,7 +40,7 @@ defineExpose({ focus: () => input.value?.select() });
 <template>
   <div
     data-part="search"
-    class="ov:inline-flex ov:min-inline-0 ov:flex-wrap ov:items-center ov:gap-1"
+    class="ov:flex ov:flex-1 ov:items-center ov:gap-1 ov:max-inline-[max-content]"
     role="search"
   >
     <!-- the counter sits in the field's end, in room the field always keeps, so neither the field nor its text moves

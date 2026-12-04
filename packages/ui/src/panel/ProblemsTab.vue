@@ -88,7 +88,7 @@ async function open(cell: Cell): Promise<void> {
         <li v-for="row in rows" :key="row.cell.id">
           <button
             type="button"
-            class="ui:grid ui:cursor-pointer ui:grid-cols-[3.5rem_12rem_minmax(0,1fr)] ui:items-baseline ui:gap-3 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:py-0.75 ui:text-start ui:font-inherit ui:text-[0.71875rem] ui:text-fg-2 ui:inline-full ui:hover:bg-sheet ui:focus-visible:border-accent"
+            class="ui:grid ui:cursor-pointer ui:grid-cols-[3.5rem_12rem_minmax(0,1fr)] ui:items-baseline ui:gap-3 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:py-0.75 ui:text-start ui:font-inherit ui:text-[0.71875rem] ui:text-fg-2 ui:inline-full ui:hover:bg-sheet"
             @click="open(row.cell)"
           >
             <span>Cell {{ row.number }}</span>
@@ -101,7 +101,7 @@ async function open(cell: Cell): Promise<void> {
         <li v-for="row in diagnostics" :key="row.key">
           <button
             type="button"
-            class="ui:grid ui:cursor-pointer ui:grid-cols-[3.5rem_12rem_minmax(0,1fr)] ui:items-baseline ui:gap-3 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:py-0.75 ui:text-start ui:font-inherit ui:text-[0.71875rem] ui:text-fg-2 ui:inline-full ui:hover:bg-sheet ui:focus-visible:border-accent"
+            class="ui:grid ui:cursor-pointer ui:grid-cols-[3.5rem_12rem_minmax(0,1fr)] ui:items-baseline ui:gap-3 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:py-0.75 ui:text-start ui:font-inherit ui:text-[0.71875rem] ui:text-fg-2 ui:inline-full ui:hover:bg-sheet"
             @click="reveal(row.cell, row.diagnostic)"
           >
             <span>{{ row.place }}</span>

@@ -230,3 +230,11 @@
     --result: var(--range-result);
   }
 }
+
+/* A filled control (the ink primary, the orange go, the jump list's current cell): a hairline of the code's white just
+   inside the focus blue's, so the blue reads against the fill as it does against the page. */
+@utility focus-on-fill {
+  &:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--code);
+  }
+}

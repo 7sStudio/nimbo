@@ -15,6 +15,15 @@
     box-shadow: none;
   }
 
+  /* a menu's item shows the keyboard's place with its wash, as the page's menus do */
+  .jsnb-ov
+    :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):not(
+      [data-live],
+      [data-live] *
+    ):focus-visible {
+    outline-color: transparent;
+  }
+
   /* the buttons' washes and the output's tools fade in, unless the user asked for reduced motion */
   @media (prefers-reduced-motion: no-preference) {
     .jsnb-ov

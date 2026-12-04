@@ -2,9 +2,11 @@
 its kind, count and size (`Balance` `object, 6 keys, 1.2 KB`), "truncated" and "not transferable" said in the same words,
 no pill and no rule under it; then the tools, shown on hover or focus: find, query, expand / collapse all, stream and
 error toggles, copy, export, fit, full screen (the last two not in full screen itself); and at the right end the view
-switch (Tree, Grid, Raw), always there when there is a choice. In an output under 34rem (a host's narrow side panel) the
-summary takes the first row whole, so its name is never cut for the tools, and the tools that need room or mean
-nothing there (query, expand and collapse all, fit) give way. Double-clicking the header toggles the height cap. -->
+switch (Tree, Grid, Raw), always there when there is a choice. As the output narrows, the summary keeps its name and
+first part (kind or count) whole while find's field gives up its width down to its least, then the tools that mean
+least (query, expand and collapse all, fit) give way, early while find is open; in an output under 34rem (40rem with
+find open) the summary takes the first row whole, so its name is never cut for the tools, and the rest wraps under
+it. Double-clicking the header toggles the height cap. -->
 <script setup lang="ts">
 import type { SwitchView } from "../model/detect.js";
 import { computed } from "vue";
@@ -22,10 +24,32 @@ const raw = defineModel<boolean>("raw", { default: false });
 const emit = defineEmits<{
   action: [name: "find" | "query" | "expand" | "collapse" | "fit" | "fullscreen"];
 }>();
-const parts = computed(() =>
+const partList = computed(() =>
   [summaryParts(props.state.summary), ...(props.state.notTransferable ? ["not transferable"] : [])]
     .filter((part) => part !== "")
-    .join(", "),
+    .join(", ")
+    .split(", "),
+);
+const parts = computed(() => partList.value.join(", "));
+/** The first part after the name (its kind or count) holds its room; the rest gives way. */
+const firstPart = computed(() => partList.value[0] ?? "");
+const restParts = computed(() =>
+  partList.value.length > 1 ? `, ${partList.value.slice(1).join(", ")}` : "",
+);
+/** The width under which the summary takes the first row whole and the tools that mean least give way: wider while
+ * find's field is open, which needs its room in the row. */
+const stacked = computed(() =>
+  props.state.find
+    ? {
+        summary: "ov:@max-[40rem]:min-inline-0 ov:@max-[40rem]:basis-full",
+        tools: "ov:@max-[40rem]:opacity-100",
+        minor: "ov:@max-[52rem]:hidden",
+      }
+    : {
+        summary: "ov:@max-[34rem]:min-inline-0 ov:@max-[34rem]:basis-full",
+        tools: "ov:@max-[34rem]:opacity-100",
+        minor: "ov:@max-[34rem]:hidden",
+      },
 );
 /** A bare primitive (`number`, `boolean`…) needs no caption above its value, as in Jupyter's Out: the value says it, and the toolbar floats at the output's top end instead of taking a row. */
 const bare = computed(() => parts.value === "" && primitiveNames.has(props.state.summary.name));
@@ -51,10 +75,12 @@ const labels: Readonly<Record<SwitchView, string>> = {
     :data-bare="bare ? '' : undefined"
     @dblclick.self="emit('action', 'fit')"
   >
-    <!-- the name keeps its place and the words after it give way first: they ellipsize, the whole line in the title -->
+    <!-- the name and the first part keep their place and the words after them give way first: they ellipsize, the
+    whole line in the title; the rest is contained, so the summary's least width is the name and first part alone -->
     <span
       data-part="summary"
-      class="ov:flex ov:flex-1 ov:items-baseline ov:gap-3 ov:whitespace-nowrap ov:min-inline-0 ov:@max-[34rem]:basis-full"
+      class="ov:flex ov:flex-1 ov:items-baseline ov:gap-3 ov:whitespace-nowrap"
+      :class="stacked.summary"
       :title="line"
       @dblclick="emit('action', 'fit')"
     >
@@ -67,17 +93,23 @@ const labels: Readonly<Record<SwitchView, string>> = {
       <span
         v-if="parts !== ''"
         data-part="summary-parts"
-        class="ov:overflow-clip ov:text-ellipsis ov:min-inline-0"
-        >{{ parts }}</span
+        class="ov:flex ov:flex-1 ov:items-baseline"
+        ><span class="ov:shrink-0">{{ firstPart }}</span
+        ><span
+          v-if="restParts !== ''"
+          class="ov:flex-1 ov:overflow-clip ov:text-ellipsis ov:min-inline-0 ov:[contain:inline-size]"
+          >{{ restParts }}</span
+        ></span
       >
     </span>
     <slot />
     <!-- the tools show on hover or a keyboard focus inside the output (focus-visible) and stay in the
-    tab order; always in full screen, on a screen without hover, and in an output under 34rem, where they
+    tab order; always in full screen, on a screen without hover, and in a stacked header (under 34rem), where they
     wrap under the summary and hidden would leave its row blank -->
     <span
       data-part="tools"
-      class="ov:inline-flex ov:flex-wrap ov:items-center ov:gap-0.5 ov:opacity-0 ov:group-has-focus-visible/output:opacity-100 ov:group-hover/output:opacity-100 ov:in-data-[part=dialog]:opacity-100 ov:@max-[34rem]:opacity-100 ov:[@media(hover:none)]:opacity-100"
+      class="ov:inline-flex ov:flex-wrap ov:items-center ov:gap-0.5 ov:opacity-0 ov:group-has-focus-visible/output:opacity-100 ov:group-hover/output:opacity-100 ov:in-data-[part=dialog]:opacity-100 ov:[@media(hover:none)]:opacity-100"
+      :class="stacked.tools"
     >
       <template v-if="state.shown === 'tree' || state.shown === 'grid'">
         <IconButton
@@ -93,7 +125,7 @@ const labels: Readonly<Record<SwitchView, string>> = {
           icon="filter"
           shortcut="⌘⇧F"
           :pressed="state.query"
-          class="ov:@max-[34rem]:hidden"
+          :class="stacked.minor"
           @click="emit('action', 'query')"
         />
       </template>
@@ -101,13 +133,13 @@ const labels: Readonly<Record<SwitchView, string>> = {
         <IconButton
           label="Expand all"
           icon="expandAll"
-          class="ov:@max-[34rem]:hidden"
+          :class="stacked.minor"
           @click="emit('action', 'expand')"
         />
         <IconButton
           label="Collapse all"
           icon="collapseAll"
-          class="ov:@max-[34rem]:hidden"
+          :class="stacked.minor"
           @click="emit('action', 'collapse')"
         />
       </template>
@@ -134,7 +166,7 @@ const labels: Readonly<Record<SwitchView, string>> = {
           :label="state.fit ? 'Cap the height' : 'Fit to content'"
           icon="fit"
           :pressed="state.fit"
-          class="ov:@max-[34rem]:hidden"
+          :class="stacked.minor"
           @click="emit('action', 'fit')"
         />
         <IconButton

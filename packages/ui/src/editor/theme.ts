@@ -35,23 +35,26 @@ const bracketRules = {
   },
 };
 
+/** A find row's button, as the output viewer's find has them: square, no frame of its own, the secondary ink. */
 const findControl = {
   display: "inline-flex",
   alignItems: "center",
-  gap: "0.25rem",
-  blockSize: "1.375rem",
-  paddingInline: "0.5rem",
+  justifyContent: "center",
+  flexShrink: "0",
+  blockSize: "1.5rem",
+  minInlineSize: "1.5rem",
+  padding: "0",
   border: "1px solid transparent",
   borderRadius: "var(--radius-control)",
   backgroundColor: "transparent",
   color: "var(--fg-2)",
   font: "inherit",
-  fontWeight: "500",
   whiteSpace: "nowrap",
   cursor: "pointer",
 };
 
-/** The find row: on the header's tone under the header, its field and buttons on the code's white. */
+/** The find row: on the header's tone under the header, its fields as the output viewer's find field (the code's white,
+ * a --well hairline, the count in a slot the find field always keeps at its end, so the field never moves). */
 const findRowRules = {
   ".cm-panels": { backgroundColor: "var(--head)", color: "var(--fg)", border: "none" },
   ".cm-panels.cm-panels-top": {
@@ -66,9 +69,9 @@ const findRowRules = {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: "0.25rem 0.375rem",
+    gap: "0.25rem",
     minBlockSize: "1.875rem",
-    paddingBlock: "0.25rem",
+    paddingBlock: "0.1875rem",
     paddingInlineEnd: "0.625rem",
     color: "var(--fg-2)",
     fontFamily: "var(--font)",
@@ -84,54 +87,79 @@ const findRowRules = {
     stroke: "var(--muted)",
     strokeWidth: "2",
   },
+  ".cm-findBox": {
+    position: "relative",
+    display: "flex",
+    alignItems: "center",
+    flex: "0 1 11rem",
+    minInlineSize: "8rem",
+  },
   ".cm-findField": {
+    boxSizing: "border-box",
     blockSize: "1.375rem",
     // wide enough for "Replace with" at 1512 px with both side panels open
-    flex: "1 1 5.75rem",
+    flex: "0 1 11rem",
     minInlineSize: "5.75rem",
-    maxInlineSize: "11rem",
-    paddingInline: "0.5rem",
-    border: "1px solid transparent",
+    paddingInline: "0.375rem",
+    border: "1px solid var(--well)",
     borderRadius: "var(--radius-control)",
     backgroundColor: "var(--code)",
     color: "var(--fg)",
     fontFamily: "var(--mono)",
     fontSize: "0.75rem",
     caretColor: "var(--fill)",
-    outline: "none",
   },
-  ".cm-findField::placeholder": { color: "var(--muted)", fontFamily: "var(--font)" },
-  // the field's or button's own hairline takes the focus blue, and the page's ring stays off: the focus shows once
-  ".cm-findField:focus-visible, .cm-findButton:focus-visible": {
-    borderColor: "var(--focus)",
-    boxShadow: "none",
+  ".cm-findBox > .cm-findField": {
+    flex: "1 1 auto",
+    inlineSize: "100%",
+    minInlineSize: "0",
+    paddingInlineEnd: "4.5rem",
   },
+  ".cm-findField::placeholder": { color: "var(--muted)" },
+  ".cm-findField[aria-invalid='true']": { borderColor: "var(--err)", outlineColor: "var(--err)" },
   ".cm-findCount": {
+    position: "absolute",
+    insetInlineEnd: "0.375rem",
+    inlineSize: "4rem",
+    overflow: "clip",
+    pointerEvents: "none",
+    textAlign: "end",
+    whiteSpace: "nowrap",
     color: "var(--muted)",
+    fontFamily: "var(--font)",
+    fontSize: "0.6875rem",
     fontVariantNumeric: "tabular-nums",
-    paddingInline: "0.375rem 0.25rem",
+  },
+  // the count in words, for a screen reader alone
+  ".cm-findSaid": {
+    position: "absolute",
+    inlineSize: "1px",
+    blockSize: "1px",
+    overflow: "hidden",
+    clipPath: "inset(50%)",
     whiteSpace: "nowrap",
   },
-  ".cm-findButton": { ...findControl, backgroundColor: "var(--code)", color: "var(--fg)" },
-  ".cm-findButton:hover": { backgroundColor: "var(--well)" },
+  ".cm-findButton": findControl,
+  ".cm-findButton:hover": { backgroundColor: "var(--well)", color: "var(--fg)" },
+  ".cm-findButton[aria-pressed='true']": {
+    backgroundColor: "color-mix(in oklch, var(--fg) 12%, transparent)",
+    color: "var(--fg)",
+  },
   ".cm-findButton .cm-findIcon": {
-    inlineSize: "0.75rem",
-    blockSize: "0.75rem",
+    inlineSize: "0.875rem",
+    blockSize: "0.875rem",
     fill: "none",
     stroke: "currentColor",
     strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
   },
-  ".cm-findButton kbd": {
-    font: "inherit",
-    fontWeight: "400",
-    color: "var(--muted)",
-    marginInlineStart: "0.25rem",
-  },
-  ".cm-findToggles": { display: "inline-flex", marginInlineStart: "0.25rem" },
-  ".cm-findToggles .cm-findButton": { ...findControl, paddingInline: "0.25rem" },
-  ".cm-findToggles .cm-findButton[aria-pressed='true']": {
-    backgroundColor: "var(--code)",
-    color: "var(--fg)",
+  ".cm-findText": { paddingInline: "0.375rem", fontWeight: "500" },
+  ".cm-findToggles": { display: "inline-flex", gap: "0.125rem" },
+  ".cm-findGlyph": { fontFamily: "var(--mono)", fontSize: "0.6875rem", lineHeight: "1" },
+  ".cm-findToggle-word .cm-findGlyph": {
+    textDecoration: "underline",
+    textUnderlineOffset: "0.15em",
   },
 };
 
@@ -227,7 +255,6 @@ const lineValueRules = {
     cursor: "pointer",
   },
   ".cm-lineValue-item:hover": { color: "var(--fg)", backgroundColor: "var(--well)" },
-  ".cm-lineValue-item:focus-visible": { outline: "none", borderColor: "var(--fg-2)" },
 };
 
 /** The frame around the text: transparent on the cell's white, the orange caret, the selection and the active line. */
@@ -239,8 +266,7 @@ export const editorTheme = EditorView.theme({
   },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.3rem", overflow: "visible" },
-  // the card's ring and the caret say the editor has the focus, not the page's focus ring as well
-  ".cm-content": { padding: "0", caretColor: "var(--fill)", boxShadow: "none" },
+  ".cm-content": { padding: "0", caretColor: "var(--fill)" },
   ".cm-line": { padding: "0" },
   // line numbers end under the cell number of the header row; the code starts on the cell's text edge
   ".cm-gutters": {
@@ -293,13 +319,15 @@ export const editorTheme = EditorView.theme({
     backgroundColor: "var(--well)",
     outline: "1px solid var(--guide-on)",
   },
+  // a find match's text in the ink, as an output's find paints it: the syntax colors fall under 4.5:1 on the amber
   ".cm-searchMatch": { backgroundColor: "var(--match)" },
+  ".cm-searchMatch, .cm-searchMatch span": { color: "var(--fg)" },
   // the other places the selected word appears: the find match's tone, never CodeMirror's own green
   ".cm-selectionMatch": { backgroundColor: "var(--match)" },
-  // the match the find row stands on: the warm selection with a hairline, never orange (the caret's and Run all's)
-  ".cm-searchMatch.cm-searchMatch-selected": {
-    backgroundColor: "var(--sel)",
-    boxShadow: "0 0 0 1px var(--guide-on)",
+  // the match the find row stands on: the full amber under dark ink, flat, as in an output's find
+  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--match-current)" },
+  ".cm-searchMatch.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected span": {
+    color: "var(--match-current-fg)",
   },
   ...bracketRules,
   ...findRowRules,

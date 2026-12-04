@@ -46,7 +46,7 @@ const tone = {
   added: "ui:bg-diff-added ui:text-diff-added-fg",
 } as const;
 const action =
-  "ui:inline-flex ui:cursor-pointer ui:items-center ui:rounded-none ui:border ui:border-transparent ui:bg-pop-fg/12 ui:px-2.25 ui:text-meta ui:font-medium ui:text-pop-fg ui:block-5.5 ui:hover:bg-pop-fg/20 ui:focus-visible:border-pop-fg";
+  "ui:inline-flex ui:cursor-pointer ui:items-center ui:rounded-none ui:border ui:border-transparent ui:bg-pop-fg/12 ui:px-2.25 ui:text-meta ui:font-medium ui:text-pop-fg ui:block-5.5 ui:hover:bg-pop-fg/20";
 </script>
 
 <template>

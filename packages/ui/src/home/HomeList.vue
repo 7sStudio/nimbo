@@ -76,7 +76,7 @@ const grid =
       type="button"
       data-testid="folder-filter"
       :aria-label="`Show every notebook, not only ${home.folder}`"
-      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-[1em] ui:border ui:border-border ui:bg-sheet ui:px-2 ui:font-mono ui:text-tiny ui:text-fg-2 ui:block-6 ui:hover:text-fg ui:focus-visible:border-accent"
+      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-[1em] ui:border ui:border-border ui:bg-sheet ui:px-2 ui:font-mono ui:text-tiny ui:text-fg-2 ui:block-6 ui:hover:text-fg"
       @click="command('ui.home.folder', { folder: '' })"
     >
       {{ home.folder }}/
@@ -125,7 +125,6 @@ const grid =
           tabindex="0"
           aria-label="Notebooks"
           data-testid="notebooks"
-          class="ui:focus-visible:shadow-[inset_0_0_0_2px_var(--guide-on)]"
         >
           <HomeRow
             v-for="row in rows"
@@ -156,7 +155,7 @@ const grid =
             data-testid="create-row"
             :class="[
               grid,
-              'ui:cursor-pointer ui:border-0 ui:bg-transparent ui:text-start ui:font-inherit ui:block-8 ui:inline-full ui:hover:bg-head ui:focus-visible:shadow-[inset_0_0_0_2px_var(--guide-on)]',
+              'ui:cursor-pointer ui:border-0 ui:bg-transparent ui:text-start ui:font-inherit ui:block-8 ui:inline-full ui:hover:bg-head',
             ]"
             @click="command('ui.notebook.new', { name: typed })"
           >

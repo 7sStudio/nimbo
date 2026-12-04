@@ -39,7 +39,7 @@ const context = computed({
       aria-label="Diff Settings"
       title="Diff Settings"
       data-testid="diff-gear"
-      class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:focus-visible:border-accent ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
+      class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
     >
       <Settings2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
     </DropdownMenuTrigger>

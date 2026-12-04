@@ -97,7 +97,7 @@ const shown = computed(() =>
             type="button"
             :aria-label="`Go to cell ${String(cell.number)}`"
             :aria-current="cell.selected ? 'true' : undefined"
-            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:font-mono ui:text-tiny ui:font-medium ui:text-fg-2 ui:block-5.5 ui:inline-5.5 ui:hover:bg-well ui:focus-visible:border-accent ui:aria-[current]:bg-chip ui:aria-[current]:text-chip-fg"
+            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:font-mono ui:text-tiny ui:font-medium ui:text-fg-2 ui:block-5.5 ui:inline-5.5 ui:hover:bg-well ui:aria-[current]:bg-chip ui:aria-[current]:text-chip-fg ui:aria-[current]:focus-on-fill"
             @click="emit('command', 'ui.select', { cell: cell.id })"
           >
             {{ cell.number }}

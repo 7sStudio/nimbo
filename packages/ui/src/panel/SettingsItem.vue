@@ -73,7 +73,7 @@ async function choose(event: Event): Promise<void> {
   if ((await write(next)) === undefined) restore(target);
 }
 const control =
-  "ui:rounded-control ui:border ui:border-border ui:bg-bg ui:px-2 ui:font-inherit ui:text-small ui:text-fg ui:block-7 ui:focus-visible:border-accent ui:disabled:opacity-45";
+  "ui:rounded-control ui:border ui:border-border ui:bg-bg ui:px-2 ui:font-inherit ui:text-small ui:text-fg ui:block-7 ui:disabled:opacity-45";
 </script>
 
 <template>
@@ -111,7 +111,7 @@ const control =
             type="button"
             :aria-label="`More actions for ${props.field.key}`"
             data-testid="setting-gear"
-            class="ui:absolute ui:inset-s-[-1.75rem] ui:inset-bs-2.5 ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:opacity-0 ui:block-6 ui:inline-6 ui:group-hover/item:opacity-100 ui:group-has-[:focus-visible]/item:opacity-100 ui:hover:bg-well ui:hover:text-fg ui:focus-visible:border-accent ui:data-[state=open]:opacity-100"
+            class="ui:absolute ui:inset-s-[-1.75rem] ui:inset-bs-2.5 ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:opacity-0 ui:block-6 ui:inline-6 ui:group-hover/item:opacity-100 ui:group-has-[:focus-visible]/item:opacity-100 ui:hover:bg-well ui:hover:text-fg ui:data-[state=open]:opacity-100"
           >
             <Settings2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
           </button>

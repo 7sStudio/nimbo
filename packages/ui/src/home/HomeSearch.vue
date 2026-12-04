@@ -75,7 +75,7 @@ onMounted(() => {
 
 <template>
   <label
-    class="ui:group ui:flex ui:items-center ui:gap-2 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:block-8 ui:inline-[min(36rem,100%)] ui:has-[:focus-visible]:border-accent"
+    class="ui:group ui:flex ui:items-center ui:gap-2 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:block-8 ui:inline-[min(36rem,100%)] ui:has-[:focus-visible]:border-focus"
   >
     <Search class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
     <input
@@ -91,7 +91,7 @@ onMounted(() => {
       :placeholder="home.naming ? 'New notebook name' : 'Search notebooks'"
       autocomplete="off"
       spellcheck="false"
-      class="ui:flex-1 ui:border-0 ui:bg-transparent ui:p-0 ui:font-inherit ui:text-ui ui:text-fg ui:min-inline-0 ui:placeholder:text-faint ui:focus-visible:shadow-none"
+      class="ui:flex-1 ui:border-0 ui:bg-transparent ui:p-0 ui:font-inherit ui:text-ui ui:text-fg ui:min-inline-0 ui:placeholder:text-faint ui:focus-visible:outline-transparent"
       @keydown="keyed"
     />
   </label>

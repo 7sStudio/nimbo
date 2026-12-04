@@ -49,7 +49,7 @@ watch(open, (now, was) => {
     <MenubarMenu v-for="menu in props.menus" :key="menu.label" :value="menu.label">
       <MenubarTrigger
         :data-menu="menu.label"
-        class="ui:cursor-default ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-2 ui:font-inherit ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg ui:focus-visible:border-accent ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
+        class="ui:cursor-default ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-2 ui:font-inherit ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg ui:data-highlighted:bg-well ui:data-highlighted:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
         >{{ menu.label }}</MenubarTrigger
       >
       <MenubarPortal :to="overlayHost">

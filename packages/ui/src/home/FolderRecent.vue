@@ -31,7 +31,7 @@ const rowClass =
           :title="folder.path"
           :class="[
             rowClass,
-            'ui:border ui:border-transparent ui:bg-transparent ui:text-start ui:inline-full ui:focus-visible:border-accent',
+            'ui:border ui:border-transparent ui:bg-transparent ui:text-start ui:inline-full',
           ]"
           @click="emit('go', folder.path)"
         >

@@ -100,7 +100,7 @@ const kernelLabel = computed(() => `${node.value}, ${kernelWords[props.cluster.k
 
 const icon = "ui:shrink-0 ui:block-3.5 ui:inline-3.5";
 const button =
-  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1.75 ui:font-inherit ui:text-tiny ui:font-medium ui:whitespace-nowrap ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg ui:focus-visible:border-accent ui:disabled:pointer-events-none ui:disabled:opacity-45 ui:aria-expanded:bg-well ui:aria-pressed:bg-well ui:aria-pressed:text-fg ui:data-[state=open]:bg-well";
+  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1.75 ui:font-inherit ui:text-tiny ui:font-medium ui:whitespace-nowrap ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg ui:disabled:pointer-events-none ui:disabled:opacity-45 ui:aria-expanded:bg-well ui:aria-pressed:bg-well ui:aria-pressed:text-fg ui:data-[state=open]:bg-well";
 const label = "ui:@max-[46rem]/bar:visually-hidden";
 /** The words of the less used buttons go first as the notebook narrows. */
 const minor = "ui:@max-[70rem]/bar:visually-hidden";

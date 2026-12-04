@@ -49,6 +49,7 @@
   --color-err-soft: var(--err-soft);
   --color-match: var(--match);
   --color-match-current: var(--match-current);
+  --color-match-current-fg: var(--match-current-fg);
   --color-focus: var(--focus);
   --color-sel: var(--sel);
   --color-tip-bg: var(--tip-bg);
