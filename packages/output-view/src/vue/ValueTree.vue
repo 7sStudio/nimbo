@@ -25,6 +25,8 @@ const props = withDefaults(
     readonly expandDepth?: number | undefined;
     readonly focus?: Focus | undefined;
     readonly matches?: ReadonlyMap<string, readonly SearchMatch[]> | undefined;
+    /** Find's current match. */
+    readonly current?: SearchMatch | undefined;
     readonly maxHeight?: number | undefined;
   }>(),
   { expandDepth: 2 },
@@ -94,13 +96,17 @@ function reveal(path: Path): void {
 }
 defineExpose({ expandAll: tree.expandAll, collapseAll: tree.collapseAll, reveal });
 /**
- * A row, 20 px high, placed by --row-y and indented by --depth. Rows keep --bg, the only background the syntax colors
- * reach 4.5:1 on (palette.ts), so the active row, a hovered one and a selected one are marked by a ring and a bar; the
- * active row's ring in the focused tree wins over a hovered one's, through a compound variant that outweighs the
- * hover ring's selector (no !important).
+ * A row, 20 px high, square and full width, placed by --row-y and indented by --depth. A hovered row and the active
+ * one in the focused tree are ringed by a hairline; the active row's ring wins over a hovered one's, through a compound
+ * variant that outweighs the hover ring's selector (no !important). Find's current row, and the rows a query selects,
+ * lie on the header's flat tone, on which the syntax colors still read.
  */
 const rowClass =
-  "ov:absolute ov:inset-bs-0 ov:inset-s-0 ov:flex ov:block-5 ov:min-inline-full ov:translate-y-(--row-y) ov:items-center ov:gap-1 ov:rounded-small ov:ps-[calc(var(--depth)*1.125rem+0.25rem)] ov:pe-1.5 ov:whitespace-pre ov:data-selected:shadow-[inset_2px_0_0_var(--accent)] ov:group-focus-visible/tree:aria-selected:outline ov:group-focus-visible/tree:aria-selected:-outline-offset-1 ov:group-focus-visible/tree:aria-selected:outline-accent ov:group-focus-visible/tree:aria-selected:[&[role=treeitem]]:hover:outline-accent ov:[&[role=treeitem]]:hover:outline ov:[&[role=treeitem]]:hover:-outline-offset-1 ov:[&[role=treeitem]]:hover:outline-border-2";
+  "ov:absolute ov:inset-bs-0 ov:inset-s-0 ov:flex ov:block-5 ov:min-inline-full ov:translate-y-(--row-y) ov:items-center ov:gap-1 ov:ps-[calc(var(--depth)*1.125rem+0.25rem)] ov:pe-1.5 ov:whitespace-pre ov:data-current:bg-surface-2 ov:group-focus-visible/tree:aria-selected:outline ov:group-focus-visible/tree:aria-selected:-outline-offset-1 ov:group-focus-visible/tree:aria-selected:outline-focus ov:group-focus-visible/tree:aria-selected:[&[role=treeitem]]:hover:outline-focus ov:[&[role=treeitem]]:hover:outline ov:[&[role=treeitem]]:hover:-outline-offset-1 ov:[&[role=treeitem]]:hover:outline-border-2";
+/** Find marks its rows in their text; a query's selection has no text to mark, so its rows take the flat tone. */
+const pickedClass = computed(() =>
+  props.matches === undefined ? "ov:data-selected:bg-surface-2" : undefined,
+);
 </script>
 
 <template>
@@ -126,10 +132,11 @@ const rowClass =
       <div
         v-for="{ index, start, row } in visible"
         :key="row.id"
-        :class="rowClass"
+        :class="[rowClass, pickedClass]"
         v-bind="
           rowAttrs(row, { id: `${uid}-${index}`, start, active: keys.active.value === index })
         "
+        :data-current="current?.id === row.id ? '' : undefined"
         @mouseenter="hovered = row.id"
         @click="row.role === 'node' && activate(index, row)"
       >
@@ -138,6 +145,7 @@ const rowClass =
           :row="row"
           :root="json"
           :matches="matches?.get(row.id)"
+          :current="current?.id === row.id ? current : undefined"
           :show-actions="hovered === row.id || keys.active.value === index"
           :unfolded="unfolded.has(row.id)"
           @toggle="(deep) => tree.toggle(row, deep)"

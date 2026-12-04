@@ -28,6 +28,8 @@ const props = defineProps<{
   readonly root: unknown;
   readonly label: string;
   readonly matches?: ReadonlyMap<string, readonly SearchMatch[]> | undefined;
+  /** Find's current match. */
+  readonly current?: SearchMatch | undefined;
   readonly focus?: Focus | undefined;
   readonly maxHeight?: number | undefined;
   /** Given when Filter mode is available: a column filter becomes this chip. */
@@ -98,6 +100,9 @@ const uid = useId();
 const hovered = ref<number>();
 const rangesOf = (index: number, column: Column) =>
   props.matches?.get(cellId(index, column))?.find((match) => match.in === "value")?.ranges;
+const isCurrent = (index: number, column: Column) => props.current?.id === cellId(index, column);
+const hasCurrent = (index: number) =>
+  props.current !== undefined && arranged.value.columns.some((column) => isCurrent(index, column));
 const addChip = (column: Column, text: string) =>
   props.onChip?.(columnChip(column.key, text, isNumeric(arranged.value, column, cell)));
 </script>
@@ -108,6 +113,7 @@ const addChip = (column: Column, text: string) =>
     role="grid"
     data-part="grid"
     :class="viewScroller"
+    class="ov:group/grid"
     tabindex="0"
     :aria-label="label"
     :aria-rowcount="rows.length + 1"
@@ -151,6 +157,7 @@ const addChip = (column: Column, text: string) =>
         :aria-rowindex="at + 2"
         :aria-selected="selection.includes(row.index)"
         :data-active="keys.active.value === at ? '' : undefined"
+        :data-current="hasCurrent(row.index) ? '' : undefined"
         :style="{ '--row-y': `${start}px` }"
         @mouseenter="hovered = at"
         @click="keys.onClick($event, at, row)"
@@ -176,6 +183,7 @@ const addChip = (column: Column, text: string) =>
           :path="[...place.base, row.index, column.key]"
           :leaf="leaf"
           :ranges="rangesOf(row.index, column)"
+          :current="isCurrent(row.index, column)"
         />
       </div>
     </div>

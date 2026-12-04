@@ -17,9 +17,11 @@ export type SearchSource = {
   readonly initial?: string | undefined;
 };
 
-/** `2 / 14`, `0 / 0` once something is typed, nothing before. */
-const counterOf = (result: SearchResult | undefined, index: number): string =>
-  result && result.query !== "" ? `${String(index + 1)} / ${thousands(result.total)}` : "";
+/** `2 / 14`, `0` once something is typed and nothing matches, nothing before. */
+function counterOf(result: SearchResult | undefined, index: number): string {
+  if (result === undefined || result.query === "") return "";
+  return index < 0 ? "0" : `${String(index + 1)} / ${thousands(result.total)}`;
+}
 
 export function useSearch(source: SearchSource) {
   const text = ref(source.initial ?? "");

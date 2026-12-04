@@ -71,5 +71,8 @@ export function useShown(source: ShownSource) {
     matches: computed(() =>
       result.value?.kind === "select" ? undefined : source.search.matches.value,
     ),
+    current: computed(() =>
+      result.value?.kind === "select" ? undefined : source.search.current.value,
+    ),
   };
 }
