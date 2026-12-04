@@ -8,6 +8,7 @@ import { Breakpoint, DebugPause, DebugRealm, DebugStatus } from "./debug.js";
 import { CellId, ExecutionId } from "./ids.js";
 import { keybindingFilesSchema } from "./keybinding.js";
 import { CellDiagnostics } from "./language.js";
+import { NodeFrom, NodeManager } from "./nodes.js";
 import { KernelStatus, RealmStatus } from "./notebook.js";
 import { Output } from "./output.js";
 import { resolvedValueSchema } from "./settings.js";
@@ -45,6 +46,9 @@ export const eventTypes = [
   "packages.progress",
   "packages.done",
   "sql.progress",
+  "node.progress",
+  "node.done",
+  "node.changed",
   "settings.changed",
   "keybindings.changed",
   "notebooks.changed",
@@ -152,6 +156,22 @@ export const eventData = {
       count: z.number().int().positive(),
     })
     .readonly(),
+  /** A line of node.install's version manager. */
+  "node.progress": z
+    .object({ version: z.string(), manager: NodeManager, line: z.string() })
+    .readonly(),
+  "node.done": z
+    .object({
+      version: z.string(),
+      manager: NodeManager,
+      ok: z.boolean(),
+      error: z.string().optional(),
+      errorName: z.string().optional(),
+    })
+    .readonly(),
+  /** The Node the kernels start on changed (the setting, .nvmrc, .node-version, an install): workspace.info and
+   * node.list say it again. Running kernels keep theirs until they restart. */
+  "node.changed": z.object({ from: NodeFrom, path: z.string() }).readonly(),
   "settings.changed": z.object({ key: z.string(), ...resolvedValueSchema.shape }).readonly(),
   "keybindings.changed": keybindingFilesSchema.readonly(),
   "notebooks.changed": z.object({ notebooks: NotebookList }).readonly(),
@@ -207,6 +227,9 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   envelope("packages.progress"),
   envelope("packages.done"),
   envelope("sql.progress"),
+  envelope("node.progress"),
+  envelope("node.done"),
+  envelope("node.changed"),
   envelope("settings.changed"),
   envelope("keybindings.changed"),
   envelope("notebooks.changed"),

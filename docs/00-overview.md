@@ -88,6 +88,7 @@ Two runtimes, no shared memory: shared scope within a kind, a **bridge** across 
 24. Headless client realm (`realm.headless`): with no tab open, client cells, `cell.snapshot` (with a PNG of the container) and push events run in the system's Chrome, Chromium or Edge, for an agent working alone; a tab that opens takes the realm over.
 25. A tutorial shipped with the app: nine runnable lessons, offered first on an empty workspace's Home, then from its own place on Home with the progress the daemon keeps, and by `examples.list` and `examples.copy` (kind `tutorial`), kept true by a test that runs every cell.
 26. npm search: `packages.search` finds packages on the registry from the Packages panel (as the user types), `nimbo search` and MCP, sending only the query; `packages.add` takes local package folders and tarballs too, named in `package.json` from the workspace root.
+27. The kernels' Node: the machine's Nodes (nvm, fnm, volta, asdf, mise, n, Homebrew, PATH) in the kernel button's picker, `node.list` and MCP; the workspace's `.nvmrc` or `.node-version` followed while the daemon runs; a version installed through nvm (else fnm, mise or asdf) with `node.install`, never by nimbo itself (03 §4.17).
 
 ### 3.2 Not built yet
 

@@ -10,6 +10,7 @@ import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 import type { DeclaredPackage } from "../../files/packages/manifest.js";
 import { relativeSpecs } from "../../files/packages/local.js";
+import { managerFor } from "../../files/packages/manager.js";
 import { registryAccess } from "../../files/packages/registry.js";
 import type { SearchAnswer } from "../../files/packages/search.js";
 import { searchPackages } from "../../files/packages/search.js";
@@ -187,6 +188,7 @@ export function createPackages(root: string, options: PackagesOptions): Packages
         access: await registryAccess({
           root,
           setting: options.settings()["packages.searchRegistry"],
+          manager: managerFor(root, options.settings()["packages.manager"]),
         }),
         ...query,
         ...(signal === undefined ? {} : { signal }),

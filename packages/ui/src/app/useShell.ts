@@ -131,6 +131,12 @@ function statusOf(notebook: Notebook, workspace: Workspace, ui: Ui): StatusModel
   };
 }
 
+/** What .nvmrc asks for when nothing installed matches it. */
+const missingNode = (
+  wanted: { readonly file: string; readonly spec: string; readonly version: string | null } | null,
+): ClusterModel["nodeMissing"] =>
+  wanted?.version === null ? { file: wanted.file, spec: wanted.spec } : null;
+
 /** Where the open restart menu was opened from, or null when it is not open. */
 const restartFrom = (overlay: Overlay | null): RestartFrom | null =>
   overlay?.kind === "restartMenu" ? overlay.from : null;
@@ -159,6 +165,7 @@ export function useShell() {
     runsOff: runsOff(notebook),
     paletteOpen: ui.palette.open,
     restartOpen: restartFrom(ui.overlay) === "button",
+    nodeOpen: ui.overlay?.kind === "nodePicker" || ui.overlay?.kind === "nodeInstall",
     regions: {
       side: ui.layout.side.open,
       bottom: ui.layout.bottom.open,
@@ -172,6 +179,7 @@ export function useShell() {
     ...kernelOf(notebook),
     elapsed: started.value === null ? null : elapsedText(now.value - started.value),
     node: shortNode(workspace.info?.nodeVersion ?? ""),
+    nodeMissing: missingNode(workspace.info?.nodeWanted ?? null),
     menuOpen: restartFrom(ui.overlay) === "cluster",
     page: pageOf({
       connection: notebook.connection,

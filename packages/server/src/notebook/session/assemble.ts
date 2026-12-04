@@ -33,6 +33,9 @@ export type SessionOptions = {
   readonly ids: IdGenerator;
   readonly now: () => Date;
   readonly settings: () => Settings;
+  /** The Node binary kernels start on (the setting, else .nvmrc or .node-version's match), null for the daemon's;
+   * kernel.nodePath's value without it. */
+  readonly nodePath?: () => string | null;
   readonly port: () => number;
   readonly kernelEntry: KernelEntry | undefined;
   /** The daemon's JSON query engines; each session has its own SQL tables under `sqlDirectory`. */
@@ -54,8 +57,8 @@ export type SessionOptions = {
   readonly watchDebounceMs?: number;
 };
 
-const kernelConfig = (settings: Settings) => ({
-  nodePath: settings["kernel.nodePath"],
+const kernelConfig = (settings: Settings, nodePath: string | null) => ({
+  nodePath,
   limits: {
     maxValueBytes: settings["outputs.maxValueBytes"],
     maxStreamBytes: settings["outputs.maxStreamBytes"],
@@ -101,7 +104,10 @@ function kernelOf(
   launched: (budget: number) => void,
 ): KernelSupervisor {
   const config = () => {
-    const made = kernelConfig(options.settings());
+    const settings = options.settings();
+    const nodePath =
+      options.nodePath === undefined ? settings["kernel.nodePath"] : options.nodePath();
+    const made = kernelConfig(settings, nodePath);
     launched(made.limits.retainMaxBytes); // the budget this kernel cuts full forms at
     return made;
   };

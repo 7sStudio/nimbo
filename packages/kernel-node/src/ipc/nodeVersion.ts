@@ -4,7 +4,8 @@ import { execFile } from "node:child_process";
 
 import { UnsupportedNode } from "./errors.js";
 
-const minimumMajor = 26;
+/** The oldest Node major kernels run on. */
+export const minimumNodeMajor = 26;
 
 type Found = { readonly version: string; readonly cause?: unknown };
 
@@ -33,7 +34,7 @@ export async function checkNodeVersion(nodePath: string | undefined): Promise<vo
   const found: Found =
     nodePath === undefined ? { version: process.versions.node } : await versionOf(nodePath);
   const { version, cause } = found;
-  if (Number.parseInt(version, 10) >= minimumMajor) return;
+  if (Number.parseInt(version, 10) >= minimumNodeMajor) return;
   const path = nodePath ?? process.execPath;
   throw new UnsupportedNode({ path, version }, cause === undefined ? {} : { cause });
 }

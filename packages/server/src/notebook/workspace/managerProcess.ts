@@ -40,6 +40,8 @@ export type ManagerRun = {
   /** Aborts the run: the timeout or the daemon's stop. */
   readonly signal: AbortSignal;
   readonly onLine: (line: string) => void;
+  /** The whole environment it runs with; by default the daemon's, with the daemon's Node on PATH and CI set. */
+  readonly env?: Readonly<Record<string, string>>;
 };
 
 /** The abort's reason as an Error. */
@@ -57,7 +59,7 @@ export function runManager(run: ManagerRun): Promise<number | null> {
     detached: ownGroup,
     stdio: ["ignore", "pipe", "pipe"],
     // Windows names it Path, and a copy holding both is ambiguous
-    env: {
+    env: run.env ?? {
       ...process.env,
       ...(process.platform === "win32" ? {} : { PATH: managerPath() }),
       CI: "1",

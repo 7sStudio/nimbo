@@ -149,8 +149,9 @@ async function panels(page: Page): Promise<void> {
   await inspector.getByRole("button", { name: /^Copy URL/u }).click();
   await expect(toasts(page, "Copied")).toBeVisible();
   await page.getByTestId("kernel-node").click();
-  await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
-  await page.getByTestId("settings-close").click();
+  await expect(page.getByTestId("node-pick-item").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("node-picker")).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByRole("region", { name: "Keyboard Shortcuts" })).toBeVisible();

@@ -25,6 +25,8 @@ export const workspace = {
   apiVersion: 1,
   serverVersion: "0.0.0",
   nodeVersion: "26.7.0",
+  nodeFrom: "daemon",
+  nodeWanted: null,
   pid: 4242,
   startedAt: "2026-10-12T00:00:00.000Z",
   notebooks: [

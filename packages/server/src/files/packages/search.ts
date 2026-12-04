@@ -173,7 +173,7 @@ const unreachable = new Set([
 type Unanswered = Extract<RegistryAnswer, { kind: "failed" }>;
 
 /** Why a request got no answer, in words a person can act on, with Node's code. */
-function failureReason(failure: Unanswered, timedOutMs: number | undefined): string {
+export function failureReason(failure: Unanswered, timedOutMs: number | undefined): string {
   if (timedOutMs !== undefined)
     return `it did not answer within ${String(timedOutMs / 1000)} s; check the network`;
   const code = codeOf(failure.error);
@@ -199,7 +199,7 @@ function failureReason(failure: Unanswered, timedOutMs: number | undefined): str
 }
 
 /** Why an answer of `status` is no search, in words a person can act on. */
-function refusalReason(status: number, authorized: boolean): string {
+export function refusalReason(status: number, authorized: boolean): string {
   const http = `HTTP ${String(status)}`;
   if (status === 401 || status === 403)
     return authorized

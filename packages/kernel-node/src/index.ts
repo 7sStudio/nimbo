@@ -16,7 +16,7 @@ export type { ExportEntry, KernelLimits } from "./ipc/messages.js";
 export type { RequestOptions } from "./ipc/kernelRequests.js";
 export type { NodeKernel } from "./ipc/nodeKernel.js";
 export { createNodeKernel } from "./nodeKernel.js";
-export { nodeVersionOf } from "./ipc/nodeVersion.js";
+export { minimumNodeMajor, nodeVersionOf } from "./ipc/nodeVersion.js";
 export { routeName, validateNotebookRef } from "./ipc/notebookRef.js";
 export { missingPackages, packageNames } from "./preflight.js";
 export { createRedactor } from "./outputs/redact.js";

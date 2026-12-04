@@ -8,7 +8,8 @@
 // strict-ssl=false and refused without; a proxy of .npmrc or of the environment is used unless noproxy names the host;
 // a registry demanding a token gets the nearest one .npmrc holds for it; one without a search endpoint is asked for the
 // exact name; a registry that answers slowly, too much, not JSON, another shape, an error status, a redirect, or not at
-// all, is PackageSearchFailed with a message to show, which never holds a credential.
+// all, is PackageSearchFailed with a message to show, which never holds a credential. In a yarn workspace, .yarnrc.yml
+// names the registry, its CA, its proxy and its credentials in place of .npmrc, each token to its own registry only.
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
@@ -567,5 +568,107 @@ describe("a registry that does not answer a search", () => {
     const closed = await fakeRegistry(() => undefined);
     const gone = closed.url.replace(/:\d+$/u, ":9");
     expect(await reasonOf(search(await at(gone)))).toBe("it refused the connection (ECONNREFUSED)");
+  });
+});
+
+/** How a yarn workspace whose .yarnrc.yml is `yarnrc` (and the user's `home` one) reaches its registry, with `env` as
+ * the whole environment; `manager` npm reads .npmrc whatever .yarnrc.yml says. */
+async function yarnAccessOf(
+  yarnrc: string,
+  options: {
+    readonly env?: Record<string, string>;
+    readonly home?: string;
+    readonly npmrc?: string;
+    readonly files?: Record<string, string>;
+    readonly manager?: string;
+  } = {},
+) {
+  const root = await folder();
+  await writeFile(join(root, ".yarnrc.yml"), yarnrc);
+  await writeFile(join(root, "yarn.lock"), "");
+  if (options.npmrc !== undefined) await writeFile(join(root, ".npmrc"), options.npmrc);
+  for (const [name, text] of Object.entries(options.files ?? {}))
+    await writeFile(join(root, name), text);
+  const home = await folder();
+  if (options.home !== undefined) await writeFile(join(home, ".yarnrc.yml"), options.home);
+  return registryAccess({ root, env: options.env ?? {}, home, manager: options.manager ?? "yarn" });
+}
+
+describe("a yarn workspace's .yarnrc.yml", () => {
+  it("names the registry, its CA and its token, a variable replaced; .npmrc is not read", async () => {
+    const { ca, server } = testCertificates(["registry.example.test"]);
+    const registry = await fakeRegistry(json(oneResult), server);
+    const proxy = await fakeProxy(registry.port);
+    const yarnrc = [
+      "# the company's registry",
+      `npmRegistryServer: "https://registry.example.test/npm"`,
+      `httpsProxy: http://127.0.0.1:${String(proxy.port)} # the office proxy`,
+      "caFilePath: ./company-ca.pem",
+      "npmRegistries:",
+      `  "//registry.example.test/npm":`,
+      "    npmAuthToken: ${NIMBO_YARN_TOKEN}",
+      `  'https://other.example.test':`,
+      "    npmAuthToken: other-token",
+      "npmScopes:",
+      "  company:",
+      "    npmRegistryServer: https://scoped.example.test",
+      "    npmAuthToken: scoped-token",
+      "packageExtensions:",
+      `  "left-pad@*":`,
+      "    dependencies:",
+      "      npmAuthToken: never-read",
+    ].join("\n");
+    const access = await yarnAccessOf(yarnrc, {
+      env: { NIMBO_YARN_TOKEN: "yarn-token" },
+      npmrc:
+        "registry=https://npm.example.test/\n//registry.example.test/npm/:_authToken=npm-token\n",
+      files: { "company-ca.pem": ca },
+    });
+    expect(access.registry).toBe("https://registry.example.test/npm");
+    expect((await search(access)).results.map((each) => each.name)).toEqual(["left-pad"]);
+    expect(proxy.heard).toHaveLength(1);
+    expect(registry.heard.map((each) => [each.url, each.headers.authorization])).toEqual([
+      ["/npm/-/v1/search?text=x&size=5&from=0", "Bearer yarn-token"],
+    ]);
+    // each token goes to its own registry only
+    expect(access.authorization(new URL("https://other.example.test/-/v1/search"))).toBe(
+      "Bearer other-token",
+    );
+    expect(access.authorization(new URL("https://scoped.example.test/x"))).toBe(
+      "Bearer scoped-token",
+    );
+    expect(
+      access.authorization(new URL("https://registry.example.test/elsewhere")),
+    ).toBeUndefined();
+    expect(access.authorization(new URL("https://npm.example.test/x"))).toBeUndefined();
+  });
+
+  it("takes enableStrictSsl, the user's file under the workspace's, and npmAuthIdent as basic credentials", async () => {
+    const secure = await fakeRegistry(json(oneResult), testCertificates(["localhost"]).server);
+    const home = `npmRegistryServer: ${secure.url}\nenableStrictSsl: false\nnpmAuthIdent: "someone:p4ss"\n`;
+    const access = await yarnAccessOf("# nothing of its own\n", { home });
+    expect((await search(access)).results).toHaveLength(1);
+    expect(secure.heard[0]?.headers.authorization).toBe(
+      `Basic ${Buffer.from("someone:p4ss").toString("base64")}`,
+    );
+    // the workspace's file wins key by key, and a registry it names gets none of the user's credentials
+    const other = await fakeRegistry(json(oneResult));
+    const workspace = await yarnAccessOf(`npmRegistryServer: '${other.url}'\n`, { home });
+    expect((await search(workspace)).results).toHaveLength(1);
+    expect(other.heard[0]?.headers.authorization).toBeUndefined();
+    expect(workspace.strictSsl).toBe(false);
+  });
+
+  it("is not read when the workspace's manager is not yarn, nor when no .yarnrc.yml is there", async () => {
+    const npm = await yarnAccessOf("npmRegistryServer: https://yarn.example.test\n", {
+      manager: "npm",
+      npmrc: "registry=https://npm.example.test/\n",
+    });
+    expect(npm.registry).toBe("https://npm.example.test");
+    const root = await folder();
+    await writeFile(join(root, "yarn.lock"), "");
+    await writeFile(join(root, ".npmrc"), "registry=https://npm.example.test/\n");
+    const classic = await registryAccess({ root, env: {}, home: await folder(), manager: "yarn" });
+    expect(classic.registry).toBe("https://npm.example.test");
   });
 });

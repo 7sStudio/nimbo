@@ -271,6 +271,8 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 - **Search npm** from the Packages panel (results as you type, each with Add), `nimbo search <query>` or MCP; only the
   query is sent, to the registry installs use (`.npmrc`, its proxy, certificates and token) or the one the
   `packages.searchRegistry` setting names.
+- **The kernels' Node**: the kernel button lists the Nodes of the machine (nvm, fnm, volta, asdf, mise, Homebrew,
+  PATH) to pick from, follows the workspace's `.nvmrc`, and installs a version through nvm (`nimbo node install 26`).
 - **Secrets** in the workspace's `.env`: `env.STRIPE_SECRET_KEY` in a server cell, redacted from every output, log and
   bridge result. Client cells see only `PUBLIC_*` and `*_PUBLISHABLE_KEY` names.
 
@@ -431,6 +433,7 @@ nimbo examples copy --name 01-data && nimbo open 01-data.jsnb
 | `nimbo check`                                       | Type errors, without running anything                            |
 | `nimbo add <package>`                               | Install npm packages into the workspace                          |
 | `nimbo search <query>`                              | Search the npm registry                                          |
+| `nimbo node list` · `node install <v>`              | The machine's Nodes; install one with nvm                        |
 | `nimbo debug set-breakpoint --cell <id> --line <n>` | Debug a cell (`stack`, `scope`, `evaluate`, `resume`, …)         |
 | `nimbo diff`                                        | What git sees, notebooks cell by cell                            |
 | `nimbo git pull`                                    | Git from the CLI (`push`, `switch`, `stash`, `log`; `--yes`)     |

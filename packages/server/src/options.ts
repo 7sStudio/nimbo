@@ -17,6 +17,7 @@ import type { LogLevel } from "./files/logs/logger.js";
 import { levelOf } from "./files/logs/logger.js";
 import { defaultRequestTimeoutMs } from "./kernel/requests.js";
 import { maxTimerMs } from "./kernel/timers.js";
+import type { WorkspaceOptions } from "./notebook/workspace/workspace.js";
 
 export type ServerOptions = {
   /** The workspace folder (absolute or relative to the cwd); it must exist. */
@@ -51,6 +52,9 @@ export type ServerOptions = {
   /** The daemon's own process entry, which workspace.open runs to start another folder's daemon; default the built
    * `dist/main.js` beside this module, when this module is the built one. */
   readonly daemonEntry?: string;
+  /** Where the Nodes and the version managers are looked for: the environment, the home, Homebrew's prefixes, how
+   * often .nvmrc is read again; the daemon's own by default (the tests give a home of their own). */
+  readonly nodes?: WorkspaceOptions["nodes"];
 };
 
 export type ResolvedOptions = {
@@ -70,6 +74,7 @@ export type ResolvedOptions = {
   readonly requestTimeoutMs: number;
   readonly rootCheckMs: number;
   readonly daemonEntry: string | undefined;
+  readonly nodes: WorkspaceOptions["nodes"];
 };
 
 const Plain = z.object({
@@ -133,5 +138,6 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     logToStderr: options.logToStderr ?? false,
     ...limitsOf(options),
     daemonEntry: options.daemonEntry ?? builtEntry(),
+    nodes: options.nodes,
   };
 }

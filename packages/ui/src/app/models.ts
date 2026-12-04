@@ -19,6 +19,8 @@ export type TopBarModel = {
   readonly paletteOpen: boolean;
   /** The restart menu is open from the restart icon (its aria-expanded). */
   readonly restartOpen: boolean;
+  /** The kernel's Node picker is open (the kernel button's aria-expanded). */
+  readonly nodeOpen: boolean;
   /** Which of the three regions show: the top bar's switches. */
   readonly regions: {
     readonly side: boolean;
@@ -39,6 +41,8 @@ export type ClusterModel = {
   readonly elapsed: string | null;
   /** The kernels' Node as major.minor ("26.7"), shown beside the kernel's words; null while unknown or no kernel. */
   readonly node: string | null;
+  /** What .nvmrc or .node-version asks for when no installed Node matches it ("22", "lts/jod"); null otherwise. */
+  readonly nodeMissing: { readonly file: string; readonly spec: string } | null;
   readonly page:
     "attached" | "none" | "viewOnly" | "connecting" | "reconnecting" | "closed" | "waiting";
 };

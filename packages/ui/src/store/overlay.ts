@@ -27,6 +27,10 @@ export type Overlay =
   /** `toCode` (Y): the menu offers server and client, for the marked markdown cells only. */
   | { readonly kind: "typeMenu"; readonly cell: CellId; readonly toCode?: true }
   | { readonly kind: "restartMenu"; readonly from: RestartFrom }
+  /** The kernel's Node picker, from the kernel button: the machine's Nodes and the .nvmrc actions. */
+  | { readonly kind: "nodePicker" }
+  /** Install Node…: the versions on offer and a typed one. */
+  | { readonly kind: "nodeInstall" }
   /** The whole diff of the agent edit of `cell` no one reviewed yet (Open full diff). */
   | { readonly kind: "agentDiff"; readonly cell: CellId }
   /** The cell's last run against the one before it (cell.compare). */
