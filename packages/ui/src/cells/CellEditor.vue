@@ -5,7 +5,7 @@ import type { EditorView as View } from "@codemirror/view";
 import { EditorView } from "@codemirror/view";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-import type { Word } from "../editor/completion";
+import type { Suggest, Word } from "../editor/completion";
 import type { Leave } from "../editor/keymap";
 import type { NamedValue } from "../editor/lineValues";
 import { setLineValues } from "../editor/lineValues";
@@ -36,6 +36,7 @@ const props = defineProps<{
   /** The line the last run failed at: its number is marked in the gutter until the text changes. */
   failedLine?: number | null;
   words: () => readonly Word[];
+  suggest: () => Suggest;
   /** The values its lines may show, by name (editor/lineValues.ts places them); none while the text differs from what
    * ran. */
   lineValues?: ReadonlyMap<string, NamedValue>;
@@ -139,6 +140,7 @@ onMounted(() => {
     onValue,
     agentLines: props.agentLines ?? null,
     words: props.words,
+    suggest: props.suggest,
     ...handlers,
   });
   parts = made.parts;
@@ -161,7 +163,7 @@ function typeIn(text: string): void {
     view?.dispatch({ changes: change.changes, userEvent: "input.revert", scrollIntoView: true });
 }
 
-/** Runs a page command's edit (a comment key) on the view, the focus kept in it. */
+/** Runs a page command's edit (a comment key, Trigger Suggest) on the view, the focus kept in it. */
 function run(action: EditorAction): boolean {
   if (view === undefined) return false;
   const done = editorActions[action](view);

@@ -44,6 +44,38 @@ test("an unclosed brace is reported at the cell's end, and no other cell errs", 
   });
 });
 
+test("a declaration being typed marks only its syntax error, never the cell's names", async () => {
+  const head = 'import { readFile } from "node:fs/promises";\nconst path = "a.txt";\n';
+  const cases: [string, number, string][] = [
+    ["const text = await readFile(path).", 1003, "Identifier expected."],
+    ["const text = await readFile(path", 1005, "')' expected."],
+    ["const text = 'abc", 1002, "Unterminated string literal."],
+    ["const text =", 1109, "Expression expected."],
+    ["const text = `abc${path.", 1003, "Identifier expected."],
+  ];
+  for (const [tail, code, message] of cases) {
+    const source = head + tail;
+    const end = { line: 2, character: tail.length };
+    await withProject(
+      [server("c_000001", source), server("c_000002", "path.length;\ntext;")],
+      (p) => {
+        const [first, second] = p.diagnostics();
+        expect(first?.diagnostics.map((d) => [d.code, d.message, d.range.end])).toEqual([
+          [code, message, end],
+        ]);
+        expect(second?.diagnostics).toEqual([]);
+      },
+    );
+  }
+});
+
+test("a half-typed import marks only itself", async () => {
+  const source = 'import { readFile } from\nconst path = "a.txt";\nconst size = path.length;';
+  await withProject([server("c_000001", source)], (p) => {
+    expect(p.diagnostics("c_000001")[0]?.diagnostics.map((d) => d.range.start.line)).toEqual([1]);
+  });
+});
+
 test("assigning another cell's name is allowed (a free identifier write)", async () => {
   const cells = [server("c_000001", "let count = 0;"), server("c_000002", "count = 5;")];
   await withProject(cells, (p) => {

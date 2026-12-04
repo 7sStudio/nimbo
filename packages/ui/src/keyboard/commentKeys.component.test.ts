@@ -1,5 +1,7 @@
-// The comment keys through the page's binding table into a real cell editor: Cmd K Cmd C and Cmd K Cmd U, the chord's
-// second key without its modifier, a second key that completes no chord dropped, and a rebound key moving the command.
+// The editor's keys through the page's binding table into a real cell editor: Cmd K Cmd C and Cmd K Cmd U, the chord's
+// second key without its modifier, a second key that completes no chord dropped, a rebound key moving the command, and
+// Trigger Suggest's keys opening the completion list.
+import { autocompletion, closeCompletion, completionStatus } from "@codemirror/autocomplete";
 import { resolveKeybindings } from "@jsnb/core";
 import type { KeybindingFiles } from "@jsnb/core";
 import { EditorState } from "@codemirror/state";
@@ -45,7 +47,16 @@ beforeEach(() => {
   time = 0;
   view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc: "a;\nb;", extensions: grammars.code }),
+    state: EditorState.create({
+      doc: "a;\nb;",
+      extensions: [
+        grammars.code,
+        autocompletion({
+          override: [(context) => ({ from: context.pos, options: [{ label: "alpha" }] })],
+          defaultKeymap: false,
+        }),
+      ],
+    }),
   });
   unregister = addTypedEditor("c_1", {
     write: () => undefined,
@@ -112,5 +123,40 @@ describe("the comment chords", () => {
     Object.defineProperty(event, "target", { value: view.contentDOM });
     expect(handle(event)).toBe(true);
     expect(text()).toBe("// a;\nb;");
+  });
+});
+
+describe("Trigger Suggest", () => {
+  const key = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", { cancelable: true, ...init });
+    Object.defineProperty(event, "target", { value: view.contentDOM });
+    return event;
+  };
+
+  it("opens the list on Ctrl Space, Cmd I and Alt Esc", () => {
+    const handle = shortcuts();
+    for (const init of [
+      { code: "Space", key: " ", ctrlKey: true },
+      { code: "KeyI", key: "i", metaKey: true },
+      { code: "Escape", key: "Escape", altKey: true },
+    ]) {
+      expect(handle(key(init))).toBe(true);
+      expect(completionStatus(view.state)).not.toBeNull();
+      closeCompletion(view);
+    }
+  });
+
+  it("follows a rebound key", () => {
+    const handle = shortcuts({
+      user: [
+        { key: "ctrl+space", command: "-ui.editor.triggerSuggest" },
+        { key: "cmd+j", command: "ui.editor.triggerSuggest", when: "notebook && editMode" },
+      ],
+      workspace: [],
+    });
+    expect(handle(key({ code: "Space", key: " ", ctrlKey: true }))).toBe(false);
+    expect(completionStatus(view.state)).toBeNull();
+    expect(handle(key({ code: "KeyJ", key: "j", metaKey: true }))).toBe(true);
+    expect(completionStatus(view.state)).not.toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-// Completions in the editor (⌃Space): the language service's, through
+// Completions in the editor: the language service's, through
 // @codemirror/lsp-client once its chunk is loaded and the editor has the plugin; the words of the notebook and the
 // names its cells import and define otherwise, and whenever the service answers nothing or fails (off, starting, gone).
 import type {
@@ -65,13 +65,27 @@ const afterDot = (context: CompletionContext): boolean => {
   return context.state.sliceDoc((word?.from ?? context.pos) - 1, word?.from ?? context.pos) === ".";
 };
 
+/** When the list opens by itself: while a name is typed (editor.quickSuggestions), and right after one of the service's
+ * trigger characters (editor.suggestOnTriggerCharacters). Trigger Suggest opens it either way. */
+export type Suggest = { readonly typing: boolean; readonly triggerCharacters: boolean };
+
+const triggerCharacters = new Set([".", '"', "'", "/"]);
+
+/** False for a request the settings keep closed. */
+function wanted(context: CompletionContext, suggest: Suggest): boolean {
+  if (context.explicit) return true;
+  const before = context.state.sliceDoc(context.pos - 1, context.pos);
+  return triggerCharacters.has(before) ? suggest.triggerCharacters : suggest.typing;
+}
+
 /** The service's completions, else the words: its answer null (no plugin, nothing to offer), failed or slow. After a
  * dot the words are never offered, and the service is waited for however long it takes (a large package's types). */
-export function wordCompletion(words: () => readonly Word[]) {
+export function wordCompletion(words: () => readonly Word[], suggest: () => Suggest) {
   const fallback = wordsCompletion(words);
   return (
     context: CompletionContext,
   ): CompletionResult | null | Promise<CompletionResult | null> => {
+    if (!wanted(context, suggest())) return null;
     const member = afterDot(context);
     const answer = server?.(context) ?? null;
     if (member) return answer === null ? null : Promise.resolve(answer).catch(() => null);

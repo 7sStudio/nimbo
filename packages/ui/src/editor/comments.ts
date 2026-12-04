@@ -2,6 +2,7 @@
 // when it is already commented, Remove Line Comment takes a line comment off where there is one, and a language with
 // block comments only (markdown's <!-- -->) wraps or unwraps the selected lines instead. In a markdown cell a
 // JavaScript fence's lines take its own tokens (//), while a selection across a fence and its prose takes markdown's.
+import { startCompletion } from "@codemirror/autocomplete";
 import {
   blockComment,
   blockUncomment,
@@ -187,4 +188,5 @@ export const editorActions: Readonly<Record<EditorAction, Command>> = {
   addLineComment,
   removeLineComment,
   toggleBlockComment: blockCommentToggle,
+  triggerSuggest: startCompletion,
 };

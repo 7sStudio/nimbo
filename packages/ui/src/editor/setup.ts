@@ -20,7 +20,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 
-import type { Word } from "./completion.js";
+import type { Suggest, Word } from "./completion.js";
 import { wordCompletion } from "./completion.js";
 import { completionIcon } from "./completionIcons.js";
 import type { grammars as Grammars } from "./grammars.js";
@@ -56,6 +56,9 @@ export type EditorOptions = {
   readonly onValue?: (name: string) => void;
   /** Words to complete (the notebook's identifiers and import names). */
   readonly words: () => readonly Word[];
+  /** When the completion list opens by itself, read at each request (editor.quickSuggestions and
+   * editor.suggestOnTriggerCharacters). */
+  readonly suggest: () => Suggest;
   readonly onChange: (text: string) => void;
   readonly onFocus: () => void;
   readonly onBlur: () => void;
@@ -156,7 +159,9 @@ function extensionsOf(options: EditorOptions, parts: Compartments): Extension[] 
     highlightSelectionMatches(),
     search({ createPanel: findRow, top: true }),
     autocompletion({
-      override: [wordCompletion(options.words)],
+      override: [wordCompletion(options.words, options.suggest)],
+      // its keys are editorKeys' (the list's) and the page's Trigger Suggest binding
+      defaultKeymap: false,
       icons: false,
       // VS Code's kind icons at each row's start (completionIcons.ts)
       addToOptions: [{ render: completionIcon, position: 20 }],

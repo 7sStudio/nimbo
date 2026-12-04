@@ -58,7 +58,10 @@ describe("completion", () => {
   });
 
   it("offers the words for the word before the caret, never the word itself", async () => {
-    const source = wordCompletion(() => completionWords(["paym paymentIntent"]));
+    const source = wordCompletion(
+      () => completionWords(["paym paymentIntent"]),
+      () => ({ typing: true, triggerCharacters: true }),
+    );
     const state = EditorState.create({ doc: "paym" });
     const words = await source(new CompletionContext(state, 4, false));
     expect(words?.options.map((o) => [o.label, o.detail])).toEqual([["paymentIntent", "name"]]);
@@ -67,6 +70,19 @@ describe("completion", () => {
     ).toBeNull();
     const asked = await source(new CompletionContext(EditorState.create({ doc: "a " }), 2, true));
     expect(asked?.from).toBe(2);
+  });
+
+  it("opens by itself only where the settings let it, and always when asked", async () => {
+    let suggest = { typing: false, triggerCharacters: true };
+    const source = wordCompletion(
+      () => completionWords(["paym paymentIntent"]),
+      () => suggest,
+    );
+    const typed = EditorState.create({ doc: "paym" });
+    expect(await source(new CompletionContext(typed, 4, false))).toBeNull();
+    expect((await source(new CompletionContext(typed, 4, true)))?.options).toHaveLength(1);
+    suggest = { typing: true, triggerCharacters: false };
+    expect((await source(new CompletionContext(typed, 4, false)))?.options).toHaveLength(1);
   });
 });
 

@@ -184,6 +184,7 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.editor.addLineComment": "Add Line Comment",
   "ui.editor.removeLineComment": "Remove Line Comment",
   "ui.editor.toggleBlockComment": "Toggle Block Comment",
+  "ui.editor.triggerSuggest": "Trigger Suggest",
   "ui.debug.removeAll": "Debug: Remove All Breakpoints",
   "ui.debug.editBreakpoint": "Debug: Edit Breakpoint",
   "ui.cell.rename": "Rename Cell",

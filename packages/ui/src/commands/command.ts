@@ -6,7 +6,11 @@ export type Args = Readonly<Record<string, unknown>>;
 
 /** The page's editor commands that a cell editor runs on its own view. */
 export type EditorAction =
-  "toggleLineComment" | "addLineComment" | "removeLineComment" | "toggleBlockComment";
+  | "toggleLineComment"
+  | "addLineComment"
+  | "removeLineComment"
+  | "toggleBlockComment"
+  | "triggerSuggest";
 
 export type Command = {
   /** A registry name (`cell.run`) or a UI command (`ui.panel.toggle`, `undo.restore`). */

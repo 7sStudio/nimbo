@@ -1,7 +1,8 @@
 // Journey: the language service in a cell's editor, as a user meets it, page to socket to
 // daemon to worker and back. A hover over a built-in in a cell never clicked shows its type; in a new cell `Array.`
 // lists the constructor's members and never the notebook's words, `new Box().` the members of a class another cell
-// declares, and `greet(` opens the signature help, which Esc closes without leaving the editor. Before this journey a
+// declares, `const label = box.` its members too though the cell does not parse, with only the dot marked, and
+// `greet(` opens the signature help, which Esc closes without leaving the editor. Before this journey a
 // focus in any cell remade every cell's plugin and dropped the request in flight, and a page built before the service
 // showed only the notebook's words after a dot (2026-11-15). A hint's JSDoc links go to their definition or open a
 // tab, and File > Preferences > Syntax Theme recolours the code.
@@ -81,6 +82,14 @@ test("hover, member completion and signature help answer from TypeScript", async
 
   await retype(page, "new Box().");
   await expect(list.getByRole("option", { name: /^open\b/u })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // a declaration being typed does not parse: its members are still listed, and only the missing name is marked
+  await retype(page, "");
+  await page.keyboard.insertText("const box = new Box();\n");
+  await page.keyboard.type("const label = box.");
+  await expect(list.getByRole("option", { name: /^open\b/u })).toBeVisible();
+  await expect(cell(page, 3).locator(".cm-lintRange-error")).toHaveText(["."]);
   await page.keyboard.press("Escape");
 
   await retype(page, "greet(");

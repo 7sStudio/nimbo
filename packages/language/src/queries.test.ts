@@ -48,6 +48,21 @@ test("members of a package type, each with its type and documentation", async ()
   );
 });
 
+test("members after the dot that ends a declaration being typed, in a cell that does not parse", async () => {
+  const source =
+    'import { Client } from "payments";\nconst c = new Client();\nconst list = await c.customers.';
+  await withProject(
+    [server("c_000001", source), client("c_000002", "const n = [1];\nconst m = n.")],
+    (p) => {
+      const labels = p.completions("c_000001", after(source, "c.customers.")).map((e) => e.label);
+      expect(labels).toEqual(["create", "list"]);
+      const array = p.completions("c_000002", after("const m = n.", "n.")).map((e) => e.label);
+      expect(array).toContain("length");
+    },
+    { files: payments },
+  );
+});
+
 test("members of another cell's value", async () => {
   const cells = [
     server("c_000001", 'const prices = [{ amount: 2, currency: "eur" }];'),

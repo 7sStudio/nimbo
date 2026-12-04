@@ -69,6 +69,8 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   ...row(["Mod+K Mod+C", "Mod+K C"], "ui.editor.addLineComment", "notebook && editMode"),
   ...row(["Mod+K Mod+U", "Mod+K U"], "ui.editor.removeLineComment", "notebook && editMode"),
   ...row(["Alt+Shift+A"], "ui.editor.toggleBlockComment", "notebook && editMode"),
+  // VS Code's Trigger Suggest keys; Ctrl Space is often macOS's input source switch, so Cmd I and Alt Esc stand by
+  ...row(["Ctrl+Space", "Mod+I", "Alt+Escape"], "ui.editor.triggerSuggest", "notebook && editMode"),
   ...row(["Mod+Shift+D"], "ui.panel.open", nb, { which: "debug" }),
   // the context menu key, as VS Code opens a focused item's menu
   ...row(["Shift+F10"], "ui.cellMenu.open", nbCommand),

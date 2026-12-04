@@ -39,6 +39,8 @@ export const settingsKeys = [
   "editor.wordWrap",
   "editor.keymap",
   "editor.intellisense",
+  "editor.quickSuggestions",
+  "editor.suggestOnTriggerCharacters",
   "editor.diagnostics",
   "editor.lineValues",
   "editor.syntaxTheme",
