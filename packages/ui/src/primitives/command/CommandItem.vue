@@ -3,7 +3,7 @@
 import type { ListboxItemEmits, ListboxItemProps } from "reka-ui";
 import type { HTMLAttributes } from "vue";
 import { reactiveOmit, useCurrentElement } from "@vueuse/core";
-import { ListboxItem, useForwardPropsEmits, useId } from "reka-ui";
+import { injectListboxRootContext, ListboxItem, useForwardPropsEmits, useId } from "reka-ui";
 import { computed, onMounted, onUnmounted } from "vue";
 import { cn } from "../cn";
 import { useCommand, useCommandGroup } from "./context";
@@ -16,8 +16,16 @@ const delegatedProps = reactiveOmit(props, "class");
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
 
 const id = useId();
-const { filterState, allItems, allGroups } = useCommand();
+const { filterState, allItems, allGroups, hoverMoved } = useCommand();
+const listbox = injectListboxRootContext();
 const groupContext = useCommandGroup();
+
+function onPointerMove(event: PointerEvent): void {
+  if (!hoverMoved(event)) return;
+  const element = currentElement.value;
+  if (element instanceof HTMLElement && listbox.highlightedElement.value !== element)
+    listbox.changeHighlight(element, false, false);
+}
 
 const isRender = computed(() => {
   if (!filterState.search) {
@@ -69,6 +77,7 @@ onUnmounted(() => {
         props.class,
       )
     "
+    @pointermove="onPointerMove"
     @select="
       () => {
         filterState.search = '';

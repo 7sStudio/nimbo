@@ -9,6 +9,8 @@ export const [useCommand, provideCommandContext] = createContext<{
     search: string;
     filtered: { count: number; items: Map<string, number>; groups: Set<string> };
   };
+  /** Whether a pointermove over a row may highlight it: hover is on and the pointer really moved. */
+  hoverMoved: (event: PointerEvent) => boolean;
 }>("Command");
 
 export const [useCommandGroup, provideCommandGroupContext] = createContext<{

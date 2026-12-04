@@ -117,7 +117,6 @@ async function paletteInEditor(page: Page, n: number): Promise<void> {
   const line = (await first.textContent()) ?? "";
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
-  await page.mouse.move(0, 0);
   await page.keyboard.press("ControlOrMeta+Shift+p");
   await page.keyboard.type("Toggle Line Comment");
   await page
