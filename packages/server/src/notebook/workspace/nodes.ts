@@ -30,6 +30,7 @@ import type { Wanted } from "../../files/node/wanted.js";
 import { nvmLtsLines, readWorkspaceNode } from "../../files/node/wanted.js";
 import { bestMatch, ltsLines, parseSpec, parseVersion } from "../../files/node/versionSpec.js";
 import { ManagerOutput, remedyFor } from "../../files/packages/managerOutput.js";
+import { managerFor } from "../../files/packages/manager.js";
 import { npmConfig } from "../../files/packages/npmrc.js";
 import { registryAccess } from "../../files/packages/registry.js";
 import { runManager } from "./managerProcess.js";
@@ -498,7 +499,8 @@ export function createNodes(options: NodesOptions): NodesService {
     },
     versions: async (signal) => {
       const config = await npmConfig({ root, env });
-      const access = await registryAccess({ root, env, home });
+      const manager = managerFor(root, settings.current()["packages.manager"]);
+      const access = await registryAccess({ root, env, home, manager });
       const mirror = distMirror(config).base;
       const releases: readonly Release[] = await readReleases({
         access,

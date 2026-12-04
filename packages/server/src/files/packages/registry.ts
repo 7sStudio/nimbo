@@ -4,12 +4,15 @@
 // the proxy (`https-proxy`, `proxy` and `noproxy`, else HTTPS_PROXY, HTTP_PROXY and NO_PROXY in either case) and the
 // credentials .npmrc holds for a URL: the `//host/path/:` keys nearest to it, walking up its path to its host as npm
 // does, `_authToken` before `username` with `_password` before `_auth`. Credentials are looked up per request URL, so
-// a registry .npmrc holds none for gets none, whichever registry the setting names.
+// a registry .npmrc holds none for gets none, whichever registry the setting names. A yarn workspace with a
+// .yarnrc.yml (its own or the user's) reads that in place of .npmrc, as yarn berry does, under the same rule.
 import { getCACertificates } from "node:tls";
 
 import { readRegularFile } from "../regularFile.js";
 import type { NpmConfigWhere } from "./npmrc.js";
 import { npmConfig } from "./npmrc.js";
+import type { YarnConfig } from "./yarnrc.js";
+import { registryKey, yarnConfig } from "./yarnrc.js";
 
 const publicRegistry = "https://registry.npmjs.org";
 
@@ -103,10 +106,74 @@ async function pemFile(path: string): Promise<readonly string[]> {
 export type RegistryWhere = NpmConfigWhere & {
   /** The packages.searchRegistry setting: null follows the configuration. */
   readonly setting?: string | null;
+  /** The workspace's package manager: yarn reads .yarnrc.yml when there is one, in place of .npmrc. */
+  readonly manager?: string;
 };
+
+/** The proxy `url` goes through, of the address the configuration gives for its protocol, unless noProxy names it. */
+function proxyFor(
+  url: URL,
+  proxies: { readonly "https:": string | undefined; readonly "http:": string | undefined },
+  noProxy: string | undefined,
+): URL | undefined {
+  const proxy = url.protocol === "https:" ? proxies["https:"] : proxies["http:"];
+  if (proxy === undefined || bypassesProxy(url, noProxy)) return undefined;
+  const named = /^[a-z][a-z0-9+.-]*:\/\//iu.test(proxy) ? proxy : `http://${proxy}`;
+  return URL.canParse(named) ? new URL(named) : undefined;
+}
+
+/** The Authorization header yarn's configuration gives `url`: the credentials of the registry it lies under, the
+ * nearest one first. An npmAuthIdent of `user:password` is encoded, one without a colon is taken as encoded. */
+function yarnAuthorization(yarn: YarnConfig, url: URL): string | undefined {
+  const key = registryKey(url.href);
+  if (key === undefined) return undefined;
+  const owner = [...yarn.credentials.keys()]
+    .filter((registry) => key === registry || key.startsWith(`${registry}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  const credentials = owner === undefined ? undefined : yarn.credentials.get(owner);
+  if (credentials?.npmAuthToken !== undefined) return `Bearer ${credentials.npmAuthToken}`;
+  const ident = credentials?.npmAuthIdent;
+  if (ident === undefined) return undefined;
+  return `Basic ${ident.includes(":") ? Buffer.from(ident).toString("base64") : ident}`;
+}
+
+/** How a yarn workspace reaches its registry: npmRegistryServer, caFilePath (or httpsCaFilePath), enableStrictSsl,
+ * httpsProxy and httpProxy (else the environment's), and the credentials of the registry a request goes to. */
+async function yarnAccess(where: RegistryWhere, yarn: YarnConfig): Promise<RegistryAccess> {
+  const { env } = yarn;
+  const cafile = yarn.path("httpsCaFilePath") ?? yarn.path("caFilePath");
+  const extra = firstSet(env.NODE_EXTRA_CA_CERTS);
+  const ca = [
+    ...(cafile === undefined ? [] : await pemFile(cafile)),
+    ...(extra === undefined ? [] : await pemFile(extra)),
+  ];
+  const proxies = {
+    "https:": firstSet(
+      yarn.get("httpsProxy"),
+      env.HTTPS_PROXY,
+      env.https_proxy,
+      env.HTTP_PROXY,
+      env.http_proxy,
+    ),
+    "http:": firstSet(yarn.get("httpProxy"), env.HTTP_PROXY, env.http_proxy),
+  };
+  const noProxy = firstSet(env.NO_PROXY, env.no_proxy);
+  return {
+    registry:
+      registryOf(where.setting) ?? registryOf(yarn.get("npmRegistryServer")) ?? publicRegistry,
+    authorization: (url) => yarnAuthorization(yarn, url),
+    ca,
+    strictSsl: yarn.get("enableStrictSsl") !== "false",
+    proxy: (url) => proxyFor(url, proxies, noProxy),
+  };
+}
 
 /** How the workspace at `root` reaches its registry. */
 export async function registryAccess(where: RegistryWhere): Promise<RegistryAccess> {
+  if (where.manager === "yarn") {
+    const yarn = await yarnConfig(where);
+    if (yarn !== undefined) return yarnAccess(where, yarn);
+  }
   const config = await npmConfig(where);
   const { env } = config;
   const registry =
@@ -135,11 +202,6 @@ export async function registryAccess(where: RegistryWhere): Promise<RegistryAcce
     authorization: (url) => authorizationOf(config.get, url),
     ca,
     strictSsl: config.get("strict-ssl") !== "false",
-    proxy: (url) => {
-      const proxy = url.protocol === "https:" ? proxyOf["https:"] : proxyOf["http:"];
-      if (proxy === undefined || bypassesProxy(url, noProxy)) return undefined;
-      const named = /^[a-z][a-z0-9+.-]*:\/\//iu.test(proxy) ? proxy : `http://${proxy}`;
-      return URL.canParse(named) ? new URL(named) : undefined;
-    },
+    proxy: (url) => proxyFor(url, proxyOf, noProxy),
   };
 }
