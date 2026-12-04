@@ -77,7 +77,7 @@ const send = (id: string, args?: Record<string, unknown>) => {
           aria-label="Commit message"
           :placeholder="placeholder"
           data-testid="scm-message"
-          class="ui:field-sizing-content ui:resize-none ui:rounded-control ui:border ui:border-border ui:bg-bg ui:px-2 ui:py-1 ui:font-inherit ui:text-ui ui:text-fg ui:max-block-40 ui:min-block-7 ui:focus-visible:border-accent"
+          class="ui:field-sizing-content ui:resize-none ui:rounded-control ui:border ui:border-border ui:bg-bg ui:px-2 ui:py-1 ui:font-inherit ui:text-ui ui:text-fg ui:max-block-40 ui:min-block-7 ui:focus-visible:border-focus ui:focus-visible:shadow-none"
           @keydown.meta.enter.prevent="send('ui.git.commit')"
           @keydown.ctrl.enter.prevent="send('ui.git.commit')"
         />

@@ -48,6 +48,8 @@
   --color-err: var(--err);
   --color-err-soft: var(--err-soft);
   --color-match: var(--match);
+  --color-match-current: var(--match-current);
+  --color-focus: var(--focus);
   --color-sel: var(--sel);
   --color-tip-bg: var(--tip-bg);
   --color-tip-fg: var(--tip-fg);
@@ -78,7 +80,6 @@
   --text-value: var(--text-code);
   --text-title: 0.875rem;
   --leading-code: 1.6;
-  --radius-mark: 0.1875rem;
   --radius-small: 0.25rem;
   --radius-box: var(--radius-control);
   --radius-round: var(--radius-pill);

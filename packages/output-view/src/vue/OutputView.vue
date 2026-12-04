@@ -92,6 +92,7 @@ function arrangeColumns(layout: ColumnLayout): void {
           :text="shown.text.value"
           :renderer="renderer"
           :matches="shown.matches.value"
+          :current="shown.current.value"
           :focus="shown.focus.value"
           :max-height="capped"
           :expand-depth="options?.expandDepth ?? 2"

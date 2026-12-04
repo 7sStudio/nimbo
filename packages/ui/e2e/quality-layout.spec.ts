@@ -68,8 +68,12 @@ async function viewOnly(page: Page, url: string): Promise<void> {
   await other.close();
 }
 
+// the focus blue of either theme, and a box-shadow whose every layer is transparent
+const focusBlue = /^oklch\(0\.(?:52 0\.16|7 0\.14) 248\)$/u;
+const noShadow = /^(?:none|(?:rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(?:, |$))+)$/u;
+
 /** The Environment in words: packages none yet, a secret row's Edit at rest hidden and shown on hover, and the value
- * field focused with the page's one ring, no border of its own on top. */
+ * field focused with its own hairline in the focus blue and no ring around it. */
 async function environment(page: Page): Promise<void> {
   const packages = page.locator('[data-section="packages"]');
   await expect(packages.locator('[data-part="count"]')).toHaveText("0");
@@ -86,8 +90,8 @@ async function environment(page: Page): Promise<void> {
   await page.keyboard.press("Tab");
   const value = page.locator("#secret-value");
   await expect(value).toBeFocused();
-  await expect(value).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-  await expect(value).not.toHaveCSS("box-shadow", "none");
+  await expect(value).toHaveCSS("border-top-color", focusBlue);
+  await expect(value).toHaveCSS("box-shadow", noShadow);
 }
 
 /** Every place of the side panel and the bottom panel that shows a name. */

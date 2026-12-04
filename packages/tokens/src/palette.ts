@@ -62,6 +62,8 @@ const states = {
   ok: tone("46.75% 0.104 157.2", "#126b42", "77.73% 0.1305 160.3", "#5fd09a"),
   err: tone("50.13% 0.1783 28.7", "#b3261e", "76.81% 0.137 26.1", "#ff8f85"),
   warn: { of: "hot" },
+  // an azure kept apart from the client cell's indigo
+  focus: tone("52% 0.16 248", "#006cbf", "70% 0.14 248", "#4ea4f1"),
 } as const;
 
 const deep = {
@@ -148,7 +150,7 @@ export const colorGroups: readonly {
     colors: orange,
   },
   {
-    note: "where a cell runs, an agent's mark, success, and red for failure alone",
+    note: "where a cell runs, an agent's mark, success, red for failure alone, and the blue of the keyboard focus and the selected cell",
     colors: states,
   },
   { note: "the deeper orange, red and green a focused cell's header takes", colors: deep },

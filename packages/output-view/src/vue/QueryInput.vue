@@ -171,6 +171,6 @@ defineExpose({ focus: () => view?.focus() });
   <div
     ref="host"
     data-part="query-input"
-    class="ov:inline-0 ov:min-inline-0 ov:flex-[1_1_12rem] ov:rounded-box ov:border ov:border-border-2 ov:bg-bg ov:font-mono ov:text-value ov:has-focus-visible:border-accent ov:has-focus-visible:ring-[0.1875rem] ov:has-focus-visible:ring-accent-soft"
+    class="ov:inline-0 ov:min-inline-0 ov:flex-[1_1_12rem] ov:rounded-box ov:border ov:border-border ov:bg-surface ov:font-mono ov:text-value ov:has-focus-visible:border-focus"
   />
 </template>

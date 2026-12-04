@@ -21,6 +21,9 @@ describe("useSearch", () => {
     search.showAll.value = true;
     expect(search.focus.value?.only).toBe(false);
     expect(search.matches.value?.get("$.customer")).toHaveLength(1);
+    search.text.value = "nowhere";
+    await nextTick();
+    expect([search.counter.value, search.current.value]).toEqual(["0", undefined]);
   });
 
   it("reports a bad regular expression and has nothing to step to", () => {

@@ -102,7 +102,7 @@ async function showIn(next: Scope, key: string): Promise<void> {
           aria-label="Search settings"
           placeholder="Search settings"
           data-testid="settings-search"
-          class="ui:rounded-control ui:border ui:border-border ui:bg-bg ui:ps-8 ui:pe-28 ui:font-inherit ui:text-ui ui:text-fg ui:block-8 ui:inline-full ui:focus-visible:border-accent"
+          class="ui:rounded-control ui:border ui:border-border ui:bg-bg ui:ps-8 ui:pe-28 ui:font-inherit ui:text-ui ui:text-fg ui:block-8 ui:inline-full ui:focus-visible:border-focus ui:focus-visible:shadow-none"
         />
         <span
           v-if="query.trim() !== ''"

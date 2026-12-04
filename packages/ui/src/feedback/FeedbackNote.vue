@@ -166,7 +166,7 @@ const saveKeys = computed(() => keyWords("Mod+Enter", props.mac));
       rows="3"
       placeholder="Feedback"
       aria-label="Feedback"
-      class="ui:field-sizing-content ui:resize-none ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2 ui:py-1.5 ui:font-inherit ui:text-ui ui:text-fg ui:max-block-[14rem] ui:min-block-[4.5rem] ui:placeholder:text-muted ui:focus-visible:border-accent"
+      class="ui:field-sizing-content ui:resize-none ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2 ui:py-1.5 ui:font-inherit ui:text-ui ui:text-fg ui:max-block-[14rem] ui:min-block-[4.5rem] ui:placeholder:text-muted ui:focus-visible:border-focus ui:focus-visible:shadow-none"
       @keydown="onKey"
     />
     <div class="ui:flex ui:items-center ui:gap-1.5">

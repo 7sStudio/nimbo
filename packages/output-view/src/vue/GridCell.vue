@@ -24,6 +24,8 @@ const props = defineProps<{
   readonly path: Path;
   readonly leaf: LeafOptions;
   readonly ranges?: readonly TextRange[] | undefined;
+  /** The ranges are find's current match. */
+  readonly current?: boolean | undefined;
 }>();
 const viewer = useViewer();
 const hints = computed(() => cellHints(props.cell, viewer.hints.value, props.path));
@@ -71,6 +73,7 @@ function viewTree(): void {
         :tokens="cellTokens(cell, leaf)"
         :ranges="ranges"
         :text="text"
+        :current="current"
         :quoted="cell.present && cell.kind === 'string'"
       />
     </component>

@@ -28,6 +28,7 @@ defineProps<{
   readonly text: string;
   readonly renderer: Component | undefined;
   readonly matches: ReadonlyMap<string, readonly SearchMatch[]> | undefined;
+  readonly current: SearchMatch | undefined;
   readonly focus: Focus | undefined;
   readonly maxHeight: number | undefined;
   readonly expandDepth: number;
@@ -60,6 +61,7 @@ defineExpose({ tree });
     label="Output value"
     :expand-depth="expandDepth"
     :matches="matches"
+    :current="current"
     :focus="focus"
     :max-height="maxHeight"
     @show-all="emit('show-all')"
@@ -71,6 +73,7 @@ defineExpose({ tree });
     :root="json"
     label="Output rows"
     :matches="matches"
+    :current="current"
     :focus="focus"
     :max-height="maxHeight"
     :on-chip="onChip"

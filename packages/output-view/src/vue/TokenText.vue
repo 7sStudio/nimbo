@@ -14,6 +14,8 @@ const props = defineProps<{
   readonly ranges?: readonly TextRange[] | undefined;
   readonly text?: string | undefined;
   readonly quoted?: boolean | undefined;
+  /** The ranges are find's current match, marked in the fuller tint. */
+  readonly current?: boolean | undefined;
 }>();
 
 const marked = computed(() =>
@@ -32,9 +34,12 @@ const rest = computed(() => placed.value.slice(1));
     ><span :data-token="kind" :class="tokenColor[kind]"
       >{{ quoted ? '"' : ""
       }}<template v-for="run in marked" :key="run.start"
-        ><mark v-if="run.mark" data-part="match" class="ov:rounded-mark ov:bg-match ov:text-fg">{{
-          quoted ? escaped(run.text) : run.text
-        }}</mark
+        ><mark
+          v-if="run.mark"
+          data-part="match"
+          :data-current="current ? '' : undefined"
+          class="ov:bg-match ov:text-fg ov:data-current:bg-match-current"
+          >{{ quoted ? escaped(run.text) : run.text }}</mark
         ><template v-else>{{ quoted ? escaped(run.text) : run.text }}</template></template
       >{{ quoted ? '"' : "" }}</span
     ><span

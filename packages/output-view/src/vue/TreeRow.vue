@@ -26,6 +26,8 @@ const props = defineProps<{
   /** The tree's value, which the row's path starts from. */
   readonly root: unknown;
   readonly matches?: readonly SearchMatch[] | undefined;
+  /** Find's current match, when it is one of this row's. */
+  readonly current?: SearchMatch | undefined;
   readonly showActions: boolean;
   readonly unfolded: boolean;
 }>();
@@ -49,6 +51,7 @@ const leaf = computed(() => leafOptions(viewer.hints.value.timeZone, at.value));
 const hints = computed(() => hintsFor(props.row.value, viewer.hints.value, at.value));
 const keyName = computed(() => (props.row.key.kind === "name" ? props.row.key.name : undefined));
 const rangesIn = (where: "key" | "value") => props.matches?.find((m) => m.in === where)?.ranges;
+const currentIn = (where: "key" | "value") => props.current?.in === where;
 const fold = computed(() => (props.unfolded ? undefined : foldOf(props.row.value, hints.value)));
 const href = computed(() => linkOf(hints.value));
 /** A bytes node's base64, for "copy base64" (bytes are a tree row with hex, length and copy). */
@@ -99,7 +102,12 @@ async function loadMore(): Promise<void> {
     <Icon :name="row.expanded ? 'chevronDown' : 'chevronRight'" />
   </button>
   <span v-else data-part="chevron" :class="chevron" />
-  <TokenText :tokens="keyTokens(row.key, leaf)" :ranges="rangesIn('key')" :text="keyName" />
+  <TokenText
+    :tokens="keyTokens(row.key, leaf)"
+    :ranges="rangesIn('key')"
+    :text="keyName"
+    :current="currentIn('key')"
+  />
   <a
     v-if="href"
     :href="href"
@@ -112,6 +120,7 @@ async function loadMore(): Promise<void> {
       :ranges="rangesIn('value')"
       :text="text"
       :quoted="quoted"
+      :current="currentIn('value')"
   /></a>
   <template v-else-if="fold">
     <TokenText :tokens="[{ kind: 'str', text: `${JSON.stringify(fold.shown).slice(0, -1)}…` }]" />
@@ -125,6 +134,7 @@ async function loadMore(): Promise<void> {
     :ranges="rangesIn('value')"
     :text="text"
     :quoted="quoted"
+    :current="currentIn('value')"
   />
   <span v-if="closedCount(row)" data-part="count" :class="metaText">{{ closedCount(row) }}</span>
   <TextButton v-if="more" part="hint-action" @click.stop="loadMore">
