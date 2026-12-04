@@ -58,7 +58,7 @@ export type MenuItem =
 
 const types: readonly CellType[] = ["server", "client", "markdown"];
 /** The type icons of cells/TypeIcon.vue. */
-const typeIcons: Readonly<Record<CellType, Component>> = {
+export const typeIcons: Readonly<Record<CellType, Component>> = {
   server: Server,
   client: Monitor,
   markdown: TextAlignStart,

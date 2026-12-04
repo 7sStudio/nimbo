@@ -1,4 +1,4 @@
-<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs and More (the rest of the notebook's actions); on the right the cell run last and the kernel (its Node and state; a click opens the Node picker, and a version .nvmrc asks for that is not installed shows beside it). Labels give way to icons on a narrow notebook. Every control dispatches a command id. -->
+<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs and More (the rest of the notebook's actions); on the right the cell run last and the kernel (its Node and state; a click opens the Node picker, and a version .nvmrc asks for that is not installed shows beside it). It fits the width it has (toolbarFit.ts): words give way to icons, the add buttons merge into one "+", and what still does not fit moves to More, lowest priority first; the kernel always shows whole. One tab stop, the arrow keys move between the items. Every control dispatches a command id. -->
 <script setup lang="ts">
 import type { CellType } from "@jsnb/core";
 import {
@@ -14,7 +14,7 @@ import {
   Square,
 } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
-import { computed } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 
 import { typeTone } from "../cells/tones";
 import TypeIcon from "../cells/TypeIcon.vue";
@@ -22,14 +22,18 @@ import { typeName } from "../cells/types";
 import { useDispatcher } from "../commands/dispatch";
 import { keysFor, keysShown } from "../keyboard/keymap";
 import type { MenuItem } from "../overlays/menus";
+import { typeIcons } from "../overlays/menus";
 import MenuItems from "../overlays/MenuItems.vue";
 import DropdownMenu from "../primitives/dropdown-menu/DropdownMenu.vue";
 import DropdownMenuContent from "../primitives/dropdown-menu/DropdownMenuContent.vue";
+import Kbd from "../primitives/kbd/Kbd.vue";
 import Tooltip from "../primitives/tooltip/Tooltip.vue";
 import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
 import type { ClusterModel, TopBarModel } from "./models";
-import { plural } from "./models";
+import ToolbarButton from "./ToolbarButton.vue";
+import type { Forms, Tool, ToolKey } from "./toolbarFit";
+import { adds, fit, rulesOf, runs, toolKeys } from "./toolbarFit";
 
 const props = defineProps<{
   model: TopBarModel;
@@ -41,37 +45,200 @@ const props = defineProps<{
 const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
 const dispatcher = useDispatcher();
 
-const run = (id: string, args?: Record<string, unknown>) => {
+type Args = Record<string, unknown>;
+const run = (id: string, args?: Args) => {
   emit("command", id, args);
 };
 const types: readonly CellType[] = ["server", "client", "markdown"];
+const addKey: Readonly<Record<CellType, ToolKey>> = {
+  server: "addServer",
+  client: "addClient",
+  markdown: "addMarkdown",
+};
+
+const icon = "ui:shrink-0 ui:block-3.5 ui:inline-3.5";
+const button =
+  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1.75 ui:font-inherit ui:text-tiny ui:font-medium ui:whitespace-nowrap ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg ui:disabled:pointer-events-none ui:disabled:opacity-45 ui:aria-expanded:bg-well ui:data-[state=open]:bg-well";
+const rule = "ui:mx-1 ui:shrink-0 ui:border-s ui:border-well ui:block-4";
+
+type Entry = Tool & {
+  readonly key: ToolKey;
+  /** Its name in the tooltip and in More. */
+  readonly tip: string;
+  readonly command: string;
+  readonly args?: Args;
+  readonly testid: string;
+};
+
+/** The items that can give way, in the bar's order. */
+const tools = computed<readonly Entry[]>(() => {
+  const off = props.model.runsOff;
+  const list: Entry[] = types.map((type) => ({
+    key: addKey[type],
+    label: typeName[type],
+    tip: `Add ${typeName[type]} Cell`,
+    icons: [
+      { is: Plus, class: icon },
+      {
+        is: TypeIcon,
+        props: { type },
+        class: `ui:-ms-1 ui:shrink-0 ui:block-3 ui:inline-3 ${typeTone[type]}`,
+      },
+    ],
+    command: "ui.cell.addBelow",
+    args: { type },
+    disabled: off,
+    testid: `toolbar-add-${type}`,
+  }));
+  list.push({
+    key: "runAll",
+    label: "Run All",
+    tip: "Run All",
+    icons: [{ is: FastForward, class: `${icon} ui:text-hot` }],
+    command: "notebook.run",
+    args: { select: "all" },
+    disabled: off,
+    testid: "toolbar-run-all",
+  });
+  const stale = props.model.staleCount;
+  if (stale > 0)
+    list.push({
+      key: "runStale",
+      label: "Run Stale",
+      chip: String(stale),
+      tip: "Run Stale Cells",
+      icons: [{ is: History, class: icon }],
+      command: "notebook.run",
+      args: { select: { stale: true } },
+      disabled: off,
+      testid: "toolbar-run-stale",
+    });
+  list.push(
+    {
+      key: "interrupt",
+      label: "Interrupt",
+      tip: "Interrupt",
+      icons: [{ is: Square, class: icon }],
+      command: "kernel.interrupt",
+      disabled: off || !props.model.busy,
+      testid: "toolbar-interrupt",
+    },
+    {
+      key: "restart",
+      label: "Restart",
+      tip: "Restart Kernel",
+      icons: [{ is: RotateCcw, class: icon }],
+      command: "kernel.restart",
+      disabled: off,
+      testid: "toolbar-restart",
+    },
+    {
+      key: "clear",
+      label: "Clear All",
+      tip: "Clear All Outputs",
+      icons: [{ is: CircleSlash, class: icon }],
+      command: "notebook.clearOutputs",
+      disabled: off,
+      testid: "toolbar-clear",
+    },
+  );
+  const last = props.lastRun;
+  if (last !== null)
+    list.push({
+      key: "lastRun",
+      label: last.running ? "Running" : "Last run",
+      short: `cell ${String(last.number)}`,
+      tip: `Go to Cell ${String(last.number)}`,
+      icons: [
+        last.running
+          ? { is: LoaderCircle, class: `${icon} ui:text-hot ui:motion-safe:animate-spin` }
+          : { is: Locate, class: icon },
+      ],
+      command: "ui.select",
+      args: { cell: last.cell },
+      disabled: false,
+      muted: true,
+      testid: "toolbar-last-run",
+    });
+  return list;
+});
+const byKey = computed(() => new Map(tools.value.map((tool) => [tool.key, tool])));
+const present = computed(() => new Set(byKey.value.keys()));
+
+const forms = shallowRef<Forms>(
+  fit({ available: Infinity, gap: 0, rule: 0, more: 0, plus: 0, kernel: 0, tools: {} }),
+);
+const inBar = (key: ToolKey) => present.value.has(key) && forms.value[key] !== "menu";
+const shown = (keys: readonly ToolKey[]): readonly Entry[] =>
+  keys.flatMap((key) => {
+    const tool = byKey.value.get(key);
+    return tool !== undefined && forms.value[key] !== "menu" ? [tool] : [];
+  });
+const merged = computed(() => forms.value.addServer === "merged");
+const rules = computed(() => rulesOf(forms.value, present.value));
+const formOf = (key: ToolKey): "label" | "icon" =>
+  forms.value[key] === "label" ? "label" : "icon";
+const keysOf = (tool: Entry) => keysShown(tool.command, props.mac, tool.args);
 
 type Item = Extract<MenuItem, { kind: "item" }>;
-const entry = (label: string, command: string, args?: Record<string, unknown>): Item => {
+/** Whether an item of More or of "+" can run: a moved item is off where its button was, the rest asks the dispatcher. */
+const off = new WeakMap<Item, boolean>();
+const entry = (label: string, command: string, args?: Args): Item => {
   const keys = keysFor(command, args);
   return { kind: "item", label, command, ...(args ? { args } : {}), ...(keys ? { keys } : {}) };
 };
+const moved = (tool: Entry, label = tool.tip): Item => {
+  const item = entry(label, tool.command, tool.args);
+  off.set(item, tool.disabled);
+  return item;
+};
 const line: MenuItem = { kind: "separator" };
-const more = computed<readonly MenuItem[]>(() => [
-  entry("Run Stale Cells", "notebook.run", { select: { stale: true } }),
-  entry("Run All Above", "ui.run.above"),
-  entry("Run Cell and Below", "ui.run.below"),
-  line,
-  entry("Restart Kernel and Run All", "ui.kernel.restartRunAll"),
-  entry("Restart Kernel and Page", "kernel.restart", { all: true }),
-  entry("Restart Page", "realm.restart"),
-  line,
-  entry("Clear Cell Output", "ui.cell.clearOutput"),
-  entry("Clear All Outputs", "notebook.clearOutputs"),
-  line,
-  entry("Collapse All Sections", "ui.sections.collapseAll"),
-  entry("Expand All Sections", "ui.sections.expandAll"),
-  line,
-  entry("Save", "notebook.save"),
-  entry("Export as HTML…", "ui.notebook.exportHtml"),
-  entry("Kernel Log", "ui.panel.open", { which: "kernelLog" }),
-]);
-const available = (item: Item) => dispatcher.available(item.command, item.args);
+const addItems = computed<readonly Item[]>(() =>
+  types.flatMap((type) => {
+    const tool = byKey.value.get(addKey[type]);
+    return tool === undefined ? [] : [{ ...moved(tool), icon: typeIcons[type] }];
+  }),
+);
+/** More: what moved out of the bar where it belongs among the notebook's other actions. */
+const more = computed<readonly MenuItem[]>(() => {
+  const away = (key: ToolKey) => present.value.has(key) && forms.value[key] === "menu";
+  const tool = (key: ToolKey) => byKey.value.get(key);
+  const stale = tool("runStale");
+  const last = tool("lastRun");
+  const runAll = tool("runAll");
+  const interrupt = tool("interrupt");
+  const restart = tool("restart");
+  return [
+    ...(adds.some(away) ? [...addItems.value, line] : []),
+    ...(away("runAll") && runAll ? [moved(runAll)] : []),
+    away("runStale") && stale
+      ? moved(stale, `Run Stale Cells (${stale.chip ?? ""})`)
+      : entry("Run Stale Cells", "notebook.run", { select: { stale: true } }),
+    entry("Run All Above", "ui.run.above"),
+    entry("Run Cell and Below", "ui.run.below"),
+    ...(away("interrupt") && interrupt ? [moved(interrupt)] : []),
+    line,
+    ...(away("restart") && restart ? [moved(restart)] : []),
+    entry("Restart Kernel and Run All", "ui.kernel.restartRunAll"),
+    entry("Restart Kernel and Page", "kernel.restart", { all: true }),
+    entry("Restart Page", "realm.restart"),
+    line,
+    entry("Clear Cell Output", "ui.cell.clearOutput"),
+    entry("Clear All Outputs", "notebook.clearOutputs"),
+    line,
+    entry("Collapse All Sections", "ui.sections.collapseAll"),
+    entry("Expand All Sections", "ui.sections.expandAll"),
+    line,
+    entry("Save", "notebook.save"),
+    entry("Export as HTML…", "ui.notebook.exportHtml"),
+    entry("Kernel Log", "ui.panel.open", { which: "kernelLog" }),
+    ...(away("lastRun") && last ? [line, moved(last)] : []),
+  ];
+});
+const available = (item: Item) => {
+  const moving = off.get(item);
+  return moving === undefined ? dispatcher.available(item.command, item.args) : !moving;
+};
 
 const kernelWords: Record<ClusterModel["kernel"], string> = {
   starting: "starting",
@@ -98,113 +265,224 @@ const missing = computed(() => {
   return wanted === null ? "" : `; ${wanted.file} wants ${wanted.spec}, not installed`;
 });
 
-const icon = "ui:shrink-0 ui:block-3.5 ui:inline-3.5";
-const button =
-  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1.75 ui:font-inherit ui:text-tiny ui:font-medium ui:whitespace-nowrap ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg ui:disabled:pointer-events-none ui:disabled:opacity-45 ui:aria-expanded:bg-well ui:aria-pressed:bg-well ui:aria-pressed:text-fg ui:data-[state=open]:bg-well";
-const label = "ui:@max-[46rem]/bar:visually-hidden";
-/** The words of the less used buttons go first as the notebook narrows. */
-const minor = "ui:@max-[70rem]/bar:visually-hidden";
-const rule = "ui:mx-1 ui:shrink-0 ui:border-s ui:border-well ui:block-4";
+const bar = ref<HTMLElement | null>(null);
+const ruler = ref<HTMLElement | null>(null);
+
+/** Measures the bar and every item in each of its forms (the measuring row), and fits them. */
+function refit(): void {
+  const element = bar.value;
+  const row = ruler.value;
+  if (element === null || row === null) return;
+  const px = (value: string | undefined) => Number.parseFloat(value ?? "") || 0;
+  const width = (target: Element | null) => target?.getBoundingClientRect().width ?? 0;
+  const style = getComputedStyle(element);
+  const ruleElement = row.querySelector('[data-measure="rule"]');
+  const ruleStyle = ruleElement === null ? undefined : getComputedStyle(ruleElement);
+  const widths: Partial<Record<ToolKey, { label: number; icon: number }>> = {};
+  for (const tool of tools.value)
+    widths[tool.key] = {
+      label: width(row.querySelector(`[data-measure="${tool.key}:label"]`)),
+      icon: width(row.querySelector(`[data-measure="${tool.key}:icon"]`)),
+    };
+  const next = fit({
+    available: element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd),
+    gap: px(style.columnGap),
+    rule: width(ruleElement) + px(ruleStyle?.marginInlineStart) + px(ruleStyle?.marginInlineEnd),
+    more: width(element.querySelector('[data-tool="more"]')),
+    plus: width(row.querySelector('[data-measure="plus"]')),
+    kernel: width(element.querySelector('[data-tool="kernel"]')),
+    tools: widths,
+  });
+  const current = forms.value;
+  if (toolKeys.some((key) => next[key] !== current[key])) forms.value = next;
+}
+
+// the observer runs after layout and before paint, so a new fit is drawn in the same frame; what it changes (the bar's
+// children) is never what it measures (the bar, the measuring row's items, the kernel), so it never loops
+let observer: ResizeObserver | null = null;
+/** Watches the bar, the kernel, More and each item of the measuring row (a column, as wide as its widest item, so
+ * one item growing need not change it). */
+function observe(): void {
+  observer?.disconnect();
+  const element = bar.value;
+  if (element === null || observer === null) return;
+  for (const target of [
+    element,
+    element.querySelector('[data-tool="kernel"]'),
+    element.querySelector('[data-tool="more"]'),
+    ...(ruler.value?.children ?? []),
+  ])
+    if (target !== null) observer.observe(target);
+}
+onMounted(() => {
+  observer = new ResizeObserver(refit);
+  refit();
+  observe();
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  observer = null;
+});
+watch(
+  tools,
+  () => {
+    observe();
+    refit();
+  },
+  { flush: "post" },
+);
+
+/** One tab stop: the item focused last while it is still in the bar and on, else the first one that is. */
+const focusedLast = ref<string | null>(null);
+const order = computed<readonly string[]>(() => {
+  const on = (key: ToolKey) => inBar(key) && byKey.value.get(key)?.disabled === false;
+  const keys: string[] = merged.value
+    ? props.model.runsOff
+      ? []
+      : ["plus"]
+    : adds.filter((key) => on(key));
+  keys.push(...runs.filter((key) => on(key)), "more");
+  if (on("lastRun")) keys.push("lastRun");
+  keys.push("kernel");
+  return keys;
+});
+const tabStop = computed(() =>
+  focusedLast.value !== null && order.value.includes(focusedLast.value)
+    ? focusedLast.value
+    : order.value[0],
+);
+const tabindex = (key: string) => (tabStop.value === key ? 0 : -1);
+const toolOf = (element: EventTarget | Element | null): HTMLElement | null =>
+  element instanceof Element ? element.closest<HTMLElement>("[data-tool]") : null;
+
+function focusin(event: FocusEvent): void {
+  const key = toolOf(event.target)?.dataset.tool;
+  if (key !== undefined) focusedLast.value = key;
+}
+const steps: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
+function rove(event: KeyboardEvent): void {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const element = bar.value;
+  const current = toolOf(event.target);
+  if (element === null || current === null) return;
+  const items = [...element.querySelectorAll<HTMLElement>("[data-tool]:not(:disabled)")];
+  const at = items.indexOf(current);
+  const step = steps[event.key];
+  let next: HTMLElement | undefined;
+  if (step !== undefined) next = items[(at + step + items.length) % items.length];
+  else if (event.key === "Home") next = items[0];
+  else if (event.key === "End") next = items.at(-1);
+  if (next === undefined) return;
+  event.preventDefault();
+  next.focus();
+}
+
+// an item that moves to More while it has the focus hands it to More, an add button to "+", "+" to the first add
+// button when they come back, so the focus never falls to the page
+watch(
+  forms,
+  (next) => {
+    const element = bar.value;
+    const key = toolOf(document.activeElement)?.dataset.tool;
+    if (element === null || key === undefined || !element.contains(document.activeElement)) return;
+    const tool = toolKeys.find((each) => each === key);
+    let target: string | null = null;
+    if (key === "plus" && next.addServer !== "merged")
+      target = next.addServer === "menu" ? "more" : "addServer";
+    else if (tool !== undefined && next[tool] === "menu") target = "more";
+    else if (tool !== undefined && next[tool] === "merged") target = "plus";
+    if (target === null) return;
+    const to = target;
+    void nextTick(() => {
+      element.querySelector<HTMLElement>(`[data-tool="${to}"]`)?.focus();
+    });
+  },
+  { flush: "pre" },
+);
 </script>
 
 <template>
   <div
+    ref="bar"
     role="toolbar"
     aria-label="Notebook"
     data-testid="notebook-toolbar"
-    class="ui:@container/bar ui:flex ui:items-center ui:gap-0.5 ui:overflow-clip ui:border-be ui:border-well ui:bg-side ui:px-1.5 ui:block-9 ui:min-inline-0"
+    data-keys="own"
+    class="ui:relative ui:flex ui:items-center ui:gap-0.5 ui:overflow-clip ui:border-be ui:border-well ui:bg-side ui:px-1.5 ui:block-9 ui:min-inline-0"
+    @keydown="rove"
+    @focusin="focusin"
   >
-    <Tooltip v-for="each in types" :key="each">
-      <TooltipTrigger as-child>
-        <button
-          type="button"
-          :class="button"
-          :data-testid="`toolbar-add-${each}`"
-          :disabled="props.model.runsOff"
-          @click="run('ui.cell.addBelow', { type: each })"
-        >
-          <Plus class="ui:shrink-0 ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          <TypeIcon
-            :type="each"
-            :class="['ui:-ms-1 ui:shrink-0 ui:block-3 ui:inline-3', typeTone[each]]"
+    <DropdownMenu v-if="merged">
+      <DropdownMenuTrigger
+        :class="button"
+        data-tool="plus"
+        data-testid="toolbar-add"
+        aria-label="Add Cell"
+        title="Add Cell"
+        :disabled="props.model.runsOff"
+        :tabindex="tabindex('plus')"
+      >
+        <Plus :class="icon" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        data-overlay="menu"
+        side="bottom"
+        align="start"
+        class="ui:min-inline-[13rem]"
+      >
+        <MenuItems
+          :items="addItems"
+          :mac="props.mac"
+          overlay="menu"
+          :available="available"
+          @choose="(item) => run(item.command, item.args)"
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
+    <template v-else>
+      <Tooltip v-for="tool in shown(adds)" :key="tool.key">
+        <TooltipTrigger as-child>
+          <ToolbarButton
+            :tool="tool"
+            :form="formOf(tool.key)"
+            :data-tool="tool.key"
+            :data-testid="tool.testid"
+            :tabindex="tabindex(tool.key)"
+            @click="run(tool.command, tool.args)"
           />
-          <span :class="label">{{ typeName[each] }}</span>
-        </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          {{ tool.tip }}
+          <Kbd v-if="keysOf(tool)">{{ keysOf(tool) }}</Kbd>
+        </TooltipContent>
+      </Tooltip>
+    </template>
+    <span v-if="rules.afterAdd" :class="rule" aria-hidden="true" />
+    <Tooltip v-for="tool in shown(runs)" :key="tool.key">
+      <TooltipTrigger as-child>
+        <ToolbarButton
+          :tool="tool"
+          :form="formOf(tool.key)"
+          :data-tool="tool.key"
+          :data-testid="tool.testid"
+          :tabindex="tabindex(tool.key)"
+          @click="run(tool.command, tool.args)"
+        />
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        Add {{ typeName[each] }} Cell
-        <template v-if="keysShown('ui.cell.addBelow', props.mac, { type: each })">
-          ({{ keysShown("ui.cell.addBelow", props.mac, { type: each }) }})
-        </template>
+        {{ tool.tip }}
+        <Kbd v-if="keysOf(tool)">{{ keysOf(tool) }}</Kbd>
       </TooltipContent>
     </Tooltip>
-    <span :class="rule" aria-hidden="true" />
-    <button
-      type="button"
-      :class="button"
-      data-testid="toolbar-run-all"
-      :title="`Run All${keysShown('notebook.run', props.mac, { select: 'all' }) ? ` (${keysShown('notebook.run', props.mac, { select: 'all' })})` : ''}`"
-      :disabled="props.model.runsOff"
-      @click="run('notebook.run', { select: 'all' })"
-    >
-      <FastForward :class="[icon, 'ui:text-hot']" aria-hidden="true" />
-      <span :class="label">Run All</span>
-    </button>
-    <button
-      v-if="props.model.staleCount > 0"
-      type="button"
-      :class="button"
-      data-testid="toolbar-run-stale"
-      :title="`Run the ${plural(props.model.staleCount, 'stale cell')}`"
-      :disabled="props.model.runsOff"
-      @click="run('notebook.run', { select: { stale: true } })"
-    >
-      <History :class="icon" aria-hidden="true" />
-      <span :class="label">Run Stale</span>
-      <span class="ui:rounded-small ui:bg-well ui:px-1 ui:text-[0.6875rem] ui:leading-4">{{
-        props.model.staleCount
-      }}</span>
-    </button>
-    <button
-      type="button"
-      :class="button"
-      data-testid="toolbar-interrupt"
-      :title="`Interrupt${keysShown('kernel.interrupt', props.mac) ? ` (${keysShown('kernel.interrupt', props.mac)})` : ''}`"
-      :disabled="props.model.runsOff || !props.model.busy"
-      @click="run('kernel.interrupt')"
-    >
-      <Square :class="icon" aria-hidden="true" />
-      <span :class="minor">Interrupt</span>
-    </button>
-    <button
-      type="button"
-      :class="button"
-      data-testid="toolbar-restart"
-      :title="`Restart Kernel${keysShown('kernel.restart', props.mac) ? ` (${keysShown('kernel.restart', props.mac)})` : ''}`"
-      :disabled="props.model.runsOff"
-      @click="run('kernel.restart')"
-    >
-      <RotateCcw :class="icon" aria-hidden="true" />
-      <span :class="label">Restart</span>
-    </button>
-    <button
-      type="button"
-      :class="button"
-      data-testid="toolbar-clear"
-      title="Clear All Outputs"
-      :disabled="props.model.runsOff"
-      @click="run('notebook.clearOutputs')"
-    >
-      <CircleSlash :class="icon" aria-hidden="true" />
-      <span :class="label">Clear All</span>
-    </button>
-    <span :class="rule" aria-hidden="true" />
+    <span v-if="rules.beforeMore" :class="rule" aria-hidden="true" />
     <DropdownMenu>
       <DropdownMenuTrigger
         :class="button"
         aria-label="More Actions"
         title="More Actions"
+        data-tool="more"
         data-testid="toolbar-more"
+        :tabindex="tabindex('more')"
       >
         <Ellipsis :class="icon" aria-hidden="true" />
       </DropdownMenuTrigger>
@@ -224,33 +502,31 @@ const rule = "ui:mx-1 ui:shrink-0 ui:border-s ui:border-well ui:block-4";
       </DropdownMenuContent>
     </DropdownMenu>
     <span class="ui:flex-1" />
-    <button
-      v-if="props.lastRun !== null"
-      type="button"
-      :class="[button, 'ui:font-normal ui:text-muted']"
-      data-testid="toolbar-last-run"
-      :title="`Go to cell ${String(props.lastRun.number)}`"
-      @click="run('ui.select', { cell: props.lastRun.cell })"
-    >
-      <LoaderCircle
-        v-if="props.lastRun.running"
-        :class="[icon, 'ui:text-hot ui:motion-safe:animate-spin']"
-        aria-hidden="true"
-      />
-      <Locate v-else :class="icon" aria-hidden="true" />
-      <span :class="minor">{{ props.lastRun.running ? "Running" : "Last run" }}</span>
-      cell {{ props.lastRun.number }}
-    </button>
-    <span :class="rule" aria-hidden="true" />
+    <Tooltip v-for="tool in shown(['lastRun'])" :key="tool.key">
+      <TooltipTrigger as-child>
+        <ToolbarButton
+          :tool="tool"
+          :form="formOf(tool.key)"
+          :data-tool="tool.key"
+          :data-testid="tool.testid"
+          :tabindex="tabindex(tool.key)"
+          @click="run(tool.command, tool.args)"
+        />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{{ tool.tip }}</TooltipContent>
+    </Tooltip>
+    <span v-if="rules.beforeKernel" :class="rule" aria-hidden="true" />
     <button
       type="button"
       :class="[button, 'ui:font-mono ui:font-normal']"
       data-anchor="restart-button"
+      data-tool="kernel"
       data-testid="toolbar-kernel"
       aria-haspopup="dialog"
       :aria-expanded="props.model.nodeOpen"
       :aria-label="`Kernel: ${kernelLabel}${missing}. Select the kernel's Node`"
       :title="`Kernel: ${kernelLabel}${props.cluster.pid === null ? '' : `, pid ${String(props.cluster.pid)}`}${missing}`"
+      :tabindex="tabindex('kernel')"
       @click="run('ui.nodePicker.open')"
     >
       <span
@@ -268,5 +544,22 @@ const rule = "ui:mx-1 ui:shrink-0 ui:border-s ui:border-well ui:block-4";
         }}
       </span>
     </button>
+    <!-- every item in each of its forms, laid out and never seen, so the fit knows each width before it draws -->
+    <div
+      aria-hidden="true"
+      inert
+      class="ui:pointer-events-none ui:invisible ui:absolute ui:inset-0 ui:overflow-clip"
+    >
+      <div ref="ruler" class="ui:flex ui:flex-col ui:items-start">
+        <template v-for="tool in tools" :key="tool.key">
+          <ToolbarButton :tool="tool" form="label" :data-measure="`${tool.key}:label`" />
+          <ToolbarButton :tool="tool" form="icon" :data-measure="`${tool.key}:icon`" />
+        </template>
+        <button type="button" :class="button" data-measure="plus">
+          <Plus :class="icon" aria-hidden="true" />
+        </button>
+        <span :class="rule" data-measure="rule" />
+      </div>
+    </div>
   </div>
 </template>
