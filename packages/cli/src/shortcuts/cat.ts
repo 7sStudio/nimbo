@@ -13,8 +13,10 @@ const help = `nimbo cat <cell> [-n <notebook>]: print a cell's source, exactly a
 
 Flags:
 ${notebookFlagHelp}
-  --json                  print cell.get's output ({ cell, textHash }) as JSON; textHash is what
-                          nimbo cell update --base takes, so an edit over a change made on disk is a conflict
+  --json                  print { cell, textHash } as JSON; textHash is what nimbo cell update --base takes,
+                          so an edit over a change made on disk is a conflict
+
+API: cell.get
 `;
 
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {

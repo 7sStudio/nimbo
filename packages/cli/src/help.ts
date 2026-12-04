@@ -1,7 +1,7 @@
-// `nimbo --help`: one line per shortcut, grouped by purpose, the registry's domains, the global flags, the exit codes
-// and the environment; each command's own help has the rest.
+// `nimbo --help`: what nimbo is, the first commands to type, one line per shortcut grouped by purpose, the areas of
+// the generated commands, the global flags, the exit codes and the environment; each command's own help has the rest.
 import { commandsByDomain } from "./commands/names.js";
-import type { Block } from "./io/helpPage.js";
+import type { Block, Row } from "./io/helpPage.js";
 import { blank, heading, names, note, rows, text } from "./io/helpPage.js";
 import type { Shortcut } from "./shortcuts/shortcut.js";
 import { shortcuts } from "./shortcuts/all.js";
@@ -35,24 +35,32 @@ function shortcutBlocks(): Block[] {
   });
 }
 
+/** The first commands a newcomer types, in the order they need them. */
+export const startHere: readonly Row[] = [
+  ["nimbo open demo.jsnb", "open a notebook in the browser, until Ctrl-C"],
+  ["nimbo ls", "in another terminal: list its cells"],
+  ["nimbo run --all", "run every cell and print the outputs"],
+  ["nimbo add lodash", "install a package"],
+  ["nimbo status", "see the daemon and each open notebook's kernel"],
+];
+
 /** The root help. */
 export function rootHelp(): Block[] {
   return [
-    text("nimbo: notebooks for JavaScript and TypeScript, from the command line"),
+    text("nimbo: notebooks for JavaScript and TypeScript, in the browser and the terminal"),
     heading("Usage:"),
     rows([
+      ["nimbo", "on a terminal, open the workspace's Home page; else print this help"],
       ["nimbo <command> [arguments] [flags]", ""],
-      ["nimbo <domain> <verb> [flags]", ""],
+      ["nimbo <area> <verb> [flags]", ""],
     ]),
-    text(
-      "nimbo alone, typed on a terminal in a workspace, opens its Home page in the browser; else it prints this help.",
-      2,
-    ),
+    heading("Start here:"),
+    rows(startHere),
     ...shortcutBlocks(),
-    heading("Domains, generated from the command registry:"),
+    heading("All commands by area:"),
     names([...commandsByDomain().keys()]),
     note(
-      "nimbo <domain> --help lists a domain's verbs. A verb is the registry's name in kebab-case: cell.outputQuery is nimbo cell output-query.",
+      "nimbo <area> --help lists its commands, each an API name in kebab-case (cell.outputQuery is nimbo cell output-query).",
       2,
     ),
     heading("Global flags:"),
@@ -62,8 +70,8 @@ export function rootHelp(): Block[] {
         "print the output as one JSON document; errors go to stderr as { code, name, message, data }",
       ],
       ["-y, --yes", "skip the y/N question of a destructive command"],
-      ["-h, --help", "help for nimbo, a shortcut, a domain or a command"],
-      ["--version", "the CLI's version and API version"],
+      ["-h, --help", "show help for nimbo, a command or an area"],
+      ["--version", "print the CLI's version and API version"],
       ["--color=<when>", "auto (colour on a terminal, the default), always or never"],
       [
         "--flag=-…",
@@ -74,7 +82,7 @@ export function rootHelp(): Block[] {
     rows([
       ["0", "ok"],
       ["1", "a run ended in error"],
-      ["2", "usage or invalid params"],
+      ["2", "wrong arguments or invalid params"],
       ["3", "no daemon reachable"],
       ["4", "any other error"],
       ["130", "interrupted (Ctrl-C)"],
@@ -94,6 +102,6 @@ export function rootHelp(): Block[] {
       ["FORCE_COLOR", "colour even when not on a terminal; 0 turns colour off"],
     ]),
     blank,
-    note("Run nimbo <command> --help for a command's arguments and flags."),
+    note("Run nimbo <command> --help for a command's arguments, flags and examples."),
   ];
 }

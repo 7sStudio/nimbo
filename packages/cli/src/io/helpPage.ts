@@ -64,10 +64,13 @@ function titleBlocks(title: string): Block[] {
   ];
 }
 
+/** A page's line naming the API commands behind it, for someone scripting: shown dim, under the rest. */
+const apiPrefix = "API: ";
+
 /**
  * A hand-written help read into blocks: its first lines the title, a line alone before indented ones ending in `:` a
- * heading, indented lines rows (a deeper indent carries the row above on), any other lines prose, joined and wrapped
- * again by the renderer.
+ * heading, indented lines rows (a deeper indent carries the row above on), a paragraph starting `API: ` a note, any
+ * other lines prose, joined and wrapped again by the renderer.
  */
 function parseHelp(source: string): Block[] {
   const lines = source.replace(/\n+$/u, "").split("\n");
@@ -82,7 +85,10 @@ function parseHelp(source: string): Block[] {
     | undefined;
   let open: Open;
   const close = (): void => {
-    if (open?.kind === "text") blocks.push(text(open.lines.join(" ")));
+    if (open?.kind === "text") {
+      const joined = open.lines.join(" ");
+      blocks.push(joined.startsWith(apiPrefix) ? note(joined) : text(joined));
+    }
     if (open?.kind === "rows") blocks.push(rows(open.rows, open.indent));
     open = undefined;
   };
@@ -123,12 +129,25 @@ function parseHelp(source: string): Block[] {
   return blocks;
 }
 
+/** A word longer than `room` (a list of choices, `a|b|c`) cut after its `|`s into pieces that fit, where it can be. */
+function pieces(word: string, room: number): string[] {
+  if (word.length <= room || !word.includes("|")) return [word];
+  const parts = word.split(/(?<=\|)/u);
+  const cut: string[] = [];
+  for (const part of parts) {
+    const last = cut.at(-1);
+    if (last !== undefined && last.length + part.length <= room) cut[cut.length - 1] = last + part;
+    else cut.push(part);
+  }
+  return cut;
+}
+
 /** Words wrapped to `width` columns, the first line after `first` spaces and the others after `rest`. */
 function wrap(words: readonly string[], width: number, first: number, rest: number): string[] {
   const lines: string[][] = [];
   let line: string[] = [];
   let used = first;
-  for (const word of words) {
+  for (const word of words.flatMap((each) => pieces(each, width - rest))) {
     const length = word.length;
     if (line.length > 0 && used + 1 + length > width) {
       lines.push(line);

@@ -28,9 +28,10 @@ import type { ShortcutArgs } from "./shortcut.js";
 import { readShortcut, withSession } from "./shortcut.js";
 import type { Shortcut } from "./shortcut.js";
 
-const help = `nimbo config get|set|unset|path|schema: the settings
+const help = `nimbo config get|set|unset|path|schema: read and change settings
 
-Defaults < the user file < the workspace file (.jsnb/settings.json), as VS Code's user and workspace settings.
+Defaults < the user file < the workspace file (.jsnb/settings.json), as VS Code's user and workspace settings: a
+workspace value wins over a user one.
 
 Commands:
   get [key]              the effective values, each with where it comes from (default, user, workspace); with
@@ -39,12 +40,18 @@ Commands:
                          is read as JSON when it is JSON (14, true, "dark", [1]), else as text (dark)
   unset <key>            remove the key from the workspace file (or the user file with --user): the next source applies
   path                   the user and workspace settings files
-  schema                 the settings' JSON Schema (settings.schema)
+  schema                 the settings' JSON Schema
+
+Examples:
+  nimbo config get ui.theme          the theme in effect, and where it comes from
+  nimbo config set --user ui.theme dark   dark for every workspace
 
 Flags:
   --user        the user file
   --workspace   the workspace file (the default for set and unset)
   --json        print the command's output as JSON
+
+API: settings.get, settings.set, settings.schema
 `;
 
 /** The user settings file, as the environment places it. */
@@ -193,7 +200,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const configShortcut: Shortcut = {
   name: "config",
-  summary: "the settings, user and workspace: get, set, unset, the files' paths, the schema",
+  summary: "read and change settings, for you or for the workspace",
   help,
   run,
 };

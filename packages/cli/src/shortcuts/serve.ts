@@ -33,7 +33,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const serveShortcut: Shortcut = {
   name: "serve",
-  summary: "run the daemon in the foreground, its log on the terminal",
+  summary: "run the daemon in this terminal, with its log, until Ctrl-C",
   help,
   run,
 };

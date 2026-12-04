@@ -14,16 +14,24 @@ import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { notebookFlagHelp, notebookOption, readShortcut, withNotebook } from "./shortcut.js";
 
-const help = `nimbo export [file.html] [-n <notebook>] [--no-outputs] [--theme light|dark]: the notebook as one self-contained
-HTML page (notebook.export): markdown rendered, code, and each cell's last outputs, redacted; no script runs in it.
-Without a file the page goes to stdout.
+const help = `nimbo export [file.html] [-n <notebook>] [--no-outputs] [--theme light|dark]: export the notebook as one HTML
+page
+
+The page is self-contained: markdown rendered, the code, and each cell's last outputs with secrets redacted; no
+script runs in it. Without a file the page goes to stdout.
+
+Examples:
+  nimbo export report.html                   write the page to report.html
+  nimbo export --no-outputs > code.html      the code without outputs
 
 Flags:
 ${notebookFlagHelp}
   --html                  the format (the default and the only one)
   --no-outputs            leave the outputs out
   --theme <light|dark>    pin one theme (default: the reader's)
-  --json                  print notebook.export's output ({ html }) as JSON
+  --json                  print { html } as JSON
+
+API: notebook.export
 `;
 
 const options = {
@@ -85,7 +93,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const exportShortcut: Shortcut = {
   name: "export",
-  summary: "notebook.export: the notebook as one HTML page, to a file or stdout",
+  summary: "export the notebook as one HTML page, to a file or stdout",
   help,
   run,
 };

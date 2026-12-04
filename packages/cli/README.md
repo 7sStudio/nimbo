@@ -16,15 +16,19 @@ nimbo stop
 ## Generated subcommands
 
 `nimbo <domain> <verb> [flags]` exists for every command not tagged `internal`; internal ones (`realm.attach`,
-`events.subscribe`, `bridge.call`, …) have no subcommand and no help. `nimbo --help` lists the shortcuts by purpose,
-one line each, and the domains; `nimbo <domain> --help` the verbs with the first sentence of each description;
-`nimbo <domain> <verb> --help` the whole description, every flag with its type, default and whether it is required, and
-the tags.
+`events.subscribe`, `bridge.call`, …) have no subcommand and no help. `nimbo --help` says what nimbo is, gives the
+first commands to type (Start here), lists the shortcuts by purpose with one plain line each (what the command does for
+the user, never an API name; a test keeps it so), and the domains as areas; `nimbo <domain> --help` a line on what the
+area is for (written in the CLI) and the verbs with the first sentence of each description; `nimbo <domain> <verb>
+--help` the first sentence as its summary, the usage, the rest of the description, every flag with its type, default
+and whether it is required, the tags and a dim `API: <name>` line.
 
 Every help page goes through one layout (`io/helpPage.ts`): the summary, a Usage section, prose wrapped to the
 terminal's width (at most 120 columns, 80 off a terminal), and aligned rows whose text wraps under itself. A shortcut's
-help is written as plain text and read into that layout; the generated pages are built from the registry's descriptions,
-which stay plain. Colour (`io/colour.ts`) is decided per stream: `--color=always|never` (a flag every command takes),
+help is written as plain text and read into that layout: a summary in plain words, the usage, prose, examples where the
+usage is not self-evident, the flags with the `--json` shape, and a last paragraph `API: <names>` shown dim, naming the
+registry commands behind it for scripts. The generated pages are built from the registry's descriptions, which stay
+plain. Colour (`io/colour.ts`) is decided per stream: `--color=always|never` (a flag every command takes),
 then `FORCE_COLOR` (`0` off, any other value on), then `NO_COLOR` set and non-empty or `TERM=dumb` off, else on when
 the stream is a terminal. Headings are bold, command, flag and variable names cyan, placeholders dim; the 16 basic
 colours only, so the terminal's theme picks the hues. The same styles name an error in red on a terminal's stderr, and

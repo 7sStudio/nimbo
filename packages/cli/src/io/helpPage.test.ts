@@ -1,10 +1,13 @@
-// The help's layout (a hand-written page read into blocks, wrapped at two widths with hanging indents) and when it is
-// coloured: a terminal, NO_COLOR, FORCE_COLOR, TERM=dumb and --color, through `run` as the bin calls it.
+// The help's layout (a hand-written page read into blocks, wrapped at two widths with hanging indents), its wording
+// (no API name in a summary on the root page, every page within 80 columns) and when it is coloured: a terminal,
+// NO_COLOR, FORCE_COLOR, TERM=dumb and --color, through `run` as the bin calls it.
 import { describe, expect, it } from "vitest";
 
 import { testIo } from "../fixtures/io.js";
+import { startHere } from "../help.js";
 import { run } from "../run.js";
-import { renderHelp } from "./helpPage.js";
+import { shortcuts } from "../shortcuts/all.js";
+import { renderHelp, rows } from "./helpPage.js";
 
 const source = `nimbo demo <cell> [--fast]: run a demo cell (demo.run)
 
@@ -86,6 +89,54 @@ describe("a help page's layout", () => {
       ),
     ).toBeLessThanOrEqual(80);
   });
+});
+
+describe("a help page's API line and long words", () => {
+  it("shows a paragraph starting API: dim, after the rest", () => {
+    const page = `nimbo demo: run a demo cell\n\nRuns it.\n\nAPI: demo.run\n`;
+    expect(renderHelp(page, { width: 80, colour: false }).split("\n").slice(-2)).toEqual([
+      "API: demo.run",
+      "",
+    ]);
+    expect(renderHelp(page, { width: 80, colour: true })).toContain(
+      `${escape}[2mAPI: demo.run${escape}[22m`,
+    );
+  });
+
+  it("cuts a list of choices too long for its column after a |", () => {
+    const page = [
+      rows([["--op <op>", "takes =|!=|>|>=|<|<=|contains|startsWith|matches|exists, or a list"]]),
+    ];
+    const lines = renderHelp(page, { width: 40, colour: false }).split("\n");
+    expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(40);
+    expect(lines.join("").replaceAll(" ", "")).toContain(
+      "=|!=|>|>=|<|<=|contains|startsWith|matches|exists,",
+    );
+  });
+});
+
+describe("the help pages' wording", () => {
+  const apiName = /\b[a-z]+\.[a-z][A-Za-z]*\b/u;
+
+  it.each(shortcuts.map((shortcut) => [shortcut.name, shortcut.summary]))(
+    "%s's line on the root page names no API command",
+    (_name, summary) => {
+      expect(summary).not.toMatch(apiName);
+    },
+  );
+
+  it("the first commands on the root page say what they do without an API name", () => {
+    for (const [, words] of startHere) expect(words).not.toMatch(apiName);
+  });
+
+  it.each(shortcuts.map((shortcut) => [shortcut.name, shortcut.help]))(
+    "%s's own page fits 80 columns, piped",
+    (_name, page) => {
+      const text = renderHelp(page, { width: 80, colour: false });
+      expect(text).not.toContain(escape);
+      expect(Math.max(...text.split("\n").map((line) => line.length))).toBeLessThanOrEqual(80);
+    },
+  );
 });
 
 /** The root help's stdout and the exit code, on a terminal unless the options say otherwise. */

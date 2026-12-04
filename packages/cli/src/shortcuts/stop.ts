@@ -23,15 +23,17 @@ import { write } from "../io/io.js";
 import type { Shortcut, ShortcutArgs } from "./shortcut.js";
 import { readShortcut, withSession } from "./shortcut.js";
 
-const help = `nimbo stop: stop the workspace's daemon (workspace.stop)
+const help = `nimbo stop: stop the workspace's daemon
 
-Closes every notebook and stops the daemon. With no daemon running it says so and exits 0. A daemon that runs but
-does not answer (stopped or hung) is reported with exit 3; --force then ends its process (SIGTERM, then SIGKILL),
-once its pid is checked to be this workspace's daemon.
+Closes every notebook (saved) and stops the daemon and its kernels. With no daemon running it says so and exits 0. A
+daemon that runs but does not answer (stopped or hung) is reported with exit 3; --force then ends its process
+(SIGTERM, then SIGKILL), once its pid is checked to be this workspace's daemon.
 
 Flags:
   --force  end a daemon that does not answer by its pid
-  --json   print { stopped, workspace } as JSON
+  --json   print { stopped, workspace } as JSON (forced: true when --force ended it)
+
+API: workspace.stop
 `;
 
 const alive = (pid: number): boolean => {
@@ -123,7 +125,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const stopShortcut: Shortcut = {
   name: "stop",
-  summary: "workspace.stop: stop the daemon",
+  summary: "stop the daemon and its kernels",
   help,
   run,
 };

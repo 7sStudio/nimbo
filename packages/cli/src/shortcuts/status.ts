@@ -13,13 +13,17 @@ import type { Session } from "../daemon/session.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut, withSession } from "./shortcut.js";
 
-const help = `nimbo status: the daemon, and the kernel and page of every open notebook
+const help = `nimbo status: show the daemon, and the kernel and page of every open notebook
 
-A read-only command: with no daemon running it says so and exits 3.
+Prints the daemon's pid, folder, start time and versions, the Node the kernels start on, then each notebook of the
+workspace: open or closed, its kernel's state and pid, whether a page is attached, and a conflict with the file on
+disk. A read-only command: with no daemon running it says so and exits 3.
 
 Flags:
-  --json   print { workspace, notebooks: [{ path, open, kernel?, realm?, conflict?, recovered? }] } as JSON (workspace
-           is workspace.info)
+  --json   print { workspace, notebooks: [{ path, open, kernel?, realm?, conflict?, recovered? }] } as JSON
+           (workspace is what nimbo workspace info prints)
+
+API: workspace.info, notebook.get
 `;
 
 type NotebookStatus = {
@@ -137,7 +141,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const statusShortcut: Shortcut = {
   name: "status",
-  summary: "workspace.info, and kernel and page status per open notebook",
+  summary: "show the daemon and each open notebook's kernel and page",
   help,
   run,
 };

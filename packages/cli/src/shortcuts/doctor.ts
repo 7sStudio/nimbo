@@ -34,8 +34,8 @@ TypeScript, DuckDB, js-debug), the daemons of recent workspaces with their versi
 manager this folder's notebook installs use. Under each problem, the command that fixes it. Exits 1 when
 something is broken; a warning alone is exit 0.
 
-Options:
-  --json            the checks as JSON
+Flags:
+  --json            print the checks as JSON
 `;
 
 type Level = "ok" | "warn" | "fail";
@@ -345,7 +345,7 @@ async function runDoctor(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const doctorShortcut: Shortcut = {
   name: "doctor",
-  summary: "check this install: runtime, parts, PATH and running daemons",
+  summary: "check this install and say how to fix what is broken",
   help,
   run: runDoctor,
 };

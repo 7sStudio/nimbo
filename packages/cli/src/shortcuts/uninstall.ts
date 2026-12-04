@@ -53,7 +53,7 @@ stops them (notebooks are saved), then removes the installed versions, the DuckD
 the PATH line the installer added to your shell profile and the MCP registrations ${productName} made. Your
 settings stay unless --purge. Workspaces and their .jsnb/ folders are never touched.
 
-Options:
+Flags:
   --purge           also remove the user settings, keybindings and recent folders
   --keep-mcp        keep the MCP registrations with your agents
   -y, --yes         do not ask

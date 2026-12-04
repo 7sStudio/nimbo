@@ -10,11 +10,15 @@ import { errorLines } from "../render/outputs.js";
 import type { Shortcut } from "./shortcut.js";
 import { notebookFlagHelp, notebookOption, readShortcut, withNotebook } from "./shortcut.js";
 
-const help = `nimbo errors [-n <notebook>]: the cells whose last run failed (notebook.errors)
+const help = `nimbo errors [-n <notebook>]: list the cells whose last run failed
+
+Prints each such cell with its run and the error's name, message and stack.
 
 Flags:
 ${notebookFlagHelp}
-  --json                  print notebook.errors's output ({ errors }) as JSON
+  --json                  print { errors: [{ cell, execution, error }] } as JSON
+
+API: notebook.errors
 `;
 
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
@@ -45,7 +49,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const errorsShortcut: Shortcut = {
   name: "errors",
-  summary: "notebook.errors: the cells whose last run failed",
+  summary: "list the cells whose last run failed",
   help,
   run,
 };

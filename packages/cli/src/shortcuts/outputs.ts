@@ -95,8 +95,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const outputsShortcut: Shortcut = {
   name: "outputs",
-  summary:
-    "the last outputs; the query flags run on the daemon (cell.outputQuery); --full streams the whole value",
+  summary: "print a cell's outputs, or query a value with SQL or jq",
   help,
   run,
 };

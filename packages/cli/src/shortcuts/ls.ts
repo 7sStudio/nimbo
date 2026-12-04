@@ -14,7 +14,7 @@ import { firstLine, table } from "../render/table.js";
 import type { Shortcut } from "./shortcut.js";
 import { notebookFlagHelp, notebookOption, readShortcut, withNotebook } from "./shortcut.js";
 
-const help = `nimbo ls [-n <notebook>]: the cells of a notebook
+const help = `nimbo ls [-n <notebook>]: list a notebook's cells
 
 One line per cell: id, type, status, stale, edited by (you: the page; agent: the CLI or MCP, with the agent's name
 when it gave one; disk: an edit of the file outside nimbo), its title when it has one, and the first line of its
@@ -27,6 +27,8 @@ ${notebookFlagHelp}
   --json                  print { notebook, cells: [{ id, type, status, stale, staleWhy, editedBy, agent, title,
                           firstLine }], conflict?: { cells }, recovered? }
 An open conflict with the file on disk, or unsaved text recovered from a session that ended, is named last.
+
+API: notebook.get
 `;
 
 type EditedBy = {
@@ -105,8 +107,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const lsShortcut: Shortcut = {
   name: "ls",
-  summary:
-    "cells: id, type, status, stale, edited by (you / agent / disk), title, first line of source",
+  summary: "list a notebook's cells with their status",
   help,
   run,
 };

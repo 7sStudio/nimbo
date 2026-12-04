@@ -14,7 +14,7 @@ import type { Shortcut } from "./shortcut.js";
 import { readShortcut } from "./shortcut.js";
 import { mcpInstall } from "./mcpInstall.js";
 
-const help = `nimbo mcp: run the MCP server on stdio
+const help = `nimbo mcp: run the MCP server on stdio, for an agent
 
 Serves the nimbo API to an agent over the Model Context Protocol: one tool per command (cell.run is cell_run), and
 the resources nimbo://notebook/<path> and nimbo://cell/<path>/<id>. It finds the workspace's daemon as every command
@@ -66,7 +66,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const mcpShortcut: Shortcut = {
   name: "mcp",
-  summary: "run the MCP server on stdio (for an agent)",
+  summary: "run the MCP server for an agent; mcp install registers it",
   help,
   run,
 };
