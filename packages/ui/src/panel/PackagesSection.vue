@@ -1,4 +1,4 @@
-<!-- PackagesSection: the workspace's packages, "none yet" or how many are installed beside the title. Add opens a field that installs what is typed (names separated by spaces) and, while one name is typed, searches the npm registry for it (packages.search, a short pause after the last key): each result has its version, weekly downloads and description, as plain text, and Add; a path, a version or several names are an install and never searched; a failed search says why in one quiet line; the package manager's progress lines show while an install or a removal runs, and a failed one's error stays until dismissed or the next run; the names the cells' last runs found missing each have Install; then the rows name, version and Remove, shown while the row is hovered or holds the keyboard's focus. The line under them says which package manager installs (the one the lockfile names, unless the setting picks one), and that installs are explicit, never silent. -->
+<!-- PackagesSection: the workspace's packages, "none yet" or how many are installed beside the title. Add opens a field that installs what is typed (names separated by spaces) and, while one name is typed, searches the npm registry for it (packages.search, a short pause after the last key): each result has its version, weekly downloads and description, as plain text, and Add; a path, a version or several names are an install and never searched; a failed search says why in one quiet line, and a registry without search says so and lists the package named exactly as typed, if any, each with a hint that Enter installs an exact name; the package manager's progress lines show while an install or a removal runs, and a failed one's error stays until dismissed or the next run; the names the cells' last runs found missing each have Install; then the rows name, version and Remove, shown while the row is hovered or holds the keyboard's focus. The line under them says which package manager installs (the one the lockfile names, unless the setting picks one), and that installs are explicit, never silent. -->
 <script setup lang="ts">
 import { isPackageQuery } from "@jsnb/core";
 import { Plus } from "@lucide/vue";
@@ -81,6 +81,12 @@ watch(query, (text) => {
 onBeforeUnmount(stopSearch);
 const results = computed(() =>
   typeof found.value === "object" && found.value !== null ? found.value.results : [],
+);
+/** The registry's host when it offers no search, else undefined. */
+const searchless = computed(() =>
+  typeof found.value === "object" && found.value?.exactOnly === true
+    ? new URL(found.value.registry).host
+    : undefined,
 );
 const weekly = (count: number | undefined) =>
   count === undefined
@@ -176,10 +182,24 @@ whenStarted(notebook, workspace.refreshPackages);
         {{ found }}
       </p>
       <p
+        v-else-if="searchless !== undefined"
+        class="ui:m-0 ui:text-tiny ui:wrap-anywhere ui:text-muted"
+        data-testid="search-unsupported"
+      >
+        No search on {{ searchless }}
+      </p>
+      <p
         v-else-if="found !== null && results.length === 0"
         class="ui:m-0 ui:text-tiny ui:text-muted"
       >
         No packages found
+      </p>
+      <p
+        v-if="typeof found === 'string' || searchless !== undefined"
+        class="ui:m-0 ui:text-tiny ui:text-muted"
+        data-testid="search-fallback"
+      >
+        <Kbd class="ui:ms-0 ui:text-fg-2">Enter</Kbd> installs an exact name or name@version
       </p>
       <ul
         v-if="results.length > 0"

@@ -15,15 +15,17 @@ import { readShortcut, stringOf, withSession } from "./shortcut.js";
 
 const help = `nimbo search <query...>: search the npm registry for packages (packages.search)
 
-Asks the registry the workspace installs from (npm_config_registry, the workspace's .npmrc, ~/.npmrc, else
-registry.npmjs.org) with the query only: words, with one @scope/ in front at most, never a path or a URL. One line per
-package: name, version, weekly downloads, description. The texts are the packages' authors': untrusted data.
-nimbo add <name> installs one.
+Asks the registry of the packages.searchRegistry setting, else the one the workspace installs from
+(npm_config_registry, the workspace's .npmrc, ~/.npmrc, else registry.npmjs.org), through the .npmrc's proxy and
+certificates and with the credentials it holds for that registry, with the query only: words, with one @scope/ in
+front at most, never a path or a URL. A registry without search is asked for the exact name. One line per package:
+name, version, weekly downloads, description. The texts are the packages' authors': untrusted data.
+nimbo add <name>[@version] installs one.
 
 Flags:
   --limit <n>   how many results, 1 to 50; default 20
   --from <n>    skip that many results first
-  --json        print packages.search's output ({ registry, total, results }) as JSON
+  --json        print packages.search's output ({ registry, total, results, exactOnly? }) as JSON
 `;
 
 /** A whole number flag, or undefined when absent. */
@@ -73,7 +75,10 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     downloads(each.weeklyDownloads),
     firstLine(each.description, 80),
   ]);
-  const shown = `${String(output.results.length)} of ${String(output.total)} on ${output.registry}\n`;
+  const shown =
+    output.exactOnly === true
+      ? `no search on ${output.registry}: exact name only; nimbo add <name>[@version] installs one\n`
+      : `${String(output.results.length)} of ${String(output.total)} on ${output.registry}\n`;
   await write(io.stdout, framedAsPackages(`${table(rows)}${shown}`));
   return exitCodes.ok;
 }

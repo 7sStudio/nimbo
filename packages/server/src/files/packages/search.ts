@@ -1,13 +1,19 @@
-// packages.search: one GET of the registry's search endpoint (`/-/v1/search?text=&size=&from=`). Only the query and
-// the paging go in the URL; the headers are Accept and a User-Agent naming nimbo and its version, no cookie, no token,
-// nothing of the workspace. The answer is capped in time and in bytes, read as untrusted data: each result's texts cut
-// to one line of capped length, its links kept only when they are http or https, a version that is not semantic left
-// out, a result without a valid name dropped. A registry that cannot be reached, answers an error or something else
-// than the search shape is PackageSearchFailed with a message the page shows as it is.
+// packages.search: one GET of the registry's search endpoint (`/-/v1/search?text=&size=&from=`), reached as the
+// package manager reaches it (registryGet.ts). Only the query and the paging go in the URL; the headers are Accept, a
+// User-Agent naming nimbo and its version, and the Authorization .npmrc holds for that registry, if any: no cookie,
+// nothing of the workspace. A registry without the endpoint (404, 405, 501) is asked for the abbreviated packument of
+// the package named exactly as the query, and the answer says exactOnly. Each answer is capped in time and in bytes,
+// read as untrusted data: each result's texts cut to one line of capped length, its links kept only when they are http
+// or https, a version that is not semantic left out, a result without a valid name dropped. A registry that cannot be
+// reached, answers an error or something else than the search shape is PackageSearchFailed with a reason the page
+// shows as it is: never a credential, nor a proxy's.
 import { JsnbError } from "@jsnb/core";
 import { z } from "zod";
 
 import { serverVersion } from "../version.js";
+import type { RegistryAccess } from "./registry.js";
+import type { RegistryAnswer } from "./registryGet.js";
+import { registryGet } from "./registryGet.js";
 
 type SearchResult = {
   readonly name: string;
@@ -29,6 +35,7 @@ export type SearchAnswer = {
   readonly registry: string;
   readonly total: number;
   readonly results: readonly SearchResult[];
+  readonly exactOnly?: true;
 };
 
 type Failure = { readonly registry: string; readonly reason: string };
@@ -132,43 +139,107 @@ function resultOf(object: z.infer<typeof Answer>["objects"][number]): SearchResu
   };
 }
 
-/** The body of `response`, refused once it is over `maxBytes`. */
-async function cappedBody(response: Response, maxBytes: number): Promise<string | undefined> {
-  if (response.body === null) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  // leaving the loop early cancels the stream: the rest of an answer too large is never read
-  for await (const chunk of response.body) {
-    const bytes: unknown = chunk;
-    if (!(bytes instanceof Uint8Array)) return undefined;
-    size += bytes.byteLength;
-    if (size > maxBytes) return undefined;
-    chunks.push(bytes);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-const codeOf = (error: unknown): unknown => {
-  const cause: unknown = error instanceof Error ? error.cause : undefined;
-  return cause instanceof Error ? Reflect.get(cause, "code") : undefined;
+const codeOf = (error: unknown): string | undefined => {
+  const code: unknown = error instanceof Error ? Reflect.get(error, "code") : undefined;
+  return typeof code === "string" ? code : undefined;
 };
 
-/** Why fetch failed, in words a person can act on. */
-function reasonOf(error: unknown, timedOut: number | undefined): string {
-  if (timedOut !== undefined)
-    return `it did not answer within ${String(timedOut / 1000)} s; check the network`;
-  const code = codeOf(error);
+/** OpenSSL's codes for a chain that ends at no certificate this process trusts. */
+const untrusted = new Set([
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "CERT_UNTRUSTED",
+]);
+const invalid = new Set([
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "CERT_REVOKED",
+  "CERT_SIGNATURE_FAILURE",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
+const unreachable = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ETIMEDOUT",
+]);
+
+type Unanswered = Extract<RegistryAnswer, { kind: "failed" }>;
+
+/** Why a request got no answer, in words a person can act on, with Node's code. */
+function failureReason(failure: Unanswered, timedOutMs: number | undefined): string {
+  if (timedOutMs !== undefined)
+    return `it did not answer within ${String(timedOutMs / 1000)} s; check the network`;
+  const code = codeOf(failure.error);
+  if (code !== undefined && untrusted.has(code))
+    return `its certificate is not trusted (${code}); trust the CA that signs it with cafile in .npmrc or NODE_EXTRA_CA_CERTS`;
+  if (code !== undefined && invalid.has(code)) return `its certificate is not valid (${code})`;
+  const { proxy } = failure;
+  if (proxy !== undefined && code === "ERR_PROXY_TUNNEL") {
+    const status: unknown =
+      failure.error instanceof Error ? Reflect.get(failure.error, "statusCode") : undefined;
+    const said = typeof status === "number" ? ` with HTTP ${String(status)}` : "";
+    const login = status === 407 ? "; check the credentials in the proxy's address" : "";
+    return `the proxy ${proxy} refused the connection${said} (${code})${login}`;
+  }
+  if (proxy !== undefined && code !== undefined && unreachable.has(code))
+    return `the proxy ${proxy} could not be reached (${code}); check https-proxy in .npmrc or HTTPS_PROXY`;
   if (code === "ENOTFOUND" || code === "EAI_AGAIN")
-    return "its address could not be resolved; check the network";
-  if (code === "ECONNREFUSED") return "it refused the connection";
-  const cause: unknown = error instanceof Error ? error.cause : undefined;
-  if (cause instanceof Error && cause.message.includes("redirect"))
-    return "it answered with a redirect, which is not followed";
-  return "it could not be reached; check the network";
+    return `its address could not be resolved (${code}); check the network, or a proxy it needs (https-proxy in .npmrc, HTTPS_PROXY)`;
+  if (code === "ECONNREFUSED") return `it refused the connection (${code})`;
+  return code === undefined
+    ? "it could not be reached; check the network"
+    : `it could not be reached (${code}); check the network`;
+}
+
+/** Why an answer of `status` is no search, in words a person can act on. */
+function refusalReason(status: number, authorized: boolean): string {
+  const http = `HTTP ${String(status)}`;
+  if (status === 401 || status === 403)
+    return authorized
+      ? `it refused the credentials .npmrc holds for it (${http}); log in again (npm login) or renew the token`
+      : `it asks for a login (${http}); log in (npm login) or add its token to .npmrc`;
+  if (status === 407)
+    return `a proxy asks for credentials (${http}); put them in the proxy's address (https-proxy in .npmrc, HTTPS_PROXY)`;
+  if (status >= 300 && status < 400)
+    return `it answered ${http}, a redirect, which is not followed`;
+  return `it answered ${http}`;
+}
+
+/** What an abbreviated packument says of the package it names. */
+const Packument = z.looseObject({
+  description: text,
+  "dist-tags": z.looseObject({ latest: text }).optional().catch(undefined),
+});
+
+/** The result of `name`, which the registry has: its latest version and description when its packument says. */
+function packumentResult(name: string, body: string | undefined): SearchResult {
+  let json: unknown;
+  try {
+    json = body === undefined ? undefined : JSON.parse(body);
+  } catch {
+    json = undefined;
+  }
+  const packument = Packument.safeParse(json);
+  const latest = packument.success ? packument.data["dist-tags"]?.latest : undefined;
+  const version = semver.test(latest ?? "") ? latest : undefined;
+  return {
+    name,
+    ...(version === undefined ? {} : { version }),
+    description: line(packument.success ? packument.data.description : undefined, 300),
+    keywords: [],
+    links: {},
+  };
 }
 
 export type SearchQuery = {
-  readonly registry: string;
+  readonly access: RegistryAccess;
   readonly query: string;
   readonly limit: number;
   readonly from: number;
@@ -178,52 +249,71 @@ export type SearchQuery = {
   readonly maxBytes?: number;
 };
 
-/** Searches `registry` for `query`. */
+/** The statuses of a registry that has no search endpoint. */
+const noSearch = new Set([404, 405, 501]);
+
+const ok = (status: number) => status >= 200 && status <= 299;
+
+/** Searches the registry of `search.access` for `query`; one without a search endpoint is asked for the package named
+ * exactly as the query. */
 export async function searchPackages(search: SearchQuery): Promise<SearchAnswer> {
-  const { registry } = search;
+  const { access } = search;
+  const { registry } = access;
   const timeoutMs = search.timeoutMs ?? searchLimits.timeoutMs;
+  const maxBytes = search.maxBytes ?? searchLimits.maxBytes;
   const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = search.signal === undefined ? timeout : AbortSignal.any([timeout, search.signal]);
+  const failed = (reason: string, cause?: unknown) =>
+    new PackageSearchFailed({ registry, reason }, cause === undefined ? {} : { cause });
+  const get = async (url: URL, accept: string) => {
+    const answer = await registryGet({
+      access,
+      url,
+      accept,
+      userAgent: searchUserAgent,
+      signal,
+      maxBytes,
+    });
+    if (answer.kind === "failed")
+      throw failed(failureReason(answer, timeout.aborted ? timeoutMs : undefined), answer.error);
+    return answer;
+  };
+  const origin = new URL(registry).origin;
   const url = new URL(`${registry}/-/v1/search`);
   url.searchParams.set("text", search.query);
   url.searchParams.set("size", String(search.limit));
   url.searchParams.set("from", String(search.from));
-  const failed = (reason: string, cause?: unknown) =>
-    new PackageSearchFailed({ registry, reason }, cause === undefined ? {} : { cause });
-  let body: string | undefined;
-  try {
-    const response = await fetch(url, {
-      headers: { accept: "application/json", "user-agent": searchUserAgent },
-      redirect: "error",
-      credentials: "omit",
-      signal: search.signal === undefined ? timeout : AbortSignal.any([timeout, search.signal]),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw failed(`it answered HTTP ${String(response.status)}`);
-    }
-    body = await cappedBody(response, search.maxBytes ?? searchLimits.maxBytes);
-  } catch (error) {
-    if (error instanceof PackageSearchFailed) throw error;
-    throw failed(reasonOf(error, timeout.aborted ? timeoutMs : undefined), error);
-  }
-  if (body === undefined)
-    throw failed(
-      `its answer is over the ${String((search.maxBytes ?? searchLimits.maxBytes) / 1024)} KiB allowed`,
+  const answer = await get(url, "application/json");
+  if (noSearch.has(answer.status)) {
+    const none = { registry: origin, total: 0, results: [], exactOnly: true } as const;
+    const name = search.query.trim().toLowerCase();
+    if (search.from > 0 || name.length > 214 || !packageName.test(name)) return none;
+    const packument = await get(
+      new URL(`${registry}/${encodeURIComponent(name).replace(/^%40/u, "@")}`),
+      "application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8",
     );
+    if (packument.status === 404) return none;
+    if (!ok(packument.status)) throw failed(refusalReason(packument.status, packument.authorized));
+    return { ...none, total: 1, results: [packumentResult(name, packument.body)] };
+  }
+  if (!ok(answer.status)) throw failed(refusalReason(answer.status, answer.authorized));
+  const { body } = answer;
+  if (body === undefined)
+    throw failed(`its answer is over the ${String(maxBytes / 1024)} KiB allowed`);
   let json: unknown;
   try {
     json = JSON.parse(body);
   } catch (error) {
     throw failed("its answer is not JSON", error);
   }
-  const answer = Answer.safeParse(json);
-  if (!answer.success) throw failed("its answer is not a search result");
-  const results = answer.data.objects
+  const parsed = Answer.safeParse(json);
+  if (!parsed.success) throw failed("its answer is not a search result");
+  const results = parsed.data.objects
     .slice(0, search.limit)
     .flatMap((object) => resultOf(object) ?? []);
-  const total = answer.data.total;
+  const total = parsed.data.total;
   return {
-    registry: new URL(registry).origin,
+    registry: origin,
     total:
       total !== undefined && Number.isSafeInteger(total) && total >= 0 ? total : results.length,
     results,

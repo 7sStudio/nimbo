@@ -32,6 +32,13 @@ export const settingsShape = {
     "packages.manager",
     z.enum(["auto", "pnpm", "npm", "yarn", "bun"]).default("auto"),
   ),
+  "packages.searchRegistry": describe(
+    "packages.searchRegistry",
+    z
+      .url({ protocol: /^https?$/u, error: "must be an http or https address" })
+      .nullable()
+      .default(null),
+  ),
   "realm.headless": flag("realm.headless", false),
   "realm.headlessBrowser": describe("realm.headlessBrowser", z.string().nullable().default(null)),
   "realm.headlessIdleMs": int("realm.headlessIdleMs", 600_000),

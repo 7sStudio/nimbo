@@ -55,6 +55,10 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Package manager",
     "auto detects from the lockfile, else pnpm, npm, yarn or bun.",
   ),
+  "packages.searchRegistry": stable(
+    "Search registry",
+    "The npm registry the package search asks, such as https://registry.npmjs.org; null asks the one installs use (npm_config_registry, .npmrc). Credentials go only where .npmrc holds them.",
+  ),
   "realm.headless": stable(
     "Headless client realm",
     "With no tab holding a notebook, run its client cells in a headless Chrome, Chromium or Edge of this machine, started when a client run or a snapshot needs it; a tab that opens takes over.",
