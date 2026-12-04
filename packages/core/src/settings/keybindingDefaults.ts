@@ -64,6 +64,11 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   ...row(["Shift+F11"], "ui.debug.stepOut", "notebook && debugPaused"),
   ...row(["Shift+F5"], "ui.debug.stop", "notebook && inDebugMode && !fieldFocus"),
   ...row(["F9"], "ui.debug.toggleBreakpoint", "notebook && editMode"),
+  // the editor's comment keys, VS Code's; a chord's second key is also taken without its modifier
+  ...row(["Mod+/"], "ui.editor.toggleLineComment", "notebook && editMode"),
+  ...row(["Mod+K Mod+C", "Mod+K C"], "ui.editor.addLineComment", "notebook && editMode"),
+  ...row(["Mod+K Mod+U", "Mod+K U"], "ui.editor.removeLineComment", "notebook && editMode"),
+  ...row(["Alt+Shift+A"], "ui.editor.toggleBlockComment", "notebook && editMode"),
   ...row(["Mod+Shift+D"], "ui.panel.open", nb, { which: "debug" }),
   // the context menu key, as VS Code opens a focused item's menu
   ...row(["Shift+F10"], "ui.cellMenu.open", nbCommand),

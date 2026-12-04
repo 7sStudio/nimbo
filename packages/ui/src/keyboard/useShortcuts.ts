@@ -205,8 +205,9 @@ export function createShortcuts(dispatcher: Dispatcher, options: Options) {
     if (row === undefined) {
       if (startsChord(table, combo, contextOf(page, modes, context.debug)))
         pending = { key: combo, at: now() };
-      // true makes the listener prevent the browser's default (a chord's first key, Cmd S under Settings)
-      return pending !== undefined || swallowsSave(combo, focus, context);
+      // true makes the listener prevent the browser's default (a chord's first key, Cmd S under Settings); a second key
+      // that completes no chord is dropped as VS Code drops it, so Cmd K Cmd X never cuts nor Cmd K X types an x
+      return pending !== undefined || first !== undefined || swallowsSave(combo, focus, context);
     }
     event.preventDefault();
     void dispatcher.dispatch(row.command, bindingArgs(row.args));

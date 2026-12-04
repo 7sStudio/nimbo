@@ -46,6 +46,7 @@ const emit = defineEmits<{
       :pending="props.state.draft !== undefined"
       :syntax="null"
       :words="props.page.words"
+      :cell="props.cell.id"
       @change="(text) => emit('change', text)"
       @focus="emit('focus')"
       @blur="emit('blur')"

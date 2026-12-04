@@ -13,6 +13,8 @@ import type { SyntaxPlace } from "../editor/lint";
 import type { AgentLines, Compartments, EditorLanguage } from "../editor/setup";
 import { markDiagnostics } from "../editor/lint";
 import { editorState, grammarOf, reconfigure, replaceWith } from "../editor/setup";
+import { editorActions } from "../editor/comments";
+import type { EditorAction } from "../commands/command";
 import { addTypedEditor } from "../store/typed";
 import { useEditorDebug } from "./useEditorDebug";
 import { useEditorLanguage } from "./useEditorLanguage";
@@ -39,7 +41,8 @@ const props = defineProps<{
   lineValues?: ReadonlyMap<string, NamedValue>;
   /** The lines an agent changed that no one reviewed yet: their numbers violet (none: null or absent). */
   agentLines?: AgentLines | null;
-  /** The cell's id: a revert of an agent's edit is typed here (editor/typed.ts); a code cell's language service. */
+  /** The cell's id: a revert of an agent's edit is typed here and the page's comment keys act here (store/typed.ts);
+   * a code cell's language service. */
   cell?: string;
   /** The language service's diagnostics for the cell; null or absent while it gave none. */
   diagnostics?: readonly Diagnostic[] | null;
@@ -146,7 +149,7 @@ onMounted(() => {
   marked = (props.failedLine ?? null) !== null;
   if (props.editing) focusAt(props.caret);
   void applyGrammar(props.language);
-  if (props.cell !== undefined) unregister = addTypedEditor(props.cell, typeIn);
+  if (props.cell !== undefined) unregister = addTypedEditor(props.cell, { write: typeIn, run });
 });
 
 /** Makes the text `text` as if it were typed: in the editor's undo history and sent as the user's edit (a revert of an
@@ -155,6 +158,14 @@ function typeIn(text: string): void {
   const change = view === undefined ? null : replaceWith(view.state, text);
   if (change !== null)
     view?.dispatch({ changes: change.changes, userEvent: "input.revert", scrollIntoView: true });
+}
+
+/** Runs a page command's edit (a comment key) on the view, the focus kept in it. */
+function run(action: EditorAction): boolean {
+  if (view === undefined) return false;
+  const done = editorActions[action](view);
+  view.focus();
+  return done;
 }
 
 /** Loads the grammar of `language` and gives it to the view, unless the language changed meanwhile. */

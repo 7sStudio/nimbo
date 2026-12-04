@@ -1,21 +1,37 @@
-// The cell editors on the page that can take a text as if the user typed it, by cell id: a revert of an agent's edit
-// goes through the cell's editor when it has one, so it is an ordinary edit its undo (⌘Z) takes back.
-type Write = (text: string) => void;
+// The cell editors on the page, by cell id: a revert of an agent's edit goes through the cell's editor when it has one,
+// so it is an ordinary edit its undo (⌘Z) takes back, and the page's editor commands (the comment keys) act on the
+// edited cell's view, from a key or from the palette.
 
-const editors = new Map<string, Write>();
+import type { EditorAction } from "../commands/command.js";
+
+type Editor = {
+  /** Replaces the text as if the user typed it. */
+  readonly write: (text: string) => void;
+  /** Runs an editor command on the view and gives the focus back to it; false when it did nothing. */
+  readonly run: (action: EditorAction) => boolean;
+};
+
+const editors = new Map<string, Editor>();
 
 /** Registers the editor of `cell`; the answer unregisters it (a later editor of the same cell is kept). */
-export function addTypedEditor(cell: string, write: Write): () => void {
-  editors.set(cell, write);
+export function addTypedEditor(cell: string, editor: Editor): () => void {
+  editors.set(cell, editor);
   return () => {
-    if (editors.get(cell) === write) editors.delete(cell);
+    if (editors.get(cell) === editor) editors.delete(cell);
   };
 }
 
 /** Types `text` into the editor of `cell`; false when the page shows no editor for it. */
 export function typeInto(cell: string, text: string): boolean {
-  const write = editors.get(cell);
-  if (write === undefined) return false;
-  write(text);
+  const editor = editors.get(cell);
+  if (editor === undefined) return false;
+  editor.write(text);
   return true;
 }
+
+/** True when the page shows an editor for `cell`. */
+export const hasEditor = (cell: string): boolean => editors.has(cell);
+
+/** Runs `action` in the editor of `cell`; false when there is none or the command did nothing. */
+export const runInEditor = (cell: string, action: EditorAction): boolean =>
+  editors.get(cell)?.run(action) ?? false;

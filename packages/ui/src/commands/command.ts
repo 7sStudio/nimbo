@@ -4,6 +4,10 @@ import { keymapTitles } from "./labels.js";
 
 export type Args = Readonly<Record<string, unknown>>;
 
+/** The page's editor commands that a cell editor runs on its own view. */
+export type EditorAction =
+  "toggleLineComment" | "addLineComment" | "removeLineComment" | "toggleBlockComment";
+
 export type Command = {
   /** A registry name (`cell.run`) or a UI command (`ui.panel.toggle`, `undo.restore`). */
   readonly id: string;

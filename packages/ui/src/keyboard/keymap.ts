@@ -52,7 +52,6 @@ export const documented: readonly Documented[] = [
     mode: "edit",
     label: "Focus Next Cell Editor",
   },
-  { keys: ["Mod+/"], mode: "edit", label: "Toggle Line Comment" },
   { keys: ["Mod+D"], mode: "edit", label: "Add Selection to Next Find Match" },
   { keys: ["Mod+[", "Mod+]"], mode: "edit", label: "Outdent or Indent Line" },
   {
