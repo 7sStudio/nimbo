@@ -5,7 +5,7 @@ import type { NodeManager } from "@jsnb/core";
 import { JsnbError } from "@jsnb/core";
 
 /** Where nvm says how to install it. */
-export const nvmInstallPage = "https://github.com/nvm-sh/nvm#installing-and-updating";
+const nvmInstallPage = "https://github.com/nvm-sh/nvm#installing-and-updating";
 
 /** node.use found no Node: no installed version matches, or the path is no Node that answers its version. */
 export class NodeNotFound extends JsnbError {

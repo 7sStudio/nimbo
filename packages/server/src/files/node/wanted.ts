@@ -9,7 +9,7 @@ import { readRegularFile } from "../regularFile.js";
 import type { LtsLines, VersionSpec } from "./versionSpec.js";
 import { parseSpec, parseVersion, specText } from "./versionSpec.js";
 
-export type WantedFile = ".nvmrc" | ".node-version";
+type WantedFile = ".nvmrc" | ".node-version";
 
 export type Wanted = {
   readonly file: WantedFile;

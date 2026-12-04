@@ -12,7 +12,7 @@ import { readRegularFile } from "../regularFile.js";
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** The credentials a registry entry, a scope or the file itself holds. */
-export type YarnCredentials = {
+type YarnCredentials = {
   readonly npmAuthToken?: string;
   readonly npmAuthIdent?: string;
 };

@@ -52,7 +52,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 type Current = { readonly version: string; readonly path: string; readonly from: NodeFrom };
 
-export type NodeList = {
+type NodeList = {
   readonly nodes: readonly NodeInstall[];
   readonly current: Current;
   readonly wanted: NodeWanted | null;

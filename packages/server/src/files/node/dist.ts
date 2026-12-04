@@ -55,7 +55,7 @@ const Entry = z.looseObject({
 });
 
 /** The releases of an index.json's text, newest first; entries that do not read as releases left out. */
-export function releasesOf(body: string): readonly Release[] | undefined {
+function releasesOf(body: string): readonly Release[] | undefined {
   let json: unknown;
   try {
     json = JSON.parse(body);
@@ -107,7 +107,7 @@ export const indexLines = (releases: readonly Release[]): LtsLines =>
   );
 
 /** The distribution index could not be read. */
-export class NodeVersionsFailed extends JsnbError {
+class NodeVersionsFailed extends JsnbError {
   declare readonly data: { readonly mirror: string; readonly reason: string };
   constructor(data: NodeVersionsFailed["data"], options: { readonly cause?: unknown } = {}) {
     super({
