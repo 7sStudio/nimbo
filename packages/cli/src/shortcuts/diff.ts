@@ -9,6 +9,7 @@ import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import type { Paint } from "../io/colour.js";
 import { colourOn, painter } from "../io/colour.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { outputLines } from "./diffOutputs.js";
@@ -177,7 +178,7 @@ function diffsOf(io: Io, one: string | undefined, asked: Asked): Promise<readonl
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("diff", argv, options, { min: 0, max: 1 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const base = stringOf(args.values.base);
@@ -205,7 +206,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const diffShortcut: Shortcut = {
   name: "diff",
-  usage: "diff [path] [--staged] [--base <rev>] [--stat]",
   summary: "git.diff: the changes git sees, a notebook cell by cell",
   help,
   run,

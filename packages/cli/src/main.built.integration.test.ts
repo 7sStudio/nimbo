@@ -12,6 +12,7 @@ import { withWorkspace } from "@jsnb/test-tools/workspace";
 import { describe, expect, it } from "vitest";
 
 import { rootHelp } from "./help.js";
+import { renderHelp } from "./io/helpPage.js";
 
 const bin = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 
@@ -34,7 +35,10 @@ describe("dist/main.js", () => {
   it("prints the root help and exits 0", async () => {
     await withWorkspace(async (ws) => {
       const help = await jsnbBin(ws, ["--help"]);
-      expect([help.code, help.out]).toEqual([0, rootHelp()]);
+      expect([help.code, help.out]).toEqual([
+        0,
+        renderHelp(rootHelp(), { width: 80, colour: false }),
+      ]);
     });
   });
 });

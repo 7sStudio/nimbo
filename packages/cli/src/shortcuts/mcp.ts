@@ -8,8 +8,8 @@ import { productName } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io, SignalName } from "../io/io.js";
-import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut } from "./shortcut.js";
 import { mcpInstall } from "./mcpInstall.js";
@@ -38,7 +38,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   if (argv[0] === "install") return mcpInstall(argv.slice(1), io);
   const args = readShortcut("mcp", argv, {}, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const child = io.spawn(io.execPath, [mcpEntry()], {
@@ -66,7 +66,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const mcpShortcut: Shortcut = {
   name: "mcp",
-  usage: "mcp [install]",
   summary: "run the MCP server on stdio (for an agent)",
   help,
   run,

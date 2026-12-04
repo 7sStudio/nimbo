@@ -7,6 +7,7 @@ import { notebookGet } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { firstLine, table } from "../render/table.js";
@@ -18,6 +19,7 @@ const help = `nimbo ls [-n <notebook>]: the cells of a notebook
 One line per cell: id, type, status, stale, edited by (you: the page; agent: the CLI or MCP, with the agent's name
 when it gave one; disk: an edit of the file outside nimbo), its title when it has one, and the first line of its
 source. --json gives a stale cell's reason too: "edited since its last run", or "count changed in cell 2".
+
 Set a title: nimbo cell update --cell <id> --meta '{"title":"Get a user"}' (null removes it).
 
 Flags:
@@ -68,7 +70,7 @@ const conflictLine = (cells: readonly string[], recovered: string | undefined): 
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("ls", argv, notebookOption, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const state = await withNotebook(io, args, { start: false, command: "ls" }, (session, notebook) =>
@@ -103,7 +105,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const lsShortcut: Shortcut = {
   name: "ls",
-  usage: "ls",
   summary:
     "cells: id, type, status, stale, edited by (you / agent / disk), title, first line of source",
   help,

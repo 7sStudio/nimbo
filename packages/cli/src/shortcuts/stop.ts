@@ -17,6 +17,7 @@ import { exitCodes } from "../errors/exit.js";
 import { findInstallation } from "../install/installation.js";
 import { lockHolder, withLock } from "../install/lock.js";
 import { sweepVersions } from "../install/local.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut, ShortcutArgs } from "./shortcut.js";
@@ -96,7 +97,7 @@ async function noAnswer(workspace: string, args: ShortcutArgs, io: Io): Promise<
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("stop", argv, { force: { type: "boolean" } }, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   try {
@@ -122,7 +123,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const stopShortcut: Shortcut = {
   name: "stop",
-  usage: "stop [--force]",
   summary: "workspace.stop: stop the daemon",
   help,
   run,

@@ -28,6 +28,7 @@ import {
   writeEntry,
 } from "../install/agents.js";
 import { findInstallation } from "../install/installation.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Screen } from "../io/screen.js";
@@ -407,7 +408,7 @@ export async function mcpInstall(argv: readonly string[], io: Io): Promise<ExitC
   } as const;
   const args = readShortcut("mcp install", argv, options, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const scope = stringOf(args.values.scope);

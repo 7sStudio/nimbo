@@ -12,6 +12,7 @@ import { OutputClosed } from "../errors/cli.js";
 import { errorReport } from "../errors/report.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodeOf, exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
@@ -90,7 +91,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     { min: 0, max: 0 },
   );
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   // -n only: NIMBO_NOTEBOOK does not narrow the workspace's stream.
@@ -114,7 +115,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const eventsShortcut: Shortcut = {
   name: "events",
-  usage: "events [--follow]",
   summary: "the event stream as JSON lines",
   help,
   run,

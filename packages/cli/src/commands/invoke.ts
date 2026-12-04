@@ -10,6 +10,7 @@ import { silentDaemon } from "../daemon/frozen.js";
 import { DaemonNotRunning, DaemonUnresponsive, nothingToStop } from "../errors/daemon.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { resultExit, resultText } from "../render/results.js";
@@ -76,7 +77,7 @@ export async function runGenerated(
 ): Promise<ExitCode> {
   const line = await parseCommandLine(command, argv, io);
   if (line.help) {
-    await write(io.stdout, commandHelp(command));
+    await writeHelp(io, "stdout", commandHelp(command));
     return exitCodes.ok;
   }
   // A planned command (v1.x) is answered from the registry: no daemon is sought, started or asked.

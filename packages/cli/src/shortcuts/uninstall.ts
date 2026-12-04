@@ -36,6 +36,7 @@ import {
   versionsRunning,
 } from "../install/local.js";
 import { withLock } from "../install/lock.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Screen } from "../io/screen.js";
@@ -392,7 +393,7 @@ async function runUninstall(argv: readonly string[], io: Io): Promise<ExitCode> 
     { min: 0, max: 0 },
   );
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const installed = installedOf(await findInstallation());
@@ -416,7 +417,6 @@ async function runUninstall(argv: readonly string[], io: Io): Promise<ExitCode> 
 
 export const uninstallShortcut: Shortcut = {
   name: "uninstall",
-  usage: "uninstall [--purge] [--keep-mcp] [--yes]",
   summary: `remove ${productName} from this machine (settings stay unless --purge)`,
   help,
   run: runUninstall,

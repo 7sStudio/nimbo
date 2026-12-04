@@ -576,6 +576,8 @@ Used by the CLI, the MCP server and the UI.
 - Workspace: nearest ancestor with `.jsnb/`, else the cwd. No daemon: mutating commands start one and open their notebook; read-only and destructive ones exit 3 (stop: exit 0); `planned` ones answer `NOT_AVAILABLE` without a daemon.
 - Destructive commands confirm on a TTY (`--yes` skips); anything but yes prints `Cancelled.`, exit 0.
 - Daemon messages naming an API command get its CLI form added.
+- Help: `nimbo --help` lists the shortcuts by purpose with one line each and the domains; `nimbo <domain> --help` each verb with the first sentence of its description; `nimbo <domain> <verb> --help` the whole description, the flags and the tags; a shortcut's `--help` its arguments, flags and details. Every page is wrapped to the terminal's width (at most 120 columns, 80 when not a terminal).
+- Colour (help, error names, labels, the frame lines of `search`) only where the stream takes it: `--color=always|never` first, then `FORCE_COLOR` (`0` turns it off, any other value on), then `NO_COLOR` set and non-empty or `TERM=dumb` off, else when the stream is a terminal. The 16 basic colours, bold and dim only; `--json` output and anything piped carry no escape codes.
 
 **Exit codes**: 0 ok (also a reader gone, `| head`); 1 a run ended `error` (`run`, and `check` with an error); 2 usage or `INVALID_PARAMS`; 3 daemon unreachable; 4 other API or client error; 130 Ctrl-C at the secret prompt.
 

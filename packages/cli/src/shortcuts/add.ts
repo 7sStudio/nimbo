@@ -8,6 +8,7 @@ import { InvalidParams, packagesAdd } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
@@ -19,6 +20,7 @@ Runs the workspace's package manager (the packages.manager setting, else the loc
 or paths of local package folders or .tgz tarballs (./, ../ or /, from the folder you are in; package.json names them
 from the workspace root, and a path outside the workspace is said), its output on stderr as it comes. There is no
 silent install: a cell that imports a missing package says so and names this command.
+
 nimbo search <query> finds packages.
 
 Flags:
@@ -60,7 +62,7 @@ function positional(error: unknown): unknown {
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("add", argv, {}, { min: 1, max: Number.POSITIVE_INFINITY });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const output = await withSession(io, { start: true, command: "add" }, async (session) => {
@@ -97,7 +99,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const addShortcut: Shortcut = {
   name: "add",
-  usage: "add <pkg...>",
   summary: "packages.add, with the package manager's progress",
   help,
   run,

@@ -16,6 +16,7 @@ import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import { findInstallation } from "../install/installation.js";
 import { launcherTarget, leftovers, recentDaemons } from "../install/local.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Screen } from "../io/screen.js";
@@ -324,7 +325,7 @@ async function show(screen: Screen, checks: readonly Check[]): Promise<void> {
 async function runDoctor(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("doctor", argv, {}, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const checks = [...(await cliSide(io)), ...(await daemonSide(io)), ...(await daemons(io))];
@@ -344,7 +345,6 @@ async function runDoctor(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const doctorShortcut: Shortcut = {
   name: "doctor",
-  usage: "doctor",
   summary: "check this install: runtime, parts, PATH and running daemons",
   help,
   run: runDoctor,

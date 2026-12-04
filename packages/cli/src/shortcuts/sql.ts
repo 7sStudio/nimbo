@@ -19,6 +19,7 @@ import { InvalidArguments } from "../errors/cli.js";
 import { DaemonNotRunning } from "../errors/daemon.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Screen } from "../io/screen.js";
@@ -209,7 +210,7 @@ async function generated(
   const command = verb === undefined ? undefined : findCommand("sql", verb);
   if (command !== undefined) return runGenerated(command, rest, io);
   if (verb === undefined || verb === "--help" || verb === "-h") {
-    await write(verb === undefined ? io.stderr : io.stdout, domainHelp("sql") ?? "");
+    await writeHelp(io, verb === undefined ? "stderr" : "stdout", domainHelp("sql") ?? []);
     return verb === undefined ? exitCodes.usage : exitCodes.ok;
   }
   throw new InvalidArguments(
@@ -239,8 +240,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const sqlShortcut: Shortcut = {
   name: "sql",
-  usage: "sql status|install",
   summary: "DuckDB for SQL from the CLI and agents: whether it is installed, and its install",
-  help: domainHelp("sql") ?? "",
+  help: domainHelp("sql") ?? [],
   run,
 };
