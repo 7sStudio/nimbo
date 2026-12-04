@@ -61,6 +61,7 @@ describe("createShortcuts", () => {
     expect(key({ code: "Digit0", key: "0" })).toBe(true);
     time = chordMs + 1;
     expect(key({ code: "Digit0", key: "0" })).toBe(true);
+    time += chordMs + 1;
     expect(key({ code: "KeyQ", key: "q" })).toBe(false);
   });
 });
