@@ -19,6 +19,8 @@ export type ManagersWhere = {
   readonly env?: Env;
   readonly home?: string;
   readonly platform?: NodeJS.Platform;
+  /** Homebrew's prefixes, where its nvm, fnm, mise and asdf live; /opt/homebrew and /usr/local by default. */
+  readonly homebrew?: readonly (string | undefined)[];
 };
 
 export type Installer =
@@ -61,7 +63,11 @@ const onPath = (env: Env, name: string): string[] =>
     .map((dir) => join(dir, name));
 
 /** nvm's folder and script: $NVM_DIR when it holds nvm.sh, else the places nvm and Homebrew install it. */
-async function nvmOf(env: Env, home: string): Promise<{ dir: string; script: string } | undefined> {
+async function nvmOf(
+  env: Env,
+  home: string,
+  prefixes: readonly string[],
+): Promise<{ dir: string; script: string } | undefined> {
   const named = nonEmpty(env.NVM_DIR);
   if (named !== undefined)
     return (await isFile(join(named, "nvm.sh")))
@@ -70,7 +76,7 @@ async function nvmOf(env: Env, home: string): Promise<{ dir: string; script: str
   const xdg = nonEmpty(env.XDG_CONFIG_HOME) ?? join(home, ".config");
   for (const dir of [join(home, ".nvm"), join(xdg, "nvm")])
     if (await isFile(join(dir, "nvm.sh"))) return { dir, script: join(dir, "nvm.sh") };
-  for (const prefix of ["/opt/homebrew", "/usr/local"]) {
+  for (const prefix of prefixes) {
     const script = join(prefix, "opt", "nvm", "nvm.sh");
     if (await isFile(script)) return { dir: join(home, ".nvm"), script };
   }
@@ -83,7 +89,11 @@ export async function findInstaller(where: ManagersWhere = {}): Promise<Installe
   const home = where.home ?? homedir();
   if ((where.platform ?? process.platform) === "win32")
     return { kind: "missing", reason: "nvm not found" };
-  const nvm = await nvmOf(env, home);
+  const prefixes = (where.homebrew ?? ["/opt/homebrew", "/usr/local"]).filter(
+    (prefix): prefix is string => prefix !== undefined,
+  );
+  const brewed = (name: string) => prefixes.map((prefix) => join(prefix, "bin", name));
+  const nvm = await nvmOf(env, home, prefixes);
   if (nvm !== undefined) {
     const shell = await firstExecutable([
       "/bin/bash",
@@ -101,19 +111,16 @@ export async function findInstaller(where: ManagersWhere = {}): Promise<Installe
         ...onPath(env, "fnm"),
         join(xdgData, "fnm", "fnm"),
         join(home, ".fnm", "fnm"),
-        "/opt/homebrew/bin/fnm",
+        ...brewed("fnm"),
       ],
     ],
-    [
-      "mise",
-      [...onPath(env, "mise"), join(home, ".local", "bin", "mise"), "/opt/homebrew/bin/mise"],
-    ],
+    ["mise", [...onPath(env, "mise"), join(home, ".local", "bin", "mise"), ...brewed("mise")]],
     [
       "asdf",
       [
         ...onPath(env, "asdf"),
         join(nonEmpty(env.ASDF_DIR) ?? join(home, ".asdf"), "bin", "asdf"),
-        "/opt/homebrew/bin/asdf",
+        ...brewed("asdf"),
       ],
     ],
   ];

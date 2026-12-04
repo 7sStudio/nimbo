@@ -193,6 +193,7 @@ export function createNodes(options: NodesOptions): NodesService {
   const home = options.home ?? homedir();
   const stop = new AbortController();
   const versionOfBinary = binaryNodeVersion();
+  const brew = options.homebrew === undefined ? {} : { homebrew: options.homebrew };
   let files: Pick<Resolved, "wanted" | "engines"> = { wanted: null, engines: null };
   let stamp = "";
   let announced = "";
@@ -340,7 +341,7 @@ export function createNodes(options: NodesOptions): NodesService {
     if (running !== undefined) throw new NodeInstallBusy({ version: running.version });
     const cancel = new AbortController();
     running = { version, cancel };
-    const found = await findInstaller({ env, home }).catch((error: unknown) => {
+    const found = await findInstaller({ env, home, ...brew }).catch((error: unknown) => {
       running = undefined;
       throw error;
     });
@@ -372,7 +373,7 @@ export function createNodes(options: NodesOptions): NodesService {
     };
     const timeout = AbortSignal.timeout(options.timeoutMs);
     try {
-      const config = await npmConfig({ root, env });
+      const config = await npmConfig({ root, env, home });
       const mirror = distMirror(config);
       const run = installRun(installer, version, {
         env,
@@ -449,7 +450,10 @@ export function createNodes(options: NodesOptions): NodesService {
     },
     list: async () => {
       await refresh();
-      const [found, installer] = await Promise.all([nodes(), findInstaller({ env, home })]);
+      const [found, installer] = await Promise.all([
+        nodes(),
+        findInstaller({ env, home, ...brew }),
+      ]);
       return {
         nodes: found.map((each) => ({
           version: each.text,
@@ -498,7 +502,7 @@ export function createNodes(options: NodesOptions): NodesService {
       return { path: ".nvmrc", text };
     },
     versions: async (signal) => {
-      const config = await npmConfig({ root, env });
+      const config = await npmConfig({ root, env, home });
       const manager = managerFor(root, settings.current()["packages.manager"]);
       const access = await registryAccess({ root, env, home, manager });
       const mirror = distMirror(config).base;
