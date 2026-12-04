@@ -1,4 +1,4 @@
-<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs, Fold All and More (the rest of the notebook's actions); on the right Variables, Outline and the kernel (its Node and state; a click opens the Node picker, and a version .nvmrc asks for that is not installed shows beside it). Labels give way to icons on a narrow notebook. Every control dispatches a command id. -->
+<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs, Fold All and More (the rest of the notebook's actions); on the right the cell run last and the kernel (its Node and state; a click opens the Node picker, and a version .nvmrc asks for that is not installed shows beside it). Labels give way to icons on a narrow notebook. Every control dispatches a command id. -->
 <script setup lang="ts">
 import type { CellType } from "@jsnb/core";
 import {
@@ -9,13 +9,11 @@ import {
   Ellipsis,
   FastForward,
   History,
-  ListTree,
   LoaderCircle,
   Locate,
   Plus,
   RotateCcw,
   Square,
-  Variable,
 } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
 import { computed } from "vue";
@@ -258,26 +256,6 @@ const rule = "ui:mx-1 ui:shrink-0 ui:border-s ui:border-well ui:block-4";
       <Locate v-else :class="icon" aria-hidden="true" />
       <span :class="minor">{{ props.lastRun.running ? "Running" : "Last run" }}</span>
       cell {{ props.lastRun.number }}
-    </button>
-    <button
-      type="button"
-      :class="button"
-      data-testid="toolbar-variables"
-      title="Show the kernel's variables"
-      @click="run('ui.panel.open', { which: 'variables' })"
-    >
-      <Variable :class="icon" aria-hidden="true" />
-      <span :class="minor">Variables</span>
-    </button>
-    <button
-      type="button"
-      :class="button"
-      data-testid="toolbar-outline"
-      title="Show the outline"
-      @click="run('ui.panel.open', { which: 'explorer' })"
-    >
-      <ListTree :class="icon" aria-hidden="true" />
-      <span :class="minor">Outline</span>
     </button>
     <span :class="rule" aria-hidden="true" />
     <button
