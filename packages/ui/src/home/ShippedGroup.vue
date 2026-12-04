@@ -42,7 +42,7 @@ function move(event: KeyboardEvent): void {
           :data-example="each.name"
           :tabindex="at === current ? 0 : -1"
           :aria-describedby="`${props.id}-purpose-${String(at)}`"
-          class="ui:grid ui:cursor-pointer ui:grid-cols-[0.875rem_minmax(0,1fr)] ui:items-start ui:gap-x-2.5 ui:border-0 ui:bg-transparent ui:px-3 ui:py-1.5 ui:text-start ui:font-inherit ui:inline-full ui:hover:bg-head ui:focus-visible:shadow-[inset_0_0_0_2px_var(--guide-on)] ui:motion-safe:transition-colors"
+          class="ui:grid ui:cursor-pointer ui:grid-cols-[0.875rem_minmax(0,1fr)] ui:items-start ui:gap-x-2.5 ui:border-0 ui:bg-transparent ui:px-3 ui:py-1.5 ui:text-start ui:font-inherit ui:inline-full ui:hover:bg-head ui:motion-safe:transition-colors"
           @click="emit('command', 'ui.home.example', { name: each.name })"
           @focus="current = at"
         >

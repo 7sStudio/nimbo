@@ -57,7 +57,7 @@ const keysOf = (type: CellType) => keysShown("ui.cell.addBelow", mac, { type });
               props.place === 'gap' ? `Add a ${typeName[each].toLowerCase()} cell here` : undefined
             "
             :class="[
-              'ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:px-2.75 ui:font-medium ui:text-fg ui:hover:bg-sheet ui:focus-visible:border-accent ui:disabled:pointer-events-none ui:disabled:opacity-45',
+              'ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:px-2.75 ui:font-medium ui:text-fg ui:hover:bg-sheet ui:disabled:pointer-events-none ui:disabled:opacity-45',
               props.place === 'gap'
                 ? 'ui:bg-well ui:shadow-pop ui:block-6'
                 : 'ui:bg-side ui:block-7',

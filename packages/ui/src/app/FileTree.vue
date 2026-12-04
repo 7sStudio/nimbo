@@ -91,7 +91,7 @@ function keyed(event: KeyboardEvent, node: TreeNode): void {
       :data-folder="item.value.folder ? '' : undefined"
       :aria-current="item.value.path === props.current ? 'page' : undefined"
       :style="indent(item.level)"
-      class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-small ui:pe-2 ui:text-fg-2 ui:select-none ui:block-[1.375rem] ui:hover:bg-well ui:focus-visible:shadow-[inset_0_0_0_2px_var(--guide-on)] ui:aria-[current=page]:font-semibold ui:aria-[current=page]:text-fg ui:data-[selected]:bg-head-focus ui:data-[selected]:text-fg"
+      class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-small ui:pe-2 ui:text-fg-2 ui:select-none ui:block-[1.375rem] ui:hover:bg-well ui:aria-[current=page]:font-semibold ui:aria-[current=page]:text-fg ui:data-[selected]:bg-head-focus ui:data-[selected]:text-fg"
       @select="(event) => (event.preventDefault(), emit('select', item.value))"
       @dblclick="item.value.folder ? undefined : emit('open', item.value)"
       @keydown="keyed($event, item.value)"

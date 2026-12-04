@@ -111,7 +111,7 @@ const menu = computed(() => {
               data-scm-row
               :title="row.path"
               :class="[
-                'ui:flex ui:flex-1 ui:cursor-pointer ui:items-baseline ui:gap-1.5 ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:font-inherit ui:text-inherit ui:min-inline-0 ui:focus-visible:outline-accent',
+                'ui:flex ui:flex-1 ui:cursor-pointer ui:items-baseline ui:gap-1.5 ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:font-inherit ui:text-inherit ui:min-inline-0',
                 row.deleted ? 'ui:line-through' : '',
               ]"
               @click="open(row.path)"

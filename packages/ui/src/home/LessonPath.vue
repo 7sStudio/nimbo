@@ -134,7 +134,7 @@ const rail =
           :aria-describedby="`lesson-purpose-${String(at)}`"
           :aria-current="lesson === next ? 'step' : undefined"
           :class="[
-            'ui:grid ui:cursor-pointer ui:grid-cols-[1.5rem_minmax(0,1fr)_auto] ui:items-start ui:gap-x-3.5 ui:border-0 ui:px-3 ui:py-2 ui:text-start ui:font-inherit ui:inline-full ui:focus-visible:shadow-[inset_0_0_0_2px_var(--guide-on)] ui:motion-safe:transition-colors',
+            'ui:grid ui:cursor-pointer ui:grid-cols-[1.5rem_minmax(0,1fr)_auto] ui:items-start ui:gap-x-3.5 ui:border-0 ui:px-3 ui:py-2 ui:text-start ui:font-inherit ui:inline-full ui:motion-safe:transition-colors',
             lesson === next ? 'ui:bg-sheet' : 'ui:bg-transparent ui:hover:bg-head',
           ]"
           @click="emit('command', 'ui.home.tutorial', { name: lesson.name })"

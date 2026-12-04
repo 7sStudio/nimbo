@@ -76,7 +76,7 @@ watch(
   },
 );
 const switchClass =
-  "ui:inline-flex ui:cursor-pointer ui:items-center ui:rounded-none ui:border ui:border-transparent ui:bg-transparent ui:px-1.5 ui:text-tiny ui:text-muted ui:block-5.5 ui:hover:text-fg ui:focus-visible:border-accent ui:aria-pressed:bg-sheet ui:aria-pressed:font-medium ui:aria-pressed:text-fg";
+  "ui:inline-flex ui:cursor-pointer ui:items-center ui:rounded-none ui:border ui:border-transparent ui:bg-transparent ui:px-1.5 ui:text-tiny ui:text-muted ui:block-5.5 ui:hover:text-fg ui:aria-pressed:bg-sheet ui:aria-pressed:font-medium ui:aria-pressed:text-fg";
 </script>
 
 <template>
@@ -88,7 +88,7 @@ const switchClass =
         aria-label="Filter the lines"
         placeholder="Filter"
         data-testid="console-filter"
-        class="ui:rounded-none ui:border ui:border-transparent ui:bg-sheet ui:px-2 ui:text-tiny ui:text-fg ui:block-5.5 ui:inline-[min(16rem,40%)] ui:placeholder:text-muted ui:focus-visible:border-accent"
+        class="ui:rounded-none ui:border ui:border-transparent ui:bg-sheet ui:px-2 ui:text-tiny ui:text-fg ui:block-5.5 ui:inline-[min(16rem,40%)] ui:placeholder:text-muted"
       />
       <span role="group" aria-label="Levels shown" class="ui:flex ui:items-center ui:gap-0.5">
         <button
@@ -151,7 +151,7 @@ const switchClass =
           <button
             v-if="line.number !== null"
             type="button"
-            class="ui:cursor-pointer ui:rounded-none ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:font-inherit ui:text-fg-2 ui:hover:text-fg ui:hover:underline ui:focus-visible:border-accent"
+            class="ui:cursor-pointer ui:rounded-none ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:font-inherit ui:text-fg-2 ui:hover:text-fg ui:hover:underline"
             :aria-label="`Go to cell ${String(line.number)}`"
             @click="dispatcher.dispatch('ui.select', { cell: line.cell })"
           >

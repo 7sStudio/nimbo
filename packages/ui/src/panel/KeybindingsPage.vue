@@ -112,7 +112,7 @@ function showSame(keys: string): void {
           autocomplete="off"
           spellcheck="false"
           :class="[
-            'ui:rounded-control ui:border ui:bg-bg ui:ps-8 ui:pe-44 ui:font-inherit ui:text-ui ui:text-fg ui:block-8 ui:inline-full ui:focus-visible:border-focus ui:focus-visible:shadow-none',
+            'ui:rounded-control ui:border ui:bg-bg ui:ps-8 ui:pe-44 ui:font-inherit ui:text-ui ui:text-fg ui:block-8 ui:inline-full',
             recording ? 'ui:border-accent' : 'ui:border-border',
           ]"
           @keydown="fieldKey"

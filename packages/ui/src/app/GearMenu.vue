@@ -47,7 +47,7 @@ const available = (item: Item) => dispatcher.available(item.command, item.args);
       data-rail="settings"
       aria-label="Manage"
       title="Manage"
-      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-9 ui:inline-9 ui:hover:bg-well ui:hover:text-fg ui:focus-visible:border-accent ui:aria-pressed:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
+      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-9 ui:inline-9 ui:hover:bg-well ui:hover:text-fg ui:aria-pressed:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
     >
       <Settings class="ui:block-4.5 ui:inline-4.5" aria-hidden="true" />
     </DropdownMenuTrigger>

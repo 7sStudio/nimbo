@@ -55,7 +55,7 @@ const across = computed(() => props.edge === "bottom");
         :aria-valuetext="`${String(now)} rem${props.size === null ? ', the default' : ''}`"
         :data-testid="`grip-${props.controls}`"
         :class="[
-          'ui:group ui:flex ui:shrink-0 ui:touch-none ui:items-center ui:justify-center ui:rounded-control ui:focus-visible:shadow-none',
+          'ui:group ui:flex ui:shrink-0 ui:touch-none ui:items-center ui:justify-center ui:rounded-control ui:focus-visible:outline-transparent',
           across
             ? 'ui:cursor-row-resize ui:block-(--gap) ui:inline-full'
             : 'ui:cursor-col-resize ui:block-full ui:inline-(--gap)',
@@ -67,7 +67,7 @@ const across = computed(() => props.edge === "bottom");
         <span
           aria-hidden="true"
           :class="[
-            'ui:rounded-control ui:bg-transparent ui:group-hover:bg-muted ui:group-focus-visible:bg-fg ui:group-focus-visible:shadow-[0_0_0_2px_var(--guide-on)] ui:group-active:bg-fg ui:motion-safe:transition-colors',
+            'ui:rounded-control ui:bg-transparent ui:group-hover:bg-muted ui:group-focus-visible:bg-focus ui:group-active:bg-fg ui:motion-safe:transition-colors',
             across ? 'ui:block-[0.1875rem] ui:inline-9' : 'ui:block-9 ui:inline-[0.1875rem]',
           ]"
         />

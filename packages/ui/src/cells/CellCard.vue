@@ -149,7 +149,7 @@ const about = computed(() => (folded.value ? props.cell.inside : props.cell.abou
         <button
           type="button"
           data-part="outputs-hidden"
-          class="ui:-ms-1 ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-ui ui:text-muted ui:hover:text-fg ui:focus-visible:border-accent"
+          class="ui:-ms-1 ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-ui ui:text-muted ui:hover:text-fg"
           @click="emit('command', 'ui.cell.toggleOutputs')"
         >
           <ChevronRight class="ui:block-3.25 ui:inline-3.25" aria-hidden="true" />

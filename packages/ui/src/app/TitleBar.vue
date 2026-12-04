@@ -36,7 +36,7 @@ const feedback = useFeedbackStore();
         type="button"
         data-testid="wordmark"
         title="Go to Home"
-        class="ui:-ms-1 ui:me-1 ui:shrink-0 ui:cursor-pointer ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:font-inherit ui:text-[0.9375rem] ui:font-semibold ui:tracking-[-0.02em] ui:text-fg ui:hover:bg-well ui:focus-visible:border-accent"
+        class="ui:-ms-1 ui:me-1 ui:shrink-0 ui:cursor-pointer ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:font-inherit ui:text-[0.9375rem] ui:font-semibold ui:tracking-[-0.02em] ui:text-fg ui:hover:bg-well"
         @click="emit('command', 'ui.home.open')"
       >
         nimbo
@@ -54,7 +54,7 @@ const feedback = useFeedbackStore();
       :aria-expanded="props.paletteOpen"
       :aria-label="`${props.place}, open the command palette`"
       :title="paletteKeys === undefined ? props.placeTitle : `${props.placeTitle} (${paletteKeys})`"
-      class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:gap-2 ui:rounded-control ui:border ui:border-border ui:bg-side ui:px-2.5 ui:text-fg-2 ui:block-6.5 ui:inline-[clamp(16rem,30vw,32rem)] ui:hover:bg-sheet ui:hover:text-fg ui:focus-visible:border-accent"
+      class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:gap-2 ui:rounded-control ui:border ui:border-border ui:bg-side ui:px-2.5 ui:text-fg-2 ui:block-6.5 ui:inline-[clamp(16rem,30vw,32rem)] ui:hover:bg-sheet ui:hover:text-fg"
       @click="emit('command', 'ui.palette.open')"
     >
       <Search class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5" aria-hidden="true" />

@@ -119,7 +119,7 @@ const action = `${wordButton} ui:text-small`;
       type="button"
       data-part="error-details"
       :aria-expanded="details"
-      class="ui:-ms-1 ui:flex ui:cursor-pointer ui:items-center ui:gap-1.75 ui:self-start ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-start ui:text-meta ui:text-muted ui:hover:text-fg ui:focus-visible:border-accent"
+      class="ui:-ms-1 ui:flex ui:cursor-pointer ui:items-center ui:gap-1.75 ui:self-start ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-start ui:text-meta ui:text-muted ui:hover:text-fg"
       @click="details = !details"
     >
       <component

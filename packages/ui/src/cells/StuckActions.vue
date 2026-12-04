@@ -16,7 +16,7 @@ const key = "ui:ms-1 ui:@max-[26rem]/name:hidden";
 const foldKeys = computed(() => keysShown("ui.cell.toggleOutputs", props.mac));
 const nextKeys = computed(() => keysShown("ui.select.next", props.mac));
 const button =
-  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-sheet ui:px-2 ui:font-sans ui:text-tiny ui:font-medium ui:text-fg ui:block-5.5 ui:hover:bg-well ui:focus-visible:border-accent";
+  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-sheet ui:px-2 ui:font-sans ui:text-tiny ui:font-medium ui:text-fg ui:block-5.5 ui:hover:bg-well";
 </script>
 
 <template>

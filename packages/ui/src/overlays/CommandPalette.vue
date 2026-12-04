@@ -118,11 +118,10 @@ function returnFocus(event: Event): void {
         >Search the commands and the cells; Enter runs the highlighted one.</DialogDescription
       >
       <Command class="ui:bg-surface ui:min-inline-0">
-        <!-- the box is the palette's own field: the focus is always in it, so it draws no ring of its own -->
         <CommandInput
           placeholder="Go to cell, file or command"
           aria-label="Search or run a command"
-          class="ui:border-0 ui:focus-visible:shadow-none"
+          class="ui:border-0"
           ><Kbd>Esc</Kbd></CommandInput
         >
         <CommandList aria-label="Commands and cells">

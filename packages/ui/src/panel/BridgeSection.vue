@@ -168,7 +168,7 @@ const lastCalls = computed(() => {
         <button
           v-if="each.short !== ''"
           type="button"
-          class="ui:leading-snug ui:mx-1 ui:[display:-webkit-box] ui:cursor-pointer ui:overflow-clip ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-0.75 ui:py-0.5 ui:text-start ui:font-mono ui:text-tiny ui:break-words ui:text-fg-2 ui:[-webkit-box-orient:vertical] ui:[-webkit-line-clamp:3] ui:hover:bg-sheet ui:focus-visible:border-accent"
+          class="ui:leading-snug ui:mx-1 ui:[display:-webkit-box] ui:cursor-pointer ui:overflow-clip ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-0.75 ui:py-0.5 ui:text-start ui:font-mono ui:text-tiny ui:break-words ui:text-fg-2 ui:[-webkit-box-orient:vertical] ui:[-webkit-line-clamp:3] ui:hover:bg-sheet"
           data-part="signature"
           :title="each.full"
           @click="expand(each)"

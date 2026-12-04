@@ -83,7 +83,7 @@ const available = (item: Item) => dispatcher.available(item.command, item.args);
       aria-label="More Actions…"
       title="More Actions…"
       data-testid="scm-more"
-      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:focus-visible:border-accent ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
+      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
     >
       <Ellipsis class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
     </DropdownMenuTrigger>

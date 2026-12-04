@@ -227,7 +227,6 @@ const lineValueRules = {
     cursor: "pointer",
   },
   ".cm-lineValue-item:hover": { color: "var(--fg)", backgroundColor: "var(--well)" },
-  ".cm-lineValue-item:focus-visible": { outline: "none", borderColor: "var(--fg-2)" },
 };
 
 /** The frame around the text: transparent on the cell's white, the orange caret, the selection and the active line. */
@@ -239,8 +238,7 @@ export const editorTheme = EditorView.theme({
   },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.3rem", overflow: "visible" },
-  // the card's ring and the caret say the editor has the focus, not the page's focus ring as well
-  ".cm-content": { padding: "0", caretColor: "var(--fill)", boxShadow: "none" },
+  ".cm-content": { padding: "0", caretColor: "var(--fill)" },
   ".cm-line": { padding: "0" },
   // line numbers end under the cell number of the header row; the code starts on the cell's text edge
   ".cm-gutters": {

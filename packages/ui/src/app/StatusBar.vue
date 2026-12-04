@@ -56,7 +56,7 @@ const pid = computed(() =>
   props.cluster.pid === null ? "" : `, pid ${String(props.cluster.pid)}`,
 );
 const item =
-  "ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.25 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:block-5.5 ui:hover:bg-well ui:hover:text-fg ui:focus-visible:border-accent";
+  "ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.25 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:block-5.5 ui:hover:bg-well ui:hover:text-fg";
 const word = "ui:font-medium ui:text-fg-2";
 </script>
 

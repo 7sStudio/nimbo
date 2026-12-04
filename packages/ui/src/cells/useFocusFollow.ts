@@ -1,6 +1,6 @@
 // The selected cell holds the list's one tab stop and, when the keyboard or a command selected it, the focus and the
 // scroll; a pointer's selection leaves both to the click (a click in a query input keeps its focus, and the page never
-// scrolls under the pointer between its press and its release). The item's own focus ring is its card's, since the
+// scrolls under the pointer between its press and its release). The selected item draws no focus line of its own: the card's blue frame shows it, since the
 // item also holds the add gap above the card.
 import type { CellId, CellType } from "@jsnb/core";
 import type { Ref } from "vue";

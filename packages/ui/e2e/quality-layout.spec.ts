@@ -7,7 +7,7 @@
 // cell folded by Alt Z, its name column saying what is inside; and Home with a long folder, file, title, route,
 // export and secret, its panels at every size and in both themes (quality-home.ts). The long route's line wraps with its
 // continuation hanging under its text, the Environment says its packages in words and shows a secret's Edit on hover,
-// its value field focused with the page's one ring. Then the Examples entry opens a copy of the client example, whose
+// its value field focused with the page's one focus hairline. Then the Examples entry opens a copy of the client example, whose
 // Run all runs every client cell in the built page, and Open folder moves the page to another folder's daemon after
 // asking about the open notebooks. The layout holds at each step and no error reaches the console.
 import { writeFile } from "node:fs/promises";
@@ -73,7 +73,7 @@ const focusBlue = /^oklch\(0\.(?:52 0\.16|7 0\.14) 248\)$/u;
 const noShadow = /^(?:none|(?:rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(?:, |$))+)$/u;
 
 /** The Environment in words: packages none yet, a secret row's Edit at rest hidden and shown on hover, and the value
- * field focused with its own hairline in the focus blue and no ring around it. */
+ * field focused with one hairline in the focus blue on its edge and no ring around it. */
 async function environment(page: Page): Promise<void> {
   const packages = page.locator('[data-section="packages"]');
   await expect(packages.locator('[data-part="count"]')).toHaveText("0");
@@ -90,7 +90,9 @@ async function environment(page: Page): Promise<void> {
   await page.keyboard.press("Tab");
   const value = page.locator("#secret-value");
   await expect(value).toBeFocused();
-  await expect(value).toHaveCSS("border-top-color", focusBlue);
+  await expect(value).toHaveCSS("outline-color", focusBlue);
+  await expect(value).toHaveCSS("outline-width", "1px");
+  await expect(value).toHaveCSS("outline-offset", "-1px");
   await expect(value).toHaveCSS("box-shadow", noShadow);
 }
 

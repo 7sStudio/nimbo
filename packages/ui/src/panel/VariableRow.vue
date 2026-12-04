@@ -43,7 +43,7 @@ const tone = (variable: DebugVariable): string => {
       type="button"
       :aria-expanded="props.variable.ref === 0 ? undefined : open"
       :title="`${props.variable.name}: ${props.variable.value}`"
-      class="ui:flex ui:cursor-default ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:pe-2 ui:text-start ui:font-mono ui:text-tiny ui:block-5.5 ui:inline-full ui:min-inline-0 ui:hover:bg-sheet ui:focus-visible:border-accent"
+      class="ui:flex ui:cursor-default ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:pe-2 ui:text-start ui:font-mono ui:text-tiny ui:block-5.5 ui:inline-full ui:min-inline-0 ui:hover:bg-sheet"
       :style="{ paddingInlineStart: `${props.depth * 0.75 + 0.25}rem` }"
       @click="toggle"
     >
