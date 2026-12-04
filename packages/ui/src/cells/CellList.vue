@@ -138,7 +138,7 @@ const lineBefore = (cell: CellId | null) =>
   <ol
     ref="list"
     aria-label="Cells"
-    class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0 ui:ps-(--cell-margin) ui:pe-2"
+    class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0 ui:ps-(--cell-margin) ui:pe-2 ui:pbs-(--cell-gap) ui:empty:pbs-0"
     data-testid="cell-list"
   >
     <template v-for="(cell, at) in shown" :key="cell.id">
