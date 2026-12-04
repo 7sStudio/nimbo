@@ -1,21 +1,24 @@
 // The workspace commands.
 import { z } from "zod";
 
+import { NodeFrom, NodeWanted } from "../model/nodes.js";
 import { NotebookList } from "../model/workspace.js";
 import { defineCommand } from "./define.js";
 
 export const workspaceInfo = defineCommand({
   name: "workspace.info",
   description:
-    "The workspace root, the API and server versions, the Node version kernels run on, the daemon pid and the known notebooks, each with whether it is open, when its file last changed and its size.",
+    "The workspace root, the API and server versions, the Node version kernels run on and where it comes from (the kernel.nodePath setting, the workspace's .nvmrc or .node-version, else the daemon's own), what .nvmrc or .node-version asks for, the daemon pid and the known notebooks, each with whether it is open, when its file last changed and its size.",
   input: z.object({}),
   output: z.object({
     root: z.string(),
     apiVersion: z.number().int(),
     serverVersion: z.string(),
-    /** The version of the Node the kernels run on (kernel.nodePath's, else the daemon's own); "unknown" when the
-     * binary kernel.nodePath names does not answer. */
+    /** The version of the Node the kernels run on; "unknown" when its binary does not answer. */
     nodeVersion: z.string(),
+    nodeFrom: NodeFrom,
+    /** What the workspace's .nvmrc or .node-version asks for and its best installed match; null without either. */
+    nodeWanted: NodeWanted.nullable(),
     pid: z.number().int(),
     startedAt: z.string(),
     notebooks: NotebookList,

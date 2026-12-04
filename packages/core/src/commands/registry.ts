@@ -56,6 +56,7 @@ import {
 import { gitStash, gitStashApply, gitStashDrop, gitStashList, gitStashPop } from "./gitStash.js";
 import { cacheClear } from "./cache.js";
 import { sqlInstall, sqlStatus } from "./sql.js";
+import { nodeCancel, nodeInstall, nodeList, nodePin, nodeUse, nodeVersions } from "./node.js";
 import {
   kernelInterrupt,
   kernelLog,
@@ -169,6 +170,12 @@ export const commands: readonly AnyCommand[] = [
   packagesRemove,
   packagesCancel,
   packagesSearch,
+  nodeList,
+  nodeUse,
+  nodePin,
+  nodeVersions,
+  nodeInstall,
+  nodeCancel,
   secretsList,
   secretsSet,
   eventsSubscribe,

@@ -88,8 +88,16 @@ it("the tags mark the mutating commands, the debug.* that change state included"
     "kernel.interrupt",
   ];
   const packages = ["packages.add", "packages.remove", "packages.cancel"];
+  const node = ["node.use", "node.pin", "node.install", "node.cancel"];
   const rest = [
-    ...[...packages, "secrets.set", ...debugMutations, "settings.set", "settings.writeFile"],
+    ...[
+      ...packages,
+      ...node,
+      "secrets.set",
+      ...debugMutations,
+      "settings.set",
+      "settings.writeFile",
+    ],
     ...["keybindings.set", "keybindings.reset", "keybindings.writeFile"],
     "examples.copy",
     "feedback.update",
@@ -120,6 +128,7 @@ it("the tags mark destructive, internal, streaming, idempotent and planned comma
   expect(tagged("streaming")).toEqual([
     "packages.add",
     "packages.remove",
+    "node.install",
     "events.subscribe",
     ...gitStreaming,
     "sql.install",
@@ -131,6 +140,8 @@ it("the tags mark destructive, internal, streaming, idempotent and planned comma
     "cell.update",
     ...reviews,
     "cell.move",
+    "node.use",
+    "node.pin",
     "keybindings.set",
     "keybindings.reset",
     "feedback.update",
