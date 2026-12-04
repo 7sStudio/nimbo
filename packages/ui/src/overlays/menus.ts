@@ -21,7 +21,6 @@ import {
   RotateCcw,
   Server,
   Shapes,
-  Square,
   TextAlignStart,
   Trash2,
   Workflow,
@@ -30,6 +29,7 @@ import type { Component } from "vue";
 
 import type { Args } from "../commands/command.js";
 import { keysFor } from "../keyboard/keymap.js";
+import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import { typeName } from "../cells/types.js";
 
 export type MenuItem =
@@ -166,5 +166,5 @@ export function cellMenuItems(
 export const restartItems: readonly MenuItem[] = [
   item("Restart Kernel", "kernel.restart", undefined, { icon: RotateCcw }),
   item("Restart Kernel and Page", "kernel.restart", { all: true }, { icon: RotateCcw }),
-  item("Interrupt", "kernel.interrupt", undefined, { icon: Square }),
+  item("Interrupt", "kernel.interrupt", undefined, { icon: StopIcon }),
 ];

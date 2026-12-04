@@ -1,10 +1,11 @@
 <!-- CellHead: the row every cell block starts with, as Jupyter's and VS Code's notebooks have it: the run control (play; stop while running; a clock while queued), the cell number (in a blue square on a selected cell), where it runs (server, client or markdown with its icon; a click changes the type), its name with a few words about it (CellName: a double click on it edits the title), a spinner with the running time while it runs and nothing otherwise, a clock while it is stale (its tooltip says why) ("auto" before it while execution.autoRunDependents runs it or is to, or started its last run), and its actions (move up, move down, more, and the arrow that folds the cell to this row; a markdown cell has Edit or Render there too). After the name, "Enter switches it to client" on a server cell that failed for a name a client cell defines. A selected cell's name is bold. A right click opens the cell menu. While the page scrolls through an expanded result the row sticks to the top, saying which lines of the result are in view, with Fold result (O) and Next cell (J). -->
 <script setup lang="ts">
-import { Ban, Check, Clock, History, LoaderCircle, Play, Square, X } from "@lucide/vue";
+import { Ban, Check, Clock, History, LoaderCircle, Play, X } from "@lucide/vue";
 import { computed } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
 import IconButton from "../primitives/icon-button/IconButton.vue";
+import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import CellActions from "./CellActions.vue";
 import CellName from "./CellName.vue";
 import { durationText } from "./runWords";
@@ -160,7 +161,7 @@ function fold(event: MouseEvent): void {
         ]"
         @click="run"
       >
-        <Square v-if="running" class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
+        <StopIcon v-if="running" class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
         <Clock
           v-else-if="props.cell.status === 'queued'"
           class="ui:block-3 ui:inline-3"

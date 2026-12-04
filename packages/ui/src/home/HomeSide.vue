@@ -7,7 +7,6 @@ import {
   NotebookText,
   PanelLeftClose,
   RefreshCw,
-  Square,
 } from "@lucide/vue";
 import { computed, nextTick, watch } from "vue";
 
@@ -15,6 +14,7 @@ import FileTree from "../app/FileTree.vue";
 import { keysFor, keyWords } from "../keyboard/keymap";
 import Section from "../panel/Section.vue";
 import IconButton from "../primitives/icon-button/IconButton.vue";
+import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import { useHomeStore } from "../store/home";
 import { splitPath } from "../store/homeRows";
 import type { TreeNode } from "../store/homeTree";
@@ -191,7 +191,7 @@ const icon = "ui:block-3.5 ui:inline-3.5";
             class="ui:opacity-0 ui:block-5 ui:inline-5 ui:group-hover:opacity-100 ui:focus-visible:opacity-100"
             @click="emit('command', 'ui.notebook.close', { path: row.path })"
           >
-            <Square class="ui:block-3 ui:inline-3" aria-hidden="true" />
+            <StopIcon class="ui:block-3 ui:inline-3" aria-hidden="true" />
           </IconButton>
         </li>
       </ul>

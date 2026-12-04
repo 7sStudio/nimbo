@@ -11,7 +11,6 @@ import {
   Locate,
   Plus,
   RotateCcw,
-  Square,
 } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
 import type { Component } from "vue";
@@ -28,6 +27,7 @@ import MenuItems from "../overlays/MenuItems.vue";
 import DropdownMenu from "../primitives/dropdown-menu/DropdownMenu.vue";
 import DropdownMenuContent from "../primitives/dropdown-menu/DropdownMenuContent.vue";
 import Kbd from "../primitives/kbd/Kbd.vue";
+import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import Tooltip from "../primitives/tooltip/Tooltip.vue";
 import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
@@ -122,8 +122,14 @@ const tools = computed<readonly Entry[]>(() => {
       key: "interrupt",
       label: "Interrupt",
       tip: "Interrupt",
-      icons: [{ is: Square, class: icon }],
+      icons: [
+        {
+          is: StopIcon,
+          class: `${icon} ${props.model.busy && !off ? "ui:text-err-text" : "ui:text-muted"}`,
+        },
+      ],
       command: "kernel.interrupt",
+      menuIcon: StopIcon,
       disabled: off || !props.model.busy,
       testid: "toolbar-interrupt",
     },
