@@ -2,6 +2,7 @@
 // File, View and Help on Home. Settings, Keyboard Shortcuts and the theme are under File > Preferences on both. Each item names a command id with its arguments, never a function; its keys come from
 // the keymap, the user's own keys included.
 import type { MenuItem } from "../overlays/menus.js";
+import { foldingItems } from "../overlays/menus.js";
 import { item } from "./menuItem.js";
 
 export type AppMenuSpec = { readonly label: string; readonly items: readonly MenuItem[] };
@@ -171,7 +172,7 @@ const notebookView = (): AppMenuSpec => ({
     item("Activity", "ui.panel.open", { which: "activity" }),
     item("Kernel Log", "ui.panel.open", { which: "kernelLog" }),
     line,
-    item("Fold All Cells", "ui.cells.foldAll"),
+    { kind: "sub", label: "Folding", items: foldingItems() },
   ],
 });
 
