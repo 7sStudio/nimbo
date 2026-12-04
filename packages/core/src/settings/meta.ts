@@ -134,6 +134,14 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "IntelliSense",
     "Completions, hover, signature help, go to definition and rename from the TypeScript service.",
   ),
+  "editor.quickSuggestions": stable(
+    "Quick suggestions",
+    "The completion list opens while typing a name.",
+  ),
+  "editor.suggestOnTriggerCharacters": stable(
+    "Suggest on trigger characters",
+    "The completion list opens after a dot, a quote or a slash.",
+  ),
   "editor.diagnostics": stable(
     "Diagnostics",
     "Type errors and unknown names underlined as you type and listed in Problems.",

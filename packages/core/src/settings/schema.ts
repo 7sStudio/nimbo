@@ -63,6 +63,8 @@ export const settingsShape = {
   "editor.wordWrap": flag("editor.wordWrap", true),
   "editor.keymap": describe("editor.keymap", z.enum(["default", "vim"]).default("default")),
   "editor.intellisense": flag("editor.intellisense", true),
+  "editor.quickSuggestions": flag("editor.quickSuggestions", true),
+  "editor.suggestOnTriggerCharacters": flag("editor.suggestOnTriggerCharacters", true),
   "editor.diagnostics": flag("editor.diagnostics", true),
   "editor.lineValues": flag("editor.lineValues", true),
   "editor.syntaxTheme": describe(
