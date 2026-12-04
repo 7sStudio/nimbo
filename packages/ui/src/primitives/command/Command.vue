@@ -15,9 +15,37 @@ const props = withDefaults(defineProps<ListboxRootProps & { class?: HTMLAttribut
 
 const emits = defineEmits<ListboxRootEmits>();
 
-const delegatedProps = reactiveOmit(props, "class");
+const delegatedProps = reactiveOmit(props, "class", "highlightOnHover");
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
+
+const root = ref<{ highlightedElement: HTMLElement | null; highlightFirstItem: () => void } | null>(
+  null,
+);
+let highlighted: HTMLElement | null = null;
+let pointer: { x: number; y: number } | null = null;
+
+/** The browser sends boundary events, and some send pointermoves, when the rows re-filter under a pointer that
+ * stays put; only a pointer at a new place may take the highlight, as in VS Code's quick pick. */
+function hoverMoved(event: PointerEvent): boolean {
+  const last = pointer;
+  pointer = { x: event.screenX, y: event.screenY };
+  if (!props.highlightOnHover) return false;
+  if (last === null) return event.movementX !== 0 || event.movementY !== 0;
+  return Math.abs(last.x - event.screenX) >= 0.5 || Math.abs(last.y - event.screenY) >= 0.5;
+}
+
+function onHighlight(payload: { ref: HTMLElement } | undefined): void {
+  highlighted = payload?.ref ?? null;
+}
+
+/** Reka drops the highlight when the pointer leaves the list, which a list shrinking under a still pointer also
+ * does: Enter would then run nothing. The highlight stays, as the keyboard left it. */
+function onLeave(event: Event): void {
+  if (event.type !== "pointerleave" || root.value === null) return;
+  if (highlighted?.isConnected === true) root.value.highlightedElement = highlighted;
+  else root.value.highlightFirstItem();
+}
 
 const allItems = ref<Map<string, string>>(new Map());
 const allGroups = ref<Map<string, Set<string>>>(new Map());
@@ -77,19 +105,24 @@ provideCommandContext({
   allItems,
   allGroups,
   filterState,
+  hoverMoved,
 });
 </script>
 
 <template>
   <ListboxRoot
+    ref="root"
     data-slot="command"
     v-bind="forwarded"
+    :highlight-on-hover="false"
     :class="
       cn(
         'ui:flex ui:flex-col ui:overflow-clip ui:rounded-control ui:bg-bg ui:text-fg ui:block-full ui:inline-full',
         props.class,
       )
     "
+    @highlight="onHighlight"
+    @leave="onLeave"
   >
     <slot />
   </ListboxRoot>
