@@ -17,6 +17,7 @@ export const settingsKeys = [
   "files.mergeExternalChanges",
   "kernel.nodePath",
   "packages.manager",
+  "packages.searchRegistry",
   "realm.headless",
   "realm.headlessBrowser",
   "realm.headlessIdleMs",
