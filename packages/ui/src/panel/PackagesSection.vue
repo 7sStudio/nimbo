@@ -254,7 +254,7 @@ whenStarted(notebook, workspace.refreshPackages);
       data-testid="install-progress"
     >
       <p class="ui:m-0 ui:text-fg">
-        {{ workspace.installing.action === "add" ? "Installing" : "Removing" }}
+        {{ workspace.installing.action === "remove" ? "Removing" : "Installing" }}
         {{ workspace.installing.names.map(shown).join(", ") }}…
       </p>
       <p

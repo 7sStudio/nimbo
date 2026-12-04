@@ -26,4 +26,22 @@ describe("the workspace store's package events", () => {
     workspace.onEvent(event("packages.done", { names: ["a"], ok: true, action: "add" }));
     expect(workspace.installing).toBeNull();
   });
+
+  it("shows a Node's install in the same banner until its node.done", () => {
+    setActivePinia(createPinia());
+    const workspace = useWorkspaceStore();
+    const progress = (line: string) =>
+      event("node.progress", { version: "26.1.0", manager: "nvm", line });
+    workspace.onEvent(progress("Downloading"));
+    workspace.onEvent(progress("Checksums matched!"));
+    expect(workspace.installing).toEqual({
+      names: ["Node 26.1.0"],
+      lines: ["Downloading", "Checksums matched!"],
+      action: "node",
+    });
+    workspace.onEvent(event("packages.done", { names: ["Node 26.1.0"], ok: true, action: "add" }));
+    expect(workspace.installing?.action).toBe("node");
+    workspace.onEvent(event("node.done", { version: "26.1.0", manager: "nvm", ok: true }));
+    expect(workspace.installing).toBeNull();
+  });
 });

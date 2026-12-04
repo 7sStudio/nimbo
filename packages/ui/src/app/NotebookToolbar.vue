@@ -1,10 +1,11 @@
-<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs, Fold All and More (the rest of the notebook's actions); on the right Variables, Outline and the kernel (its Node and state; a click opens the restart menu). Labels give way to icons on a narrow notebook. Every control dispatches a command id. -->
+<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs, Fold All and More (the rest of the notebook's actions); on the right Variables, Outline and the kernel (its Node and state; a click opens the Node picker, and a version .nvmrc asks for that is not installed shows beside it). Labels give way to icons on a narrow notebook. Every control dispatches a command id. -->
 <script setup lang="ts">
 import type { CellType } from "@jsnb/core";
 import {
   ChevronsDownUp,
   ChevronsUpDown,
   CircleSlash,
+  Download,
   Ellipsis,
   FastForward,
   History,
@@ -97,6 +98,11 @@ const dot = computed(() => {
 });
 const node = computed(() => (props.cluster.node === null ? "Node" : `Node ${props.cluster.node}`));
 const kernelLabel = computed(() => `${node.value}, ${kernelWords[props.cluster.kernel]}`);
+/** What .nvmrc asks for and nothing installed matches, in the button's words. */
+const missing = computed(() => {
+  const wanted = props.cluster.nodeMissing;
+  return wanted === null ? "" : `; ${wanted.file} wants ${wanted.spec}, not installed`;
+});
 
 const icon = "ui:shrink-0 ui:block-3.5 ui:inline-3.5";
 const button =
@@ -279,17 +285,26 @@ const rule = "ui:mx-1 ui:shrink-0 ui:border-s ui:border-well ui:block-4";
       :class="[button, 'ui:font-mono ui:font-normal']"
       data-anchor="restart-button"
       data-testid="toolbar-kernel"
-      aria-haspopup="menu"
-      :aria-expanded="props.model.restartOpen"
-      :aria-label="`Kernel: ${kernelLabel}. Open the restart menu`"
-      :title="`Kernel: ${kernelLabel}${props.cluster.pid === null ? '' : `, pid ${String(props.cluster.pid)}`}`"
-      @click="run('ui.restartMenu.open')"
+      aria-haspopup="dialog"
+      :aria-expanded="props.model.nodeOpen"
+      :aria-label="`Kernel: ${kernelLabel}${missing}. Select the kernel's Node`"
+      :title="`Kernel: ${kernelLabel}${props.cluster.pid === null ? '' : `, pid ${String(props.cluster.pid)}`}${missing}`"
+      @click="run('ui.nodePicker.open')"
     >
       <span
         aria-hidden="true"
         :class="['ui:shrink-0 ui:rounded-[1em] ui:block-2 ui:inline-2', dot]"
       />
       {{ node }}
+      <span
+        v-if="props.cluster.nodeMissing !== null"
+        class="ui:inline-flex ui:items-center ui:gap-0.5 ui:text-muted"
+        data-testid="toolbar-node-missing"
+      >
+        <Download class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />{{
+          props.cluster.nodeMissing.spec
+        }}
+      </span>
     </button>
   </div>
 </template>

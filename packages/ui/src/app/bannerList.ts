@@ -34,7 +34,7 @@ export type BannerFacts = {
   readonly installing: {
     readonly names: readonly string[];
     readonly line: string | null;
-    readonly action: "add" | "remove";
+    readonly action: "add" | "remove" | "node";
   } | null;
 };
 
@@ -142,7 +142,7 @@ const viewOnly = (takenOver: boolean): BannerModel => ({
 const installing = (run: NonNullable<BannerFacts["installing"]>): BannerModel => ({
   id: "installing",
   tone: "accent",
-  title: run.action === "add" ? "Installing" : "Removing",
+  title: run.action === "remove" ? "Removing" : "Installing",
   text: run.names.join(" "),
   ...(run.line === null ? {} : { detail: run.line }),
   actions: [{ label: "Cancel", command: "ui.packages.cancel" }],

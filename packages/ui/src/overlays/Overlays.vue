@@ -22,7 +22,8 @@ watch(
 );
 // Side effect: from the key that opens a quick pick on, the keys are its own, never the editor's under it; at once, in
 // that key's own handler, since the quick pick mounts later
-watch(() => ui.palette.open || ui.overlay?.kind === "gitPick", holdKeys, {
+const quickPicks = new Set(["gitPick", "nodePicker", "nodeInstall"]);
+watch(() => ui.palette.open || quickPicks.has(ui.overlay?.kind ?? ""), holdKeys, {
   flush: "sync",
   immediate: true,
 });
@@ -48,6 +49,8 @@ const views: Readonly<Record<Overlay["kind"], Component>> = {
   cellMenu: lazy(() => import("./CellMenu.vue")),
   typeMenu: lazy(() => import("./TypeMenu.vue")),
   restartMenu: lazy(() => import("./RestartMenu.vue")),
+  nodePicker: lazy(() => import("./NodePicker.vue")),
+  nodeInstall: lazy(() => import("./NodeInstall.vue")),
   confirmRestart: lazy(() => import("./ConfirmDialog.vue")),
   agentDiff: lazy(() => import("./AgentDiff.vue")),
   runCompare: lazy(() => import("./RunCompare.vue")),
