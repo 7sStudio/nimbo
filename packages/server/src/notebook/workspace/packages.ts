@@ -10,7 +10,7 @@ import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 import type { DeclaredPackage } from "../../files/packages/manifest.js";
 import { relativeSpecs } from "../../files/packages/local.js";
-import { searchRegistry } from "../../files/packages/registry.js";
+import { registryAccess } from "../../files/packages/registry.js";
 import type { SearchAnswer } from "../../files/packages/search.js";
 import { searchPackages } from "../../files/packages/search.js";
 import { declaredPackages } from "../../files/packages/manifest.js";
@@ -29,7 +29,8 @@ export type PackagesService = {
   /** Stops the run of `names`, queued or under way, else the run under way; answers its names, none when there
    * is no such run or its manager already ended. The other runs go on. */
   readonly cancel: (names?: readonly string[]) => readonly string[];
-  /** packages.search on the registry the workspace's configuration names; `signal` aborts it. */
+  /** packages.search on the registry of the packages.searchRegistry setting, else the one the workspace's npm
+   * configuration names; `signal` aborts it. */
   readonly search: (
     query: { readonly query: string; readonly limit: number; readonly from: number },
     signal?: AbortSignal,
@@ -183,7 +184,10 @@ export function createPackages(root: string, options: PackagesOptions): Packages
     cancel: runs.cancel,
     search: async (query, signal) =>
       searchPackages({
-        registry: await searchRegistry({ root }),
+        access: await registryAccess({
+          root,
+          setting: options.settings()["packages.searchRegistry"],
+        }),
         ...query,
         ...(signal === undefined ? {} : { signal }),
       }),

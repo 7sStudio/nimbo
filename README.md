@@ -269,7 +269,8 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 - **npm packages** in both kinds of cells: a missing import offers Install, or `nimbo add <pkg>` (a local folder or
   `.tgz` too); the page gets client packages bundled from your workspace's `node_modules`.
 - **Search npm** from the Packages panel (results as you type, each with Add), `nimbo search <query>` or MCP; only the
-  query is sent.
+  query is sent, to the registry installs use (`.npmrc`, its proxy, certificates and token) or the one the
+  `packages.searchRegistry` setting names.
 - **Secrets** in the workspace's `.env`: `env.STRIPE_SECRET_KEY` in a server cell, redacted from every output, log and
   bridge result. Client cells see only `PUBLIC_*` and `*_PUBLISHABLE_KEY` names.
 
