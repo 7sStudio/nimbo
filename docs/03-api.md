@@ -14,7 +14,7 @@ The source of truth is `packages/core/src/commands/*.ts` (Zod schemas); this doc
 8. **The file is an interface too.** An agent (or an editor, or git) may write an open notebook's `.jsnb` file directly: the daemon merges the edit into the session by cell id (07-file-format §5), stamps the cells it changed `lastEdit { by: "external", client: "file" }` and emits `notebook.reconciled`; `notebook.get`, `nimbo ls`, `nimbo diff` and `git.status` read the merged state at once. The commands remain the better path: they keep outputs and run cells, and never conflict with the page. An agent passes `base` (the `textHash` that `cell.get` and `nimbo cat --json` return) to `cell.update` and `cell.run`, so its edit over a source changed since (by the file, the page or another agent) is a conflict like the page's.
    Without `base`, an edit over a source the file set answers with `notice` saying so, and the agent reads the cell again.
 
-Domains: `workspace`, `notebook`, `cell`, `kernel`, `realm`, `packages`, `secrets`, `events`, `debug`, `settings`, `examples`, `feedback`, `language`, `bridge`. The API always requires `notebook`; defaulting it is a CLI concern (§8).
+Domains: `workspace`, `notebook`, `cell`, `kernel`, `realm`, `packages`, `node`, `secrets`, `events`, `debug`, `settings`, `examples`, `feedback`, `language`, `bridge`. The API always requires `notebook`; defaulting it is a CLI concern (§8).
 
 ## 2. Identifiers and references
 
@@ -64,7 +64,7 @@ Conventions: `notebook` is a notebook ref and addresses an **open** notebook (el
 ### 4.1 workspace
 | Command | Input | Output | Notes |
 |---|---|---|---|
-| `workspace.info` | `{}` | `{ root, apiVersion, serverVersion, nodeVersion, pid, startedAt, notebooks: { path, open, modifiedAt, bytes }[] }` | `nodeVersion`: what `kernel.nodePath`'s binary answers (cached per binary and change time), else the daemon's; `"unknown"` if it does not answer. `notebooks`: every `.jsnb` under the workspace plus every open one, by path; `modifiedAt`/`bytes` null when no file is there. |
+| `workspace.info` | `{}` | `{ root, apiVersion, serverVersion, nodeVersion, nodeFrom, nodeWanted, pid, startedAt, notebooks: { path, open, modifiedAt, bytes }[] }` | `nodeVersion`: the version of the Node the next kernel starts on (§4.17), as its binary answers (cached per binary and change time); `"unknown"` if it does not answer. `nodeFrom`: `setting`, `.nvmrc`, `.node-version` or `daemon`. `nodeWanted`: what `.nvmrc` or `.node-version` asks and its installed match, null without either. `notebooks`: every `.jsnb` under the workspace plus every open one, by path; `modifiedAt`/`bytes` null when no file is there. |
 | `workspace.stop` | `{}` | `{}` | destructive. Closes every notebook, answers, then stops (even if the caller left). An install under way ends `DaemonStopping { names }`. |
 | `workspace.listFolders` | `{ path? }` | `{ path, parent, workspace, current, notebooks, folders: { name, path, notebooks }[], more }` | Read-only, for Open folder. `path`: absolute, `~`, or workspace-relative (default the workspace), normalised and link-resolved. Counts `.jsnb` files held directly (null past 200 or unreadable); first 500 folders by name, `more` the rest; hidden folders only when named. Never names or reads a file. `workspace`: nearest ancestor-or-self with `.jsnb/`, else the folder; `current`: it is this daemon's. Errors: `FolderRefused { path, reason: missing \| notFolder \| unreadable \| loop \| notPath }`; NUL is `INVALID_PARAMS`. |
 | `workspace.recentFolders` | `{}` | `{ folders: { path, openedAt, exists, current }[] }` | Latest first, at most ten, from `recent.json` in the user config folder (07-file-format §9); recorded at daemon start and by `workspace.open`. |
@@ -222,7 +222,7 @@ Files: user `$XDG_CONFIG_HOME/nimbo/settings.json` (default `~/.config/nimbo/`, 
 | `files.autoSaveDelay` / `files.autoSaveMaxWait` | `1000` / `10000` | ms |
 | `files.autoSaveInterval` | `120000` | ms |
 | `files.mergeExternalChanges` | `true` | merge edits of an open notebook's file made outside nimbo into its session (07-file-format §5); `false`: the next save finds a conflict |
-| `kernel.nodePath` | `null` | `null` = the daemon's Node |
+| `kernel.nodePath` | `null` | the Node binary kernels start on; `null`: `.nvmrc`'s or `.node-version`'s installed match, else the daemon's Node (§4.17) |
 | `realm.headless` | `false` | run client cells in a headless browser when no tab holds the notebook (§4.5) |
 | `realm.headlessBrowser` | `null` | the Chrome, Chromium or Edge executable; `null` finds one (`CHROME_PATH`, then the usual install places) |
 | `realm.headlessIdleMs` | `600000` | the headless page closes after this long unused |
@@ -346,6 +346,26 @@ The daemon's DuckDB binding, which `cell.outputQuery { mode: "sql" }` runs on (1
 
 CLI: `nimbo sql status`, `nimbo sql install`. MCP: `sql_status`, `sql_install`. The page's Settings show, under Query, an Install row while the binding is missing.
 
+### 4.17 node
+The Node the kernels run on (04-kernel §2): the `kernel.nodePath` setting when it is set; else the newest installed Node that the workspace root's `.nvmrc` (else `.node-version`) matches, when the kernels can run on it (26 or later); else the daemon's own. The file is read as nvm reads it: its first line that is neither blank nor a `#` comment, `v22.3.0`, `22.3`, `22`, `lts/*` (the newest LTS line installed), `lts/<name>` (by the names Node gave its lines, nvm's `alias/lts/` and the distribution index once read), `node` or `stable`; anything else matches nothing. A version that is not installed, or too old, leaves the kernels on the daemon's Node and is reported (`workspace.info`'s `nodeWanted`, `node.list`'s `wanted`), never blocking. The files are read again every 2 s (a missing version looked for again every 20 s) and the setting as it changes; a change emits `node.changed` and the next kernel to start takes it, while a running kernel keeps its Node until it restarts. The root `package.json`'s `engines.node` is reported, never followed.
+
+**Discovery**, without a shell or a profile: the version folders of nvm (`$NVM_DIR`, else `~/.nvm` and `$XDG_CONFIG_HOME/nvm`), fnm (`$FNM_DIR`, else its default places), volta (`$VOLTA_HOME`, `~/.volta`), asdf (`$ASDF_DATA_DIR`, `~/.asdf`), mise (`$MISE_DATA_DIR`, `$XDG_DATA_HOME/mise`), n (`$N_PREFIX`, `/usr/local`) and Homebrew's Cellar (`node`, `node@NN`, under `$HOMEBREW_PREFIX`, `/opt/homebrew`, `/usr/local`, `/home/linuxbrew/.linuxbrew`), each folder of `PATH` (the managers' shims left out), and the daemon's own Node; on Windows nvm-windows (`$NVM_HOME`, `%APPDATA%\nvm`) and `%ProgramFiles%\nodejs`. A candidate counts only when it is a regular executable file; files reached through links are one entry with every source. A version comes from the folder name when the layout gives one; otherwise the binary is asked (`--version`, 3 s at most, no shell). Kept 5 s.
+
+**Install**: nvm when `nvm.sh` is found (`$NVM_DIR`, `~/.nvm`, `$XDG_CONFIG_HOME/nvm`, Homebrew's `opt/nvm`), as `bash --noprofile --norc -c '. nvm.sh --no-use && nvm install "$1"' <version>` (else zsh, else sh); else fnm (`fnm install`), mise (`mise install node@<version>`) or asdf (`asdf install nodejs <version>`, `latest:<major>` for a partial one) when it is the only one found; volta is left out (its install changes the user's default). The version is checked against one to three numbers (`22`, `22.3`, `v22.3.0`) and passed as an argument, never written into a script. The manager runs in the home folder, in its own process group, with a minimal environment (home, `PATH`, the locale, the temporary folder, the proxy and certificate variables, its own folders, the mirror), never the npm configuration; 10 minutes at most (startServer's `installTimeoutMs`). No manager: `NodeManagerMissing { reason, page }` (nvm's install page); nimbo never downloads Node itself.
+
+**Versions on offer** come from the distribution's `index.json` at `NVM_NODEJS_ORG_MIRROR`, else `FNM_NODE_DIST_MIRROR`, `N_NODE_MIRROR`, the npm configuration's `disturl`, else `https://nodejs.org/dist`; reached as `packages.search` reaches the registry (the configuration's proxy and certificates, §4.6) but never with a credential, 10 s and 4 MiB at most, no redirect; read as untrusted data (only semantic versions, LTS names of letters, dates of digits). A custom mirror is passed on to the manager.
+
+| Command | Input | Output | Notes |
+|---|---|---|---|
+| `node.list` | `{}` | `{ nodes: { version, path, sources, usable, reason? }[], current: { version, path, from }, wanted: NodeWanted \| null, engines, minimum, installer, missing? }` | Newest first. `sources`: `daemon`, `nvm`, `fnm`, `volta`, `asdf`, `mise`, `n`, `homebrew`, `path`, `nvm-windows`, `program-files`. `reason`: `needs Node 26+`. `current.from`: `setting`, `.nvmrc`, `.node-version` or `daemon`; `current.version` is what its binary answers. `NodeWanted`: `{ file, spec, version, path, usable }`, `version` and `path` null when nothing installed matches. `installer`: the manager `node.install` runs, null with `missing` (`nvm not found`, or several managers and no nvm). |
+| `node.use` | `{ path? , version?, reset? }` | `{ current }` | mutating, idempotent. One of them: `path` a Node binary (relative to the workspace), `version` the newest usable installed match (as `.nvmrc` reads it), `reset` removes the workspace's `kernel.nodePath`. A Node too old is `NodeUnusable { path, version, minimum }`, none found `NodeNotFound { version \| path }`. Choosing the Node the files or the daemon give anyway removes the setting instead of pinning a path. Running kernels keep their Node until `kernel.restart`; the page's picker restarts its notebook's kernel. |
+| `node.pin` | `{ version? }` | `{ path: ".nvmrc", text }` | mutating, idempotent. Writes `.nvmrc` with the version the kernels' Node answers (or `version`); something at `.nvmrc` that is not a regular file (a link, a folder) is `NodePinRefused`. |
+| `node.versions` | `{}` | `{ mirror, versions: { version, lts, date, usable }[] }` | The newest release of the newest line and of each LTS line released within a year of the index's newest; `NodeVersionsFailed { mirror, reason }` as `PackageSearchFailed`'s reasons. |
+| `node.install` | `{ version }` | `{ manager, version, path }` | mutating, streaming (`node.progress`, `node.done`). One at a time (`NodeInstallBusy`). Failures after `node.done { ok: false }`: `NodeNotInstalled { version, manager, exitCode, output, reason?, remedy? }` (the manager's decisive line and what to do: no such version, the mirror unreachable, its certificate, the proxy, a corrupt download), `NodeInstallCancelled`, `NodeInstallTimedOut`, `DaemonStopping`. `path` null when the version cannot be found afterwards. Never automatic. |
+| `node.cancel` | `{}` | `{ cancelled: string \| null }` | mutating. Kills the install's process group; it fails `NodeInstallCancelled`. |
+
+CLI: `nimbo node <verb>`, and the `nimbo node install <version>` shortcut with the manager's lines on stderr (§8). MCP: `node_list`, `node_use`, `node_pin`, `node_versions`, `node_install`, `node_cancel`. The page: the kernel button of the notebook's toolbar (and the status bar's Node) opens the picker: the Nodes newest first, the current one checked, tagged by source and by the file that asks for it, too old ones dimmed with the reason; a version the file asks for and nothing matches on top with Install; then Install Node… (the versions on offer and a typed one; nvm's install page when no manager is found), Use .nvmrc (with a setting and a file) and Write .nvmrc. The toolbar shows a missing version beside the Node; an install's progress and Cancel are the installing banner's.
+
 ## 5. Types
 
 ```ts
@@ -460,6 +480,9 @@ Envelope: `{ notebook, seq, ts, type, data }`; workspace-level events carry `not
 | `packages.progress` | `{ names, line, action }` | manager output; `action` `add` or `remove` (workspace-level) |
 | `packages.done` | `{ names, ok, error?, errorName?, action }` | (workspace-level) |
 | `sql.progress` | `{ step: download \| verify \| unpack \| ready, package, index, count }` | a step of `sql.install` (workspace-level) |
+| `node.progress` | `{ version, manager, line }` | a line of `node.install`'s manager, redacted; a download's percentages at most four a second (workspace-level) |
+| `node.done` | `{ version, manager, ok, error?, errorName? }` | (workspace-level) |
+| `node.changed` | `{ from, path }` | the Node the next kernel starts on changed: the setting, `.nvmrc`, `.node-version`, an install (workspace-level) |
 | `settings.changed` | `{ key, value, source, user?, workspace? }` | `settings.set` or a hand edit (workspace-level) |
 | `keybindings.changed` | `{ user: Rule[], workspace: Rule[] }` | either keybindings file's rules changed: `keybindings.set`, `reset`, `writeFile` or a hand edit (workspace-level) |
 | `git.changed` | `{ branch, counts }` | the repository's status may have changed: a git command of the daemon's, a notebook save, or the git directory's `index`, `HEAD`, `ORIG_HEAD` or `MERGE_HEAD` changing (workspace-level) |
@@ -587,6 +610,8 @@ nimbo run --all | --above <cell> | --deps <cell> | --stale    notebook.run; both
 nimbo add <pkg...>                 packages.add; a ./ or ../ path is resolved from the working folder
 nimbo search <query...> [--limit <n>] [--from <n>]
                                   packages.search, one line per package, framed as the packages' authors' text
+nimbo node install <version>       node.install, the version manager's lines on stderr as they come, then
+                                  `+ Node <version> (<manager>) <path>`; the other node verbs as generated
 nimbo errors                       notebook.errors
 nimbo export [file.html] [--no-outputs] [--theme light|dark]
                                   notebook.export; to the file (relative to the working folder), else stdout

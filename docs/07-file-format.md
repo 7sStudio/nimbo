@@ -104,7 +104,7 @@ Two scopes, as VS Code's; code in `core/settings/` and `server/src/files/setting
 - **Writing**: `settings.set { key, value?, scope = "workspace", reset? }` validates, writes, applies at once; `reset` removes the key from that file. Planned keys are refused. The page's Settings (JSON) uses `settings.file` / `settings.writeFile { scope, text }` (internal).
 - **CLI**: `nimbo config get [key] [--user|--workspace]` (effective values with sources, or only what one file sets), `set <key> <value> [--user|--workspace]` (value read as JSON when it parses, else text), `unset <key> [--user|--workspace]`, `path` (both files), `schema`. Set and unset default to the workspace file.
 - **Format**: JSONC via `jsonc-parser`, edited in place so comments survive; flat dotted keys; over 1 MB refused. An invalid value is skipped with a warning (key and file) and the next layer applies; unknown keys are kept and reported.
-- **Watching**: both files; hand edits apply live; every key applies at once except `kernel.nodePath` (kernel start).
+- **Watching**: both files; hand edits apply live; every key applies at once except `kernel.nodePath` (kernel start). The workspace root's `.nvmrc` and `.node-version` are read the same way, never written but by `node.pin` (03-api §4.17).
 - **Links**: a file that is a symbolic link (or FIFO, directory, too large) is read but never written: `SettingsUnusable { path, reason }`.
 - **Schema**: `settings.schema` / `nimbo config schema`, also `/schema/settings.json` (bearer header); no `$schema` key written.
 - **Keys**, types and defaults: 03-api §4.10 and `core/settings/schema.ts`.
