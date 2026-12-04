@@ -16,6 +16,7 @@ import CommandInput from "../primitives/command/CommandInput.vue";
 import CommandItem from "../primitives/command/CommandItem.vue";
 import CommandList from "../primitives/command/CommandList.vue";
 import CommandShortcut from "../primitives/command/CommandShortcut.vue";
+import { focusField } from "../primitives/command/typeAhead";
 import Kbd from "../primitives/kbd/Kbd.vue";
 import Dialog from "../primitives/dialog/Dialog.vue";
 import DialogContent from "../primitives/dialog/DialogContent.vue";
@@ -109,6 +110,7 @@ function returnFocus(event: Event): void {
       data-testid="palette"
       data-overlay
       class="ui:inset-bs-[15vh] ui:translate-y-[0] ui:gap-0 ui:overflow-clip ui:border-border-2 ui:bg-surface ui:p-0 ui:max-inline-[min(35rem,calc(100%-2rem))]"
+      @open-auto-focus="focusField"
       @close-auto-focus="returnFocus"
     >
       <DialogTitle class="ui:visually-hidden">Command palette</DialogTitle>

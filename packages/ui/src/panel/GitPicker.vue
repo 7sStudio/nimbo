@@ -15,6 +15,7 @@ import DialogContent from "../primitives/dialog/DialogContent.vue";
 import DialogDescription from "../primitives/dialog/DialogDescription.vue";
 import DialogTitle from "../primitives/dialog/DialogTitle.vue";
 import Kbd from "../primitives/kbd/Kbd.vue";
+import { focusField } from "../primitives/command/typeAhead";
 import type { GitPickItem, Overlay } from "../store/overlay";
 import { useUiStore } from "../store/ui";
 
@@ -47,6 +48,7 @@ const keyOf = (item: GitPickItem) => `${item.label} ${item.description ?? ""}`;
       data-testid="git-picker"
       data-overlay
       class="ui:inset-bs-[15vh] ui:translate-y-[0] ui:gap-0 ui:overflow-clip ui:border-border-2 ui:bg-surface ui:p-0 ui:max-inline-[min(35rem,calc(100%-2rem))]"
+      @open-auto-focus="focusField"
     >
       <DialogTitle class="ui:visually-hidden">{{ props.overlay.placeholder }}</DialogTitle>
       <DialogDescription class="ui:visually-hidden">{{
