@@ -11,6 +11,7 @@ import {
   ChevronsUp,
   CircleSlash,
   Copy,
+  FoldVertical,
   Hand,
   ListTree,
   Monitor,
@@ -125,6 +126,13 @@ const viewItems = (state: {
   ),
 ];
 
+/** Folding, in the cell menu and in View, as JetBrains' Code > Folding: every cell to its header and back. */
+export const foldingItems = (): readonly MenuItem[] => [
+  item("Fold All Cells", "ui.cells.fold"),
+  item("Unfold All Cells", "ui.cells.unfold"),
+  item("Fold All Other Cells", "ui.cells.foldOthers"),
+];
+
 /** The cell menu of a cell of `type` (a markdown cell has no values view and nothing that depends on it). */
 export function cellMenuItems(
   type: CellType,
@@ -136,6 +144,7 @@ export function cellMenuItems(
     separator,
     { kind: "sub", label: "Change Type", icon: Shapes, items: typeItems(type) },
     ...(code ? viewItems(state) : []),
+    { kind: "sub", label: "Folding", icon: FoldVertical, items: foldingItems() },
     ...(code
       ? [
           item("Compare with Previous Run", "ui.cell.compare", undefined, { icon: GitCompare }),

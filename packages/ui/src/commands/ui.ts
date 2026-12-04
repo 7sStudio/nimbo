@@ -215,9 +215,23 @@ export function uiCommands(): readonly Command[] {
       },
       () => store.pinned !== null,
     ),
-    ui("ui.cells.foldAll", "Fold every cell to its header, or unfold them all", () => {
+    ui("ui.cells.foldAll", "Fold every cell but the selected one, or unfold them all", () => {
       store.setFoldAll(!store.foldAll, store.selected);
     }),
+    ui("ui.cells.fold", "Fold every cell to its header", () => {
+      store.setFoldAll(true, null);
+    }),
+    ui("ui.cells.unfold", "Unfold every cell Fold All folded", () => {
+      store.setFoldAll(false, null);
+    }),
+    ui(
+      "ui.cells.foldOthers",
+      "Fold every cell but the selected one",
+      () => {
+        store.setFoldAll(true, store.selected);
+      },
+      () => store.selected !== null,
+    ),
     ui("ui.filter.agentEdits", "Show only the cells with an agent edit to review", () => {
       store.filter = store.filter === "agentEdits" ? "all" : "agentEdits";
     }),

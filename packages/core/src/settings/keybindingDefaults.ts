@@ -108,8 +108,10 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   // Space folds or unfolds the selected cell, as a click on its header does (the owner, 2026-11-15)
   ...row(["N"], "ui.cell.toggleValues", nbCommand),
   ...row(["Space"], "ui.cell.toggleCollapse", nbCommand),
-  // Cmd K Cmd 0: VS Code's Fold All, here every cell to its header and back
+  // Cmd K Cmd 0 and Cmd K Cmd J: VS Code's Fold All and Unfold All; the first folds every cell but the selected one,
+  // or unfolds them all when they are folded
   ...row(["Mod+K Mod+0"], "ui.cells.foldAll", nb),
+  ...row(["Mod+K Mod+J"], "ui.cells.unfold", nb),
   // P: pin the selected cell's result to the inspector, or unpin it (JupyterLab's command mode leaves P free)
   ...row(["P"], "ui.cell.pin", nbCommand),
   // feedback mode: Cmd Alt F on both pages, wherever the focus is

@@ -1,9 +1,7 @@
-<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs, Fold All and More (the rest of the notebook's actions); on the right the cell run last and the kernel (its Node and state; a click opens the Node picker, and a version .nvmrc asks for that is not installed shows beside it). Labels give way to icons on a narrow notebook. Every control dispatches a command id. -->
+<!-- NotebookToolbar: the row above the cells, as VS Code's, Cursor's and Jupyter's notebook toolbars: add a server, client or markdown cell; Run All, Run Stale (while some results are out of date), Interrupt, Restart, Clear All Outputs and More (the rest of the notebook's actions); on the right the cell run last and the kernel (its Node and state; a click opens the Node picker, and a version .nvmrc asks for that is not installed shows beside it). Labels give way to icons on a narrow notebook. Every control dispatches a command id. -->
 <script setup lang="ts">
 import type { CellType } from "@jsnb/core";
 import {
-  ChevronsDownUp,
-  ChevronsUpDown,
   CircleSlash,
   Download,
   Ellipsis,
@@ -36,8 +34,6 @@ import { plural } from "./models";
 const props = defineProps<{
   model: TopBarModel;
   cluster: ClusterModel;
-  /** Fold All's fold is on: the button unfolds. */
-  folded: boolean;
   /** The running cell, else the one run last in this kernel; null before any run. */
   lastRun: { readonly cell: string; readonly number: number; readonly running: boolean } | null;
   mac: boolean;
@@ -203,18 +199,6 @@ const rule = "ui:mx-1 ui:shrink-0 ui:border-s ui:border-well ui:block-4";
       <span :class="label">Clear All</span>
     </button>
     <span :class="rule" aria-hidden="true" />
-    <button
-      type="button"
-      :class="button"
-      data-testid="toolbar-fold"
-      :aria-pressed="props.folded"
-      :title="`${props.folded ? 'Unfold' : 'Fold'} All Cells${keysShown('ui.cells.foldAll', props.mac) ? ` (${keysShown('ui.cells.foldAll', props.mac)})` : ''}`"
-      @click="run('ui.cells.foldAll')"
-    >
-      <ChevronsUpDown v-if="props.folded" :class="icon" aria-hidden="true" />
-      <ChevronsDownUp v-else :class="icon" aria-hidden="true" />
-      <span :class="minor">{{ props.folded ? "Unfold All" : "Fold All" }}</span>
-    </button>
     <DropdownMenu>
       <DropdownMenuTrigger
         :class="button"

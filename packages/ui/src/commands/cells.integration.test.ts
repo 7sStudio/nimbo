@@ -181,6 +181,13 @@ describe("Fold All", () => {
       expect(ui.opened.has(second.id)).toBe(true);
       await dispatcher.dispatch("ui.cells.foldAll");
       expect([ui.foldAll, ui.opened.size]).toEqual([false, 0]);
+      // the plain variants: every cell, every cell but the selected one, and back
+      await dispatcher.dispatch("ui.cells.fold");
+      expect([ui.foldAll, ui.opened.size]).toEqual([true, 0]);
+      await dispatcher.dispatch("ui.cells.foldOthers");
+      expect([ui.foldAll, [...ui.opened]]).toEqual([true, [second.id]]);
+      await dispatcher.dispatch("ui.cells.unfold");
+      expect([ui.foldAll, ui.opened.size]).toEqual([false, 0]);
     });
   });
 });

@@ -140,7 +140,6 @@ const pinnedFrom = computed(() => {
           <NotebookToolbar
             :model="topBar"
             :cluster="cluster"
-            :folded="ui.foldAll"
             :last-run="lastRun"
             :mac="mac"
             @command="run"
