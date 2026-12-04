@@ -14,6 +14,7 @@ import {
   Square,
 } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
+import type { Component } from "vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 
 import { typeTone } from "../cells/tones";
@@ -32,8 +33,8 @@ import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
 import type { ClusterModel, TopBarModel } from "./models";
 import ToolbarButton from "./ToolbarButton.vue";
-import type { Forms, Tool, ToolKey } from "./toolbarFit";
-import { adds, fit, rulesOf, runs, toolKeys } from "./toolbarFit";
+import type { Fixed, Forms, Tool, ToolKey } from "./toolbarFit";
+import { adds, fit, moreOf, rulesOf, runs, toolKeys } from "./toolbarFit";
 
 const props = defineProps<{
   model: TopBarModel;
@@ -68,6 +69,8 @@ type Entry = Tool & {
   readonly command: string;
   readonly args?: Args;
   readonly testid: string;
+  /** Its icon as a line of More. */
+  readonly menuIcon?: Component;
 };
 
 /** The items that can give way, in the bar's order. */
@@ -87,6 +90,7 @@ const tools = computed<readonly Entry[]>(() => {
     ],
     command: "ui.cell.addBelow",
     args: { type },
+    menuIcon: typeIcons[type],
     disabled: off,
     testid: `toolbar-add-${type}`,
   }));
@@ -187,8 +191,8 @@ const entry = (label: string, command: string, args?: Args): Item => {
   const keys = keysFor(command, args);
   return { kind: "item", label, command, ...(args ? { args } : {}), ...(keys ? { keys } : {}) };
 };
-const moved = (tool: Entry, label = tool.tip): Item => {
-  const item = entry(label, tool.command, tool.args);
+const moved = (tool: Entry, label = tool.tip, icon?: Component): Item => {
+  const item = { ...entry(label, tool.command, tool.args), ...(icon ? { icon } : {}) };
   off.set(item, tool.disabled);
   return item;
 };
@@ -196,45 +200,39 @@ const line: MenuItem = { kind: "separator" };
 const addItems = computed<readonly Item[]>(() =>
   types.flatMap((type) => {
     const tool = byKey.value.get(addKey[type]);
-    return tool === undefined ? [] : [{ ...moved(tool), icon: typeIcons[type] }];
+    return tool === undefined ? [] : [moved(tool, tool.tip, tool.menuIcon)];
   }),
 );
-/** More: what moved out of the bar where it belongs among the notebook's other actions. */
-const more = computed<readonly MenuItem[]>(() => {
-  const away = (key: ToolKey) => present.value.has(key) && forms.value[key] === "menu";
-  const tool = (key: ToolKey) => byKey.value.get(key);
-  const stale = tool("runStale");
-  const last = tool("lastRun");
-  const runAll = tool("runAll");
-  const interrupt = tool("interrupt");
-  const restart = tool("restart");
-  return [
-    ...(adds.some(away) ? [...addItems.value, line] : []),
-    ...(away("runAll") && runAll ? [moved(runAll)] : []),
-    away("runStale") && stale
-      ? moved(stale, `Run Stale Cells (${stale.chip ?? ""})`)
-      : entry("Run Stale Cells", "notebook.run", { select: { stale: true } }),
-    entry("Run All Above", "ui.run.above"),
-    entry("Run Cell and Below", "ui.run.below"),
-    ...(away("interrupt") && interrupt ? [moved(interrupt)] : []),
-    line,
-    ...(away("restart") && restart ? [moved(restart)] : []),
-    entry("Restart Kernel and Run All", "ui.kernel.restartRunAll"),
-    entry("Restart Kernel and Page", "kernel.restart", { all: true }),
-    entry("Restart Page", "realm.restart"),
-    line,
-    entry("Clear Cell Output", "ui.cell.clearOutput"),
-    entry("Clear All Outputs", "notebook.clearOutputs"),
-    line,
-    entry("Collapse All Sections", "ui.sections.collapseAll"),
-    entry("Expand All Sections", "ui.sections.expandAll"),
-    line,
-    entry("Save", "notebook.save"),
-    entry("Export as HTML…", "ui.notebook.exportHtml"),
-    entry("Kernel Log", "ui.panel.open", { which: "kernelLog" }),
-    ...(away("lastRun") && last ? [line, moved(last)] : []),
-  ];
-});
+const fixed: Readonly<Record<Fixed, () => Item>> = {
+  runAbove: () => entry("Run All Above", "ui.run.above"),
+  runBelow: () => entry("Run Cell and Below", "ui.run.below"),
+  restartRunAll: () => entry("Restart Kernel and Run All", "ui.kernel.restartRunAll"),
+  restartAll: () => entry("Restart Kernel and Page", "kernel.restart", { all: true }),
+  restartPage: () => entry("Restart Page", "realm.restart"),
+  clearCell: () => entry("Clear Cell Output", "ui.cell.clearOutput"),
+  collapseAll: () => entry("Collapse All Sections", "ui.sections.collapseAll"),
+  expandAll: () => entry("Expand All Sections", "ui.sections.expandAll"),
+  save: () => entry("Save", "notebook.save"),
+  exportHtml: () => entry("Export as HTML…", "ui.notebook.exportHtml"),
+  kernelLog: () => entry("Kernel Log", "ui.panel.open", { which: "kernelLog" }),
+};
+const isFixed = (key: ToolKey | Fixed): key is Fixed => key in fixed;
+const toItem = (key: ToolKey | Fixed): Item | null => {
+  if (isFixed(key)) return fixed[key]();
+  const tool = byKey.value.get(key);
+  if (key === "runStale" && tool === undefined)
+    return entry("Run Stale Cells", "notebook.run", { select: { stale: true } });
+  if (tool === undefined) return null;
+  if (key === "runStale") return moved(tool, `Run Stale Cells (${tool.chip ?? ""})`);
+  return moved(tool, tool.tip, tool.menuIcon);
+};
+/** More: what the bar does not show now, where it belongs among the notebook's other actions. */
+const more = computed<readonly MenuItem[]>(() =>
+  moreOf(forms.value, present.value).flatMap((group, at) => {
+    const items = group.flatMap((key) => toItem(key) ?? []);
+    return at === 0 ? items : [line, ...items];
+  }),
+);
 const available = (item: Item) => {
   const moving = off.get(item);
   return moving === undefined ? dispatcher.available(item.command, item.args) : !moving;

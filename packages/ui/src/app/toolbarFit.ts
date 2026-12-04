@@ -105,6 +105,50 @@ export function rulesOf(forms: Forms, present: ReadonlySet<ToolKey>) {
   };
 }
 
+/** A line of "…" that never has a button in the bar. */
+export type Fixed =
+  | "runAbove"
+  | "runBelow"
+  | "restartRunAll"
+  | "restartAll"
+  | "restartPage"
+  | "clearCell"
+  | "collapseAll"
+  | "expandAll"
+  | "save"
+  | "exportHtml"
+  | "kernelLog";
+
+/** What "…" holds, in groups: the items the bar does not show now and the actions that never have a button. Run
+ * Stale is there while it is in the menu or has no button (nothing is stale); empty groups are left out. */
+export function moreOf(
+  forms: Forms,
+  present: ReadonlySet<ToolKey>,
+): readonly (readonly (ToolKey | Fixed)[])[] {
+  const away = (key: ToolKey) => present.has(key) && forms[key] === "menu";
+  const groups: (ToolKey | Fixed)[][] = [
+    adds.filter(away),
+    [
+      ...(away("runAll") ? (["runAll"] as const) : []),
+      ...(away("runStale") || !present.has("runStale") ? (["runStale"] as const) : []),
+      "runAbove",
+      "runBelow",
+      ...(away("interrupt") ? (["interrupt"] as const) : []),
+    ],
+    [
+      ...(away("restart") ? (["restart"] as const) : []),
+      "restartRunAll",
+      "restartAll",
+      "restartPage",
+    ],
+    ["clearCell", ...(away("clear") ? (["clear"] as const) : [])],
+    ["collapseAll", "expandAll"],
+    ["save", "exportHtml", "kernelLog"],
+    away("lastRun") ? ["lastRun"] : [],
+  ];
+  return groups.filter((group) => group.length > 0);
+}
+
 /** The bar's width with `forms`: the items in it, the separators, "…", the spacer and the kernel, with the gaps. */
 export function widthOf(forms: Forms, input: FitInput): number {
   const present = new Set(toolKeys.filter((key) => input.tools[key] !== undefined));
