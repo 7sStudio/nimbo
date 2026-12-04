@@ -1,14 +1,6 @@
 <!-- DebugToolbar: VS Code's floating debug toolbar over the notebook while the debugger is attached: Continue or Pause, Step Over, Step Into, Step Out, Restart (the kernel), Stop (the run). A chunk of its own, loaded the first time the debugger attaches. -->
 <script setup lang="ts">
-import {
-  ArrowDownToDot,
-  ArrowUpFromDot,
-  Pause,
-  Play,
-  RedoDot,
-  RotateCcw,
-  Square,
-} from "@lucide/vue";
+import { ArrowDownToDot, ArrowUpFromDot, Pause, Play, RedoDot, RotateCcw } from "@lucide/vue";
 import type { Component } from "vue";
 import { computed } from "vue";
 
@@ -16,6 +8,7 @@ import { useDispatcher } from "../commands/dispatch";
 import { keysShown } from "../keyboard/keymap";
 import { isMac } from "../keyboard/modes";
 import IconButton from "../primitives/icon-button/IconButton.vue";
+import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import { useDebugStore } from "../store/debug";
 
 const dispatcher = useDispatcher();
@@ -43,7 +36,7 @@ const buttons = computed<readonly Button[]>(() => [
   },
   { id: "ui.debug.stepOut", label: "Step Out", icon: ArrowUpFromDot, tone: "ui:text-client-text" },
   { id: "kernel.restart", label: "Restart Kernel", icon: RotateCcw, tone: "ui:text-ok-text" },
-  { id: "ui.debug.stop", label: "Stop", icon: Square, tone: "ui:text-err-text" },
+  { id: "ui.debug.stop", label: "Stop", icon: StopIcon, tone: "ui:text-err-text" },
 ]);
 const keysOf = (button: Button) => keysShown(button.id, mac, button.args);
 </script>

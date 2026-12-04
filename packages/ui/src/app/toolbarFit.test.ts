@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FitInput, Forms } from "./toolbarFit";
-import { fit, rulesOf, toolKeys, widthOf } from "./toolbarFit";
+import { fit, moreOf, rulesOf, toolKeys, widthOf } from "./toolbarFit";
 
 const tools: FitInput["tools"] = {
   addServer: { label: 80, icon: 40 },
@@ -87,6 +87,30 @@ describe("the notebook toolbar's fit", () => {
     const width = widthOf(at(10_000, { tools: shown }), input);
     expect(Object.values(at(width, { tools: shown })).every((form) => form === "label")).toBe(true);
     expect(at(width - 1, { tools: shown }).interrupt).toBe("icon");
+  });
+
+  it("puts in the menu exactly the items the bar does not show, at every width", () => {
+    const present = new Set(toolKeys);
+    for (let available = full + 20; available >= 100; available -= 3) {
+      const forms = at(available);
+      const menu = new Set(moreOf(forms, present).flat());
+      for (const key of toolKeys) expect(menu.has(key)).toBe(forms[key] === "menu");
+    }
+  });
+
+  it("leaves out an empty group of the menu", () => {
+    const present = new Set(toolKeys);
+    const wide = moreOf(at(10_000), present);
+    expect(wide.every((group) => group.length > 0)).toBe(true);
+    expect(wide.flat()).not.toContain("clear");
+    expect(wide.flat()).toContain("clearCell");
+    expect(wide).toHaveLength(4);
+    expect(moreOf(at(100), present)).toHaveLength(6);
+  });
+
+  it("keeps Run Stale in the menu while nothing is stale and it has no button", () => {
+    const shown = new Set(toolKeys.filter((key) => key !== "runStale"));
+    expect(moreOf(at(10_000), shown).flat()).toContain("runStale");
   });
 
   it("shows a separator only between two groups that are in the bar", () => {
