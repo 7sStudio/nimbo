@@ -149,7 +149,8 @@ onMounted(() => {
   marked = (props.failedLine ?? null) !== null;
   if (props.editing) focusAt(props.caret);
   void applyGrammar(props.language);
-  if (props.cell !== undefined) unregister = addTypedEditor(props.cell, { write: typeIn, run });
+  if (props.cell !== undefined)
+    unregister = addTypedEditor(props.cell, { write: typeIn, run, focus: () => view?.focus() });
 });
 
 /** Makes the text `text` as if it were typed: in the editor's undo history and sent as the user's edit (a revert of an

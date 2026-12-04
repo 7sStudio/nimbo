@@ -50,6 +50,9 @@ beforeEach(() => {
   unregister = addTypedEditor("c_1", {
     write: () => undefined,
     run: (action) => editorActions[action](view),
+    focus: () => {
+      view.focus();
+    },
   });
   showNotebook([cellOf("c_1", "a;\nb;")]);
   useUiStore().select("c_1");

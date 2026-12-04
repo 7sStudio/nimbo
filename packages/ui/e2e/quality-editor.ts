@@ -105,7 +105,32 @@ export async function editorParts(page: Page, n: number): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(code.locator(".cm-tooltip-autocomplete")).toHaveCount(0);
   await expect(page.getByTestId("mode")).toHaveAttribute("data-mode", "edit");
+  await paletteInEditor(page, n);
   await page.keyboard.press("Escape");
+}
+
+/** The palette opened from cell `n`'s editor, its command typed with no pause: Toggle Line Comment comments the
+ * selected line, edit mode holds and the editor has the focus and the selection back; Cmd / takes the comment off. */
+async function paletteInEditor(page: Page, n: number): Promise<void> {
+  const content = cell(page, n).locator(".cm-content");
+  const first = cell(page, n).locator(".cm-line").first();
+  const line = (await first.textContent()) ?? "";
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("ControlOrMeta+Shift+p");
+  await page.keyboard.type("Toggle Line Comment");
+  await page
+    .getByTestId("palette")
+    .getByRole("option", { name: /^Toggle Line Comment/u })
+    .waitFor();
+  await page.keyboard.press("Enter");
+  await expect(first).toHaveText(`// ${line}`);
+  await expect(page.getByTestId("mode")).toHaveAttribute("data-mode", "edit");
+  await expect(content).toBeFocused();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(line);
+  await page.keyboard.press("ControlOrMeta+/");
+  await expect(first).toHaveText(line);
 }
 
 /** The Search view finds `text` in the cells and goes to the line clicked; the cell menu says its keys in words. */

@@ -12,7 +12,8 @@ const row = (cell: string, inner: string) => {
   document.body.append(item);
   return item;
 };
-const editing = { overlay: null, mode: "edit" } as const;
+const closed = { open: false, query: "" };
+const editing = { overlay: null, mode: "edit", palette: closed } as const;
 const now = 10_000;
 const pressed = (cell: string | null, ago = 50): Press => ({ at: now - ago, cell });
 const never: Press = { at: Number.NEGATIVE_INFINITY, cell: null };
@@ -22,7 +23,7 @@ afterEach(() => {
 });
 
 describe("blurOutcome", () => {
-  it("stays while the focus is in an editor, the cell's own markdown toolbar, or the menu it opened", () => {
+  it("stays while the focus is in an editor, the cell's own markdown toolbar, the menu it opened, or the palette", () => {
     const own = row("c1", '<div class="cm-editor"><div class="cm-content"></div></div>');
     const card = row("c1b", '<div data-part="markdown-card"><button>Move up</button></div>');
     expect(
@@ -39,10 +40,15 @@ describe("blurOutcome", () => {
     expect(
       blurOutcome("c1", { ui: editing, active: card.querySelector("button"), press: never, now }),
     ).toBe("leave");
-    const menu = { overlay: { kind: "cellMenu", cell: "c1", at: null }, mode: "edit" } as const;
+    const menu = { ...editing, overlay: { kind: "cellMenu", cell: "c1", at: null } } as const;
     expect(blurOutcome("c1", { ui: menu, active: document.body, press: pressed("c1"), now })).toBe(
       "stay",
     );
+    // the palette opened from the editor: its commands act on that editor, which gets the focus back
+    const palette = { ...editing, palette: { open: true, query: "" } };
+    const field = document.createElement("input");
+    document.body.append(field);
+    expect(blurOutcome("c1", { ui: palette, active: field, press: never, now })).toBe("stay");
   });
 });
 
@@ -75,7 +81,7 @@ describe("blurOutcome after a press elsewhere", () => {
     ).toBe("leave");
     expect(
       blurOutcome("c1", {
-        ui: { overlay: null, mode: "command" },
+        ui: { ...editing, mode: "command" },
         active: document.body,
         press: never,
         now,

@@ -1,4 +1,4 @@
-<!-- CommandPalette: Cmd Shift P or F1, the top bar's command input or ui.palette.open: 35rem wide, 15 % from the top; Commands (overlays/palette.ts: what can run now, recently used first, with shortcuts; off what this tab may not write) and Cells (every cell by number, matched on its source); ↑ ↓ ↩ Esc. A command runs once the palette has closed; a cell is selected, scrolled to and focused. -->
+<!-- CommandPalette: Cmd Shift P or F1, the top bar's command input or ui.palette.open: 35rem wide, 15 % from the top; Commands (overlays/palette.ts: what can run now, recently used first, with shortcuts; off what this tab may not write) and Cells (every cell by number, matched on its source); ↑ ↓ ↩ Esc. A command runs once the palette has closed; a cell is selected, scrolled to and focused. Opened from a cell's editor it keeps edit mode, so the editor's commands are offered and act on that editor, which gets the focus back. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -23,6 +23,7 @@ import DialogDescription from "../primitives/dialog/DialogDescription.vue";
 import DialogTitle from "../primitives/dialog/DialogTitle.vue";
 import { usePageReport } from "../store/attempt";
 import { useNotebookStore } from "../store/notebook";
+import { focusEditor } from "../store/typed";
 import { useUiStore } from "../store/ui";
 import type { PaletteEntry } from "./palette";
 import { answerLine, liveEntries, paletteCatalogue, shownEntries } from "./palette";
@@ -82,14 +83,22 @@ function select(cell: string): void {
   ui.closePalette();
   void dispatcher.dispatch("ui.select", { cell });
 }
+const rowOf = (cell: string | null) =>
+  cell === null ? null : document.querySelector<HTMLElement>(`[data-cell="${cell}"]`);
+/** In edit mode the edited cell's editor takes the focus with its selection (the one the palette opened from, or the
+ * one a command went to edit); an editor left for command mode gives it to its row, as Esc there does. */
 function returnFocus(event: Event): void {
   event.preventDefault();
-  const row = chosenCell === null ? null : document.querySelector(`[data-cell="${chosenCell}"]`);
-  const target = row ?? (opener instanceof HTMLElement && opener.isConnected ? opener : null);
-  if (target instanceof HTMLElement) {
-    target.focus({ preventScroll: true });
-    if (row !== null) target.scrollIntoView({ block: "nearest" });
+  const row = rowOf(chosenCell);
+  if (row !== null) {
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "nearest" });
+    return;
   }
+  if (ui.mode === "edit" && ui.selected !== null && focusEditor(ui.selected)) return;
+  const fromEditor = opener instanceof Element && opener.closest(".cm-editor") !== null;
+  const target = fromEditor ? rowOf(ui.selected) : opener;
+  if (target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true });
 }
 </script>
 
