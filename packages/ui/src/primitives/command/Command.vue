@@ -47,6 +47,17 @@ function onLeave(event: Event): void {
   else root.value.highlightFirstItem();
 }
 
+/** Highlights `element` (a row the caller picks as it opens: the current one), else the first row that can be
+ * chosen; Enter then runs it, as in VS Code's quick pick. */
+function highlight(element?: Element | null): void {
+  if (root.value === null) return;
+  if (element instanceof HTMLElement && element.dataset.disabled === undefined) {
+    root.value.highlightedElement = element;
+    element.scrollIntoView({ block: "nearest" });
+  } else root.value.highlightFirstItem();
+}
+defineExpose({ highlight });
+
 const allItems = ref<Map<string, string>>(new Map());
 const allGroups = ref<Map<string, Set<string>>>(new Map());
 

@@ -118,8 +118,8 @@ describe("the workspace store's remove and cancel", () => {
         expect(await workspace.cancelPackages()).toEqual({ cancelled: ["tiny-pkg"] });
         expect(await adding).toBeUndefined();
         await whenTrue(() => workspace.installing === null);
-        // one toast: packages.done's, not the call's failure too
-        expect(ui.toasts.map((toast) => toast.title)).toEqual(["Could not install tiny-pkg"]);
+        // a cancel asked for is no failure: no toast, from packages.done or from the call
+        expect(ui.toasts).toEqual([]);
       } finally {
         await registry.close();
       }

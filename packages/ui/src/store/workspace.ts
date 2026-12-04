@@ -56,7 +56,10 @@ export type Failure = {
   readonly error: string;
 };
 
-const asked = new Set(["PackagesCancelled", "DaemonStopping"]);
+/** A run someone stopped on purpose: the banner going away says it, no toast. */
+const cancels = new Set(["PackagesCancelled", "NodeInstallCancelled"]);
+
+const asked = new Set([...cancels, "DaemonStopping"]);
 
 const failureOf = (done: {
   readonly names: readonly string[];
@@ -136,11 +139,12 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         installing.value = own.find((run) => !isShown(run, names, action)) ?? null;
       failure.value = failureOf(event.data);
       const title = `${doneTitles[action][ok ? "ok" : "failed"]} ${names.map(shownName).join(", ")}`;
-      ui.toast({
-        kind: ok ? "success" : "error",
-        title,
-        ...(error === undefined ? {} : { text: error }),
-      });
+      if (!cancels.has(event.data.errorName ?? ""))
+        ui.toast({
+          kind: ok ? "success" : "error",
+          title,
+          ...(error === undefined ? {} : { text: error }),
+        });
       void refreshPackages();
     } else if (event.type === "node.progress") {
       const names = [nodeName(event.data.version)];
@@ -151,11 +155,12 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       const names = [nodeName(version)];
       if (installing.value === null || isShown(installing.value, names, "node"))
         installing.value = own.find((run) => !isShown(run, names, "node")) ?? null;
-      ui.toast({
-        kind: ok ? "success" : "error",
-        title: `${ok ? "Installed" : "Could not install"} ${names[0] ?? ""}`,
-        ...(error === undefined ? {} : { text: error }),
-      });
+      if (!cancels.has(event.data.errorName ?? ""))
+        ui.toast({
+          kind: ok ? "success" : "error",
+          title: `${ok ? "Installed" : "Could not install"} ${names[0] ?? ""}`,
+          ...(error === undefined ? {} : { text: error }),
+        });
     }
     if (
       (event.type === "settings.changed" && event.data.key === "kernel.nodePath") ||

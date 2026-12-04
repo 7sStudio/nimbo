@@ -4,6 +4,7 @@ import { EventEnvelope } from "@jsnb/core";
 import { createPinia, setActivePinia } from "pinia";
 import { describe, expect, it } from "vitest";
 
+import { useUiStore } from "./ui.js";
 import { useWorkspaceStore } from "./workspace.js";
 
 const event = (type: string, data: unknown) =>
@@ -43,5 +44,28 @@ describe("the workspace store's package events", () => {
     expect(workspace.installing?.action).toBe("node");
     workspace.onEvent(event("node.done", { version: "26.1.0", manager: "nvm", ok: true }));
     expect(workspace.installing).toBeNull();
+  });
+
+  it("toasts a failure but not a cancel someone asked for, a package's or a Node's", () => {
+    setActivePinia(createPinia());
+    const workspace = useWorkspaceStore();
+    const ui = useUiStore();
+    const failed = (errorName: string) => ({ ok: false, error: "x", errorName });
+    // the package list read again after a packages.done has no session here: its own toast is left aside
+    const installs = () =>
+      ui.toasts
+        .filter((toast) => toast.title !== "Session not started")
+        .map((toast) => [toast.kind, toast.title]);
+    workspace.onEvent(
+      event("packages.done", { names: ["a"], action: "add", ...failed("PackagesCancelled") }),
+    );
+    workspace.onEvent(
+      event("node.done", { version: "26", manager: "nvm", ...failed("NodeInstallCancelled") }),
+    );
+    expect(installs()).toEqual([]);
+    workspace.onEvent(
+      event("node.done", { version: "99", manager: "nvm", ...failed("NodeNotInstalled") }),
+    );
+    expect(installs()).toEqual([["error", "Could not install Node 99"]]);
   });
 });

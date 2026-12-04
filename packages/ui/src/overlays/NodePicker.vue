@@ -3,7 +3,7 @@
 import { isNodeInstallVersion } from "@jsnb/core";
 import type { NodeSource } from "@jsnb/core";
 import { Check, Download, ExternalLink, Pin, Undo2 } from "@lucide/vue";
-import { computed, onMounted, shallowRef } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
 import Command from "../primitives/command/Command.vue";
@@ -34,10 +34,18 @@ const dispatcher = useDispatcher();
 const placeholder = "Select the kernel's Node";
 
 const list = shallowRef<NodeList | null | undefined>(null);
+const command = ref<InstanceType<typeof Command> | null>(null);
 onMounted(async () => {
   list.value = await workspace.listNodes();
   // a failure was reported: nothing to pick from
   if (list.value === undefined && ui.overlay?.kind === "nodePicker") ui.overlay = null;
+  await nextTick();
+  // the version .nvmrc asks for and nothing installed matches, else the Node the kernels run on: Enter keeps it
+  const rows = document.querySelector('[data-testid="node-picker"]');
+  command.value?.highlight(
+    rows?.querySelector('[data-testid="node-pick-wanted"]') ??
+      rows?.querySelector('[data-testid="node-pick-item"][data-current]'),
+  );
 });
 
 type Row = {
@@ -153,7 +161,7 @@ const icon = "ui:shrink-0 ui:block-3.5 ui:inline-3.5";
     >
       <DialogTitle class="ui:visually-hidden">{{ placeholder }}</DialogTitle>
       <DialogDescription class="ui:visually-hidden">{{ placeholder }}</DialogDescription>
-      <Command class="ui:bg-surface ui:min-inline-0">
+      <Command ref="command" class="ui:bg-surface ui:min-inline-0">
         <CommandInput :placeholder="placeholder" :aria-label="placeholder" class="ui:border-0"
           ><Kbd>Esc</Kbd></CommandInput
         >
@@ -180,6 +188,7 @@ const icon = "ui:shrink-0 ui:block-3.5 ui:inline-3.5";
               :value="`${row.label} ${row.tags.join(' ')} ${row.path}`"
               :disabled="row.disabled"
               :aria-current="row.current ? 'true' : undefined"
+              :data-current="row.current ? '' : undefined"
               data-testid="node-pick-item"
               @select="choose(row)"
             >
