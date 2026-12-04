@@ -66,6 +66,7 @@ const knownLines: ReadonlyMap<number, string> = new Map([
   [20, "iron"],
   [22, "jod"],
   [24, "krypton"],
+  [26, "lithium"],
 ]);
 
 /** The LTS lines by major: the names known here, and the ones nvm's aliases or the distribution index added. */

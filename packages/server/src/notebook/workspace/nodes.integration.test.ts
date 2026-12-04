@@ -361,7 +361,7 @@ describe("node.versions", () => {
           ],
         });
         expect(heard).toEqual([{ url: "/dist/index.json", authorization: undefined }]);
-        // the index named Node 26's line: lts/lithium now matches it
+        // lts/<name> matches by the line names
         expect((await daemon.client.node.use({ version: "lts/lithium" })).current.path).toMatch(
           /v26\.9\.9/u,
         );

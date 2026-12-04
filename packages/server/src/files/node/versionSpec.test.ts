@@ -55,15 +55,16 @@ describe("bestMatch", () => {
   it("reads lts/<name> by the names of Node's lines, and those nvm or the index added", () => {
     expect(match("lts/jod")).toBe("22.12.0");
     expect(match("lts/iron")).toBe("20.18.1");
-    expect(match("lts/lithium")).toBeNull();
-    expect(match("lts/lithium", ltsLines(new Map([[26, "lithium"]])))).toBe("26.7.0");
+    expect(match("lts/lithium")).toBe("26.7.0");
+    expect(match("lts/nextline")).toBeNull();
+    expect(match("lts/nextline", ltsLines(new Map([[27, "nextline"]])))).toBe("27.2.0");
   });
 
   it("reads lts/* as the newest line known to be LTS, else the newest even major", () => {
-    expect(match("lts/*")).toBe("24.1.0");
-    expect(match("lts/*", ltsLines(new Map([[26, "lithium"]])))).toBe("26.7.0");
-    const unknownLines = ["26.1.0", "27.0.0"].flatMap((text) => parseVersion(text) ?? []);
-    expect(bestMatch({ kind: "lts", name: "*" }, unknownLines)?.text).toBe("26.1.0");
+    expect(match("lts/*")).toBe("26.7.0");
+    expect(match("lts/*", ltsLines(new Map([[27, "nextline"]])))).toBe("27.2.0");
+    const unknownLines = ["28.1.0", "29.0.0"].flatMap((text) => parseVersion(text) ?? []);
+    expect(bestMatch({ kind: "lts", name: "*" }, unknownLines)?.text).toBe("28.1.0");
     expect(bestMatch({ kind: "latest" }, unknownLines.slice(0, 0))).toBeUndefined();
   });
 });

@@ -254,7 +254,9 @@ export function createNodes(options: NodesOptions): NodesService {
       bus.emit(workspaceStream, "node.changed", { from: now.from, path: now.path ?? daemonNode() });
   };
 
+  let refreshedAt = 0;
   const refresh = async (): Promise<void> => {
+    refreshedAt = Date.now();
     const read = await readWorkspaceNode(root);
     stamp = read.stamp;
     files = {
@@ -272,8 +274,10 @@ export function createNodes(options: NodesOptions): NodesService {
   const timer =
     checkMs > 0
       ? setInterval(() => {
+          // a wanted version not installed is looked for again now and then: a terminal's nvm may install it
+          const looking = files.wanted?.version === null && Date.now() - refreshedAt > 10 * checkMs;
           void readWorkspaceNode(root)
-            .then((files) => (files.stamp === stamp ? undefined : refresh()))
+            .then((read) => (read.stamp === stamp && !looking ? undefined : refresh()))
             .catch((error: unknown) => {
               log.warn({ err: error }, "the workspace's .nvmrc could not be read");
             });
