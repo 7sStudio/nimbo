@@ -2,7 +2,7 @@
 // and the cell's own outputs, values and editor state. CellList builds both from the stores (cells/useCells.ts).
 import type { BindingValue, CellMeta, Diagnostic, ErrorInfo, Output, Route } from "@jsnb/core";
 
-import type { Word } from "../editor/completion.js";
+import type { Suggest, Word } from "../editor/completion.js";
 import type { Caret } from "../store/ui.js";
 import type { OutputHost } from "./outputHost.js";
 
@@ -44,6 +44,8 @@ export type CardPage = {
   readonly tabSize: number;
   /** The notebook's import names and words, for completions (editor/completion.ts). */
   readonly words: () => readonly Word[];
+  /** editor.quickSuggestions and editor.suggestOnTriggerCharacters, read at each completion request. */
+  readonly suggest: () => Suggest;
   /** Writes are off on this page: the editor is read-only and the toolbar's actions are off. */
   readonly off: boolean;
   readonly loadMore: (

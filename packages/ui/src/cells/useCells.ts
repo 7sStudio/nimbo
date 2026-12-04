@@ -150,6 +150,10 @@ function usePage(
     wordWrap: settings.valueOf("editor.wordWrap") !== false,
     tabSize: numberSetting(settings.valueOf("editor.tabSize"), 2),
     words: () => words.value,
+    suggest: () => ({
+      typing: settings.valueOf("editor.quickSuggestions") !== false,
+      triggerCharacters: settings.valueOf("editor.suggestOnTriggerCharacters") !== false,
+    }),
     off: off(),
     loadMore: async (cell, index, request) => {
       const slice = await store.outputValue(cell, index, request.path, request.offset);

@@ -63,7 +63,6 @@ export const documented: readonly Documented[] = [
   { keys: ["Alt+ArrowUp", "Alt+ArrowDown"], mode: "edit", label: "Move Line Up or Down" },
   { keys: ["Mod+F"], mode: "edit", label: "Find in Cell" },
   { keys: ["Mod+Z"], mode: "edit", label: "Undo" },
-  { keys: ["Ctrl+Space"], mode: "edit", label: "Trigger Suggest" },
   { keys: ["Mod+Shift+Space"], mode: "edit", label: "Trigger Parameter Hints" },
   { keys: ["F12"], mode: "edit", label: "Go to Definition" },
   { keys: ["F2"], mode: "edit", label: "Rename Symbol" },

@@ -14,6 +14,7 @@ export const cardPage = (patch: Partial<CardPage> = {}): CardPage => ({
   wordWrap: true,
   tabSize: 2,
   words: () => [{ label: "paymentIntent", detail: "name" }],
+  suggest: () => ({ typing: true, triggerCharacters: true }),
   off: false,
   loadMore: () => Promise.resolve({ json: [], total: 0, truncated: false }),
   definedBy: (cell, by) => (cell === by ? "this cell" : "cell 2"),

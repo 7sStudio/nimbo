@@ -132,6 +132,7 @@ const about = computed(() => (folded.value ? props.cell.inside : props.cell.abou
           :syntax="syntax"
           :failed-line="failedLine"
           :words="props.page.words"
+          :suggest="props.page.suggest"
           :line-values="props.lineValues"
           :agent-lines="agentLines"
           :cell="props.cell.id"
