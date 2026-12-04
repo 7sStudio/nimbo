@@ -3,6 +3,7 @@ import { notebookDiagnostics } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
@@ -20,7 +21,7 @@ ${notebookFlagHelp}
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("check", argv, notebookOption, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const output = await withNotebook(
@@ -47,7 +48,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const checkShortcut: Shortcut = {
   name: "check",
-  usage: "check",
   summary: "notebook.diagnostics: type errors and unknown names, exit 1 on an error",
   help,
   run,

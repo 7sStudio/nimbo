@@ -3,6 +3,7 @@ import { cellGet } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
@@ -19,7 +20,7 @@ ${notebookFlagHelp}
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("cat", argv, notebookOption, { min: 1, max: 1 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const cell = args.positionals[0] ?? "";
@@ -35,7 +36,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const catShortcut: Shortcut = {
   name: "cat",
-  usage: "cat <cell>",
   summary: "print a cell's source",
   help,
   run,

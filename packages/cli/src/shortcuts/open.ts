@@ -15,6 +15,7 @@ import { findWorkspace } from "../daemon/workspace.js";
 import { DaemonForeign, DaemonNotRunning } from "../errors/daemon.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { platformOpener } from "../io/opener.js";
@@ -201,7 +202,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const flags = { browser: { type: "boolean" }, background: { type: "boolean" } } as const;
   const args = readShortcut("open", argv, flags, { min: 0, max: 1 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const given =
@@ -226,7 +227,6 @@ export const openHome = (io: Io): Promise<ExitCode> =>
 
 export const openShortcut: Shortcut = {
   name: "open",
-  usage: "open [path] [--no-browser] [--background]",
   summary:
     "open the notebook (created if needed) or the Home page in the browser; the daemon runs here until Ctrl+C",
   help,

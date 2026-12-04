@@ -8,6 +8,7 @@ import type { Session } from "../daemon/session.js";
 import { CellNotRun, NoValueOutput } from "../errors/output.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { executionText } from "../render/outputs.js";
@@ -81,7 +82,7 @@ async function listing(
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("outputs", argv, outputsOptions, { min: 1, max: 1 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const plan = planOf(args);
@@ -94,7 +95,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const outputsShortcut: Shortcut = {
   name: "outputs",
-  usage: "outputs <cell> [--where|--query|--jq|--sql <q>] [--format <f>] [--full]",
   summary:
     "the last outputs; the query flags run on the daemon (cell.outputQuery); --full streams the whole value",
   help,

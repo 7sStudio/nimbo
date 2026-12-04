@@ -16,9 +16,19 @@ nimbo stop
 ## Generated subcommands
 
 `nimbo <domain> <verb> [flags]` exists for every command not tagged `internal`; internal ones (`realm.attach`,
-`events.subscribe`, `bridge.call`, …) have no subcommand and no help. `nimbo --help` lists the domains and their verbs,
-`nimbo <domain> --help` the verbs with their descriptions, `nimbo <domain> <verb> --help` the description, every flag
-with its type, default and whether it is required, and the tags.
+`events.subscribe`, `bridge.call`, …) have no subcommand and no help. `nimbo --help` lists the shortcuts by purpose,
+one line each, and the domains; `nimbo <domain> --help` the verbs with the first sentence of each description;
+`nimbo <domain> <verb> --help` the whole description, every flag with its type, default and whether it is required, and
+the tags.
+
+Every help page goes through one layout (`io/helpPage.ts`): the summary, a Usage section, prose wrapped to the
+terminal's width (at most 120 columns, 80 off a terminal), and aligned rows whose text wraps under itself. A shortcut's
+help is written as plain text and read into that layout; the generated pages are built from the registry's descriptions,
+which stay plain. Colour (`io/colour.ts`) is decided per stream: `--color=always|never` (a flag every command takes),
+then `FORCE_COLOR` (`0` off, any other value on), then `NO_COLOR` set and non-empty or `TERM=dumb` off, else on when
+the stream is a terminal. Headings are bold, command, flag and variable names cyan, placeholders dim; the 16 basic
+colours only, so the terminal's theme picks the hues. The same styles name an error in red on a terminal's stderr, and
+mark `status`'s labels and `search`'s frame lines; `--json` and piped output carry no escape codes.
 
 - **Words.** The verb is the registry's camelCase verb in kebab-case: `cell.outputQuery` is `nimbo cell output-query`.
 - **Flags** come from the input's JSON Schema (core's `commandJsonSchema`), one `--kebab-case` flag per key:
@@ -204,8 +214,8 @@ errors; a `-32603` carrying a named `JsnbError` gives that name and its data.
 ## API
 
 `run(argv, io)` resolves to the exit code and never throws; `io` carries `stdin`, `stdout`, `stderr`, `env`, `cwd`
-(read when a command needs it: a deleted working folder is `WorkingFolderGone`), `isTTY`, `outputIsTTY`, `platform`,
-`execPath` and the effects a test injects: `spawn`, `openUrl` (the browser opener), `onSignal`, `now`, and the two
+(read when a command needs it: a deleted working folder is `WorkingFolderGone`), `isTTY`, `outputIsTTY`, `errorIsTTY`,
+`colour` (`--color=always|never`, set by `run` from the arguments), `platform`, `execPath` and the effects a test injects: `spawn`, `openUrl` (the browser opener), `onSignal`, `now`, and the two
 waits, `daemonProbeMs` (the probe of server.json's daemon, 2 s) and `movedRetryWait` (before the one retry of a start
 a moved folder's old daemon refused, 3 s). `processIo()` is the real process's; `src/main.ts` (the `nimbo` bin) only
 wires the two.
@@ -223,8 +233,8 @@ the default notebook), `io/` (the world `run` talks to, which reads `errors/`), 
   JSONPath, jq and DuckDB), in a temporary workspace; the browser opener is an effect the test records.
 - The start path runs the production code with `NIMBO_DAEMON_ENTRY` set to the server's `src/main.ts` and a spawn that
   adds the `development` condition and the `.ts` resolve hook (`src/fixtures/sourceDaemon.ts`), so it needs no build.
-- `help.contract.test.ts`: every public command has a subcommand whose flags are its input's keys, no internal one has
-  one (`checkSurface`), and the root help, every domain's and every subcommand's and shortcut's help are snapshots.
+- `io/helpPage.test.ts`: a hand-written help laid out at 80 and 120 columns, plain and coloured with the same layout,
+  and when `run` colours: a terminal, `NO_COLOR`, `FORCE_COLOR`, `TERM=dumb`, `--color`, and an error's name on stderr.
 - `nimbo add` runs the real npm against the STUB registry of `@jsnb/test-tools/registry`.
 - `cli:integration` (after `pnpm build`) runs the built `dist/main.js`: its help, a call, exit 3 with no daemon, and the
   start forking the server's built entry. The package reaches its floor from the unit stage without it.

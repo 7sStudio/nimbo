@@ -158,7 +158,7 @@ function errorText(error: unknown, style: ErrorStyle): string {
   // The message already quotes the first issue; the list is for the rest.
   const issues = issueLines(json.data);
   const lines = [
-    `${json.name}: ${json.message}`,
+    `${style.paint(`${bold};${red}`, json.name)}: ${json.message}`,
     ...(issues.length > 1 ? issues : []),
     ...hintOf(json),
   ];

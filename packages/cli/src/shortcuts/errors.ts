@@ -3,6 +3,7 @@ import { notebookErrors } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { errorLines } from "../render/outputs.js";
@@ -19,7 +20,7 @@ ${notebookFlagHelp}
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("errors", argv, notebookOption, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const output = await withNotebook(
@@ -44,7 +45,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const errorsShortcut: Shortcut = {
   name: "errors",
-  usage: "errors",
   summary: "notebook.errors: the cells whose last run failed",
   help,
   run,

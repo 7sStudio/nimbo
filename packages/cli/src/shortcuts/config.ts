@@ -20,6 +20,7 @@ import { InvalidArguments } from "../errors/cli.js";
 import { withLegacyConfigMoved } from "../install/legacyConfigDir.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { table } from "../render/table.js";
@@ -31,6 +32,7 @@ const help = `nimbo config get|set|unset|path|schema: the settings
 
 Defaults < the user file < the workspace file (.jsnb/settings.json), as VS Code's user and workspace settings.
 
+Commands:
   get [key]              the effective values, each with where it comes from (default, user, workspace); with
                          --user or --workspace, only what that file sets
   set <key> <value>      write one key to the workspace file (the default), or to the user file with --user; the value
@@ -184,13 +186,13 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     { user: { type: "boolean" }, workspace: { type: "boolean" } },
     { min: 0, max: 3 },
   );
-  await write(io.stdout, args.help ? help : await textOf(io, args));
+  if (args.help) await writeHelp(io, "stdout", help);
+  else await write(io.stdout, await textOf(io, args));
   return exitCodes.ok;
 }
 
 export const configShortcut: Shortcut = {
   name: "config",
-  usage: "config get|set|unset|path|schema",
   summary: "the settings, user and workspace: get, set, unset, the files' paths, the schema",
   help,
   run,

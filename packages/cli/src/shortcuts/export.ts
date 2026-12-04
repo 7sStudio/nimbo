@@ -8,6 +8,7 @@ import { notebookExport } from "@jsnb/core";
 import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
@@ -47,7 +48,7 @@ async function writePage(target: string, html: string): Promise<void> {
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("export", argv, options, { min: 0, max: 1 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const theme = args.values.theme;
@@ -84,7 +85,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const exportShortcut: Shortcut = {
   name: "export",
-  usage: "export [file.html] [--no-outputs]",
   summary: "notebook.export: the notebook as one HTML page, to a file or stdout",
   help,
   run,

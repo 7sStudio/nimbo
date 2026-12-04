@@ -1,4 +1,4 @@
-// What every hand-written shortcut shares: its name, usage and help, its arguments read with parseArgs
+// What every hand-written shortcut shares: its name, summary and help, its arguments read with parseArgs
 // beside the global flags, the daemon session it opens (and closes), and the notebook it addresses.
 import type { ParseArgsOptionsConfig } from "node:util";
 
@@ -8,15 +8,14 @@ import type { Session } from "../daemon/session.js";
 import { openSession } from "../daemon/session.js";
 import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
+import type { HelpPage } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 
 export type Shortcut = {
   readonly name: string;
-  /** `outputs <cell> [--where <chips> | …]`, as the root help lists it. */
-  readonly usage: string;
   readonly summary: string;
-  /** The whole `nimbo <name> --help`. */
-  readonly help: string;
+  /** The whole `nimbo <name> --help`, laid out and styled as it is written. */
+  readonly help: HelpPage;
   readonly run: (argv: readonly string[], io: Io) => Promise<ExitCode>;
 };
 

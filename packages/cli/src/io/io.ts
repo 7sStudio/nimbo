@@ -30,6 +30,8 @@ export type Io = {
   readonly outputIsTTY?: boolean;
   /** stderr is a terminal: the foreground daemon's log lines are coloured there. */
   readonly errorIsTTY?: boolean;
+  /** `--color=always` or `--color=never`, which outrank the environment and the terminal; auto when left out. */
+  readonly colour?: "always" | "never";
   /** How long the daemon server.json names may take to answer before it counts as none (2 s, as the server's own). */
   readonly daemonProbeMs?: number;
   /**

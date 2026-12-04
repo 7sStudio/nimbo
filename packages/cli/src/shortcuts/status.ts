@@ -4,6 +4,8 @@ import { notebookGet, workspaceInfo } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { colourOn, stylesOf } from "../io/colour.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { table } from "../render/table.js";
@@ -94,7 +96,7 @@ async function reportOf(session: Session) {
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("status", argv, {}, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const report = await withSession(io, { start: false, command: "status" }, reportOf);
@@ -106,7 +108,8 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     return exitCodes.ok;
   }
   const { info } = report;
-  const head = `Daemon pid ${String(info.pid)} for ${info.root}, started ${info.startedAt} (server ${info.serverVersion}, API ${String(info.apiVersion)})\n${nodeText(info)}`;
+  const style = stylesOf(colourOn(io, "stdout"));
+  const head = `${style.strong("Daemon")} pid ${String(info.pid)} for ${info.root}, started ${info.startedAt} ${style.dim(`(server ${info.serverVersion}, API ${String(info.apiVersion)})`)}\n${style.strong("Kernels")}${nodeText(info).slice("Kernels".length)}`;
   const rows = report.notebooks.map((n) => [
     n.path,
     n.open ? "open" : "closed",
@@ -114,16 +117,26 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     realmText(n.realm),
     conflictText(n),
   ]);
+  // the notebook's path is the row's label; a closed one is dim, a conflict stands out
+  const paint = (cell: string, column: number): string =>
+    column === 0
+      ? style.strong(cell)
+      : cell === "closed"
+        ? style.dim(cell)
+        : column === 4
+          ? style.error(cell)
+          : cell;
   await write(
     io.stdout,
-    rows.length === 0 ? `${head}No notebooks in the workspace yet.\n` : `${head}${table(rows)}`,
+    rows.length === 0
+      ? `${head}No notebooks in the workspace yet.\n`
+      : `${head}${table(rows, undefined, paint)}`,
   );
   return exitCodes.ok;
 }
 
 export const statusShortcut: Shortcut = {
   name: "status",
-  usage: "status",
   summary: "workspace.info, and kernel and page status per open notebook",
   help,
   run,

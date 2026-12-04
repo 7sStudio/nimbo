@@ -9,7 +9,8 @@ import type { ExitCode } from "./errors/exit.js";
 import { exitCodeOf, exitCodes } from "./errors/exit.js";
 import { errorReport } from "./errors/report.js";
 import { rootHelp } from "./help.js";
-import { colourOn, painter } from "./io/colour.js";
+import { colourOn, painter, takeColourFlag } from "./io/colour.js";
+import { writeHelp } from "./io/helpPage.js";
 import type { Io } from "./io/io.js";
 import { unicodeOn } from "./io/screen.js";
 import { guard, write } from "./io/io.js";
@@ -30,7 +31,7 @@ async function domain(
   if (help === undefined) return undefined;
   const [verb, ...argv] = rest;
   if (verb === undefined || isHelp(verb)) {
-    await write(verb === undefined ? io.stderr : io.stdout, help);
+    await writeHelp(io, verb === undefined ? "stderr" : "stdout", help);
     return verb === undefined ? exitCodes.usage : exitCodes.ok;
   }
   const command = findCommand(name, verb);
@@ -65,7 +66,8 @@ async function noCommand(argv: readonly string[], io: Io): Promise<ExitCode> {
   // only inside a workspace: a nimbo typed in a folder that is none (the home folder) starts no daemon there
   if (typed && (await markedWorkspace(io.cwd)) !== undefined) return openHome(io);
   const hint = typed ? `\n${noWorkspaceHint}\n` : "";
-  await write(io.stderr, `${rootHelp()}${hint}`);
+  await writeHelp(io, "stderr", rootHelp());
+  if (hint !== "") await write(io.stderr, hint);
   return exitCodes.usage;
 }
 
@@ -73,7 +75,7 @@ async function dispatch(argv: readonly string[], io: Io): Promise<ExitCode> {
   if (argv.every((arg) => leading.has(arg))) return noCommand(argv, io);
   const [first = "", ...rest] = argv;
   if (isHelp(first)) {
-    await write(io.stdout, rootHelp());
+    await writeHelp(io, "stdout", rootHelp());
     return exitCodes.ok;
   }
   if (first === "--version") {
@@ -116,11 +118,15 @@ async function report(io: Io, error: unknown, asJson: boolean): Promise<void> {
 export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   guard(io.stdout);
   guard(io.stderr);
-  const args = reordered(argv);
+  let args = reordered(argv);
+  let world = io;
   try {
-    return await dispatch(args, io);
+    const taken = takeColourFlag(args);
+    args = taken.argv;
+    if (taken.colour !== undefined) world = { ...io, colour: taken.colour };
+    return await dispatch(args, world);
   } catch (error) {
-    await report(io, error, args.includes("--json"));
+    await report(world, error, args.includes("--json"));
     return exitCodeOf(error);
   }
 }

@@ -10,6 +10,7 @@ import { findCommand } from "../commands/names.js";
 import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
@@ -40,7 +41,7 @@ async function generated(
   const command = verb === undefined ? undefined : findCommand("node", verb);
   if (command !== undefined) return runGenerated(command, rest, io);
   if (verb === undefined || verb === "--help" || verb === "-h") {
-    await write(verb === undefined ? io.stderr : io.stdout, domainHelp("node") ?? "");
+    await writeHelp(io, verb === undefined ? "stderr" : "stdout", domainHelp("node") ?? []);
     return verb === undefined ? exitCodes.usage : exitCodes.ok;
   }
   throw new InvalidArguments(
@@ -52,7 +53,7 @@ async function generated(
 async function install(rest: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("node install", rest, {}, { min: 1, max: 1 });
   if (args.help) {
-    await write(io.stdout, installHelp);
+    await writeHelp(io, "stdout", installHelp);
     return exitCodes.ok;
   }
   const version = args.positionals[0] ?? "";
@@ -92,8 +93,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const nodeShortcut: Shortcut = {
   name: "node",
-  usage: "node install <version>",
   summary: "node.install, with the version manager's progress; the other node verbs as generated",
-  help: domainHelp("node") ?? "",
+  help: domainHelp("node") ?? [],
   run,
 };

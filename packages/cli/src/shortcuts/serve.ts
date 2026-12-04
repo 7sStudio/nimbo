@@ -4,8 +4,8 @@ import { runForeground } from "../daemon/foreground.js";
 import { findWorkspace } from "../daemon/workspace.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
-import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut } from "./shortcut.js";
 
@@ -24,7 +24,7 @@ Flags:
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("serve", argv, {}, { min: 0, max: 0 });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const workspace = await findWorkspace(io.cwd);
@@ -33,7 +33,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const serveShortcut: Shortcut = {
   name: "serve",
-  usage: "serve",
   summary: "run the daemon in the foreground, its log on the terminal",
   help,
   run,

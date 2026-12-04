@@ -8,6 +8,7 @@ import { openedByStart } from "../daemon/notebook.js";
 import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { executionText, runLineLimit } from "../render/outputs.js";
@@ -89,7 +90,7 @@ function timeoutOf(args: ShortcutArgs): { readonly timeoutMs?: number } {
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   const args = readShortcut("run", argv, options, { min: 0, max: Number.POSITIVE_INFINITY });
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const select = selectionOf(args);
@@ -125,7 +126,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const runShortcut: Shortcut = {
   name: "run",
-  usage: "run <cell...> | --all | --above <cell> | --deps <cell> | --stale",
   summary: "cell.run for each cell, waiting; or notebook.run with a selection",
   help,
   run,

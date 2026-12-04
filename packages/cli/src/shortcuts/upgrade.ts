@@ -34,6 +34,7 @@ import {
   verifyArtefact,
 } from "../install/manifest.js";
 import { isReleaseVersion, planUpgrade } from "../install/versions.js";
+import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Screen } from "../io/screen.js";
@@ -398,7 +399,7 @@ async function runUpgrade(argv: readonly string[], io: Io): Promise<ExitCode> {
     { min: 0, max: 0 },
   );
   if (args.help) {
-    await write(io.stdout, help);
+    await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
   const asked = stringOf(args.values.version)?.replace(/^v/u, "");
@@ -431,7 +432,6 @@ async function runUpgrade(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const upgradeShortcut: Shortcut = {
   name: "upgrade",
-  usage: "upgrade [--check] [--version <v>] [--yes]",
   summary: `install the latest ${productName} release beside this one`,
   help,
   run: runUpgrade,
