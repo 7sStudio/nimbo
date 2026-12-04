@@ -11,7 +11,7 @@ export type CellDeclarations = {
   /** The names the cell's own source exports (`export const a`, `export { a }`, `export { a as b }` as `b`), with the
    * kind of what they name: the bridge's exports (transform/src/exports.ts). */
   readonly exported: ReadonlyMap<string, NameKind>;
-  /** Every name the cell's own export statements already export (an `as` target included), for the suffix. */
+  /** Every name the cell's own export statements already export (an `as` target included), left out of the generated exports. */
   readonly exportNames: ReadonlySet<string>;
   /** Each name's TypeScript element kind (`const`, `function`, `class`, …), for the completion rows of other cells. */
   readonly elementKinds: ReadonlyMap<string, string>;

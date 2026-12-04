@@ -104,11 +104,7 @@ const severityOf = (category: ts.DiagnosticCategory): Diagnostic["severity"] | u
       : undefined;
 
 /** One TypeScript diagnostic as the cell's, or undefined when it is dropped. */
-function mapped(
-  context: DiagnosticContext,
-  diagnostic: ts.Diagnostic,
-  syntactic: boolean,
-): Diagnostic | undefined {
+function mapped(context: DiagnosticContext, diagnostic: ts.Diagnostic): Diagnostic | undefined {
   const { cell } = context;
   const severity = severityOf(diagnostic.category);
   const start = diagnostic.start;
@@ -116,10 +112,6 @@ function mapped(
   const sourceEnd = cell.start + cell.source.length;
   const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
   const base = { severity, code: diagnostic.code, source: "ts" } as const;
-  if (start > sourceEnd) {
-    const end = cell.source.length;
-    return syntactic ? { ...base, range: rangeOf(cell, end, end), message } : undefined;
-  }
   const length = diagnostic.length ?? 0;
   const text = cell.text.slice(start, start + length);
   if (dropped(context, diagnostic.code, text)) return undefined;
@@ -137,10 +129,7 @@ export function cellDiagnostics(
   syntactic: readonly ts.Diagnostic[],
   semantic: readonly ts.Diagnostic[],
 ): Diagnostic[] {
-  const all = [
-    ...syntactic.map((d) => mapped(context, d, true)),
-    ...semantic.map((d) => mapped(context, d, false)),
-  ];
+  const all = [...syntactic, ...semantic].map((d) => mapped(context, d));
   const seen = new Set<string>();
   return all.filter((d): d is Diagnostic => {
     if (!d) return false;

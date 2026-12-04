@@ -1,6 +1,7 @@
-// A cell's virtual file: one generated line that imports what the cell sees, the cell's
-// source untouched, and a generated last line that exports its own names. A position in the cell is the same
-// character one line down; an offset in the cell is the prefix's length further.
+// A cell's virtual file: one generated line that imports what the cell sees and exports the cell's own names, then
+// the cell's source untouched. A position in the cell is the same character one line down; an offset in the cell is
+// the prefix's length further. The exports sit before the source, not after it: a cell being typed (`a.b.`, `f(`)
+// would otherwise run on into them, and the parser would read the export list as more of the cell's code.
 import type { CellId, CellPosition, CellRange } from "@jsnb/core";
 
 import type { CellDeclarations } from "./declarations.js";
@@ -45,8 +46,8 @@ export const cellFileName = (root: string, key: string, cell: CellId): string =>
 
 const baseName = (fileName: string): string => fileName.slice(fileName.lastIndexOf("/") + 1);
 
-/** The cell's top-level names its own exports do not already export, as the generated last line. */
-function suffix(declarations: CellDeclarations): string {
+/** The cell's top-level names its own exports do not already export, as an export statement. */
+function ownExports(declarations: CellDeclarations): string {
   const names = [...declarations.names.keys()].filter(
     (name) => !declarations.exportNames.has(name),
   );
@@ -105,6 +106,7 @@ function prefixLine(inputs: Inputs): { text: string; links: BridgeLink[] } {
       );
     if (kind !== "value") declare(["type ", ` = ${target}`, ";"], name, provider);
   }
+  text += ownExports(inputs.declarations);
   return { text, links };
 }
 
@@ -128,7 +130,7 @@ export function virtualCell(inputs: Inputs): VirtualCell {
     realm: inputs.realm,
     source: inputs.source,
     fileName: inputs.fileOf(inputs.id),
-    text: `${prefix.text}\n${inputs.source}\n${suffix(inputs.declarations)}`,
+    text: `${prefix.text}\n${inputs.source}`,
     start: prefix.text.length + 1,
     links: prefix.links,
     lines: lineStarts(inputs.source),
