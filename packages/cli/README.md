@@ -8,10 +8,26 @@ the built UI (02-architecture §10). It holds no notebook logic: everything is a
 ```
 nimbo open demo.jsnb                       # run the app here (Ctrl+C stops it), create the notebook if needed, open it
 nimbo cell add --type server --source 'export const n = 41' --run --json
-nimbo ls                                   # id, type, status, stale, edited by (you / agent), first line
+nimbo ls                                   # id, type, status, stale, edited by (you / agent / disk), first line
 nimbo outputs c_a1b2c3 --query '$.data[?@.status == "failed"].id' --format ndjson
 nimbo stop
 ```
+
+## Agents
+
+The daemon takes the CLI's edits and runs as the user's, a person at a terminal, unless the CLI names an agent; then
+they are that agent's: an edit waits for review in the page, and a run shows the agent's bot and name beside its count
+(an anonymous CLI run shows a terminal icon instead). The CLI names one, sent as `X-Jsnb-Agent`, from the first of:
+
+1. `--agent <name>` (or `--agent=<name>`), anywhere before `--`, on any command but `nimbo mcp`;
+2. `NIMBO_AGENT=<name>`;
+3. the environment a known coding agent sets in the shells it runs commands in, in one table in `src/daemon/agent.ts`
+   (`CLAUDECODE=1` is `claude-code`).
+
+`--agent=` or an empty `NIMBO_AGENT` names none, even in such an environment. Whether stdin or stdout is a terminal
+plays no part: scripts, CI and pipes are a person's tools. The name is made one line, trimmed and cut to 64 characters,
+as the daemon does. `nimbo status` (`cli: { agent, from }` under `--json`) and `nimbo doctor` say whom the CLI calls
+as, and why.
 
 ## Generated subcommands
 
@@ -92,7 +108,8 @@ waits 3 s and tries once more). The entry is
 (`DaemonStartFailed`, exit 3); `DaemonRunning` (another CLI won the race to start) means a daemon is there, and the
 command uses it.
 
-Calls go over HTTP (`POST /rpc`, `X-Jsnb-Client: cli`, the client's retries); one WebSocket opens only for what needs
+Calls go over HTTP (`POST /rpc`, `X-Jsnb-Client: cli` and `X-Jsnb-Agent` when an agent is named, the client's
+retries); one WebSocket opens only for what needs
 events (`nimbo add`, `nimbo events`), with `reportError` writing to stderr and two reconnects before `DaemonUnreachable`.
 Every write waits for its chunk to be taken: a reader that goes away (`| head`) ends the command quietly with exit 0,
 and `--full` cancels its download. A command that names a notebook the daemon has on disk but not open opens it first
@@ -119,7 +136,7 @@ package bundles, safe while notebooks run), `nimbo git <verb>` (Source Control: 
 | `serve`                                                                                                       | the daemon's entry in the foreground (`--foreground`), SIGINT, SIGTERM and SIGHUP passed on, its exit code; its stderr relayed line by line: a log line as `HH:MM:SS LEVEL message  key=value…` (`daemon/logLine.ts`, coloured when `io/colour.ts` says stderr takes colour), a failure line as a CLI error, an end nobody asked for as an error line (all JSON under `--json`)                                      |
 | `stop`                                                                                                        | `workspace.stop`; nothing running is a message and exit 0                                                                                                                                                                                                                                                                                                                                                            |
 | `status`                                                                                                      | `workspace.info`, `kernel.status` and `realm.status` per open notebook                                                                                                                                                                                                                                                                                                                                               |
-| `ls`                                                                                                          | `notebook.get`: id, type, status, stale, edited by (`you` for the page, `agent` otherwise, with the agent's name), first line                                                                                                                                                                                                                                                                                        |
+| `ls`                                                                                                          | `notebook.get`: id, type, status, stale, edited by (`you` for the page and the CLI with no agent named, `agent` for MCP and the CLI with one, with the agent's name, `disk`), first line                                                                                                                                                                                                                             |
 | `cat <cell>`                                                                                                  | `cell.get`: the source, exactly                                                                                                                                                                                                                                                                                                                                                                                      |
 | `outputs <cell>`                                                                                              | `cell.outputs`; `--where` (chips read by output-view's model, `--at` for the node), `--query`, `--jq`, `--sql` through `cell.outputQuery`; `--limit`; `--format pretty\|json\|ndjson\|csv`; `--index`; `--full`                                                                                                                                                                                                      |
 | `run <cell...>` / `run --all \| --above <c> \| --deps <c> \| --stale`                                         | `cell.run` for each, waiting, in order; or `notebook.run` with the selection; `--timeout-ms`; 30 lines per output                                                                                                                                                                                                                                                                                                    |

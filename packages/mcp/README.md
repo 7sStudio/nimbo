@@ -90,7 +90,9 @@ schema, its pid alive, `workspace.info` answering with the file's `startedAt`, a
 starts the daemon when none runs, from `@jsnb/server/main` resolved at run time and with the CLI's `--ui` build
 (`@jsnb/ui`, or `NIMBO_UI_DIR`; `@jsnb/client/node` computes it for both), and opens the notebook it names
 first; any other tool answers `DaemonNotRunning`. Calls go over HTTP declared `client=mcp` with the agent's name from
-`initialize`, so every cell the agent touches carries it in `meta.lastEdit`. The code is the CLI's written once more
+`initialize`, so every cell the agent touches carries it in `meta.lastEdit`. MCP is always an agent, named or not:
+its edits wait for review and its runs show the agent's bot, unlike the CLI's, which are the user's unless it names an
+agent. The code is the CLI's written once more
 (`src/daemon`), since `cli` and `mcp` may not import each other (02 §2).
 
 ## Environment

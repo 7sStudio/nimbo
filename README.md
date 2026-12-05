@@ -327,7 +327,8 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 
 - Every operation is a command in one registry, exposed as a `nimbo` subcommand and an MCP tool: add, edit, move and
   run cells, read outputs as JSON, query them, type-check, rename, install packages, debug, diff and commit.
-- Each cell records who edited it last. An agent's edit that you have not reviewed keeps the code it replaced, marks
+- Each cell records who edited it last: you (the page, or the CLI with no agent named) or an agent (MCP, or the CLI
+  naming one). An agent's edit that you have not reviewed keeps the code it replaced, marks
   the changed lines and offers **Mark reviewed**, **Revert** and **Full diff**; the Agent view lists them all.
 - You watch the agent's cells appear and run live in the page.
 - An agent reads what a client cell renders: `nimbo cell snapshot <cell>` (MCP `cell_snapshot`) answers its visible
@@ -367,6 +368,10 @@ nimbo mcp install
 It adds nimbo to Claude Code (user scope) and VS Code when they are installed, and prints the JSON entry for Claude
 Desktop, Cursor and other MCP clients. The server works on the workspace of the folder the agent runs in, and starts
 nimbo when a tool needs it. Agents that prefer a shell can use the `nimbo` CLI directly: every command takes `--json`.
+Over MCP an agent's edits always wait for your review. Over the CLI they do when an agent is named: nimbo recognises
+Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Kilo Code, Crush, Goose, Copilot, Cursor and Amp by the
+variables they set in their shells, and any other names itself with `NIMBO_AGENT=<name>` or `--agent <name>`. Without
+a name, the CLI is you at a terminal. `nimbo status` says which it is.
 
 To add it by hand instead, the server is the command `nimbo mcp` over stdio:
 
