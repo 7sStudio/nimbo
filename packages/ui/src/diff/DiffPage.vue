@@ -1,4 +1,4 @@
-<!-- DiffPage: a changed file's diff in the main area, as VS Code opens one in an editor tab: the tab "demo.jsnb (Working Tree)" or "(Index)", or "(On Disk ↔ Yours)" for a conflict's Compare (the open notebook's file against the page's state, notebook.compareDisk), with its close button; a toolbar with Previous and Next Change (Shift Alt F5, Alt F5), Inline or Side by Side, the notebook diff's gear and Open File; then the notebook diff (NotebookDiffView), a text diff (TextDiff), or one line for a binary or oversized file or a submodule (the commits each side records). The diff is read again when the repository's status changes (a save, a stage), or the file is merged or saved. -->
+<!-- DiffPage: a changed file's diff in the main area, as VS Code opens one in an editor tab: the tab "demo.jsnb (Working Tree)" or "(Index)", or "(On Disk ↔ Yours)" for a conflict's Compare (the open notebook's file against the page's state, notebook.compareDisk), with its close button; a toolbar with Previous and Next Change (Shift Alt F5, Alt F5), Inline or Side by Side, the notebook diff's gear and Open File; then the notebook diff (NotebookDiffView), a text diff (TextDiff), each change with its Stage, Unstage or Discard (a chunk's lines, a notebook's cell, with the diff's digest), or one line for a binary or oversized file or a submodule (the commits each side records). The diff is read again when the repository's status changes (a save, a stage), or the file is merged or saved. -->
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Columns2, GitCompare, NotebookText, Rows2, X } from "@lucide/vue";
 import { computed, ref, shallowRef, watch } from "vue";
@@ -12,6 +12,7 @@ import { useUiStore } from "../store/ui";
 import DiffGear from "./DiffGear.vue";
 import NotebookDiffView from "./NotebookDiffView.vue";
 import TextDiff from "./TextDiff.vue";
+import type { ChunkAction, ChunkLines } from "./chunkActions";
 import { languageOfPath } from "./mergeSetup";
 
 const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
@@ -82,6 +83,26 @@ const renamedFrom = computed(() => {
   const list = now.staged ? repo.staged : repo.changes;
   return list.find((change) => change.path === now.path)?.from;
 });
+/** The actions on one change: Stage and Discard on the working tree's diff, Unstage on the index's; none on a
+ * commit's, a revision's, a conflict's or a Compare. */
+const changeActions = computed<readonly ChunkAction[]>(() => {
+  const now = target.value;
+  const got = answer.value;
+  if (now === null || got?.digest === undefined || now.disk === true) return [];
+  if (now.commit !== undefined || now.base !== undefined) return [];
+  if (now.staged) return [{ id: "ui.git.unstageChange", label: "Unstage Change", icon: "unstage" }];
+  if (got.from === "HEAD") return [];
+  return [
+    { id: "ui.git.discardChange", label: "Discard Change", icon: "discard" },
+    { id: "ui.git.stageChange", label: "Stage Change", icon: "stage" },
+  ];
+});
+const onChange = (id: string, pick: { lines: ChunkLines } | { cell: string }) => {
+  const now = target.value;
+  const digest = answer.value?.digest;
+  if (now === null) return;
+  emit("command", id, { path: now.path, ...pick, ...(digest === undefined ? {} : { digest }) });
+};
 const toggleLayout = () =>
   void settings.set("diffEditor.renderSideBySide", !sideBySide.value, "user");
 const icon = "ui:block-3.5 ui:inline-3.5";
@@ -170,7 +191,9 @@ const icon = "ui:block-3.5 ui:inline-3.5";
           :key="`${target.path}:${String(target.staged)}:${target.commit ?? target.base ?? ''}`"
           :diff="answer.notebook"
           :side-by-side="sideBySide"
+          :actions="changeActions"
           @command="(id, args) => emit('command', id, args)"
+          @action="(id, cell) => onChange(id, { cell })"
         />
         <template v-else>
           <p
@@ -187,6 +210,8 @@ const icon = "ui:block-3.5 ui:inline-3.5";
             :language="notebook ? 'code' : languageOfPath(target.path)"
             :side-by-side="sideBySide"
             :label="target.path"
+            :actions="changeActions"
+            @action="(id, lines) => onChange(id, { lines })"
           />
         </template>
       </template>

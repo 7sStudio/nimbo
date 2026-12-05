@@ -1,6 +1,6 @@
 // The Source Control view's mirror of the repository: git.status read at start, on each
-// git.changed, when the window regains focus (an edit made outside the app) and on Refresh; the whole-file writes
-// through the daemon, whose git.changed brings the new status; the commit message draft; and the long operation under
+// git.changed, when the window regains focus (an edit made outside the app) and on Refresh; the whole-file writes and
+// those of one hunk or cell through the daemon, whose git.changed brings the new status; the commit message draft; and the long operation under
 // way (fetch, pull, push, publish, sync) with git's last progress line.
 import type { EventEnvelope, GitRepo } from "@jsnb/core";
 import { defineStore } from "pinia";
@@ -33,6 +33,17 @@ function singleFlight(read: () => Promise<void>, busy: Ref<boolean>): () => Prom
   };
   return run;
 }
+
+/** One change of a file for git.stageChange and its siblings: the chunk's lines, or a notebook's cell. */
+export type GitChangePick = {
+  readonly path: string;
+  readonly digest?: string;
+  readonly cell?: string;
+  readonly lines?: {
+    readonly before?: { readonly from: number; readonly to: number };
+    readonly after?: { readonly from: number; readonly to: number };
+  };
+};
 
 /** Every changed file once, conflicts, staged and changes together: the count on the activity bar's icon. */
 const countOf = (repo: GitRepo | null): number =>
@@ -114,6 +125,11 @@ export const useGitStore = defineStore("git", () => {
       attempt(() => client().git.unstage({ paths: [...paths] })),
     discard: (paths: readonly string[]) =>
       attempt(() => client().git.discard({ paths: [...paths], confirm: true })),
+    // one hunk or one cell, as the diff named it with its digest
+    stageChange: (change: GitChangePick) => attempt(() => client().git.stageChange(change)),
+    unstageChange: (change: GitChangePick) => attempt(() => client().git.unstageChange(change)),
+    discardChange: (change: GitChangePick) =>
+      attempt(() => client().git.discardChange({ ...change, confirm: true })),
     /** git.commit of the draft; the draft clears once the commit is made. */
     commit: async (all: boolean) => {
       const done = await attempt(() => client().git.commit({ message: message.value, all }));
