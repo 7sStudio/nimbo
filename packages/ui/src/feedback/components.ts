@@ -14,6 +14,7 @@ type VNodeLike = {
 const plumbing = new Set([
   "App",
   "TooltipProvider",
+  "Tip",
   "BaseTransition",
   "Transition",
   "TransitionGroup",
