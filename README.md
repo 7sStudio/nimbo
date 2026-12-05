@@ -283,7 +283,7 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 - **The kernels' Node**: the kernel button lists the Nodes of the machine (nvm, fnm, volta, asdf, mise, n, Homebrew,
   PATH) to pick from, follows the workspace's `.nvmrc` or `.node-version`, and installs a version through nvm, fnm,
   mise or asdf (`nimbo node list`, `nimbo node install 26`, `nimbo node pin`).
-- **Secrets** in the workspace's `.env`, or `nimbo secrets set STRIPE_SECRET_KEY` (it asks for the value): a server
+- **Secrets** in the workspace's `.env`, or `nimbo secrets set --name STRIPE_SECRET_KEY` (it asks for the value): a server
   cell reads `env.STRIPE_SECRET_KEY`, redacted from every output, log and bridge result. Client cells see only
   `PUBLIC_*` and `*_PUBLISHABLE_KEY` names. The Secrets, Packages, Routes and Bridge sections show the line of code that
   uses each one, ready to copy.
