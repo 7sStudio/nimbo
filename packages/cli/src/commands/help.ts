@@ -118,6 +118,12 @@ const areaSummaries: Readonly<Record<string, string>> = {
   language: "rename a name across the notebook's cells",
 };
 
+/** The line under an area's commands where code reads what they manage: how a cell reads a secret. */
+const areaUsage: Readonly<Record<string, string>> = {
+  secrets:
+    "A server cell reads a secret as env.NAME; a client cell reads only PUBLIC_* and *_PUBLISHABLE_KEY names, also as env.NAME.",
+};
+
 /** `nimbo <area> --help`; undefined for an area with no public command. */
 export function domainHelp(domain: string): Block[] | undefined {
   const commands = commandsByDomain().get(domain);
@@ -129,6 +135,7 @@ export function domainHelp(domain: string): Block[] | undefined {
     heading("Commands:"),
     rows(commands.map((command) => [verbOf(command), sentences(command.description).first])),
     blank,
+    ...(areaUsage[domain] === undefined ? [] : [text(areaUsage[domain]), blank]),
     note(
       `Run nimbo ${domain} <verb> --help for a command's whole description and flags. A verb is the API command's name in kebab-case: cell.outputQuery is nimbo cell output-query.`,
     ),
