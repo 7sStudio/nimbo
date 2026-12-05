@@ -184,6 +184,21 @@ export const useUpdateStore = defineStore("update", () => {
     take(next);
   };
 
+  /** A refusal is said by its own notice once the state says it: not a second time as the call's failure. */
+  const reportUnlessRefused = async <T>(call: Promise<T>): Promise<T | undefined> => {
+    try {
+      return await call;
+    } catch (error) {
+      const now = await client()
+        .update.status({})
+        .catch(() => undefined);
+      if (now !== undefined) take(now);
+      const update = status.value?.update;
+      if (update?.state === "failed" && update.refused === true) return undefined;
+      throw error;
+    }
+  };
+
   const onEvent = (event: EventEnvelope): void => {
     if (event.type === "update.state") take(event.data);
   };
@@ -204,13 +219,13 @@ export const useUpdateStore = defineStore("update", () => {
       await refresh();
     },
     check: async () => {
-      const next = await attempt(() => client().update.check({}));
+      const next = await attempt(() => reportUnlessRefused(client().update.check({})));
       if (next === undefined) return;
       take(next);
       if (next.update.state === "idle")
         ui.toast({ kind: "info", title: `nimbo ${next.current} is the latest` });
     },
-    install: () => attempt(() => client().update.install({})),
+    install: () => attempt(() => reportUnlessRefused(client().update.install({}))),
     /** Restart to Update; running cells ask first, as VS Code asks before reloading with running tasks. */
     restart: async (force = false) => {
       try {
