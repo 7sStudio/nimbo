@@ -116,9 +116,10 @@ const openFacet = Facet.define<(name: string) => void, ((name: string) => void) 
 /** Lucide's corner-down-right arrow, drawn before the values. */
 const arrow = "M15 10l5 5-5 5M4 4v7a4 4 0 0 0 4 4h12";
 
-/** The tooltip: the name, its whole value, and that it is the value now. */
+/** The tooltip (a native one: the widget is the editor's DOM, not the app's): the name and its whole value, then
+ * that it is the value now and what a click does. */
 const tooltipOf = (value: NamedValue): string =>
-  `${value.name}: ${value.full}\nValue now. Click to show in Variables`;
+  `${value.name}: ${value.full}\nValue Now · Show in Variables`;
 
 class ValueWidget extends WidgetType {
   constructor(readonly shown: LineValue) {

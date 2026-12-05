@@ -115,10 +115,10 @@ describe("the find row", () => {
     expect(row.querySelector(".cm-findCount")?.textContent).toBe("1 / 3");
     enter("search", { shiftKey: true });
     expect(row.querySelector(".cm-findCount")?.textContent).toBe("3 / 3");
-    named("Next match").click();
-    named("Previous match").click();
+    named("Next Match").click();
+    named("Previous Match").click();
     expect(row.querySelector(".cm-findCount")?.textContent).toBe("3 / 3");
-    named("Close find").click();
+    named("Close Find").click();
     expect(shown.dom.querySelector(".cm-findRow")).toBeNull();
   });
 

@@ -34,7 +34,7 @@ const small = "ui:block-5 ui:inline-5";
     >
       <IconButton
         v-if="props.markdown === 'rendered'"
-        label="Edit"
+        label="Edit Cell"
         :keys="keys('ui.mode.edit')"
         :class="small"
         @click="emit('command', 'ui.mode.edit')"
@@ -49,7 +49,7 @@ const small = "ui:block-5 ui:inline-5";
         ><Eye :class="icon"
       /></IconButton>
       <IconButton
-        label="Move up"
+        label="Move Up"
         :keys="keys('ui.cell.moveUp')"
         :disabled="props.off"
         :class="small"
@@ -57,7 +57,7 @@ const small = "ui:block-5 ui:inline-5";
         ><ArrowUp :class="icon"
       /></IconButton>
       <IconButton
-        label="Move down"
+        label="Move Down"
         :keys="keys('ui.cell.moveDown')"
         :disabled="props.off"
         :class="small"
@@ -65,7 +65,7 @@ const small = "ui:block-5 ui:inline-5";
         ><ArrowDown :class="icon"
       /></IconButton>
       <IconButton
-        label="More"
+        label="More Actions"
         :keys="keysShown('ui.cellMenu.open', props.mac)"
         data-part="more"
         aria-haspopup="menu"
@@ -77,7 +77,7 @@ const small = "ui:block-5 ui:inline-5";
     </span>
     <IconButton
       v-if="props.folded !== null"
-      :label="props.folded ? 'Unfold the cell' : 'Fold the cell to this row'"
+      :label="props.folded ? 'Unfold Cell' : 'Fold Cell'"
       :keys="keysShown('ui.cell.toggleCollapse', props.mac)"
       :aria-expanded="!props.folded"
       :disabled="props.off"

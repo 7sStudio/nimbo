@@ -5,10 +5,14 @@ import { ArrowRightLeft, ListTree, Table, X } from "@lucide/vue";
 import { OutputView } from "@jsnb/output-view";
 import { computed, ref } from "vue";
 
+import { keysShown } from "../keyboard/keymap";
+import { isMac } from "../keyboard/modes";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import Segmented from "../primitives/segmented/Segmented.vue";
 import SegmentedItem from "../primitives/segmented/SegmentedItem.vue";
 
+/** The key that shows and hides the values, as the cell menu's Hide Values has it. */
+const hideKeys = keysShown("ui.cell.toggleValues", isMac(navigator.userAgent));
 const props = defineProps<{
   /** null while the first answer is on its way. */
   bindings: readonly BindingValue[] | null;
@@ -50,7 +54,7 @@ const notTransferable = (binding: BindingValue): boolean =>
           ><Table class="ui:block-[1cap] ui:inline-[1cap]" aria-hidden="true" />Grid</SegmentedItem
         >
       </Segmented>
-      <IconButton label="Close the values view" keys="N" @click="emit('close')"
+      <IconButton label="Hide Values" :keys="hideKeys" @click="emit('close')"
         ><X class="ui:block-4 ui:inline-4"
       /></IconButton>
     </header>

@@ -7,7 +7,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import FileTree from "../app/FileTree.vue";
 import { baseName } from "../app/models";
 import TypeIcon from "../cells/TypeIcon.vue";
-import { changedBy, pendingEdit, whenOf } from "../cells/agentEdit";
+import { pendingEdit } from "../cells/agentEdit";
 import { runByOf } from "../cells/models";
 import { useCellNames } from "../cells/names";
 import { typeTone } from "../cells/tones";
@@ -19,6 +19,7 @@ import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import { useWorkspaceStore } from "../store/workspace";
+import Tip from "../primitives/tooltip/Tip.vue";
 import Section from "./Section.vue";
 import ViewHead from "./ViewHead.vue";
 import { outlineOf } from "./outline";
@@ -32,15 +33,9 @@ const settings = useSettingsStore();
 
 const names = useCellNames();
 type Row = (typeof store.cellsInOrder)[number];
-/** "Lines 2 to 3 changed by claude-code today at 14:02, not reviewed": the dot's tooltip, for a cell with an agent
- * edit no one reviewed yet. */
-const agentOf = (cell: Row): string | null => {
-  const edit = pendingEdit(cell.meta);
-  if (edit === null) return null;
-  const words = changedBy(edit);
-  const when = whenOf(edit.at);
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${when === "" ? "" : ` ${when}`}, not reviewed`;
-};
+/** "Edited by Agent": the dot's words, for a cell with an agent edit no one reviewed yet. */
+const agentOf = (cell: Row): string | null =>
+  pendingEdit(cell.meta) === null ? null : "Edited by Agent";
 /** "Stale: count changed in cell 2": the clock's words, for a stale cell. */
 const staleOf = (cell: Row): string | null => {
   if (!cell.stale) return null;
@@ -81,6 +76,16 @@ const outline = computed(() => {
     ];
   });
 });
+/** A row's marks in words, the tooltip's second line: what the dot, the bot, the spinner, the cross and the clock
+ * say. */
+const stateOf = (row: (typeof outline.value)[number]): string | undefined => {
+  const marks = [
+    row.agent,
+    row.runBy?.text ?? null,
+    row.running ? "Running" : row.failed ? "Failed" : row.stale,
+  ].filter((each): each is string => each !== null);
+  return marks.length === 0 ? undefined : marks.join(" · ");
+};
 const step = 0.75;
 const indent = (depth: number) => ({ paddingInlineStart: `${String(0.25 + depth * step)}rem` });
 const guides = (depth: number) => ({
@@ -130,81 +135,86 @@ onMounted(() => {
             :style="guides(row.depth)"
             class="ui:pointer-events-none ui:absolute ui:inset-bs-0 ui:inset-be-0"
           />
-          <button
-            type="button"
-            :aria-current="ui.selected === row.cell ? 'true' : undefined"
-            :data-heading="row.heading ? '' : undefined"
-            :class="rowButton"
-            :style="indent(row.depth)"
-            :title="row.text"
-            @click="dispatcher.dispatch('ui.select', { cell: row.cell })"
+          <Tip
+            :label="row.text || `Cell ${String(row.number)}`"
+            :detail="stateOf(row)"
+            side="right"
           >
-            <template v-if="all">
-              <span
-                class="ui:shrink-0 ui:text-end ui:font-mono ui:text-tiny ui:text-muted ui:inline-4"
-                >{{ row.number }}</span
-              >
-              <TypeIcon
-                :type="row.type"
-                :class="['ui:shrink-0 ui:block-3.25 ui:inline-3.25', typeTone[row.type]]"
-              />
-            </template>
-            <span
-              :class="[
-                'ui:ellipsis ui:min-inline-0',
-                row.heading ? 'ui:text-fg' : 'ui:text-fg-2',
-                row.type === 'markdown' ? '' : 'ui:font-mono',
-              ]"
-              >{{ row.text }}</span
+            <button
+              type="button"
+              :aria-current="ui.selected === row.cell ? 'true' : undefined"
+              :data-heading="row.heading ? '' : undefined"
+              :class="rowButton"
+              :style="indent(row.depth)"
+              @click="dispatcher.dispatch('ui.select', { cell: row.cell })"
             >
-            <span
-              v-if="row.agent !== null"
-              data-part="agent-edit"
-              role="img"
-              :title="row.agent"
-              :aria-label="row.agent"
-              class="ui:shrink-0 ui:rounded-[1em] ui:bg-agent ui:block-1.5 ui:inline-1.5"
-            />
-            <span
-              v-if="row.runBy !== null"
-              data-part="run-by"
-              role="img"
-              :title="row.runBy.text"
-              :aria-label="row.runBy.text"
-              :class="['ui:flex ui:shrink-0', row.runBy.agent ? 'ui:text-agent' : 'ui:text-muted']"
-              ><Bot
-                v-if="row.runBy.agent"
-                class="ui:block-3 ui:inline-3"
-                aria-hidden="true" /><Terminal
-                v-else
-                class="ui:block-3 ui:inline-3"
-                aria-hidden="true"
-            /></span>
-            <LoaderCircle
-              v-if="row.running"
-              class="ui:ms-auto ui:shrink-0 ui:text-hot ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
-              aria-label="running"
-            />
-            <CircleX
-              v-else-if="row.failed"
-              class="ui:ms-auto ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
-              aria-label="failed"
-            />
-            <span
-              v-else-if="row.stale !== null"
-              data-part="stale"
-              role="img"
-              :title="row.stale"
-              :aria-label="row.stale"
-              class="ui:ms-auto ui:flex ui:shrink-0 ui:text-warn"
-              ><History class="ui:block-3 ui:inline-3" aria-hidden="true"
-            /></span>
-          </button>
+              <template v-if="all">
+                <span
+                  class="ui:shrink-0 ui:text-end ui:font-mono ui:text-tiny ui:text-muted ui:inline-4"
+                  >{{ row.number }}</span
+                >
+                <TypeIcon
+                  :type="row.type"
+                  :class="['ui:shrink-0 ui:block-3.25 ui:inline-3.25', typeTone[row.type]]"
+                />
+              </template>
+              <span
+                :class="[
+                  'ui:ellipsis ui:min-inline-0',
+                  row.heading ? 'ui:text-fg' : 'ui:text-fg-2',
+                  row.type === 'markdown' ? '' : 'ui:font-mono',
+                ]"
+                >{{ row.text }}</span
+              >
+              <span
+                v-if="row.agent !== null"
+                data-part="agent-edit"
+                role="img"
+                :aria-label="row.agent"
+                class="ui:shrink-0 ui:rounded-[1em] ui:bg-agent ui:block-1.5 ui:inline-1.5"
+              />
+              <span
+                v-if="row.runBy !== null"
+                data-part="run-by"
+                role="img"
+                :aria-label="row.runBy.text"
+                :class="[
+                  'ui:flex ui:shrink-0',
+                  row.runBy.agent ? 'ui:text-agent' : 'ui:text-muted',
+                ]"
+                ><Bot
+                  v-if="row.runBy.agent"
+                  class="ui:block-3 ui:inline-3"
+                  aria-hidden="true" /><Terminal
+                  v-else
+                  class="ui:block-3 ui:inline-3"
+                  aria-hidden="true"
+              /></span>
+              <LoaderCircle
+                v-if="row.running"
+                class="ui:ms-auto ui:shrink-0 ui:text-hot ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
+                aria-label="running"
+              />
+              <CircleX
+                v-else-if="row.failed"
+                class="ui:ms-auto ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
+                aria-label="failed"
+              />
+              <span
+                v-else-if="row.stale !== null"
+                data-part="stale"
+                role="img"
+                :aria-label="row.stale"
+                class="ui:ms-auto ui:flex ui:shrink-0 ui:text-warn"
+                ><History class="ui:block-3 ui:inline-3" aria-hidden="true"
+              /></span>
+            </button>
+          </Tip>
         </li>
       </ol>
     </Section>
     <Section name="workspace" :title="baseName(workspace.info?.root ?? '') || 'Workspace'">
-      <div :title="workspace.info?.root" data-testid="workspace-tree">
+      <div data-testid="workspace-tree">
         <FileTree
           v-model:expanded="expanded"
           :nodes="nodes"

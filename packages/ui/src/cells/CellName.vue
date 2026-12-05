@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 
+import Tip from "../primitives/tooltip/Tip.vue";
 import type { CellModel } from "./models";
 
 const props = defineProps<{
@@ -64,13 +65,20 @@ const font = computed(() => (props.code ? "ui:font-mono ui:font-medium" : "ui:fo
     @click.stop
   />
   <span
-    v-else
+    v-else-if="props.cell.name === ''"
     data-part="name"
-    :class="[
-      'ui:ellipsis ui:text-name ui:text-fg ui:min-inline-12 ui:group-data-selected/head:font-semibold ui:empty:self-center ui:empty:block-5',
-      font,
-    ]"
+    class="ui:self-center ui:block-5 ui:min-inline-12"
     @dblclick="rename"
-    >{{ props.cell.name }}</span
-  >
+  />
+  <Tip v-else :label="props.cell.meta.title ? 'Cell Title' : 'Cell Name'" side="bottom">
+    <span
+      data-part="name"
+      :class="[
+        'ui:ellipsis ui:text-name ui:text-fg ui:min-inline-12 ui:group-data-selected/head:font-semibold',
+        font,
+      ]"
+      @dblclick="rename"
+      >{{ props.cell.name }}</span
+    >
+  </Tip>
 </template>

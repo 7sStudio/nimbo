@@ -4,6 +4,7 @@ import { computed } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
 import Kbd from "../primitives/kbd/Kbd.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 
 const props = defineProps<{
   /** The result's lines in view, "lines 9 to 24 of 24". */
@@ -27,21 +28,15 @@ const button =
     >{{ props.lines }}</span
   >
   <span class="ui:flex ui:shrink-0 ui:items-center ui:gap-1.5 ui:self-center">
-    <button
-      type="button"
-      :class="button"
-      :title="foldKeys ? `Fold result, ${foldKeys}` : 'Fold result'"
-      @click="emit('command', 'ui.cell.toggleOutputs')"
-    >
-      Fold result<Kbd v-if="foldKeys" :class="key">{{ foldKeys }}</Kbd>
-    </button>
-    <button
-      type="button"
-      :class="button"
-      :title="nextKeys ? `Next cell, ${nextKeys}` : 'Next cell'"
-      @click="emit('command', 'ui.select.next')"
-    >
-      Next cell<Kbd v-if="nextKeys" :class="key">{{ nextKeys }}</Kbd>
-    </button>
+    <Tip label="Fold Result" :keys="foldKeys" side="bottom">
+      <button type="button" :class="button" @click="emit('command', 'ui.cell.toggleOutputs')">
+        Fold result<Kbd v-if="foldKeys" :class="key">{{ foldKeys }}</Kbd>
+      </button>
+    </Tip>
+    <Tip label="Next Cell" :keys="nextKeys" side="bottom">
+      <button type="button" :class="button" @click="emit('command', 'ui.select.next')">
+        Next cell<Kbd v-if="nextKeys" :class="key">{{ nextKeys }}</Kbd>
+      </button>
+    </Tip>
   </span>
 </template>

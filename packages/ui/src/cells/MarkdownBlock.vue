@@ -5,6 +5,7 @@ import { computed, shallowRef } from "vue";
 
 import { loadMarkdown } from "../editor/markdown";
 import type { CardPage, CardState } from "./card";
+import Tip from "../primitives/tooltip/Tip.vue";
 import CellHead from "./CellHead.vue";
 import type { CellModel } from "./models";
 
@@ -57,29 +58,33 @@ const toggleSection = () => {
       v-if="!folded"
       class="ui:relative ui:bg-sheet ui:ps-(--cell-inset) ui:pe-6 ui:pbs-3 ui:pbe-3.5"
     >
-      <button
+      <Tip
         v-if="props.section"
-        type="button"
-        data-part="section-toggle"
-        :aria-label="collapsed ? 'Expand section' : 'Collapse section'"
-        :aria-expanded="!collapsed"
-        :title="collapsed ? 'Expand section' : 'Collapse section'"
-        :disabled="props.page.off"
-        :class="[
-          'ui:absolute ui:inset-s-[calc(var(--cell-inset)-1.75rem)] ui:inset-bs-3.5 ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-faint ui:block-5 ui:inline-5 ui:hover:bg-well ui:hover:text-fg-2 ui:disabled:cursor-default',
-          collapsed
-            ? ''
-            : 'ui:opacity-0 ui:group-hover/cell:opacity-100 ui:group-data-selected/cell:opacity-100 ui:focus-visible:opacity-100',
-        ]"
-        @click.stop="toggleSection"
-        @dblclick.stop
+        :label="collapsed ? 'Expand Section' : 'Collapse Section'"
+        side="left"
       >
-        <component
-          :is="collapsed ? ChevronRight : ChevronDown"
-          class="ui:block-3.5 ui:inline-3.5"
-          aria-hidden="true"
-        />
-      </button>
+        <button
+          type="button"
+          data-part="section-toggle"
+          :aria-label="collapsed ? 'Expand Section' : 'Collapse Section'"
+          :aria-expanded="!collapsed"
+          :disabled="props.page.off"
+          :class="[
+            'ui:absolute ui:inset-s-[calc(var(--cell-inset)-1.75rem)] ui:inset-bs-3.5 ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-faint ui:block-5 ui:inline-5 ui:hover:bg-well ui:hover:text-fg-2 ui:disabled:cursor-default',
+            collapsed
+              ? ''
+              : 'ui:opacity-0 ui:group-hover/cell:opacity-100 ui:group-data-selected/cell:opacity-100 ui:focus-visible:opacity-100',
+          ]"
+          @click.stop="toggleSection"
+          @dblclick.stop
+        >
+          <component
+            :is="collapsed ? ChevronRight : ChevronDown"
+            class="ui:block-3.5 ui:inline-3.5"
+            aria-hidden="true"
+          />
+        </button>
+      </Tip>
       <div
         v-if="props.source.trim() !== ''"
         class="ui:prose"

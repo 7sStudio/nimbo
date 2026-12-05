@@ -6,9 +6,7 @@ import { computed } from "vue";
 import { keysShown } from "../keyboard/keymap";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import StopIcon from "../primitives/stop-icon/StopIcon.vue";
-import Tooltip from "../primitives/tooltip/Tooltip.vue";
-import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
-import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import CellActions from "./CellActions.vue";
 import CellName from "./CellName.vue";
 import { durationText } from "./runWords";
@@ -40,7 +38,7 @@ const folded = computed(() => props.cell.folded);
 const running = computed(() => props.cell.status === "running");
 const runLabel = computed(() => {
   if (running.value) return "Interrupt";
-  return props.cell.status === "queued" ? "Queued" : "Run cell";
+  return props.cell.status === "queued" ? "Queued" : "Run Cell";
 });
 function run(): void {
   emit("command", running.value ? "kernel.interrupt" : "ui.run.inPlace");
@@ -57,9 +55,7 @@ const runs = computed(() => {
   if (!code.value) return "";
   if (running.value) return "Running";
   if (props.cell.status === "queued") return "Queued";
-  return props.cell.count === null
-    ? "Not run in this kernel yet"
-    : `Execution ${String(props.cell.count)} of this kernel`;
+  return props.cell.count === null ? "Not Run Yet" : `Execution ${String(props.cell.count)}`;
 });
 /** The running time counting up while the cell runs. */
 const elapsed = computed(() => (props.cell.run.kind === "running" ? props.cell.run.elapsed : null));
@@ -72,7 +68,7 @@ const outcome = computed(() => {
   };
   if (run.kind === "ok") {
     // the tooltip says when it ran, as JetBrains' does on hover
-    const at = run.at === null ? "" : `, at ${new Date(run.at).toLocaleTimeString()}`;
+    const at = run.at === null ? "" : new Date(run.at).toLocaleTimeString();
     return { tone: "ok", time: time(run.ms), words: "Succeeded", at } as const;
   }
   if (run.kind === "error" || run.kind === "syntax")
@@ -86,29 +82,35 @@ const outcome = computed(() => {
     return {
       tone: "muted",
       time: run.unstarted ? "" : time(run.ms),
-      words: run.unstarted ? "Not run, interrupted" : "Interrupted",
+      words: run.unstarted ? "Interrupted Before Start" : "Interrupted",
       at: "",
     } as const;
-  if (run.kind === "notRun") return { tone: "muted", time: "", words: "Not run", at: "" } as const;
+  if (run.kind === "notRun") return { tone: "muted", time: "", words: "Not Run", at: "" } as const;
   return null;
 });
-/** A stale cell's mark, the clock Run Stale shows: its words say why, while nothing runs it. */
+/** A stale cell's mark, the clock Run Stale shows, while nothing runs it: "Stale", and why under it. */
 const stale = computed(() => {
   const why = props.cell.staleWhy;
   if (why === null || running.value || props.cell.status === "queued") return null;
-  return why === "" ? "Stale" : `Stale: ${why}`;
+  return { label: "Stale", why: why === "" ? undefined : why };
 });
 /** The quiet mark of execution.autoRunDependents: what it says, and its tooltip. */
 const auto = computed(() => {
   const part = props.cell.autoRun;
   if (part === null) return null;
-  if (part.state === "pending") return { words: "auto", title: "Waiting to auto-run" };
-  if (part.state === "running") return { words: "auto", title: "Auto-running" };
+  if (part.state === "pending") return { words: "auto", title: "Auto-Run Pending", after: "" };
+  if (part.state === "running") return { words: "auto", title: "Auto-Running", after: "" };
   return {
     words: "auto",
-    title: part.after > 0 ? `Auto-run after cell ${String(part.after)}` : "Auto-run",
+    title: "Auto-Run",
+    after: part.after > 0 ? `After cell ${String(part.after)}` : "",
   };
 });
+/** Where the cell runs, as the type chip's tooltip says it. */
+const realm = computed(
+  () =>
+    ({ server: "Runs in Node", client: "Runs in the Page", markdown: "Markdown" })[props.cell.type],
+);
 /** What a key does on this cell now, after its name: null when there is nothing to say. */
 const note = computed(() => {
   const { run } = props.cell;
@@ -182,26 +184,26 @@ function fold(event: MouseEvent): void {
         class="ui:-me-1.25 ui:inline-block ui:rounded-control ui:px-1.25 ui:leading-5 ui:group-data-selected/head:bg-focus ui:group-data-selected/head:text-focus-fg"
         >{{ props.cell.number }}</span
       >
-      <span class="ui:visually-hidden" data-testid="exec-count">{{ runs }}</span>
     </span>
     <span class="ui:flex ui:ps-3">
-      <button
-        type="button"
-        :aria-label="`Runs in: ${typeName[props.cell.type].toLowerCase()}. Change type`"
-        :title="`${typeName[props.cell.type]} cell, click to change its type`"
-        aria-haspopup="menu"
-        :aria-expanded="props.menu === 'type'"
-        :disabled="props.off"
-        data-testid="type-chip"
-        class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.75 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-fg-2 ui:block-5.5 ui:hover:bg-well ui:disabled:cursor-default"
-        @click="emit('command', 'ui.typeMenu.open')"
-      >
-        <TypeIcon
-          :type="props.cell.type"
-          :class="['ui:block-3.25 ui:inline-3.25', typeTone[props.cell.type]]"
-        />
-        {{ typeName[props.cell.type].toLowerCase() }}
-      </button>
+      <Tip :label="realm" detail="Change Cell Type" side="bottom">
+        <button
+          type="button"
+          :aria-label="`${typeName[props.cell.type]}, ${realm}`"
+          aria-haspopup="menu"
+          :aria-expanded="props.menu === 'type'"
+          :disabled="props.off"
+          data-testid="type-chip"
+          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.75 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:text-fg-2 ui:block-5.5 ui:hover:bg-well ui:disabled:cursor-default"
+          @click="emit('command', 'ui.typeMenu.open')"
+        >
+          <TypeIcon
+            :type="props.cell.type"
+            :class="['ui:block-3.25 ui:inline-3.25', typeTone[props.cell.type]]"
+          />
+          {{ typeName[props.cell.type].toLowerCase() }}
+        </button>
+      </Tip>
     </span>
     <span
       class="ui:@container/name ui:flex ui:items-baseline ui:gap-3.5 ui:pe-4 ui:whitespace-nowrap ui:min-inline-0"
@@ -226,23 +228,26 @@ function fold(event: MouseEvent): void {
       :data-kind="props.cell.run.kind"
       class="ui:flex ui:items-center ui:justify-end ui:gap-1.5 ui:overflow-clip ui:pe-1.5 ui:font-mono ui:text-[0.71875rem] ui:whitespace-nowrap ui:text-hot"
     >
-      <span
-        v-if="stale !== null"
-        data-testid="stale-mark"
-        role="img"
-        :title="stale"
-        :aria-label="stale"
-        class="ui:flex ui:shrink-0 ui:text-warn"
-        ><History class="ui:block-3.25 ui:inline-3.25" aria-hidden="true"
-      /></span>
-      <span
-        v-if="auto !== null"
-        data-testid="auto-run-mark"
-        :data-state="props.cell.autoRun?.state"
-        :title="auto.title"
-        class="ui:font-sans ui:text-muted"
-        >{{ auto.words }}</span
-      >
+      <Tip v-if="stale !== null" :label="stale.label" :detail="stale.why">
+        <span
+          data-testid="stale-mark"
+          role="img"
+          tabindex="0"
+          :aria-label="stale.why === undefined ? stale.label : `${stale.label}: ${stale.why}`"
+          class="ui:flex ui:shrink-0 ui:rounded-control ui:text-warn"
+          ><History class="ui:block-3.25 ui:inline-3.25" aria-hidden="true"
+        /></span>
+      </Tip>
+      <Tip v-if="auto !== null" :label="auto.title" :detail="auto.after || undefined">
+        <span
+          data-testid="auto-run-mark"
+          :data-state="props.cell.autoRun?.state"
+          tabindex="0"
+          :aria-label="auto.after ? `${auto.title}, ${auto.after}` : auto.title"
+          class="ui:rounded-control ui:font-sans ui:text-muted"
+          >{{ auto.words }}</span
+        >
+      </Tip>
       <template v-if="running">
         <LoaderCircle
           class="ui:shrink-0 ui:block-3.25 ui:inline-3.25 ui:motion-safe:animate-spin"
@@ -256,42 +261,55 @@ function fold(event: MouseEvent): void {
         data-testid="cell-queued"
         >queued</span
       >
-      <span
+      <Tip
         v-else-if="props.cell.run.kind === 'saved'"
-        data-testid="saved-output"
-        class="ui:font-sans ui:text-muted"
-        :title="`Saved output from ${new Date(props.cell.run.at).toLocaleString()}; not run in this session`"
-        >Saved</span
+        label="Saved Output"
+        :detail="`From ${new Date(props.cell.run.at).toLocaleString()}`"
       >
-      <span
+        <span
+          data-testid="saved-output"
+          tabindex="0"
+          :aria-label="`Saved Output, from ${new Date(props.cell.run.at).toLocaleString()}`"
+          class="ui:rounded-control ui:font-sans ui:text-muted"
+          >Saved</span
+        >
+      </Tip>
+      <Tip
         v-else-if="outcome !== null"
-        data-testid="run-outcome"
-        :data-tone="outcome.tone"
-        :title="`${outcome.time === '' ? outcome.words : `${outcome.words} in ${outcome.time}`}${outcome.at}`"
-        class="ui:flex ui:items-center ui:gap-1 ui:text-muted"
+        :label="outcome.words"
+        :detail="outcome.at === '' ? undefined : `At ${outcome.at}`"
       >
-        <Check
-          v-if="outcome.tone === 'ok'"
-          class="ui:shrink-0 ui:text-ok ui:block-3.5 ui:inline-3.5"
-          :aria-label="outcome.words"
-        />
-        <X
-          v-else-if="outcome.tone === 'err'"
-          class="ui:shrink-0 ui:text-err ui:block-3.5 ui:inline-3.5"
-          :aria-label="outcome.words"
-        />
-        <Ban v-else class="ui:shrink-0 ui:block-3 ui:inline-3" :aria-label="outcome.words" />
-        <span v-if="outcome.time !== ''">{{ outcome.time }}</span>
-      </span>
-      <Tooltip v-if="prompt !== null && props.cell.runBy !== null">
-        <TooltipTrigger as-child>
-          <span
-            data-testid="run-by"
-            tabindex="0"
-            role="img"
-            :aria-label="`${runs}. ${props.cell.runBy.text}`"
-            class="ui:flex ui:shrink-0 ui:items-center ui:gap-1"
-          >
+        <span
+          data-testid="run-outcome"
+          :data-tone="outcome.tone"
+          tabindex="0"
+          role="img"
+          :aria-label="outcome.time === '' ? outcome.words : `${outcome.words}, ${outcome.time}`"
+          class="ui:flex ui:items-center ui:gap-1 ui:rounded-control ui:text-muted"
+        >
+          <Check
+            v-if="outcome.tone === 'ok'"
+            class="ui:shrink-0 ui:text-ok ui:block-3.5 ui:inline-3.5"
+            :aria-label="outcome.words"
+          />
+          <X
+            v-else-if="outcome.tone === 'err'"
+            class="ui:shrink-0 ui:text-err ui:block-3.5 ui:inline-3.5"
+            :aria-label="outcome.words"
+          />
+          <Ban v-else class="ui:shrink-0 ui:block-3 ui:inline-3" :aria-label="outcome.words" />
+          <span v-if="outcome.time !== ''">{{ outcome.time }}</span>
+        </span>
+      </Tip>
+      <Tip v-if="prompt !== null" :label="runs" :detail="props.cell.runBy?.text">
+        <span
+          :data-testid="props.cell.runBy === null ? undefined : 'run-by'"
+          tabindex="0"
+          role="img"
+          :aria-label="props.cell.runBy === null ? runs : `${runs}. ${props.cell.runBy.text}`"
+          class="ui:flex ui:shrink-0 ui:items-center ui:gap-1 ui:rounded-control"
+        >
+          <template v-if="props.cell.runBy !== null">
             <Bot
               v-if="props.cell.runBy.agent"
               class="ui:shrink-0 ui:text-agent ui:block-3.25 ui:inline-3.25"
@@ -302,28 +320,17 @@ function fold(event: MouseEvent): void {
               class="ui:shrink-0 ui:text-muted ui:block-3.25 ui:inline-3.25"
               aria-hidden="true"
             />
-            <span
-              data-testid="exec-prompt"
-              :class="[
-                'ui:text-end ui:text-muted ui:min-inline-[3.5ch]',
-                prompt === '*' ? 'ui:text-hot' : '',
-              ]"
-              >[{{ prompt }}]</span
-            >
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="top">{{ props.cell.runBy.text }}</TooltipContent>
-      </Tooltip>
-      <span
-        v-else-if="prompt !== null"
-        data-testid="exec-prompt"
-        :title="runs"
-        :class="[
-          'ui:shrink-0 ui:text-end ui:text-muted ui:min-inline-[3.5ch]',
-          prompt === '*' ? 'ui:text-hot' : '',
-        ]"
-        >[{{ prompt }}]</span
-      >
+          </template>
+          <span
+            data-testid="exec-prompt"
+            :class="[
+              'ui:text-end ui:text-muted ui:min-inline-[3.5ch]',
+              prompt === '*' ? 'ui:text-hot' : '',
+            ]"
+            >[{{ prompt }}]</span
+          >
+        </span>
+      </Tip>
     </span>
     <CellActions
       :mac="props.mac"

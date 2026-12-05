@@ -3,10 +3,10 @@
 // appears under the code with its duration in the header row, and ⌥↩ runs it and edits a new cell of its type below; a
 // long cell shows the running block (its state "running" and the elapsed time counting up in the header row, the stop
 // square in place of the run button), a second one waits as queued after it, and the square interrupts it. axe runs on
-// the idle, running and finished page.
+// the idle, running and finished page, and once a cell ran every icon, count and time in sight has a name and a tooltip.
 import type { Page } from "@playwright/test";
 
-import { agentAdds, axeClean, cell, cells, runOf, settled } from "./cells.js";
+import { agentAdds, axeClean, cell, cells, runOf, settled, tipsClean } from "./cells.js";
 import { viewButton } from "./panels.js";
 import { expect, rest, shot, test } from "./world.js";
 
@@ -35,11 +35,12 @@ test("the last cell runs with ⇧↩ and stays, ⌥↩ runs it and edits a new o
   await expect(cells(page)).toHaveCount(1);
   await expect(cell(page, 1).locator('[data-part="output"]')).toContainText("3 keys");
   // the cell is the user's own: nothing for the Agent view to review
-  await expect(viewButton(page, "Agent")).toHaveAccessibleName("Agent, cells an agent edited");
+  await expect(viewButton(page, "Agent")).toHaveAccessibleName("Agent");
   await rest(page);
   await settled(page);
   await shot(page, "ran", [runOf(page, 1)]);
   await axeClean(page);
+  await tipsClean(page);
 
   await page.keyboard.press("Alt+Enter");
   await expect(cells(page)).toHaveCount(2);
@@ -93,7 +94,7 @@ test("a long cell shows the running block, the next one waits, and the square in
   await cell(page, 1).getByRole("button", { name: "Interrupt" }).click();
   await expect(runOf(page, 1)).toHaveAttribute("data-kind", "interrupted");
   await expect(runOf(page, 2)).toHaveAttribute("data-kind", /^(interrupted|ok)$/u);
-  await expect(cell(page, 1).getByTestId("run-cell")).toHaveAccessibleName("Run cell");
+  await expect(cell(page, 1).getByTestId("run-cell")).toHaveAccessibleName("Run Cell");
   await expect(cell(page, 1).getByTestId("cell-elapsed")).toHaveCount(0);
   await rest(page);
   await shot(page, "interrupted", [runOf(page, 1), runOf(page, 2)]);
