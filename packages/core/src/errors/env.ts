@@ -30,10 +30,10 @@ export class EnvNotPublic extends JsnbError {
 }
 
 const liveKeyHeldBackMessage = ({ name }: Name): string =>
-  `env.${name} holds a live payment key, which nimbo holds back. ` +
+  `env.${name} is a live key, which nimbo holds back. ` +
   "Turn on secrets.allowLiveKeys in your user settings to pass live keys.";
 
-/** `env.X` read when `X` holds a live payment key and secrets.allowLiveKeys is off. */
+/** `env.X` read when `X` is live (a live key prefix, or its live flag) and secrets.allowLiveKeys is off. */
 export class LiveKeyHeldBack extends JsnbError {
   declare readonly data: Name;
   constructor(data: Name, options: Cause = {}) {

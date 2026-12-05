@@ -31,9 +31,10 @@ export type RealmLimits = z.infer<typeof RealmLimits>;
 
 /**
  * How the page redacts a client run, from the secrets.* settings: with `reveal` only `always` (the daemon's token) is
- * masked; the key prefixes and the patterns are what the page can match, knowing no secret value. `longest`, with
- * `reveal`, is the length of the longest secret's text: a cut the page makes drops that much before it, so it never
- * leaves the start of a secret it received as it is (a bridge result) behind.
+ * masked; the key prefixes and the patterns are what the page can match, knowing no secret value. `longest`, given
+ * while the page may receive a secret as it is (every one revealed, or some flagged `show`), is the length of the
+ * longest secret's text: a cut the page makes drops that much before it, so it never leaves the start of a secret it
+ * received as it is (a bridge result) behind.
  */
 export const RealmSecrets = z
   .object({
@@ -41,6 +42,8 @@ export const RealmSecrets = z
     always: z.array(z.string()).readonly(),
     matchKeyPrefixes: z.boolean(),
     publicNames: z.array(z.string()).readonly(),
+    /** The names whose public flag wins over `publicNames`, either way. */
+    publicFlags: z.record(z.string(), z.boolean()).readonly().optional(),
     patterns: z.array(z.string()).readonly(),
     longest: z.number().int().nonnegative().optional(),
   })

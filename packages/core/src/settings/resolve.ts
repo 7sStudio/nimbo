@@ -25,6 +25,8 @@ export type ResolvedValue = {
   readonly source: SettingsSource;
   readonly user?: unknown;
   readonly workspace?: unknown;
+  /** Why a file's value for the key is not applied. */
+  readonly warnings?: readonly string[] | undefined;
 };
 
 export type SettingsWarning = {
@@ -60,6 +62,7 @@ export function resolveSettings(files: Files): ResolvedSettings {
   const entries = settingsKeys.map((key): [SettingsKey, ResolvedValue] => {
     let resolved: ResolvedValue = { value: settingsShape[key].parse(undefined), source: "default" };
     const perFile: { user?: unknown; workspace?: unknown } = {};
+    const before = warnings.length;
     for (const [file, values] of layers) {
       if (!(key in values)) continue;
       if (file === "workspace" && isUserOnly(key)) {
@@ -77,7 +80,8 @@ export function resolveSettings(files: Files): ResolvedSettings {
           message: `${key} in the ${file} settings is invalid: ${firstIssue(checked.error)}; the default applies`,
         });
     }
-    return [key, { ...resolved, ...perFile }];
+    const own = warnings.slice(before).map((warning) => warning.message);
+    return [key, { ...resolved, ...perFile, ...(own.length > 0 ? { warnings: own } : {}) }];
   });
   for (const [file, values] of layers) {
     for (const key of Object.keys(values).filter((k) => !isSettingsKey(k))) {

@@ -6,12 +6,14 @@ import { describe, expect, it } from "vitest";
 import { settingsJsonSchema } from "./jsonSchema.js";
 import { resolveSettings, validateSetting } from "./resolve.js";
 import { settingsDefaults, settingsKeys, isUserOnly } from "./schema.js";
-import type { SecretsConsumer } from "./secrets.js";
+import type { SecretFlags, SecretsConsumer } from "./secrets.js";
 import {
   compilePatterns,
   isLiveKey,
+  noteProblem,
   patternProblem,
   publicNameMatcher,
+  secretKinds,
   secretsPolicy,
 } from "./secrets.js";
 
@@ -115,7 +117,86 @@ describe("secretsPolicy", () => {
       publicNames: ["PUBLIC_*", "*_PUBLISHABLE_KEY"],
       patterns: ["x-\\d+"],
       allowLiveKeys: false,
+      flags: {},
     });
+  });
+
+  it("shows a flagged secret to the page, and to each other consumer only where its own lever is off", () => {
+    const flagged = (over: Record<string, unknown>) => {
+      const policy = secretsPolicy(
+        { ...settingsDefaults(), ...over },
+        { DEBUG_TOKEN: { show: true } },
+      );
+      const consumers: readonly SecretsConsumer[] = ["page", "file", "agent", "log"];
+      return {
+        all: consumers.filter((consumer) => policy.reveals(consumer)),
+        flagged: consumers.filter((consumer) => policy.showsFlagged(consumer)),
+        pageHoldsSecrets: policy.pageHoldsSecrets,
+        agentReadsNeedRedaction: policy.agentReadsNeedRedaction,
+      };
+    };
+    expect(flagged({})).toEqual({
+      all: [],
+      flagged: ["page"],
+      pageHoldsSecrets: true,
+      agentReadsNeedRedaction: true,
+    });
+    expect(flagged({ "secrets.redactFiles": false, "secrets.redactForAgents": false })).toEqual({
+      all: ["agent"],
+      flagged: ["page", "file", "agent"],
+      pageHoldsSecrets: true,
+      agentReadsNeedRedaction: false,
+    });
+  });
+
+  it("shows nothing for a show flag on a public name, which is no secret", () => {
+    const policy = secretsPolicy(settingsDefaults(), { PUBLIC_URL: { show: true } });
+    expect([policy.showsFlagged("page"), policy.pageHoldsSecrets]).toEqual([false, false]);
+  });
+});
+
+describe("secretKinds", () => {
+  const kinds = (flags: Record<string, SecretFlags>, allowLiveKeys = false) =>
+    secretKinds({ publicNames: ["PUBLIC_*"], allowLiveKeys, flags });
+
+  it("makes a value with a live prefix live whatever its flag, and a flagged one live without a prefix", () => {
+    const { isLive, heldBack } = kinds({ FLAGGED: { live: true } });
+    expect(isLive("STRIPE", key("sk", "live"))).toBe(true);
+    expect(isLive("FLAGGED", "plain-value-123")).toBe(true);
+    expect(isLive("OTHER", "plain-value-123")).toBe(false);
+    expect(heldBack("FLAGGED", "plain-value-123")).toBe(true);
+    expect(kinds({ FLAGGED: { live: true } }, true).heldBack("FLAGGED", "plain-value-123")).toBe(
+      false,
+    );
+  });
+
+  it("lets a public flag win over the patterns either way, and shows only what is not public", () => {
+    const { isPublic, shows } = kinds({
+      PUBLIC_SECRET: { public: false, show: true },
+      MAPS_KEY: { public: true, show: true },
+    });
+    expect(["PUBLIC_SECRET", "MAPS_KEY", "PUBLIC_URL", "OTHER"].filter(isPublic)).toEqual([
+      "MAPS_KEY",
+      "PUBLIC_URL",
+    ]);
+    expect(["PUBLIC_SECRET", "MAPS_KEY", "OTHER"].filter(shows)).toEqual(["PUBLIC_SECRET"]);
+  });
+
+  it("reads a name that is an Object property as having no flags", () => {
+    expect(kinds({}).isPublic("constructor")).toBe(false);
+    expect(kinds({}).isLive("toString", "x")).toBe(false);
+  });
+});
+
+describe("noteProblem", () => {
+  it("refuses a long note, a second line, and a secret's value inside it", () => {
+    expect(noteProblem("restricted, read-only", ["abcdefgh1234"], 8)).toBeUndefined();
+    expect(noteProblem("x".repeat(201), [], 8)).toMatch(/at most 200 characters/u);
+    expect(noteProblem("two\nlines", [], 8)).toMatch(/one line/u);
+    expect(noteProblem("key is abcdefgh1234 here", ["abcdefgh1234"], 8)).toBe(
+      "a note may not hold a secret's value",
+    );
+    expect(noteProblem("port 3000", ["3000"], 8)).toBeUndefined();
   });
 });
 
@@ -147,8 +228,16 @@ describe("the secrets settings", () => {
       user: { "secrets.showInOutputs": true },
       workspace: { "secrets.redactForAgents": false, "secrets.showInOutputs": false },
     });
-    expect(values["secrets.showInOutputs"]).toEqual({ value: true, source: "user", user: true });
-    expect(values["secrets.redactForAgents"]).toEqual({ value: true, source: "default" });
+    expect(values["secrets.showInOutputs"]).toMatchObject({
+      value: true,
+      source: "user",
+      user: true,
+      warnings: [
+        expect.stringMatching(/^secrets\.showInOutputs can be set only in the user settings/u),
+      ],
+    });
+    expect(values["secrets.redactForAgents"]).toMatchObject({ value: true, source: "default" });
+    expect(values["secrets.redactForAgents"].warnings).toHaveLength(1);
     expect(warnings.map((warning) => [warning.key, warning.file])).toEqual([
       ["secrets.showInOutputs", "workspace"],
       ["secrets.redactForAgents", "workspace"],

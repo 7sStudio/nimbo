@@ -1,5 +1,6 @@
-// The secrets rules every realm and the daemon share, and the one place that decides from the secrets.* settings what
-// each consumer of an output sees: the page, the files nimbo writes, the agents on the CLI and MCP, the logs.
+// The secrets rules every realm and the daemon share, and the one place that decides from the secrets.* settings and
+// each secret's flags what each consumer of an output sees: the page, the files nimbo writes, the agents on the CLI and
+// MCP, the logs.
 
 /** The key-prefix tokens redacted wherever they appear, in .env or not, with secrets.matchKeyPrefixes on. */
 export const keyPrefixPattern = String.raw`\b(?:sk_live_|sk_test_|rk_|whsec_)\w*`;
@@ -7,7 +8,7 @@ export const keyPrefixPattern = String.raw`\b(?:sk_live_|sk_test_|rk_|whsec_)\w*
 /** The redaction mask. */
 export const secretMask = "***";
 
-/** Live payment keys: held back from the kernel and the page while secrets.allowLiveKeys is off. */
+/** A value that says itself it is live (Stripe's secret and restricted keys): live whatever its flags say. */
 export const isLiveKey = (value: string): boolean => /^(?:sk|rk)_live_/u.test(value);
 
 /** The longest extra pattern, in characters, and the most of them. */
@@ -60,7 +61,56 @@ export function publicNameMatcher(patterns: readonly string[]): (name: string) =
   return (name) => compiled.some((each) => each.test(name));
 }
 
-/** The redaction rules a realm or the daemon applies, from the secrets.* settings. */
+/** A secret's flags as `.jsnb/secrets.json` holds them, under its `.env` name: never a value. */
+export type SecretMeta = {
+  /** A live (production) credential, held back while secrets.allowLiveKeys is off. */
+  readonly live?: boolean;
+  /** Client cells may read it and redaction leaves it alone; absent, secrets.publicNames decide. */
+  readonly public?: boolean;
+  /** Printed as it is in the page's outputs. */
+  readonly show?: boolean;
+  /** The person's own words about it; never interpreted. */
+  readonly note?: string;
+};
+
+/** The flags the realms and the daemon's views apply: the ones honoured, without the note. */
+export type SecretFlags = {
+  readonly live?: true | undefined;
+  readonly public?: boolean | undefined;
+  readonly show?: true | undefined;
+};
+
+/** The flags that weaken a protection: honoured only once the person set or accepted them through nimbo, since the
+ * file can arrive with a cloned repository. */
+export const weakeningFlags = ["public", "show"] as const;
+export type WeakeningFlag = (typeof weakeningFlags)[number];
+
+/** The longest note, in characters. */
+export const secretNoteMax = 200;
+
+/** A control character or a line separator: what would break a note's one line. */
+const breaksLine = /[\p{Cc}\u2028\u2029]/u;
+
+/** Why `note` may not be kept, or undefined: too long, more than one line, or holding a secret's value. */
+export function noteProblem(
+  note: string,
+  values: readonly string[],
+  minLength: number,
+): string | undefined {
+  if (note.length > secretNoteMax)
+    return `a note may be at most ${String(secretNoteMax)} characters long`;
+  if (breaksLine.test(note)) return "a note is one line of text, without control characters";
+  if (values.some((value) => value.length >= minLength && note.includes(value)))
+    return "a note may not hold a secret's value";
+  return undefined;
+}
+
+const flagOf = (
+  flags: Readonly<Record<string, SecretFlags>>,
+  name: string,
+): SecretFlags | undefined => (Object.hasOwn(flags, name) ? flags[name] : undefined);
+
+/** The redaction rules a realm or the daemon applies, from the secrets.* settings and the secrets' flags. */
 export type SecretsRules = {
   /** The shortest `.env` value treated as a secret. */
   readonly minLength: number;
@@ -70,9 +120,38 @@ export type SecretsRules = {
   readonly publicNames: readonly string[];
   /** The user's own regular expressions, redacted too. */
   readonly patterns: readonly string[];
-  /** Pass live payment keys to the kernel and the page. */
+  /** Pass live keys to the kernel and the page. */
   readonly allowLiveKeys: boolean;
+  /** Each secret's honoured flags, by name. */
+  readonly flags: Readonly<Record<string, SecretFlags>>;
 };
+
+/** What the rules make of one `.env` variable. */
+export type SecretKinds = {
+  /** Its flag, else secrets.publicNames. */
+  readonly isPublic: (name: string) => boolean;
+  /** A live key prefix in the value always makes it live; the flag can only add one more. */
+  readonly isLive: (name: string, value: string) => boolean;
+  /** Kept from the kernel and the page: live while secrets.allowLiveKeys is off. */
+  readonly heldBack: (name: string, value: string) => boolean;
+  /** Shown as it is in the page's outputs: its flag, on a name that is not public (a public value is no secret). */
+  readonly shows: (name: string) => boolean;
+};
+
+export function secretKinds(
+  rules: Pick<SecretsRules, "publicNames" | "allowLiveKeys" | "flags">,
+): SecretKinds {
+  const matches = publicNameMatcher(rules.publicNames);
+  const isPublic = (name: string): boolean => flagOf(rules.flags, name)?.public ?? matches(name);
+  const isLive = (name: string, value: string): boolean =>
+    isLiveKey(value) || flagOf(rules.flags, name)?.live === true;
+  return {
+    isPublic,
+    isLive,
+    heldBack: (name, value) => !rules.allowLiveKeys && isLive(name, value),
+    shows: (name) => flagOf(rules.flags, name)?.show === true && !isPublic(name),
+  };
+}
 
 /**
  * Who receives an output: the notebook's page (and its Inspector), a file nimbo writes (the .jsnb's saved outputs, an
@@ -95,8 +174,12 @@ export type SecretsSettings = {
 
 export type SecretsPolicy = {
   readonly rules: SecretsRules;
-  /** Whether `consumer` may see a secret as it is. */
+  /** Whether `consumer` may see every secret as it is. */
   readonly reveals: (consumer: SecretsConsumer) => boolean;
+  /** Whether `consumer`, when it does not see every secret, sees the ones flagged `show` as they are. */
+  readonly showsFlagged: (consumer: SecretsConsumer) => boolean;
+  /** Whether the page's outputs (so what the daemon keeps of them) may hold a secret as it is. */
+  readonly pageHoldsSecrets: boolean;
   /**
    * Whether an agent's read must be redacted on its way out: the page or the logs may hold secrets as they are (so what
    * the daemon keeps may too) and agents are not let see them.
@@ -105,28 +188,43 @@ export type SecretsPolicy = {
 };
 
 /**
- * The decision. Outputs are produced once, for the page: as they are with secrets.showInOutputs on, redacted
- * otherwise. A file or an agent then gets them as they are only when the page does and its own lever lets it; the logs
- * have their own lever, since a log line is no output.
+ * The decision. Outputs are produced once, for the page: as they are with secrets.showInOutputs on, else redacted but
+ * for the secrets flagged `show`. A file or an agent then gets what the page got only where its own lever lets it; the
+ * logs have their own lever, since a log line is no output.
  */
-export function secretsPolicy(settings: SecretsSettings): SecretsPolicy {
+export function secretsPolicy(
+  settings: SecretsSettings,
+  flags: Readonly<Record<string, SecretFlags>> = {},
+): SecretsPolicy {
   const page = settings["secrets.showInOutputs"];
-  const log = !settings["secrets.redactLogs"];
+  const lever: Readonly<Record<SecretsConsumer, boolean>> = {
+    page: true,
+    file: !settings["secrets.redactFiles"],
+    agent: !settings["secrets.redactForAgents"],
+    log: !settings["secrets.redactLogs"],
+  };
   const revealed: Readonly<Record<SecretsConsumer, boolean>> = {
     page,
-    file: page && !settings["secrets.redactFiles"],
-    agent: !settings["secrets.redactForAgents"],
-    log,
+    file: page && lever.file,
+    agent: lever.agent,
+    log: lever.log,
   };
+  const rules: SecretsRules = {
+    minLength: settings["secrets.minLength"],
+    matchKeyPrefixes: settings["secrets.matchKeyPrefixes"],
+    publicNames: settings["secrets.publicNames"],
+    patterns: settings["secrets.patterns"],
+    allowLiveKeys: settings["secrets.allowLiveKeys"],
+    flags,
+  };
+  const kinds = secretKinds(rules);
+  const flagged = Object.keys(flags).some((name) => kinds.shows(name));
+  const pageHoldsSecrets = page || flagged;
   return {
-    rules: {
-      minLength: settings["secrets.minLength"],
-      matchKeyPrefixes: settings["secrets.matchKeyPrefixes"],
-      publicNames: settings["secrets.publicNames"],
-      patterns: settings["secrets.patterns"],
-      allowLiveKeys: settings["secrets.allowLiveKeys"],
-    },
+    rules,
     reveals: (consumer) => revealed[consumer],
-    agentReadsNeedRedaction: !revealed.agent && (page || log),
+    showsFlagged: (consumer) => flagged && lever[consumer],
+    pageHoldsSecrets,
+    agentReadsNeedRedaction: !revealed.agent && (pageHoldsSecrets || revealed.log),
   };
 }

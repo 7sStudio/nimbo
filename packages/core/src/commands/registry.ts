@@ -107,7 +107,7 @@ import {
   packagesSearch,
 } from "./packages.js";
 import { realmAttach, realmDetach, realmReport, realmRestart, realmStatus } from "./realm.js";
-import { secretsList, secretsSet } from "./secrets.js";
+import { secretsAccept, secretsFlag, secretsList, secretsRemove, secretsSet } from "./secrets.js";
 import {
   settingsFile,
   settingsGet,
@@ -194,6 +194,9 @@ export const commands: readonly AnyCommand[] = [
   nodeCancel,
   secretsList,
   secretsSet,
+  secretsFlag,
+  secretsAccept,
+  secretsRemove,
   eventsSubscribe,
   debugState,
   debugSetBreakpoint,
