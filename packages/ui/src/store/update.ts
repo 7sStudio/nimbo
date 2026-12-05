@@ -122,6 +122,14 @@ export const useUpdateStore = defineStore("update", () => {
         ui.toast({
           kind: "info",
           title: `nimbo ${update.version} is ready`,
+          ...(next.behind.length === 0
+            ? {}
+            : {
+                text:
+                  next.behind.length === 1
+                    ? "1 other workspace keeps its version until it restarts"
+                    : `${String(next.behind.length)} other workspaces keep their version until they restart`,
+              }),
           action: { label: "Restart to Update", command: "ui.update.restart" },
           secondary: { label: "Later" },
           sticky: true,
