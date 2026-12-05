@@ -11546,6 +11546,7 @@
             "ui.theme",
             "tutorial.showOnHome",
             "git.enabled",
+            "git.textconv",
             "diffEditor.renderSideBySide",
             "notebookDiff.showEntireNotebook",
             "notebookDiff.rawMarkdown",
@@ -11659,6 +11660,7 @@
             "ui.theme",
             "tutorial.showOnHome",
             "git.enabled",
+            "git.textconv",
             "diffEditor.renderSideBySide",
             "notebookDiff.showEntireNotebook",
             "notebookDiff.rawMarkdown",
@@ -14968,90 +14970,13 @@
   },
   {
     "name": "git.textconvStatus",
-    "description": "Say whether git shows notebooks through nimbo's readable text driver. Reads the repository's diff.nimbo.textconv config entry and whether a .gitattributes line gives *.jsnb diff=nimbo; installed is both. Writes nothing.",
+    "description": "Say whether git shows notebooks through nimbo's readable text driver. The daemon keeps it installed while the git.textconv setting is on, so plain git diff, log -p and show print cells: the repository's diff.nimbo.textconv command (the running nimbo's own textconv) and *.jsnb diff=nimbo in its info/attributes. installed is both. Writes nothing.",
     "tags": {
       "mutating": false,
       "destructive": false,
       "internal": false,
       "streaming": false,
       "idempotent": false
-    },
-    "inputSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {}
-    },
-    "outputSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "installed": {
-          "type": "boolean"
-        },
-        "command": {
-          "type": ["string", "null"]
-        },
-        "attributes": {
-          "type": "boolean"
-        },
-        "attributesFile": {
-          "type": ["string", "null"]
-        }
-      },
-      "required": ["installed", "command", "attributes", "attributesFile"],
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "git.textconvInstall",
-    "description": "Make git diff, log -p and show print notebooks as readable text. Writes two things: diff.nimbo.textconv (the command git runs on a notebook's blob, which prints its cells and leaves out saved outputs and noise) and diff.nimbo.xfuncname (hunk headers name the cell) in the repository's own config, and the line `*.jsnb diff=nimbo` in the workspace folder's .gitattributes (created when missing). command is the textconv command: by default the nimbo launcher found on the daemon's PATH, else `nimbo`, then ` textconv`. The app's own diffs never use it. Undo with the uninstall.",
-    "tags": {
-      "mutating": true,
-      "destructive": false,
-      "internal": false,
-      "streaming": false,
-      "idempotent": true
-    },
-    "inputSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "command": {
-          "type": "string",
-          "minLength": 1
-        }
-      }
-    },
-    "outputSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "installed": {
-          "type": "boolean"
-        },
-        "command": {
-          "type": ["string", "null"]
-        },
-        "attributes": {
-          "type": "boolean"
-        },
-        "attributesFile": {
-          "type": ["string", "null"]
-        }
-      },
-      "required": ["installed", "command", "attributes", "attributesFile"],
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "git.textconvUninstall",
-    "description": "Stop git printing notebooks through nimbo's text driver. Removes the repository config's diff.nimbo section and the `*.jsnb diff=nimbo` line from the workspace folder's .gitattributes (the file itself when nothing else is left in it).",
-    "tags": {
-      "mutating": true,
-      "destructive": false,
-      "internal": false,
-      "streaming": false,
-      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

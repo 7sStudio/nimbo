@@ -63,9 +63,7 @@ import {
   gitStatus,
   gitSwitch,
   gitSync,
-  gitTextconvInstall,
   gitTextconvStatus,
-  gitTextconvUninstall,
   gitUnstage,
   gitUnstageChange,
   kernelInterrupt,
@@ -416,12 +414,8 @@ const git = (call: Caller) =>
     show: bind(call, gitShow),
     /** Create a git repository in the workspace folder (git init). Changes the workspace; the user's init.defaultBranch and templates apply. Refuses when the folder is already in a repository. */
     init: bindOptional(call, gitInit, {}),
-    /** Say whether git shows notebooks through nimbo's readable text driver. Reads the repository's diff.nimbo.textconv config entry and whether a .gitattributes line gives *.jsnb diff=nimbo; installed is both. Writes nothing. */
+    /** Say whether git shows notebooks through nimbo's readable text driver. The daemon keeps it installed while the git.textconv setting is on, so plain git diff, log -p and show print cells: the repository's diff.nimbo.textconv command (the running nimbo's own textconv) and *.jsnb diff=nimbo in its info/attributes. installed is both. Writes nothing. */
     textconvStatus: bindOptional(call, gitTextconvStatus, {}),
-    /** Make git diff, log -p and show print notebooks as readable text. Writes two things: diff.nimbo.textconv (the command git runs on a notebook's blob, which prints its cells and leaves out saved outputs and noise) and diff.nimbo.xfuncname (hunk headers name the cell) in the repository's own config, and the line `*.jsnb diff=nimbo` in the workspace folder's .gitattributes (created when missing). command is the textconv command: by default the nimbo launcher found on the daemon's PATH, else `nimbo`, then ` textconv`. The app's own diffs never use it. Undo with the uninstall. */
-    textconvInstall: bindOptional(call, gitTextconvInstall, {}),
-    /** Stop git printing notebooks through nimbo's text driver. Removes the repository config's diff.nimbo section and the `*.jsnb diff=nimbo` line from the workspace folder's .gitattributes (the file itself when nothing else is left in it). */
-    textconvUninstall: bindOptional(call, gitTextconvUninstall, {}),
   }) as const;
 
 const cache = (call: Caller) =>

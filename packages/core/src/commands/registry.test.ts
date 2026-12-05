@@ -89,8 +89,6 @@ const gitMutations = [
   "git.stashPop",
   "git.stashDrop",
   "git.init",
-  "git.textconvInstall",
-  "git.textconvUninstall",
 ];
 
 const gitDestructive = ["git.discard", "git.discardChange", "git.abort", "git.stashDrop"];
@@ -183,8 +181,6 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "feedback.update",
     "git.stage",
     "git.unstage",
-    "git.textconvInstall",
-    "git.textconvUninstall",
     "cache.clear",
     "sql.install",
   ]);

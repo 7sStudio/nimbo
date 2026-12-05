@@ -150,34 +150,16 @@ const textconvState = z.object({
   installed: z.boolean(),
   /** The repository's own diff.nimbo.textconv command, or null. */
   command: z.string().nullable(),
-  /** Whether a .gitattributes gives .jsnb files diff=nimbo (checked on a notebook path in the workspace folder). */
+  /** Whether some attributes file gives .jsnb files diff=nimbo (checked on a notebook path in the workspace folder). */
   attributes: z.boolean(),
-  /** The .gitattributes file the line is in, relative to the workspace folder, or null. */
+  /** The repository's info/attributes, absolute, when the `*.jsnb diff=nimbo` line is in it; else null. */
   attributesFile: z.string().nullable(),
 });
 
 export const gitTextconvStatus = defineCommand({
   name: "git.textconvStatus",
   description:
-    "Say whether git shows notebooks through nimbo's readable text driver. Reads the repository's diff.nimbo.textconv config entry and whether a .gitattributes line gives *.jsnb diff=nimbo; installed is both. Writes nothing.",
+    "Say whether git shows notebooks through nimbo's readable text driver. The daemon keeps it installed while the git.textconv setting is on, so plain git diff, log -p and show print cells: the repository's diff.nimbo.textconv command (the running nimbo's own textconv) and *.jsnb diff=nimbo in its info/attributes. installed is both. Writes nothing.",
   input: z.object({}),
   output: textconvState,
-});
-
-export const gitTextconvInstall = defineCommand({
-  name: "git.textconvInstall",
-  description:
-    "Make git diff, log -p and show print notebooks as readable text. Writes two things: diff.nimbo.textconv (the command git runs on a notebook's blob, which prints its cells and leaves out saved outputs and noise) and diff.nimbo.xfuncname (hunk headers name the cell) in the repository's own config, and the line `*.jsnb diff=nimbo` in the workspace folder's .gitattributes (created when missing). command is the textconv command: by default the nimbo launcher found on the daemon's PATH, else `nimbo`, then ` textconv`. The app's own diffs never use it. Undo with the uninstall.",
-  input: z.object({ command: z.string().trim().min(1).optional() }),
-  output: textconvState,
-  tags: { mutating: true, idempotent: true },
-});
-
-export const gitTextconvUninstall = defineCommand({
-  name: "git.textconvUninstall",
-  description:
-    "Stop git printing notebooks through nimbo's text driver. Removes the repository config's diff.nimbo section and the `*.jsnb diff=nimbo` line from the workspace folder's .gitattributes (the file itself when nothing else is left in it).",
-  input: z.object({}),
-  output: textconvState,
-  tags: { mutating: true, idempotent: true },
 });
