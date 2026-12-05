@@ -1,13 +1,86 @@
-// Redaction of what leaves the page: the secret-looking tokens become `***`.
-import type { ErrorInfo, Frame, Output } from "@jsnb/core";
+// Redaction of what leaves the page. The page knows no secret value (the client env has none), so it masks what it can
+// match: the key-prefix tokens, the user's extra patterns, the daemon's token; the daemon masks the .env values on its
+// side. The secrets.* settings come with each run: with `reveal` only the token is masked, and every cut the page makes
+// drops the length of the longest secret before it, so a secret the page received as it is (a bridge result) is never
+// left half shown, where no later redaction could recognise it.
+import type { ErrorInfo, Frame, Output, RealmSecrets } from "@jsnb/core";
+import { compilePatterns, keyPrefixPattern, secretMask } from "@jsnb/core";
 
-/** The page knows no secret values (the client env has none), so it redacts the known token prefixes. */
-const secretToken = /\b(?:sk_live_|sk_test_|rk_|whsec_)[A-Za-z0-9_]+/g;
+const defaults: RealmSecrets = {
+  reveal: false,
+  always: [],
+  matchKeyPrefixes: true,
+  publicNames: ["PUBLIC_*", "*_PUBLISHABLE_KEY"],
+  patterns: [],
+};
 
-export const redact = (text: string): string => text.replace(secretToken, "***");
+type Compiled = { readonly detect: readonly RegExp[]; readonly mask: readonly RegExp[] };
 
-/** True when `text` holds a secret-looking token (the client env drops such a value). */
-export const looksSecret = (text: string): boolean => redact(text) !== text;
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function compile(rules: RealmSecrets): Compiled {
+  const always = rules.always
+    .filter((text) => text !== "")
+    .map((text) => new RegExp(escapeRegExp(text), "g"));
+  const tokens = rules.matchKeyPrefixes ? [new RegExp(keyPrefixPattern, "g")] : [];
+  const detect = [...always, ...tokens, ...compilePatterns(rules.patterns)];
+  return { detect, mask: rules.reveal ? always : detect };
+}
+
+let rules = defaults;
+let compiled = compile(defaults);
+
+/** The settings of the run about to start (absent: the defaults). */
+export function configureRedaction(next: RealmSecrets | undefined): void {
+  rules = next ?? defaults;
+  compiled = compile(rules);
+}
+
+/** The public names of the current settings. */
+export const publicNames = (): readonly string[] => rules.publicNames;
+
+const masked = (match: string): string => (match === "" ? "" : secretMask);
+const maxRounds = 16;
+
+export const redact = (text: string): string => {
+  let current = text;
+  for (let round = 0; round < maxRounds; round += 1) {
+    let next = current;
+    for (const pattern of compiled.mask) next = next.replace(pattern, masked);
+    if (next === current) return current;
+    current = next;
+  }
+  return current;
+};
+
+/** The largest end, at most `end`, at which `text` can be cut without leaving part of a secret before it. */
+export function safeEnd(text: string, end: number): number {
+  if (end >= text.length) return end;
+  let at = rules.reveal ? Math.max(0, end - Math.max(0, (rules.longest ?? 0) - 1)) : end;
+  const spans = compiled.detect.flatMap((pattern) =>
+    [...text.matchAll(pattern)].map(
+      (match) => [match.index, match.index + match[0].length] as const,
+    ),
+  );
+  for (;;) {
+    const split = spans.filter(([start, stop]) => start < at && at < stop);
+    if (split.length === 0) return at;
+    at = Math.min(...split.map(([start]) => start));
+  }
+}
+
+/** Text another module already cut (a snapshot's): with `reveal`, the longest secret's length dropped from its end. */
+export const clearOfCut = (head: string): string =>
+  rules.reveal
+    ? head.slice(0, Math.max(0, head.length - Math.max(0, (rules.longest ?? 0) - 1)))
+    : head;
+
+/** True when `text` holds something the page masks (the client env drops such a value). */
+export const looksSecret = (text: string): boolean =>
+  compiled.detect.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.test(text);
+  });
 
 const isPlain = (value: object): boolean => {
   const proto: unknown = Object.getPrototypeOf(value);

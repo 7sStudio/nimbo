@@ -1,5 +1,7 @@
 // The realm's inspector, Node `util.inspect` style: one value to one line; it never throws.
-// Own properties are read through their descriptors, so a getter shows as `[Getter]` and never runs.
+// Own properties are read through their descriptors, so a getter shows as `[Getter]` and never runs. A cut keeps
+// clear of a secret (redact.ts).
+import { safeEnd } from "./redact.js";
 
 export type InspectOptions = {
   readonly depth: number;
@@ -69,8 +71,8 @@ function quote(text: string): string {
 /** A quoted string, cut at `maxStringLength` with Node's `... n more characters`. */
 function formatString(text: string, options: InspectOptions): string {
   if (text.length <= options.maxStringLength) return quote(text);
-  const rest = text.length - options.maxStringLength;
-  return `${quote(text.slice(0, options.maxStringLength))}... ${String(rest)} more characters`;
+  const kept = safeEnd(text, options.maxStringLength);
+  return `${quote(text.slice(0, kept))}... ${String(text.length - kept)} more characters`;
 }
 
 /** `[Function: f]`, `[AsyncFunction: f]`, `[class C]`, `[Function (anonymous)]`. */
@@ -258,5 +260,7 @@ function formatNested(value: unknown, context: InspectContext): string {
 /** Node's `util.inspect` for one value: never throws, on Proxies, throwing getters and revoked proxies alike. */
 export function inspect(value: unknown, options: InspectOptions): string {
   const text = formatNested(value, { options, depth: 0, seen: [] });
-  return text.length > options.maxLength ? `${text.slice(0, options.maxLength - 1)}…` : text;
+  return text.length > options.maxLength
+    ? `${text.slice(0, safeEnd(text, options.maxLength - 1))}…`
+    : text;
 }

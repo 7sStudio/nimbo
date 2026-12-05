@@ -1,11 +1,10 @@
 // The client `env`: a Proxy over the public values the daemon sends with realm.execute.
-import { EnvNotPublic, EnvNotSet } from "@jsnb/core";
+import { EnvNotPublic, EnvNotSet, publicNameMatcher } from "@jsnb/core";
 
-import { looksSecret } from "./redact.js";
+import { looksSecret, publicNames } from "./redact.js";
 
-/** Only `PUBLIC_*` and `*_PUBLISHABLE_KEY` reach the browser. */
-const isPublicName = (name: string): boolean =>
-  name.startsWith("PUBLIC_") || name.endsWith("_PUBLISHABLE_KEY");
+/** Only the names of secrets.publicNames (`PUBLIC_*` and `*_PUBLISHABLE_KEY` by default) reach the browser. */
+const isPublicName = (name: string): boolean => publicNameMatcher(publicNames())(name);
 
 export type ClientEnv = {
   /** The one `env` every run's scope shows; its values change, its identity does not. */
@@ -30,7 +29,9 @@ export function createEnv(): ClientEnv {
       if (name === "has") return has;
       if (Object.hasOwn(coercion, name)) return coercion[name];
       if (Object.hasOwn(target, name)) return target[name];
-      throw isPublicName(name) ? new EnvNotSet({ name }) : new EnvNotPublic({ name });
+      throw isPublicName(name)
+        ? new EnvNotSet({ name })
+        : new EnvNotPublic({ name, publicNames: publicNames() });
     },
     set: () => false,
     deleteProperty: () => false,
