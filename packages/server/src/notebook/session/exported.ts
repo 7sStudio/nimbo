@@ -60,6 +60,7 @@ function exportCells(
       outputs: execution.outputs,
       status: execution.status,
       ...(execution.durationMs === undefined ? {} : { durationMs: execution.durationMs }),
+      ...(execution.requestedBy === undefined ? {} : { requestedBy: execution.requestedBy }),
       ...(execution.error === undefined ? {} : { error: execution.error }),
     };
   });
