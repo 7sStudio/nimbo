@@ -112,7 +112,7 @@ const areaSummaries: Readonly<Record<string, string>> = {
 /** The line under an area's commands where code reads what they manage: how a cell reads a secret. */
 const areaUsage: Readonly<Record<string, string>> = {
   secrets:
-    "A server cell reads a secret as env.NAME; a client cell reads only PUBLIC_* and *_PUBLISHABLE_KEY names, also as env.NAME.",
+    "A server cell reads a secret as env.NAME; a client cell reads only the public names (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed), also as env.NAME. Outputs show *** for a secret unless secrets.showInOutputs is on; what the CLI returns stays redacted unless secrets.redactForAgents is off.",
 };
 
 /** `nimbo <area> --help`; undefined for an area with no public command. */
