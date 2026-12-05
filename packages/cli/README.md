@@ -147,10 +147,11 @@ SIGTERM and SIGHUP (a closed terminal) on.
 
 The shortcuts' `--json` documents: `open` `{ path, created, started, browser, url? }` (the URL only when it was printed),
 `stop` `{ stopped, workspace }`, `status` `{ workspace, notebooks: [{ path, open, kernel?, realm? }] }`, `ls`
-`{ notebook, cells: [{ id, type, status, stale, staleWhy, editedBy, agent, title, firstLine }] }`, `run` of cells `{ executions }` (of a
+`{ notebook, cells: [{ id, type, status, stale, staleWhy, editedBy, agent, runBy, runAgent, title, firstLine }] }` (`runBy`, who asked for the last run, as `editedBy`), `run` of cells `{ executions }` (of a
 selection, `notebook.run`'s output); the others print their command's output verbatim.
 
-`nimbo outputs`: with no flag it prints every output of the last run. A query flag, `--format`, `--index` or `--full`
+`nimbo outputs`: with no flag it prints every output of the last run, after a status line that names who asked for the
+run when it was not the page (`run by claude-code over MCP`, `run over the CLI`). A query flag, `--format`, `--index` or `--full`
 reads one value output, the last one unless `--index` names another. `pretty` is output-view's tree fully open (SQL
 rows as a table); `json` plain JSON; `ndjson` one line per array item, one line for anything else; `csv` a table with a header row:
 a SQL answer's columns and rows (the header alone when there are none), or a value that is a non-empty array of records

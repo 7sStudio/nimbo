@@ -1,9 +1,10 @@
 // `nimbo ls`: a notebook's cells from notebook.get, one line each: id, type, status, stale, who
 // edited it last (`you` for the page, `agent` for the CLI and MCP with the agent's name, `disk` for an edit of the file
 // outside nimbo that the daemon merged), its title
-// (meta.title, set with `nimbo cell update --meta`) and the first line of its source.
+// (meta.title, set with `nimbo cell update --meta`) and the first line of its source. Who asked for the last run is in
+// --json only: a column more would push the source off an 80-column terminal (nimbo outputs says it per cell).
 import type { Cell } from "@jsnb/core";
-import { notebookGet } from "@jsnb/core";
+import { actorOf, notebookGet } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
@@ -18,14 +19,15 @@ const help = `nimbo ls [-n <notebook>]: list a notebook's cells
 
 One line per cell: id, type, status, stale, edited by (you: the page; agent: the CLI or MCP, with the agent's name
 when it gave one; disk: an edit of the file outside nimbo), its title when it has one, and the first line of its
-source. --json gives a stale cell's reason too: "edited since its last run", or "count changed in cell 2".
+source. --json gives a stale cell's reason too: "edited since its last run", or "count changed in cell 2", and who
+asked for the last run (runBy, runAgent: you or agent, as edited by; nimbo outputs <cell> says it too).
 
 Set a title: nimbo cell update --cell <id> --meta '{"title":"Get a user"}' (null removes it).
 
 Flags:
 ${notebookFlagHelp}
-  --json                  print { notebook, cells: [{ id, type, status, stale, staleWhy, editedBy, agent, title,
-                          firstLine }], conflict?: { cells }, recovered? }
+  --json                  print { notebook, cells: [{ id, type, status, stale, staleWhy, editedBy, agent, runBy,
+                          runAgent, title, firstLine }], conflict?: { cells }, recovered? }
 An open conflict with the file on disk, or unsaved text recovered from a session that ended, is named last.
 
 API: notebook.get
@@ -45,6 +47,18 @@ function editedBy(cell: Cell): EditedBy {
   return { editedBy: byWords[edit.by], agent: edit.agent ?? null };
 }
 
+type RunBy = {
+  readonly runBy: "you" | "agent" | "disk" | null;
+  readonly runAgent: string | null;
+};
+
+/** Who asked for the cell's last run, by the rule edits go by. */
+function runBy(cell: Cell): RunBy {
+  const by = cell.lastExecution?.requestedBy;
+  if (by === undefined) return { runBy: null, runAgent: null };
+  return { runBy: byWords[actorOf(by.client)], runAgent: by.agent ?? null };
+}
+
 const editedText = ({ editedBy: by, agent }: EditedBy): string => {
   if (by === null) return "";
   return agent === null ? by : `${by} (${agent})`;
@@ -57,6 +71,7 @@ const rowOf = (cell: Cell) => ({
   stale: cell.stale,
   staleWhy: cell.staleWhy ?? null,
   ...editedBy(cell),
+  ...runBy(cell),
   title: cell.meta.title ?? null,
   firstLine: firstLine(cell.source, 72),
 });

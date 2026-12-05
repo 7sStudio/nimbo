@@ -1,6 +1,7 @@
 // The human rendering of a run: its status line, then each output as the page shows it: stream text, a
 // value's tree (output-view's model), a display's mime, a DOM's text, an event, an error with its frames.
 import type { ErrorInfo, Execution, Output } from "@jsnb/core";
+import { runByWords } from "@jsnb/core";
 import { preview } from "@jsnb/output-view/model";
 
 import { treeLines } from "./tree.js";
@@ -72,12 +73,19 @@ function pausedNote(execution: Execution): string | undefined {
   return ` (${what} is paused in the debugger${where}${stale}: ${paused.reason})\n  nimbo debug stack to see where, nimbo debug resume to go on`;
 }
 
-/** `x_9f8e7d6c ok 12 ms`, `… running (timed out waiting)`. */
-function statusLine(execution: Execution): string {
+/** `, run by claude-code over MCP`, `, run over the CLI`; "" for a run asked for at the page. */
+function requesterNote(execution: Execution): string {
+  const words = runByWords(execution.requestedBy);
+  return words === null ? "" : `, ${words}`;
+}
+
+/** `x_9f8e7d6c ok 12 ms`, `… running (timed out waiting)`; with `requester`, who asked for the run when not the page. */
+function statusLine(execution: Execution, requester: boolean): string {
   const took =
     execution.durationMs === undefined ? "" : ` ${String(Math.round(execution.durationMs))} ms`;
   const waited = execution.timedOut === true ? " (still running; the wait timed out)" : "";
-  return `${execution.cell} ${execution.id} ${execution.status}${took}${pausedNote(execution) ?? waited}\n`;
+  const by = requester ? requesterNote(execution) : "";
+  return `${execution.cell} ${execution.id} ${execution.status}${took}${by}${pausedNote(execution) ?? waited}\n`;
 }
 
 /**
@@ -98,9 +106,14 @@ function capped(text: string, limit: number, cell: string): string {
 
 /**
  * A run: its status line, its outputs, and the error it ended with; with `lineLimit`, each output (not the error) is
- * cut to that many lines.
+ * cut to that many lines; with `requester`, the status line says who asked for the run (nimbo outputs: the run is
+ * someone else's; nimbo run's own runs need no such note).
  */
-export function executionText(execution: Execution, lineLimit?: number): string {
+export function executionText(
+  execution: Execution,
+  lineLimit?: number,
+  { requester = false }: { readonly requester?: boolean } = {},
+): string {
   const outputs = execution.outputs
     .map((output) => {
       const text = outputText(output, execution.cell);
@@ -110,5 +123,5 @@ export function executionText(execution: Execution, lineLimit?: number): string 
     })
     .join("");
   const error = execution.error === undefined ? "" : `${errorLines(execution.error).join("\n")}\n`;
-  return `${statusLine(execution)}${outputs}${error}`;
+  return `${statusLine(execution, requester)}${outputs}${error}`;
 }

@@ -388,7 +388,7 @@ type Cell = {
   };
   status: ExecStatus; stale: boolean;
   staleWhy?: string;                                   // a stale cell's reason: "edited since its last run", "count changed in cell 2"
-  lastExecution: ExecutionSummary | null;              // id, status, startedAt, count, durationMs, hasError, defines
+  lastExecution: ExecutionSummary | null;              // id, status, startedAt, count, durationMs, hasError, defines, requestedBy
 };
 
 type EditInfo = {
@@ -420,7 +420,7 @@ type Execution = {
   count?: number;                                      // Jupyter's execution count: the nth run to start since the kernel started (from 1 after a restart); none for a run that never started, a markdown cell's or a saved one
   outputs: Output[]; error?: ErrorInfo;
   stoppedBy?: CellId;                                  // notebook.run's stopOnError
-  requestedBy?: { client: "ui" | "cli" | "mcp" | "file"; agent?: string };
+  requestedBy?: { client: "ui" | "cli" | "mcp" | "file"; agent?: string };   // who asked (§7.1); an auto-run dependent's is that of the run that started it; saved with the run (07-file-format §2). ui is the user, cli and mcp an agent, as EditInfo.by
   autoRun?: { cell: CellId; execution: ExecutionId };   // started by execution.autoRunDependents after that run (04-kernel §4.1)
   restored?: true;                                     // read from the file's saved outputs (07-file-format §2), not run by this kernel
 };
@@ -600,11 +600,12 @@ nimbo stop [--force]               workspace.stop, then waits for the daemon to 
                                   does not answer is DaemonUnresponsive (exit 3), --force ends it by its pid once ps shows it is this
                                   workspace's daemon; --json: { stopped, workspace }
 nimbo status                       workspace.info + kernel/realm per open notebook
-nimbo ls                           cells: id, type, status, stale, edited by, first line
+nimbo ls                           cells: id, type, status, stale, edited by, first line; --json adds runBy, runAgent
 nimbo cat <cell>                   a cell's source
 nimbo outputs <cell> [--where <chips> [--at <jsonpath>] | --query <jsonpath> | --jq <program> | --sql <select>]
                     [--limit <n>] [--format json|pretty|csv|ndjson] [--index <n>] [--full]
-                                  last outputs; one query flag, run on the daemon (cell.outputQuery); --full streams
+                                  last outputs, the status line naming who asked for a run not from the page ("run
+                                  by claude-code over MCP"); one query flag, run on the daemon (cell.outputQuery); --full streams
                                   the whole value (§7.5) with no query or format; csv is SQL rows or an array of
                                   records or equal-length arrays; pretty shows partial answers with a note
 nimbo run <cell...>                cell.run each, waiting; lists the dependents auto-run (auto-run:), --no-wait-auto answers before them
