@@ -63,6 +63,8 @@ export type ServerOptions = {
   readonly cliEntry?: string;
   /** The bearer token to take instead of a random one: an update's restart keeps the open pages' token. */
   readonly token?: string;
+  /** The notebooks to open once the daemon listens: those open in the daemon an update's restart replaced. */
+  readonly reopen?: readonly string[];
   /** The update that started this daemon, or the one whose start failed and started this one again. */
   readonly startedBy?: {
     readonly from?: string;
@@ -91,6 +93,7 @@ export type ResolvedOptions = {
   readonly debugWindowsHeadless: boolean;
   readonly cliEntry: string | undefined;
   readonly token: string | undefined;
+  readonly reopen: readonly string[];
   readonly startedBy: ServerOptions["startedBy"];
 };
 
@@ -171,6 +174,7 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     debugWindowsHeadless: options.debugWindowsHeadless ?? false,
     cliEntry: options.cliEntry ?? cliEntryOf(process.env),
     token: options.token,
+    reopen: options.reopen ?? [],
     startedBy: options.startedBy,
   };
 }

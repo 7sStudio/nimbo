@@ -2,7 +2,7 @@
 // server.json removed): the installed version's daemon is started on the same port with the same token, so the open
 // pages reconnect to it by themselves; if it does not listen, the launcher points back at this version and this
 // version's daemon starts again in its place, told why (its update state says so), on the same port when it can be had,
-// else on any. The token goes to the new process in its environment, which it takes out of its own at once, never on
+// else on any. Either opens again the notebooks that were open here. The token goes to the new process in its environment, which it takes out of its own at once, never on
 // a command line.
 import { productName } from "@jsnb/core";
 
@@ -16,6 +16,7 @@ export const handOverVariables = {
   token: "NIMBO_DAEMON_TOKEN",
   from: "NIMBO_UPDATED_FROM",
   failed: "NIMBO_UPDATE_FAILED",
+  open: "NIMBO_UPDATE_OPEN",
 } as const;
 
 export type HandOver = {
@@ -35,6 +36,8 @@ export type HandOver = {
   };
   /** Points the launcher back at this version. */
   readonly pointBack: () => Promise<void>;
+  /** The notebooks open here, which the next daemon opens again so the pages and agents find them open. */
+  readonly open: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
 };
 
@@ -73,7 +76,12 @@ function envOf(
   for (const name of Object.values(handOverVariables)) Reflect.deleteProperty(env, name);
   if (cli === undefined) Reflect.deleteProperty(env, "NIMBO_CLI_ENTRY");
   else env.NIMBO_CLI_ENTRY = cli;
-  return { ...env, [handOverVariables.token]: how.token, ...extra };
+  return {
+    ...env,
+    [handOverVariables.token]: how.token,
+    [handOverVariables.open]: JSON.stringify(how.open),
+    ...extra,
+  };
 }
 
 /** Starts this version's daemon again after the new one failed; `reason` is the new one's failure. */

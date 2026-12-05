@@ -141,7 +141,7 @@ export function createUpdates(options: UpdateOptions): UpdateService {
           state: "failed",
           retry: "restart",
           version: failedAtStart.version,
-          reason: `${productName} ${failedAtStart.version} did not start: ${failedAtStart.reason} ${productName} ${own.version} runs again.`,
+          reason: `${productName} ${failedAtStart.version} did not start: ${failedAtStart.reason.replace(/[.\s]*$/u, "")}. ${productName} ${own.version} runs again.`,
         });
   let checkedAt: string | null = null;
   let behind: UpdateStatus["behind"] = [];

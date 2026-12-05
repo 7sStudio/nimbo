@@ -39,6 +39,7 @@ function takeHandOver(env: Record<string, string | undefined>): Partial<ServerOp
   const token = env[handOverVariables.token];
   const from = env[handOverVariables.from];
   const failed = env[handOverVariables.failed];
+  const open = env[handOverVariables.open];
   for (const name of Object.values(handOverVariables)) Reflect.deleteProperty(env, name);
   let failure: { version: string; reason: string } | undefined;
   try {
@@ -53,9 +54,19 @@ function takeHandOver(env: Record<string, string | undefined>): Partial<ServerOp
     ...(from === undefined || from === "" ? {} : { from }),
     ...(failure === undefined ? {} : { failed: failure }),
   };
+  let reopen: string[] = [];
+  try {
+    const parsed: unknown = open === undefined ? [] : JSON.parse(open);
+    reopen = Array.isArray(parsed)
+      ? parsed.filter((ref): ref is string => typeof ref === "string")
+      : [];
+  } catch {
+    // not the JSON a restart writes: nothing to open again
+  }
   return {
     ...(token === undefined || token === "" ? {} : { token }),
     ...(Object.keys(startedBy).length === 0 ? {} : { startedBy }),
+    ...(reopen.length === 0 ? {} : { reopen }),
   };
 }
 

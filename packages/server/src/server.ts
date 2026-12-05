@@ -92,6 +92,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const log = daemonLog.logger;
   const stopper = createStopper();
   let restartPlan: RestartPlan | undefined;
+  let openAtRestart: readonly string[] = [];
   let handed: HandedOver | undefined;
   try {
     const own = await findOwnInstall(resolved.cliEntry);
@@ -138,6 +139,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
     const requestRestart = (plan: RestartPlan): void => {
       restartPlan = plan;
+      openAtRestart = workspace.notebooks.openRefs();
       void stopper.stop();
     };
     const about = () => aboutOf(own, async () => (await workspace.nodes.info()).nodeVersion);
@@ -243,6 +245,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         plan,
         fallback: { daemon: resolved.daemonEntry, ui: resolved.uiDir, cli: resolved.cliEntry },
         pointBack: () => pointBack(installerOf(own.installation), own.version),
+        open: openAtRestart,
         env: process.env,
       });
       if (!handed.ok) log.error({ reason: handed.reason }, "no daemon took the workspace over");
@@ -257,6 +260,14 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const url = `http://127.0.0.1:${String(port)}`;
     log.info({ url, workspace: root }, "the daemon is listening");
     void workspace.git.textconvSync();
+    // the notebooks the daemon an update replaced had open: open again, so its pages and agents find them as they were
+    for (const ref of resolved.reopen)
+      void workspace.notebooks.open(ref).catch((error: unknown) => {
+        log.warn(
+          { err: error, notebook: ref },
+          "a notebook open before the update did not open again",
+        );
+      });
     return {
       port,
       token,

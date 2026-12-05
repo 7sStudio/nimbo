@@ -149,7 +149,13 @@ describe("Restart to Update", () => {
       version: "0.2.0",
       install: { kind: "installer", location: join(install.dataDir, "versions", "0.2.0") },
     });
-    const opened = await call(port, token, "notebook.open", { path: "demo.jsnb" });
+    // open again by the new daemon itself, as it was: no notebook.open needed
+    await expect
+      .poll(() => call(port, token, "notebook.get", { notebook: "demo.jsnb" }).catch(() => ({})), {
+        timeout: 15_000,
+      })
+      .toMatchObject({ notebook: { path: "demo.jsnb" } });
+    const opened = await call(port, token, "notebook.get", { notebook: "demo.jsnb" });
     expect(JSON.stringify(opened)).toContain("const answer = 6 * 7;");
     // the version it left is not removed under the daemon that ran from it: the next sweep takes it
     expect(existsSync(join(install.dataDir, "versions", "0.1.0"))).toBe(true);
@@ -160,6 +166,7 @@ describe("Restart to Update", () => {
   it("starts the old version again when the new one does not start, and says why", async () => {
     const { ws, install, releases, first, exited } = await setUp();
     const { port, token } = first;
+    await call(port, token, "notebook.create", { path: "kept.jsnb" });
     await releases.publish({ version: "0.2.0", links, brokenDaemon: true });
     await call(port, token, "update.install");
     expect(await call(port, token, "update.restart", { force: true })).toEqual({
@@ -174,6 +181,11 @@ describe("Restart to Update", () => {
       update: { state: "failed", retry: "restart", version: "0.2.0" },
     });
     expect(JSON.stringify(status.update)).toMatch(/this release's daemon does not start/u);
+    await expect
+      .poll(() => call(port, token, "notebook.get", { notebook: "kept.jsnb" }).catch(() => ({})), {
+        timeout: 15_000,
+      })
+      .toMatchObject({ notebook: { path: "kept.jsnb" } });
     expect(readlinkSync(install.bin)).toBe(
       join(install.dataDir, "versions", "0.1.0", "bin", "nimbo"),
     );
