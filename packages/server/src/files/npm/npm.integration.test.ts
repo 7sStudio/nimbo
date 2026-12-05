@@ -95,7 +95,7 @@ describe("/npm/<workspace file>", () => {
       });
       expect(answer.status).toBe(200);
       expect(answer.body).toContain('from "/npm/@demo/lib"');
-      expect(answer.body).toContain('from "/npm/.%2Flib%2Futil.ts"');
+      expect(answer.body).toMatch(/from "\/npm\/\.%2Flib%2Futil\.ts\?v=[0-9a-f]{16}"/);
       expect(answer.body).not.toContain(": number");
     });
   });

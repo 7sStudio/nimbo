@@ -26,8 +26,8 @@ type NpmModules = PageEndpoints["npm"];
 /** A bare 404 carries no reason worth a log line. */
 const logFailures =
   (npm: NpmModules, log: Log): NpmModules =>
-  async (rest, signal) => {
-    const answer = await npm(rest, signal);
+  async (rest, signal, options) => {
+    const answer = await npm(rest, signal, options);
     if (!answer.ok && answer.error !== undefined)
       log.warn(
         { module: rest, status: answer.status },

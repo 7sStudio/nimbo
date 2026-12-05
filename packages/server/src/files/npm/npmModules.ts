@@ -5,7 +5,9 @@
 // package without `exports`), or every entry of a package whose split build fails, is a standalone bundle (cache.ts).
 // A subpath naming a file that is no module (WASM, a font, an image) is that file, sent as it is (assets.ts).
 // The resolved form `/npm/_/<key>/<name>` of a package folder a bundle imports is served only for a key the index
-// recorded (packageIndex.ts) and cached under `_/<key>/`; a workspace module is transformed per request. The path rule
+// recorded (packageIndex.ts) and cached under `_/<key>/`; a workspace module is transformed per request, its relative
+// imports under their versions, and a cell's own import of it (`?latest`) is a module that re-exports its current
+// version (freshness.ts), so an edited file loads anew when the cell runs again. The path rule
 // (spec.ts) refuses with a bare 404: a path that names nothing or breaks it, an unrecorded key, and a workspace module
 // whose real path or one of whose imports breaks it (outside the workspace, a hidden segment, not module source), or
 // with no regular file. A package that is not installed is MissingPackage (404), a build that fails or runs past its
@@ -18,15 +20,15 @@ import { resolve } from "node:path";
 import { JsnbError, MissingPackage } from "@jsnb/core";
 
 import type { Resolver } from "./bareImport.js";
-import type { Built } from "./bundle.js";
-import { transformFile } from "./bundle.js";
-import type { BuildQueue } from "./buildQueue.js";
+import type { Built, Transformed } from "./bundle.js";
+import { buildFailure, transformFile } from "./bundle.js";
 import { BuildTimedOut, createBuildQueue, createTurns, defaultConcurrency } from "./buildQueue.js";
 import type { CachedSpec, NoteLog, Where } from "./cache.js";
 import type { Asset } from "./assets.js";
 import { isAssetPath, packageAsset } from "./assets.js";
 import { cachedBundle, heldBundle } from "./cache.js";
 import { createFailures, timedOutMs } from "./groupMemory.js";
+import { createFreshness, latestModule } from "./freshness.js";
 import { createGroups } from "./groups.js";
 import { installedAs, subpathAsWritten } from "./spelling.js";
 import { createPackageIndex } from "./packageIndex.js";
@@ -62,8 +64,7 @@ const failed = (status: number, error: Error): NpmModule => ({ ok: false, status
 
 const refused = (status: 404): NpmModule => ({ ok: false, status });
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const messageOf = buildFailure;
 
 /** A module the rule allowed, or the bare 404 of its refusal. */
 const answerOf = (built: Built): NpmModule =>
@@ -76,31 +77,44 @@ const isRegular = (path: string): Promise<boolean> =>
     () => false, // gone meanwhile: no file
   );
 
+type Freshness = ReturnType<typeof createFreshness>;
+
+/** A refusal of the path rule while a workspace module's versions are worked out. */
+class Refused extends Error {}
+
 /**
  * A workspace module (`below`: its path below the workspace, which the rule allowed), or the bare 404: its real path
  * breaks the rule (a link out of the workspace or into a hidden folder, or to a file that is no module source), no
- * regular file is there, or one of its imports breaks the rule.
+ * regular file is there, or one of its imports breaks the rule. `latest`: the module re-exporting its current version.
  */
 async function workspaceFile(
-  context: { readonly resolver: Resolver; readonly builds: BuildQueue<Built> },
-  below: string,
+  freshness: Freshness,
+  root: string,
+  request: { readonly below: string; readonly latest: boolean },
   signal: AbortSignal,
 ): Promise<NpmModule> {
-  const { root } = context.resolver;
+  const { below } = request;
   const real = await realpath(resolve(root, below)).catch(() => undefined); // nothing there: refused
   if (real === undefined || !isWorkspaceModule(root, real) || !(await isRegular(real))) {
     return refused(404);
   }
   try {
-    const transform = (inner: AbortSignal) => transformFile(context.resolver, real, inner);
-    return answerOf(await context.builds(`file:${real}`, transform, signal));
+    const made = await freshness.scanned(real, signal);
+    if (!request.latest) return { ok: true, body: await freshness.withVersions(made, signal) };
+    const version = await freshness.versionOf(real, signal);
+    const url = `/npm/${encodeURIComponent(`./${below}`)}`;
+    return { ok: true, body: latestModule(url, version, made.hasDefault) };
   } catch (error) {
+    if (error instanceof Refused) return refused(404);
     const spec = `./${below}`;
     return failed(500, new NpmModuleFailed({ spec, reason: messageOf(error) }, { cause: error }));
   }
 }
 
 type Package = Extract<NpmSpec, { kind: "package" | "resolved" }>;
+
+/** What the request's query asks: `?latest`, a cell's own import of a workspace module. */
+export type NpmRequestOptions = { readonly latest?: boolean };
 
 export type NpmOptions = {
   /** How long one build may run once it started; past it the build is cancelled and its requests fail. */
@@ -137,7 +151,7 @@ async function cachedSpecOf(resolver: Resolver, spec: Package): Promise<CachedSp
 export function createNpmModules(
   where: { readonly root: string; readonly cacheDir: string },
   options: NpmOptions,
-): (rest: string, signal: AbortSignal) => Promise<NpmModule> {
+): (rest: string, signal: AbortSignal, options?: NpmRequestOptions) => Promise<NpmModule> {
   const { root } = where;
   const index = createPackageIndex(where.cacheDir, root, options.log);
   const resolver: Resolver = { root, index, entries: new Map() };
@@ -146,6 +160,16 @@ export function createNpmModules(
     timeoutMs: options.timeoutMs,
   });
   const builds = createBuildQueue<Built>(turns);
+  const transforms = createBuildQueue<Transformed>(turns);
+  const freshness = createFreshness(async (real, signal) => {
+    const made = await transforms(
+      `file:${real}`,
+      (inner) => transformFile(resolver, real, inner),
+      signal,
+    );
+    if (!made.ok) throw new Refused();
+    return made;
+  });
   const cache: Where = { cacheDir: where.cacheDir, log: options.log, resolver, cleared: new Map() };
   const groups = createGroups(cache, createBuildQueue(turns), options.timeoutMs / 2);
   const failedAlone = createFailures(root);
@@ -216,11 +240,16 @@ export function createNpmModules(
     }
   };
 
-  return async (rest, signal) => {
+  return async (rest, signal, request) => {
     const spec = parseNpmSpec(rest);
     if (spec === undefined) return refused(404);
     return spec.kind === "relative"
-      ? workspaceFile({ resolver, builds }, spec.path, signal)
+      ? workspaceFile(
+          freshness,
+          root,
+          { below: spec.path, latest: request?.latest === true },
+          signal,
+        )
       : packageModule(spec, signal);
   };
 }
