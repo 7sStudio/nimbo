@@ -17,7 +17,19 @@ const Offered = {
   date: z.string().optional(),
   /** Its release notes page, when the manifest names one. */
   notes: z.string().optional(),
+  /** The id of the key that signed its manifest; null when this build trusts no key and verified nothing. */
+  signedBy: z.string().nullable().optional(),
 };
+
+/** The release signing keys this build trusts, by id; none means it verifies no release's signature. */
+export const Signing = z
+  .object({
+    keys: z.array(z.string()).readonly(),
+    /** What that means, in words: the keys a release must be signed by, or that nothing is verified. */
+    summary: z.string(),
+  })
+  .readonly();
+export type Signing = z.infer<typeof Signing>;
 
 /** Where an update stands, as VS Code's: one state at a time, the same in every tab. */
 export const UpdateState = z.discriminatedUnion("state", [
@@ -39,15 +51,23 @@ export const UpdateState = z.discriminatedUnion("state", [
   z.object({ state: z.literal("ready"), ...Offered }).readonly(),
   /** The daemon is stopping to start again on `version`. */
   z.object({ state: z.literal("restarting"), ...Offered }).readonly(),
-  /** The last check, download, install or restart failed: `reason` says why, `retry` what trying again does. */
+  /**
+   * The last check, download, install or restart failed: `reason` says why, `retry` what trying again does.
+   * `refused`: the release was refused before anything of it was used (its signature did not verify, or it is older
+   * than the installed version), which a network failure never is: the release host may be compromised.
+   */
   z
     .object({
       state: z.literal("failed"),
       reason: z.string(),
       retry: z.enum(["check", "install", "restart"]),
       version: z.string().optional(),
+      refused: z.boolean().optional(),
     })
     .readonly(),
+  /** The administrator turned updates off for this machine; no setting turns them on again. `by` is the file or the
+   * variable that did. */
+  z.object({ state: z.literal("disabled"), reason: z.string(), by: z.string() }).readonly(),
   /** This nimbo is not updated in place: a checkout, Homebrew's, a tarball. `command` is what updates it. */
   z
     .object({
@@ -74,6 +94,7 @@ export const UpdateStatus = z.object({
   behind: z.array(Behind).readonly(),
   /** This daemon was started by an update, from that version. */
   updatedFrom: z.string().optional(),
+  signing: Signing,
 });
 export type UpdateStatus = z.infer<typeof UpdateStatus>;
 
@@ -102,5 +123,6 @@ export const About = z.object({
     .readonly(),
   /** The licence and the third-party notices the release ships. */
   notices: z.array(Notice).readonly(),
+  signing: Signing,
 });
 export type About = z.infer<typeof About>;

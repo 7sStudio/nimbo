@@ -15116,7 +15116,7 @@
   },
   {
     "name": "app.about",
-    "description": "Show which nimbo runs, on what, and where it was installed. Its version, commit and release date, the API version, the Node versions of the daemon and of the kernels, the platform, how and where it was installed, and the licence files it ships. Read-only.",
+    "description": "Show which nimbo runs, on what, and where it was installed. Its version, commit and release date, the API version, the Node versions of the daemon and of the kernels, the platform, how and where it was installed, the release signing keys it trusts (none: it verifies no signature), and the licence files it ships. Read-only.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -15202,6 +15202,24 @@
             "required": ["name", "path"],
             "additionalProperties": false
           }
+        },
+        "signing": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "keys": {
+              "readOnly": true,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": ["keys", "summary"],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -15214,14 +15232,15 @@
         "platform",
         "os",
         "install",
-        "notices"
+        "notices",
+        "signing"
       ],
       "additionalProperties": false
     }
   },
   {
     "name": "update.status",
-    "description": "Show where the app's update stands. The running version, the update.mode setting, the state (idle, checking, available, downloading with bytes, installing, ready to restart, restarting, failed with its reason, or not applicable with the command that updates this install), when the releases were last read, and the other workspaces still on an older version. Read-only.",
+    "description": "Show where the app's update stands. The running version, the update.mode setting, the state (idle, checking, available, downloading with bytes, installing, ready to restart, restarting, failed with its reason and whether the release was refused, turned off by the administrator, or not applicable with the command that updates this install), the key that signed the release offered, the signing keys this build trusts (none: it verifies nothing), when the releases were last read, and the other workspaces still on an older version. Read-only.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -15287,6 +15306,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15308,6 +15330,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 },
                 "received": {
                   "type": "integer",
@@ -15339,6 +15364,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15360,6 +15388,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15381,6 +15412,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15403,9 +15437,30 @@
                 },
                 "version": {
                   "type": "string"
+                },
+                "refused": {
+                  "type": "boolean"
                 }
               },
               "required": ["state", "reason", "retry"],
+              "additionalProperties": false
+            },
+            {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "const": "disabled"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                }
+              },
+              "required": ["state", "reason", "by"],
               "additionalProperties": false
             },
             {
@@ -15455,15 +15510,33 @@
         },
         "updatedFrom": {
           "type": "string"
+        },
+        "signing": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "keys": {
+              "readOnly": true,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": ["keys", "summary"],
+          "additionalProperties": false
         }
       },
-      "required": ["current", "mode", "update", "checkedAt", "behind"],
+      "required": ["current", "mode", "update", "checkedAt", "behind", "signing"],
       "additionalProperties": false
     }
   },
   {
     "name": "update.check",
-    "description": "Check for a newer nimbo release now. Reads the releases' manifest (nothing about you, the workspace or a notebook is sent) and answers the update status; a check that fails says why. With update.mode at auto, a newer release is then downloaded and installed in the background.",
+    "description": "Check for a newer nimbo release now. Reads the releases' manifest and its signature (nothing about you, the workspace or a notebook is sent), refuses a release whose signature does not verify or that is older than the running version, and answers the update status; a check that fails says why. With update.mode at auto, a newer release is then downloaded and installed in the background. Refused with UpdatesTurnedOff where the administrator turned updates off.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -15529,6 +15602,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15550,6 +15626,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 },
                 "received": {
                   "type": "integer",
@@ -15581,6 +15660,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15602,6 +15684,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15623,6 +15708,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15645,9 +15733,30 @@
                 },
                 "version": {
                   "type": "string"
+                },
+                "refused": {
+                  "type": "boolean"
                 }
               },
               "required": ["state", "reason", "retry"],
+              "additionalProperties": false
+            },
+            {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "const": "disabled"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                }
+              },
+              "required": ["state", "reason", "by"],
               "additionalProperties": false
             },
             {
@@ -15697,15 +15806,33 @@
         },
         "updatedFrom": {
           "type": "string"
+        },
+        "signing": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "keys": {
+              "readOnly": true,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": ["keys", "summary"],
+          "additionalProperties": false
         }
       },
-      "required": ["current", "mode", "update", "checkedAt", "behind"],
+      "required": ["current", "mode", "update", "checkedAt", "behind", "signing"],
       "additionalProperties": false
     }
   },
   {
     "name": "update.install",
-    "description": "Download and install the newer nimbo release beside the running version. Checks first when none is known; the download is checked against the manifest's SHA-256 before anything is unpacked, progress arrives as update.state events, and the answer is the status once it is ready to restart. The command on PATH points at the new version; daemons keep theirs until they restart.",
+    "description": "Download and install the newer nimbo release beside the running version. Checks first when none is known; the manifest must be signed by a key this build trusts, and the download is checked against its SHA-256 before anything is unpacked, progress arrives as update.state events, and the answer is the status once it is ready to restart. The command on PATH points at the new version; daemons keep theirs until they restart. Refused with UpdatesTurnedOff where the administrator turned updates off.",
     "tags": {
       "mutating": true,
       "destructive": false,
@@ -15771,6 +15898,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15792,6 +15922,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 },
                 "received": {
                   "type": "integer",
@@ -15823,6 +15956,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15844,6 +15980,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15865,6 +16004,9 @@
                 },
                 "notes": {
                   "type": "string"
+                },
+                "signedBy": {
+                  "type": ["string", "null"]
                 }
               },
               "required": ["state", "version"],
@@ -15887,9 +16029,30 @@
                 },
                 "version": {
                   "type": "string"
+                },
+                "refused": {
+                  "type": "boolean"
                 }
               },
               "required": ["state", "reason", "retry"],
+              "additionalProperties": false
+            },
+            {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "const": "disabled"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                }
+              },
+              "required": ["state", "reason", "by"],
               "additionalProperties": false
             },
             {
@@ -15939,9 +16102,27 @@
         },
         "updatedFrom": {
           "type": "string"
+        },
+        "signing": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "keys": {
+              "readOnly": true,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": ["keys", "summary"],
+          "additionalProperties": false
         }
       },
-      "required": ["current", "mode", "update", "checkedAt", "behind"],
+      "required": ["current", "mode", "update", "checkedAt", "behind", "signing"],
       "additionalProperties": false
     }
   },
