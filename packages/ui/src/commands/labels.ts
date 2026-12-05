@@ -78,7 +78,13 @@ export const registryTitles: Readonly<Record<string, string>> = {
   "git.stage": "Stage Changes",
   "git.unstage": "Unstage Changes",
   "git.discard": "Discard Changes",
+  "git.stageChange": "Stage Change",
+  "git.unstageChange": "Unstage Change",
+  "git.discardChange": "Discard Change",
   "git.commit": "Commit",
+  "git.textconvStatus": "Git: Notebook Text Driver Status",
+  "git.textconvInstall": "Git: Install Notebook Text Driver",
+  "git.textconvUninstall": "Git: Uninstall Notebook Text Driver",
 };
 
 /** Every view, tab and inspector group by the name ui.panel.open takes, with the palette's words for it. */
@@ -236,6 +242,9 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.git.stage": "Stage Changes",
   "ui.git.unstage": "Unstage Changes",
   "ui.git.discard": "Discard Changes",
+  "ui.git.stageChange": "Stage Change",
+  "ui.git.unstageChange": "Unstage Change",
+  "ui.git.discardChange": "Discard Change",
   "ui.git.commit": "Commit",
   "ui.git.openFile": "Open File",
   "ui.git.fetch": "Git: Fetch",

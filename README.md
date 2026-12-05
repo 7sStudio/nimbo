@@ -357,10 +357,11 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 
 - A `.jsnb` file is JSON with each cell's source as a list of lines and stable cell ids, so it diffs and merges well.
   Secrets are never in it; outputs only if you turn on `outputs.save`.
-- A **Source Control** view (status, stage, unstage, discard, commit and amend) and a rendered notebook diff, cell by
-  cell; fetch, pull, push, publish and sync with your own git credentials and pull strategy, branches, stash, and the
+- A **Source Control** view (status, stage, unstage, discard, commit and amend, of whole files or of one hunk or one
+  cell) and a rendered notebook diff, cell by cell; fetch, pull, push, publish and sync with your own git credentials and pull strategy, branches, stash, and the
   history of the branch or of one notebook with its diff at any commit. What can lose work asks first.
-- `nimbo diff` prints the same diff in the terminal; `nimbo export page.html` writes the notebook as one HTML page.
+- `nimbo diff` prints the same diff in the terminal; `nimbo git textconv-install` makes plain `git diff`, `git log -p`
+  and `git show` print notebooks as readable cells too; `nimbo export page.html` writes the notebook as one HTML page.
 
 ### Keyboard and workspace
 

@@ -8,6 +8,8 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, lineNumbers } from "@codemirror/view";
 
 import type { EditorLanguage } from "../editor/setup.js";
+import type { ChunkActions } from "./chunkActions.js";
+import { chunkActions, unifiedOriginal } from "./chunkActions.js";
 import { grammarOf } from "../editor/setup.js";
 import { editorHighlight, editorTheme } from "../editor/theme.js";
 
@@ -69,15 +71,28 @@ type Sides = { readonly before: string; readonly after: string };
 const step = (target: EditorView, by: 1 | -1): boolean =>
   (by === 1 ? goToNextChunk : goToPreviousChunk)(target);
 
-function sideBySide(parent: HTMLElement, sides: Sides, base: readonly Extension[]): DiffEditor {
+function sideBySide(
+  parent: HTMLElement,
+  sides: Sides,
+  base: readonly Extension[],
+  actions?: ChunkActions,
+): DiffEditor {
+  const holder: { view?: MergeView } = {};
+  const extra =
+    actions === undefined
+      ? []
+      : [chunkActions(actions, (b) => holder.view?.a.state.doc ?? b.state.doc)];
   const view = new MergeView({
     a: { doc: sides.before, extensions: base },
-    b: { doc: sides.after, extensions: base },
+    b: { doc: sides.after, extensions: [...base, extra] },
     parent,
     gutter: true,
     highlightChanges: true,
     collapseUnchanged: collapse,
   });
+  holder.view = view;
+  // the gutter read the old side before the view was there to give it
+  view.b.dispatch({});
   return {
     destroy: () => {
       view.destroy();
@@ -86,13 +101,19 @@ function sideBySide(parent: HTMLElement, sides: Sides, base: readonly Extension[
   };
 }
 
-function inline(parent: HTMLElement, sides: Sides, base: readonly Extension[]): DiffEditor {
+function inline(
+  parent: HTMLElement,
+  sides: Sides,
+  base: readonly Extension[],
+  actions?: ChunkActions,
+): DiffEditor {
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc: sides.after,
       extensions: [
         ...base,
+        actions === undefined ? [] : chunkActions(actions, unifiedOriginal),
         unifiedMergeView({
           original: sides.before,
           gutter: true,
@@ -119,7 +140,7 @@ const ended = (sides: Sides): Sides =>
     ? sides
     : { before: `${sides.before}\n`, after: `${sides.after}\n` };
 
-/** Mounts the diff of `before` and `after` in `parent`, side by side or inline. */
+/** Mounts the diff of `before` and `after` in `parent`, side by side or inline, with `actions` on each chunk. */
 export async function mountDiff(
   parent: HTMLElement,
   sides: Sides,
@@ -127,10 +148,11 @@ export async function mountDiff(
     readonly language: EditorLanguage | null;
     readonly sideBySide: boolean;
     readonly label: string;
+    readonly actions?: ChunkActions;
   },
 ): Promise<DiffEditor> {
   const base = await baseOf(options.language, options.label);
-  return (options.sideBySide ? sideBySide : inline)(parent, ended(sides), base);
+  return (options.sideBySide ? sideBySide : inline)(parent, ended(sides), base, options.actions);
 }
 
 /** Mounts one read-only side (an added, removed or unchanged cell) in `parent`. */

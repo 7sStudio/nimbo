@@ -6,11 +6,20 @@ import { computed, ref } from "vue";
 
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
+import type { ChunkAction } from "./chunkActions";
 import DiffCell from "./DiffCell.vue";
 import { shownRows } from "./notebookRows";
 
-const props = defineProps<{ diff: NotebookDiff; sideBySide: boolean }>();
-const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
+const props = defineProps<{
+  diff: NotebookDiff;
+  sideBySide: boolean;
+  /** Stage, Unstage or Discard of one cell's change, on each changed cell's head. */
+  actions?: readonly ChunkAction[];
+}>();
+const emit = defineEmits<{
+  command: [id: string, args?: Record<string, unknown>];
+  action: [id: string, cell: string];
+}>();
 const settings = useSettingsStore();
 const ui = useUiStore();
 const expanded = ref<ReadonlySet<string>>(new Set());
@@ -78,7 +87,9 @@ const open = (cell: string) => {
         :raw-markdown="options.raw"
         :metadata="options.metadata"
         :outputs="!options.hideOutputs"
+        :actions="props.actions"
         @open="open"
+        @action="(id, cell) => emit('action', id, cell)"
       />
     </template>
   </div>

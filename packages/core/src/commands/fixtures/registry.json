@@ -2646,6 +2646,9 @@
           "type": "string",
           "const": "notebookUnreadable"
         },
+        "digest": {
+          "type": "string"
+        },
         "notebook": {
           "readOnly": true,
           "type": "object",
@@ -12558,7 +12561,7 @@
   },
   {
     "name": "git.diff",
-    "description": "Show one file's changes, a notebook's cell by cell. The index against the working tree, HEAD against the index with staged, base (a revision) against the working tree, or commit against its first parent (the file as that commit changed it). A .jsnb file is diffed cell by cell (rows matched by cell id, each with its source hunks, a type change, meta changes and its saved run's changes; the changed cells only, stats counting the rest); another text file as line hunks. A staged rename names its old path in renamedFrom. Narrow a notebook to one cell with cell; content adds both sides' full text and every row. Read a notebook's changes with this, not by diffing its JSON.",
+    "description": "Show one file's changes, a notebook's cell by cell. The index against the working tree, HEAD against the index with staged, base (a revision) against the working tree, or commit against its first parent (the file as that commit changed it). A .jsnb file is diffed cell by cell (rows matched by cell id, each with its source hunks, a type change, meta changes and its saved run's changes; the changed cells only, stats counting the rest); another text file as line hunks. A staged rename names its old path in renamedFrom. Narrow a notebook to one cell with cell; content adds both sides' full text and every row. Read a notebook's changes with this, not by diffing its JSON. digest (the working tree's and the staged diffs) names what both sides held: pass it to a stage, unstage or discard of one hunk or cell, which then refuses if either side changed since.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -12634,6 +12637,9 @@
         "reason": {
           "type": "string",
           "const": "notebookUnreadable"
+        },
+        "digest": {
+          "type": "string"
         },
         "notebook": {
           "readOnly": true,
@@ -13313,6 +13319,256 @@
         }
       },
       "required": ["paths"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.stageChange",
+    "description": "Stage one hunk of a file, or one cell of a notebook. Changes the index only, through git apply --cached; the working tree is not touched, an open notebook's unsaved state included (what is staged is the change the diff of the working tree showed). Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false,
+      "planned": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hunk": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "lines": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "before": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["from", "to"]
+            },
+            "after": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["from", "to"]
+            }
+          }
+        },
+        "cell": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["path"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.unstageChange",
+    "description": "Unstage one hunk of a file, or one cell of a notebook. Changes the index only, through git apply --cached --reverse; the working tree keeps the change. The change is named as in the staged diff (HEAD against the index). Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false,
+      "planned": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hunk": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "lines": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "before": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["from", "to"]
+            },
+            "after": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["from", "to"]
+            }
+          }
+        },
+        "cell": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["path"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.discardChange",
+    "description": "Discard one hunk of a file, or one cell of a notebook. Changes the working tree: the change goes back to the index's version (git apply --reverse); an open notebook is saved first, then takes the file back by cell. Cannot be undone, so it refuses without confirm: true. A file whose line endings git converts takes a whole-file discard. Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only.",
+    "tags": {
+      "mutating": true,
+      "destructive": true,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false,
+      "planned": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hunk": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "lines": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "before": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["from", "to"]
+            },
+            "after": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["from", "to"]
+            }
+          }
+        },
+        "cell": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confirm": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["path"]
     },
     "outputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14423,6 +14679,122 @@
         }
       },
       "required": ["root", "branch"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.textconvStatus",
+    "description": "Say whether git shows notebooks through nimbo's readable text driver. Reads the repository's diff.nimbo.textconv config entry and whether a .gitattributes line gives *.jsnb diff=nimbo; installed is both. Writes nothing.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false,
+      "planned": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "command": {
+          "type": ["string", "null"]
+        },
+        "attributes": {
+          "type": "boolean"
+        },
+        "attributesFile": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["installed", "command", "attributes", "attributesFile"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.textconvInstall",
+    "description": "Make git diff, log -p and show print notebooks as readable text. Writes two things: diff.nimbo.textconv (the command git runs on a notebook's blob, which prints its cells and leaves out saved outputs and noise) and diff.nimbo.xfuncname (hunk headers name the cell) in the repository's own config, and the line `*.jsnb diff=nimbo` in the workspace folder's .gitattributes (created when missing). command is the textconv command: by default the nimbo launcher found on the daemon's PATH, else `nimbo`, then ` textconv`. The app's own diffs never use it. Undo with the uninstall.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": true,
+      "planned": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "command": {
+          "type": ["string", "null"]
+        },
+        "attributes": {
+          "type": "boolean"
+        },
+        "attributesFile": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["installed", "command", "attributes", "attributesFile"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.textconvUninstall",
+    "description": "Stop git printing notebooks through nimbo's text driver. Removes the repository config's diff.nimbo section and the `*.jsnb diff=nimbo` line from the workspace folder's .gitattributes (the file itself when nothing else is left in it).",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": true,
+      "planned": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "command": {
+          "type": ["string", "null"]
+        },
+        "attributes": {
+          "type": "boolean"
+        },
+        "attributesFile": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["installed", "command", "attributes", "attributesFile"],
       "additionalProperties": false
     }
   },

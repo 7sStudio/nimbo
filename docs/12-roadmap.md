@@ -31,4 +31,4 @@ These settings exist in the registry with their schemas as the contract and answ
 
 ## 6. Source Control
 
-Next, in the order users ask for them: staging one hunk or one cell; a three-way merge editor for conflicted notebooks; output diffs through the viewer; blame; a git `textconv` driver for `.jsnb`; adding and removing remotes, clone, tags and force push; several repositories and submodules in one workspace.
+Next, in the order users ask for them: a three-way merge editor for conflicted notebooks; output diffs through the viewer; blame; adding and removing remotes, clone, tags and force push; several repositories and submodules in one workspace.

@@ -7,7 +7,10 @@ import type { Shortcut } from "./shortcuts/shortcut.js";
 import { shortcuts } from "./shortcuts/all.js";
 
 const groups: readonly (readonly [string, readonly string[]])[] = [
-  ["Notebooks:", ["open", "ls", "cat", "run", "outputs", "errors", "check", "export", "diff"]],
+  [
+    "Notebooks:",
+    ["open", "ls", "cat", "run", "outputs", "errors", "check", "export", "diff", "textconv"],
+  ],
   ["Daemon:", ["serve", "stop", "status", "events"]],
   ["Packages and Node:", ["add", "search", "node", "sql"]],
   ["Setup:", ["config", "mcp", "upgrade", "uninstall", "doctor"]],

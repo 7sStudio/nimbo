@@ -1,6 +1,8 @@
 // git.diff: the two sides of one file, which `staged` and `base` pick, then a
 // notebook diff through core's diffNotebooks when both sides parse, else a text diff; binary and oversized sides are
-// named, not diffed. An agent's answer leaves the cells' full sources out: the hunks say what changed.
+// named, not diffed. An agent's answer leaves the cells' full sources out: the hunks say what changed. The digest of the
+// two sides lets a write of one hunk or cell refuse when either changed after the diff was read.
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import type { z } from "zod";
@@ -9,7 +11,7 @@ import type { gitDiff, GitRepo } from "@jsnb/core";
 import { InvalidParams } from "@jsnb/core";
 
 import type { Side } from "./content.js";
-import { blob, isBinary, textOfSide, worktree } from "./content.js";
+import { asAdded, blob, isBinary, textOfSide, worktree } from "./content.js";
 import type { GitContext } from "./context.js";
 import { required, workingSide } from "./context.js";
 import { bodyOf, fullOf } from "./bodies.js";
@@ -19,7 +21,7 @@ import { statusOf } from "./status.js";
 
 type DiffInput = z.output<typeof gitDiff.input>;
 type DiffOutput = z.input<typeof gitDiff.output>;
-type Sides = {
+export type Sides = {
   /** A staged rename's old path, relative to the workspace. */
   readonly renamedFrom?: string;
   readonly from: string;
@@ -108,23 +110,51 @@ async function sidesOf(
   if (input.commit !== undefined) return commitSides(context, found, input, at);
   if (input.base !== undefined) {
     const oid = await checkRevision(context.root, input.base);
-    return {
-      from: input.base,
-      before: await show(`${oid}:${at}`),
-      to: "worktree",
-      after: await working(),
-    };
+    const before = await show(`${oid}:${at}`);
+    const { side } = await asAdded(found.top, at, await working(), await show(`:0:${at}`));
+    return { from: input.base, before, to: "worktree", after: side };
   }
   if (input.staged) return stagedSides(found, repo, path);
   const conflicted = repo.conflicts.some((change) => change.path === path);
-  const before = await show(conflicted ? `HEAD:${at}` : `:0:${at}`);
-  // a conflicted file's side is the file git wrote, markers and all: an open notebook keeps its last parsed state
-  const after = conflicted ? await worktree(context.root, path) : await working();
-  return { from: conflicted ? "HEAD" : "index", before, to: "worktree", after };
+  if (conflicted) {
+    // a conflicted file's side is the file git wrote, markers and all: an open notebook keeps its last parsed state
+    const before = await show(`HEAD:${at}`);
+    return { from: "HEAD", before, to: "worktree", after: await worktree(context.root, path) };
+  }
+  return (await changeSides(context, found, path, false)).sides;
+}
+
+/**
+ * The two sides one change is taken from: the index against the working tree (an open notebook's unsaved state, line
+ * ends as git would add them; `converted` when they were changed for that), or with `staged` HEAD against the index.
+ */
+export async function changeSides(
+  context: GitContext,
+  found: RepoLocation,
+  path: string,
+  staged: boolean,
+): Promise<{ readonly sides: Sides; readonly converted: boolean; readonly repo: GitRepo }> {
+  const repo = await statusOf(found, context.options);
+  if (staged) return { sides: await stagedSides(found, repo, path), converted: false, repo };
+  const at = `${found.prefix}${path}`;
+  const before = await blob(found.top, `:0:${at}`);
+  const added = await asAdded(found.top, at, await workingSide(context, path), before);
+  const sides = { from: "index", before, to: "worktree", after: added.side };
+  return { sides, converted: added.converted, repo };
+}
+
+/** What both sides held, as git.diff answers it and a write of one change checks it against. */
+export function digestOf(sides: Sides): string {
+  const hash = createHash("sha256");
+  for (const side of [sides.before, sides.after]) {
+    hash.update(side.kind);
+    if (side.kind === "bytes") hash.update(`${String(side.bytes.length)}:`).update(side.bytes);
+  }
+  return hash.update(`${sides.from}\0${sides.to}`).digest("hex").slice(0, 16);
 }
 
 /** What the two sides are not diffed for: one too large, or one binary. */
-function undiffable(sides: Sides): "tooLarge" | "binary" | undefined {
+export function undiffable(sides: Sides): "tooLarge" | "binary" | undefined {
   if (sides.before.kind === "tooLarge" || sides.after.kind === "tooLarge") return "tooLarge";
   return isBinary(sides.before) || isBinary(sides.after) ? "binary" : undefined;
 }
@@ -223,5 +253,7 @@ export async function diffFile(context: GitContext, input: DiffInput): Promise<D
   if (skipped !== undefined) return { ...head, kind: skipped };
   const a = textOfSide(sides.before);
   const b = textOfSide(sides.after);
-  return { ...head, ...bodyOf(input, path, a, b), ...fullOf(input, a, b) };
+  const digest =
+    input.commit === undefined && input.base === undefined ? { digest: digestOf(sides) } : {};
+  return { ...head, ...digest, ...bodyOf(input, path, a, b), ...fullOf(input, a, b) };
 }
