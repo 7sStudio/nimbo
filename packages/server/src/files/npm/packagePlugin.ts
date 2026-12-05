@@ -9,8 +9,9 @@
 // check it again, each literal require for the prelude (requires.ts), and each file's identity before
 // esbuild reads it. In a package's split build (packageGroup.ts) the entries share their code through esbuild's chunks
 // instead, and a bare import of the package itself that lands on one of the build's entries is bundled with them. A
-// static import of a Node built-in that no installed package provides is a stand-in whose use throws an error naming
-// it (as Vite's browser-external does). Once the build's signal aborts, every callback answers at once with an error.
+// static or dynamic import of a Node built-in that no installed package provides is a stand-in whose use throws an
+// error naming it (as Vite's browser-external does). Once the build's signal aborts, every callback answers at once
+// with an error.
 import { isBuiltin } from "node:module";
 import { basename, dirname, extname, resolve } from "node:path";
 
@@ -138,9 +139,13 @@ var thrower = new Proxy({}, { get(_, key) {
 module.exports = new Proxy({}, { get: (_, key) => thrower[key], getPrototypeOf: () => thrower });
 `;
 
-/** Whether `args` is a static import of a Node built-in that no installed package of its name provides. */
+/**
+ * Whether `args` is an import of a Node built-in that no installed package of its name provides: a static one, or a
+ * dynamic one with a literal name (Emscripten's `await import("node:module")` on its Node branch).
+ */
 async function isBuiltinImport(args: OnResolveArgs): Promise<boolean> {
-  if (args.kind !== "import-statement" || !isBuiltin(args.path)) return false;
+  const imported = args.kind === "import-statement" || args.kind === "dynamic-import";
+  if (!imported || !isBuiltin(args.path)) return false;
   const name = packageSpecOf(args.path)?.name ?? args.path;
   return (await findPackage(name, args.resolveDir)) === undefined;
 }
