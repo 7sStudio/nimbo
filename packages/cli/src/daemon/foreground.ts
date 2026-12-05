@@ -2,7 +2,8 @@
 // forked in its own process group, SIGINT, SIGTERM and SIGHUP (a closed terminal) passed on to it as they come, so
 // Ctrl-C stops it cleanly (notebooks saved) and a second Ctrl-C ends it at once; the CLI exits with its code (0 after a
 // clean stop, 1 when it could not start, 2 for arguments it could not use). Its stderr comes through the CLI line by
-// line, its failure line read as a CLI error; `listening` hears its one stdout line once it serves.
+// line, its failure line read as a CLI error; `listening` hears its one stdout line once it serves. When an update's
+// restart hands the workspace to another daemon (exit 5), the CLI stays with that one (successor.ts).
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 
@@ -17,6 +18,7 @@ import { write } from "../io/io.js";
 import { daemonEntry, withCliEntry } from "./entry.js";
 import type { LineStyle } from "./logLine.js";
 import { logLineText } from "./logLine.js";
+import { followDaemon, handedOverCode, successorOf } from "./successor.js";
 import { uiArguments } from "./ui.js";
 
 const daemonCodes: readonly ExitCode[] = [0, 1, 2, 3, 4];
@@ -164,14 +166,49 @@ const exited = (child: Awaited<ReturnType<typeof spawnDaemon>>) =>
     });
   });
 
+/** Where the signals the CLI hears go: the daemon it forked, then the one that took over from it. */
+type Target = { kill: (signal: SignalName) => void };
+
+/** Stays with the daemons that take the workspace over after `pid`, one after another, until one ends. */
+async function followSuccessors(
+  io: Io,
+  workspace: string,
+  from: { readonly pid: number; readonly target: Target; readonly asked: { stop: boolean } },
+  how: { readonly asJson: boolean; readonly relayed: Relayed; readonly style: LineStyle },
+): Promise<ExitCode> {
+  let pid = from.pid;
+  for (;;) {
+    const next = await successorOf(workspace, pid);
+    if (next === undefined) return from.asked.stop ? exitCodes.ok : exitCodes.runError;
+    pid = next.pid;
+    from.target.kill = (signal) => {
+      try {
+        process.kill(next.pid, signal);
+      } catch {
+        // it ended meanwhile
+      }
+    };
+    await write(io.stderr, `Restarted on nimbo ${next.version} (pid ${String(next.pid)}).\n`);
+    await followDaemon(workspace, next.pid, async (line) => {
+      try {
+        await write(io.stderr, lineText(line, how.asJson, how.relayed, how.style));
+      } catch (error) {
+        if (!(error instanceof OutputClosed)) throw error;
+      }
+    });
+    if (from.asked.stop) return exitCodes.ok;
+  }
+}
+
 /** Runs the workspace's daemon in the foreground until it exits; its exit code. */
 export async function runForeground(io: Io, workspace: string, how: Foreground): Promise<ExitCode> {
   const child = await spawnDaemon(io, workspace, how);
   const asked = { stop: false };
+  const target: Target = { kill: (signal) => child.kill(signal) };
   const forward = (signal: SignalName) => () => {
     asked.stop = true;
     how.stopping?.(signal);
-    child.kill(signal);
+    target.kill(signal);
   };
   const removals = (["SIGINT", "SIGTERM", "SIGHUP"] as const).map((signal) =>
     io.onSignal(signal, forward(signal)),
@@ -193,8 +230,16 @@ export async function runForeground(io: Io, workspace: string, how: Foreground):
       outcome.failed = true;
     });
     const exit = await exited(child);
-    const code = exitOf(exit.code);
     await Promise.all([relayed, heard]);
+    if (exit.code === handedOverCode && !asked.stop) {
+      const followed = { pid: child.pid ?? 0, target, asked };
+      return await followSuccessors(io, workspace, followed, {
+        asJson: how.json,
+        relayed: said,
+        style,
+      });
+    }
+    const code = exitOf(exit.code);
     if (!asked.stop && !said.failed && code !== exitCodes.ok)
       await unexpectedEnd(io, { ...exit, asJson: how.json, style });
     return outcome.failed ? exitCodes.runError : code;
