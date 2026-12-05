@@ -12,7 +12,7 @@ import { marked } from "marked";
 
 import { writeAtomically } from "../../files/atomicWrite.js";
 import type { SessionContext } from "./context.js";
-import { redactDeep } from "./fileForm.js";
+import { redactDeep } from "../../files/secrets/deep.js";
 import { terminalStatuses, toExecution } from "./records.js";
 
 /** cell.compare: null comparison until the cell has a finished run and one before it. */

@@ -6,6 +6,7 @@ import type { Log } from "./events/log.js";
 import type { FeedbackStore } from "./files/feedback/feedbackStore.js";
 import { createNpmModules } from "./files/npm/npmModules.js";
 import { uiFile } from "./files/ui/uiFiles.js";
+import { redactDeep } from "./files/secrets/deep.js";
 import type { JsnbDir } from "./files/workspaceDir.js";
 import type { PageEndpoints } from "./http/pages.js";
 import type { Workspace } from "./notebook/workspace/workspace.js";
@@ -50,7 +51,17 @@ export const pageEndpoints = (
     ),
     options.log,
   ),
-  fullValue: workspace.notebooks.fullValue,
+  // a download is a file the person keeps: the files' view, and the agents' for a caller that is not the page
+  fullValue: async (execution, index, client) => {
+    const value = await workspace.notebooks.fullValue(execution, index);
+    const { redactor } = workspace;
+    const policy = redactor.policy();
+    if (!policy.reveals("page")) return value;
+    const agent = client.client !== "ui" && !policy.reveals("agent");
+    return policy.reveals("file") && !agent
+      ? value
+      : { json: redactDeep(value.json, redactor.redact) };
+  },
   ui: (rest) => uiFile(options.uiDir, rest),
   feedback: options.feedback,
   routes: async (call, signal) =>

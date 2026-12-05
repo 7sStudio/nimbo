@@ -83,21 +83,22 @@ function emitChanges(bus: EventBus, before: ResolvedSettings, after: ResolvedSet
   }
 }
 
-/** Validates `value` for `key`; InvalidParams for a value the schema refuses. */
-function checked(key: SettingsKey, value: unknown): unknown {
-  const valid = validateSetting(key, value);
+/** Validates `value` for `key` in the file of `scope`; InvalidParams for a value the schema refuses, or a user-only key
+ * written to the workspace file. */
+function checked(key: SettingsKey, value: unknown, scope: SettingsFile): unknown {
+  const valid = validateSetting(key, value, scope);
   if (!valid.ok) throw valid.error;
   return valid.value;
 }
 
 /** InvalidParams naming what a hand-written settings text gets wrong: a parse problem, a known key's bad value. */
-function textProblems(text: string): InvalidParams | undefined {
+function textProblems(text: string, scope: SettingsFile): InvalidParams | undefined {
   const read = parseSettings(text);
   const issues = [
     ...read.problems.map((message) => ({ path: ["text"], message })),
     ...Object.entries(read.values).flatMap(([key, value]) => {
       if (!isSettingsKey(key)) return []; // unknown keys are kept and reported, as in a file edited by hand
-      const valid = validateSetting(key, value);
+      const valid = validateSetting(key, value, scope);
       return valid.ok ? [] : valid.error.data.issues;
     }),
   ];
@@ -113,7 +114,7 @@ function fileAccess(
   return {
     file: async (scope) => ({ path: pathOf(scope), text: await readSettingsText(pathOf(scope)) }),
     writeFile: async (scope, text) => {
-      const problem = textProblems(text);
+      const problem = textProblems(text, scope);
       if (problem) throw problem;
       await writeSettingsText(pathOf(scope), text);
       await reload();
@@ -152,7 +153,7 @@ export async function openSettings(
     },
     set: async (key, value, scope) => {
       // no value: the key leaves that file (Reset Setting), and the next scope or the default applies
-      const valid = value === undefined ? undefined : checked(key, value);
+      const valid = value === undefined ? undefined : checked(key, value, scope);
       await writeSettingsKey(scope === "user" ? files.user : files.workspace, key, valid);
       await reload();
       return valid;

@@ -107,7 +107,10 @@ function kernelOf(
     const settings = options.settings();
     const nodePath =
       options.nodePath === undefined ? settings["kernel.nodePath"] : options.nodePath();
-    const made = kernelConfig(settings, nodePath);
+    const made = {
+      ...kernelConfig(settings, nodePath),
+      secrets: options.realm.secrets.kernelSecrets(),
+    };
     launched(made.limits.retainMaxBytes); // the budget this kernel cuts full forms at
     return made;
   };
@@ -209,7 +212,10 @@ export function contextOf(options: SessionOptions, hooks: FileHooks = {}): Owned
       const save = savesOutputs(options.settings(), context.header);
       // what the file holds from now on decides `auto` next time, as a reopened file's own key would
       context.header = { ...context.header, outputs: save };
-      return textOf(context.header, cells.list(), { save, redact: options.realm.redact });
+      return textOf(context.header, cells.list(), {
+        save,
+        redact: options.realm.secrets.view("file"),
+      });
     }),
   };
   return context;

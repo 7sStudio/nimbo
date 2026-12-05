@@ -13,6 +13,7 @@ import type {
   ExportEntry,
   KernelEntry,
   KernelLimits,
+  KernelSecrets,
   LateOutput,
   NodeKernel,
 } from "@jsnb/kernel-node";
@@ -82,8 +83,12 @@ type SupervisorOptions = {
   readonly notebook: string;
   readonly port: () => number;
   readonly entry: KernelEntry | undefined;
-  /** `kernel.nodePath` and the output limits, read at each kernel's creation. */
-  readonly config: () => { readonly nodePath: string | null; readonly limits: KernelLimits };
+  /** `kernel.nodePath`, the output limits and the secrets.* settings, read at each kernel's creation. */
+  readonly config: () => {
+    readonly nodePath: string | null;
+    readonly limits: KernelLimits;
+    readonly secrets: KernelSecrets;
+  };
   readonly now: () => Date;
   readonly sink: KernelSink;
   readonly log: Log;
@@ -101,7 +106,7 @@ type LaunchHooks = {
 
 /** A new kernel, not started. */
 function launchKernel(options: SupervisorOptions, hooks: LaunchHooks): NodeKernel {
-  const { nodePath, limits } = options.config();
+  const { nodePath, limits, secrets } = options.config();
   const { sink } = options;
   const whileCurrent =
     <T>(pass: (value: T) => void) =>
@@ -113,6 +118,7 @@ function launchKernel(options: SupervisorOptions, hooks: LaunchHooks): NodeKerne
     notebook: options.notebook,
     nodePath,
     limits,
+    secrets,
     port: options.port(),
     ...(options.entry === undefined ? {} : { entry: options.entry }),
     onOutput: whileCurrent(sink.output),
@@ -184,6 +190,11 @@ export class KernelSupervisor {
   /** The kernel when it is started and alive. */
   live(): NodeKernel | undefined {
     return this.#ready && this.#facts.state !== "dead" ? this.#current?.kernel : undefined;
+  }
+
+  /** New secrets.* settings for the kernel started or starting (a later one reads them at its creation). */
+  secrets(secrets: KernelSecrets): void {
+    this.#current?.kernel.secrets(secrets);
   }
 
   /** The cell whose run the kernel executes now (busy), or null (idle). */

@@ -3,6 +3,7 @@
 import type { IdGenerator, NotebookDocument, Settings } from "@jsnb/core";
 import { currentVersion, parse, SavedRun, serialize } from "@jsnb/core";
 
+import { redactDeep } from "../../files/secrets/deep.js";
 import { serverVersion } from "../../files/version.js";
 import { analysisOf } from "./analysis.js";
 import type { DocumentHeader } from "./context.js";
@@ -71,16 +72,6 @@ export const emptyHeader = (): DocumentHeader => ({
 export function savesOutputs(settings: Settings, header: DocumentHeader): boolean {
   const policy = settings["outputs.save"];
   return policy === "always" || (policy === "auto" && header.outputs);
-}
-
-/** Every string of a value through `redact`, keys included (what the file keeps is redacted as a page's view is). */
-export function redactDeep(value: unknown, redact: (text: string) => string): unknown {
-  if (typeof value === "string") return redact(value);
-  if (Array.isArray(value)) return value.map((item) => redactDeep(item, redact));
-  if (typeof value !== "object" || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [redact(key), redactDeep(item, redact)]),
-  );
 }
 
 /** The run a cell's file entry saves: its last finished one (a run under way leaves the one before it). */

@@ -11,6 +11,7 @@ import { createFeedbackStore } from "./files/feedback/feedbackStore.js";
 import { DaemonRunning, liveDaemon } from "./files/existingDaemon.js";
 import { openDaemonLog } from "./files/logs/logger.js";
 import { removeLeftovers } from "./files/notebooks/scan.js";
+import { createAgentView } from "./notebook/secrets/agentView.js";
 import { createDaemonRedactor } from "./files/secrets/redactor.js";
 import { pageEndpoints } from "./endpoints.js";
 import { createServerFile, readServerFile, removeServerFile } from "./files/serverFile.js";
@@ -58,7 +59,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const daemonLog = openDaemonLog({
     folder: jsnb.logs,
     level: resolved.logLevel,
-    redact: redactor.redact,
+    redact: redactor.view("log"),
     maxBytes: resolved.logMaxBytes,
     ...(resolved.logToStderr ? { echo: process.stderr } : {}),
   });
@@ -84,8 +85,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       userConfigDir: resolved.userConfigDir,
       bus,
       log,
-      onEnvWrite: redactor.refresh,
-      redact: redactor.redact,
+      redactor,
       pageCredentials: { token, pageKey },
       ids: resolved.ids,
       now: resolved.now,
@@ -122,8 +122,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         log.warn({ err: error }, message);
       },
     });
-    const services = { workspace, bus, folders, feedback, tutorial, requestStop };
-    const dispatch = createDispatch(createCommandTable({ ...services, sql: duckdbService }), log);
+    const agentView = createAgentView(redactor);
+    const services = { workspace, bus, folders, feedback, tutorial, requestStop, agentView };
+    const table = createCommandTable({ ...services, sql: duckdbService });
+    const dispatch = createDispatch(table, log, agentView.filter);
     const { uiDir, routeTimeoutMs, bundleTimeoutMs } = resolved;
     const endpointOptions = { uiDir, routeTimeoutMs, bundleTimeoutMs, log, feedback: store };
     const pages = pageEndpoints(workspace, jsnb, endpointOptions);

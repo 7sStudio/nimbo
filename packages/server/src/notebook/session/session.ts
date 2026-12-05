@@ -81,6 +81,8 @@ export type Session = SessionRuns & {
   readonly realm: SessionRealm & { readonly restart: () => Promise<void> };
   /** The notebook's debugger. */
   readonly debug: DebugSession;
+  /** The secrets.* settings changed: the live kernel applies them at once (the next one starts with them). */
+  readonly secretsChanged: () => void;
   readonly close: () => Promise<void>;
 };
 
@@ -197,7 +199,7 @@ function debuggerOf(
   const debug = new DebugSession(context, {
     adapter: options.debugAdapter,
     listen: options.bus.listen,
-    redact: options.realm.redact,
+    redact: options.realm.secrets.view("log"),
     realm: {
       page: realm.headlessPage,
       // a debug window's realm page is the daemon's own page, as the headless one
@@ -265,7 +267,10 @@ async function compareDisk(
 /** The file text a save would write now. */
 function sessionText(options: SessionOptions, context: SessionContext): string {
   const save = savesOutputs(context.settings(), context.header);
-  return textOf(context.header, context.cells.list(), { save, redact: options.realm.redact });
+  return textOf(context.header, context.cells.list(), {
+    save,
+    redact: options.realm.secrets.view("file"),
+  });
 }
 
 /** The recovery copy: kept by the autosave's hook, taken back at open; `opened` once that is done. */
@@ -350,9 +355,12 @@ export function createSession(options: SessionOptions): Session {
     errors: () => errorsOf(context),
     outputQuery: (request) => outputQuery(context, query, request),
     compare: (cell, limit) => compareCell(context, cell, limit),
-    exportPage: (request) => exportNotebook(context, request, options.realm.redact),
+    exportPage: (request) => exportNotebook(context, request, options.realm.secrets.view("file")),
     realm: { ...realm, restart: runs.restartRealm },
     debug,
+    secretsChanged: () => {
+      context.kernel.secrets(options.realm.secrets.kernelSecrets());
+    },
     close: async () => {
       watch.close();
       await debug.close();

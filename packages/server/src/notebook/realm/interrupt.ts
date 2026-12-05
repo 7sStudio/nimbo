@@ -31,7 +31,8 @@ function keep(
   if (answer.defines) remember(state, execution.cell, answer.defines);
   if (answer.dom === undefined) return;
   const { html, text } = answer.dom;
-  addOutput(context, execution, { kind: "dom", html: deps.redact(html), text: deps.redact(text) });
+  const redact = deps.secrets.view("page");
+  addOutput(context, execution, { kind: "dom", html: redact(html), text: redact(text) });
 }
 
 /** realm.interrupt to the page: true when the page answered that it held no run in progress any more. */

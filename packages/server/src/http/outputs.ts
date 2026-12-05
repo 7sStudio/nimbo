@@ -6,16 +6,23 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import type { Declaration } from "../commands/context.js";
 import { toWireError } from "../commands/wireError.js";
 import type { Log } from "../events/log.js";
 import { hasBearer } from "./auth.js";
+import { declarationOf, headerValue } from "./declaration.js";
 import { jsonChunks } from "./jsonStream.js";
 import { isRead, sendError, sendReadOnly, sendStatus, sendUnauthorized } from "./respond.js";
 
 export const outputsPrefix = "/outputs/";
 
-/** Finds the full value of output `index` of `execution`, or throws the error the caller gets. */
-export type FullValue = (execution: string, index: number) => Promise<{ readonly json: unknown }>;
+/** Finds the full value of output `index` of `execution` as the caller (`client`, its declaration) may download it, or
+ * throws the error the caller gets. */
+export type FullValue = (
+  execution: string,
+  index: number,
+  client: Declaration,
+) => Promise<{ readonly json: unknown }>;
 
 type ValueRef = { readonly execution: string; readonly index: number };
 
@@ -44,7 +51,11 @@ async function sendValue(output: OutputRequest, ref: ValueRef): Promise<void> {
   const { request, response } = output;
   let value: { readonly json: unknown };
   try {
-    value = await output.fullValue(ref.execution, ref.index);
+    const client = declarationOf(
+      headerValue(request.headers["x-jsnb-client"]),
+      headerValue(request.headers["x-jsnb-agent"]),
+    );
+    value = await output.fullValue(ref.execution, ref.index, client);
   } catch (error) {
     sendError(response, 404, toWireError(error, `GET ${output.pathname}`, output.log));
     return;

@@ -4,12 +4,13 @@ import { defaultRequestTimeoutMs } from "../../kernel/requests.js";
 import { join } from "node:path";
 
 import type { IdGenerator, NotebookList } from "@jsnb/core";
-import { apiVersion, keybindingsFileName, settingsFileName } from "@jsnb/core";
+import { apiVersion, keybindingsFileName, secretsPolicy, settingsFileName } from "@jsnb/core";
 import type { KernelEntry } from "@jsnb/kernel-node";
 
 import type { EventBus } from "../../events/bus.js";
 import { workspaceStream } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
+import type { DaemonRedactor } from "../../files/secrets/redactor.js";
 import { watchNotebookList } from "./listWatch.js";
 import { notebookList } from "../../files/notebooks/list.js";
 import type { JsnbDir } from "../../files/workspaceDir.js";
@@ -62,6 +63,8 @@ export type Workspace = {
   readonly notebooks: Notebooks;
   /** The JSON query engines the notebooks share. */
   readonly engines: JsonEngines;
+  /** The daemon's redaction, under the secrets.* settings. */
+  readonly redactor: DaemonRedactor;
   /** The TypeScript language service of the notebooks' cells. */
   readonly language: Language;
   /** The Source Control commands over the repository the folder is in. */
@@ -79,15 +82,14 @@ export type WorkspaceOptions = {
   readonly userConfigDir: string;
   readonly bus: EventBus;
   readonly log: Log;
-  /** Hears every write of `.env` (the daemon's redactor reads it again). */
-  readonly onEnvWrite: () => void;
   readonly ids: IdGenerator;
   readonly now: () => Date;
   /** The daemon's port, known once it listens (kernels need it for routeUrl). */
   readonly port: () => number;
   readonly kernelEntry: KernelEntry | undefined;
-  /** The daemon's redaction (its token and the .env secrets), for what a page reports. */
-  readonly redact: (text: string) => string;
+  /** The daemon's redaction (its token and the .env secrets) and what each consumer gets of it; it reads `.env` again
+   * after every write, and follows the secrets.* settings from here on. */
+  readonly redactor: DaemonRedactor;
   /** The token and the page key the headless realm's pages authenticate with; absent, no headless realm. */
   readonly pageCredentials?: { readonly token: string; readonly pageKey: string };
   /** How long one packages.add may run; default 10 minutes. */
@@ -171,9 +173,34 @@ function watchHeadlessOff(
   };
 }
 
+/** The secrets.* settings applied to the daemon's redaction now and on every change, and sent to each live kernel;
+ * returns the watch's end. */
+function followSecrets(
+  options: WorkspaceOptions,
+  settings: SettingsService,
+  notebooks: Notebooks,
+): () => void {
+  const { redactor } = options;
+  redactor.configure(secretsPolicy(settings.current()));
+  const id = "secrets-settings";
+  options.bus.subscribe({
+    id,
+    deliver: (event) => {
+      if (event.type !== "settings.changed" || !event.data.key.startsWith("secrets.")) return;
+      redactor.configure(secretsPolicy(settings.current()));
+      void notebooks.sessions().then((open) => {
+        for (const session of open) session.secretsChanged();
+      });
+    },
+  });
+  return (): void => {
+    options.bus.unsubscribe(id);
+  };
+}
+
 /** Opens the workspace's services (the settings files are read and watched from here on). */
 export async function openWorkspace(options: WorkspaceOptions): Promise<Workspace> {
-  const { facts, jsnb, bus, log, onEnvWrite } = options;
+  const { facts, jsnb, bus, log, redactor } = options;
   // the settings and the keybindings, each from the user's file and the workspace's
   const settings = await openSettings(
     { user: join(options.userConfigDir, settingsFileName), workspace: jsnb.settingsFile },
@@ -187,21 +214,21 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
   const keybindings = await openKeybindings(keybindingFiles, bus, log);
   const engines = createJsonEngines(settings.current);
   let languageEnvChanged = (): void => undefined; // the language service's, once it exists
-  const secrets = createSecrets(join(facts.root, ".env"), () => {
-    onEnvWrite();
+  const secrets = createSecrets(join(facts.root, ".env"), redactor, () => {
+    redactor.refresh();
     languageEnvChanged();
   });
   const headless = headlessOf(options, settings, { window: false, headed: false });
   const headed = options.debugWindowsHeadless !== true;
   const windows = headlessOf(options, settings, { window: true, headed });
-  const realm = { redact: options.redact, publicEnv: secrets.publicEnv, headless, windows };
+  const realm = { secrets: redactor, publicEnv: secrets.publicEnv, headless, windows };
   const debugAdapter = createAdapter({ log });
   const nodes = createNodes({
     root: facts.root,
     bus,
     log,
     settings,
-    redact: options.redact,
+    redact: redactor.view("log"),
     timeoutMs: options.installTimeoutMs ?? 600_000,
     ...(options.nodes ?? {}),
   });
@@ -237,6 +264,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     everyMs: options.listCheckMs ?? 5000,
   });
   const stopHeadlessWatch = watchHeadlessOff(options, settings, notebooks);
+  const stopSecretsWatch = followSecrets(options, settings, notebooks);
   // the language service over the workspace's notebooks, its `.env` names and its settings
   const language = createLanguage({
     root: facts.root,
@@ -255,7 +283,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     bus,
     log,
     settings: settings.current,
-    redact: options.redact,
+    redact: redactor.view("log"),
     timeoutMs: options.installTimeoutMs ?? 600_000,
   });
   const git = createGitService({ root: facts.root, bus, notebooks, log });
@@ -268,6 +296,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     nodes,
     notebooks,
     engines,
+    redactor,
     language,
     git,
     // the daemon's facts, the kernels' Node and every notebook of the workspace, open or not
@@ -282,6 +311,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     // js-debug (the kernels' debug sessions end with it), the language worker, the installs, the notebooks, the
     // headless browser, the engines; the watches first
     close: async () => {
+      stopSecretsWatch();
       stopHeadlessWatch();
       stopListWatch();
       debugAdapter.stop();

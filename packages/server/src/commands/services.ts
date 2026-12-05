@@ -3,6 +3,7 @@
 import type { EventOf } from "@jsnb/core";
 
 import type { EventBus } from "../events/bus.js";
+import type { AgentView } from "../notebook/secrets/agentView.js";
 import type { TutorialProgress } from "../notebook/workspace/examples.js";
 import type { FeedbackNotes } from "../notebook/workspace/feedbackNotes.js";
 import type { FolderService } from "../notebook/workspace/folders.js";
@@ -32,4 +33,6 @@ export type Services = {
   };
   /** Stops the daemon after the current answer (workspace.stop). */
   readonly requestStop: () => void;
+  /** What a connection that is not the page reads of the events (the answers pass it in the dispatcher). */
+  readonly agentView?: AgentView;
 };

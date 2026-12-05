@@ -11,6 +11,7 @@
 import type { RealmReport } from "@jsnb/core";
 import { ErrorInfo, InvalidParams, Output } from "@jsnb/core";
 
+import { redactDeep } from "../../files/secrets/deep.js";
 import type { SessionContext } from "../session/context.js";
 import type { ExecutionRecord } from "../session/records.js";
 import { terminalStatuses } from "../session/records.js";
@@ -20,16 +21,6 @@ import { remember } from "./state.js";
 
 const invalid = (path: string, message: string): InvalidParams =>
   new InvalidParams({ issues: [{ path: [path], message }] });
-
-/** Every string inside a JSON value through `redact`; keys and the rest as they are. */
-function redactDeep(value: unknown, redact: (text: string) => string): unknown {
-  if (typeof value === "string") return redact(value);
-  if (Array.isArray(value)) return value.map((item: unknown) => redactDeep(item, redact));
-  if (typeof value !== "object" || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, redactDeep(item, redact)]),
-  );
-}
 
 function applyStatus(
   context: SessionContext,
@@ -46,7 +37,9 @@ function applyStatus(
   if (!terminalStatuses.has(status))
     throw invalid("status", `a page reports running, ok, error or interrupted, not ${status}`);
   const error =
-    report.error === undefined ? undefined : ErrorInfo.parse(redactDeep(report.error, deps.redact));
+    report.error === undefined
+      ? undefined
+      : ErrorInfo.parse(redactDeep(report.error, deps.secrets.view("page")));
   finish(context, execution, {
     status,
     durationMs: report.durationMs ?? 0,
@@ -71,7 +64,11 @@ function lateReport(context: SessionContext, deps: RealmDeps, report: RealmRepor
     );
   }
   if (report.output)
-    addOutput(context, execution, Output.parse(redactDeep(report.output, deps.redact)));
+    addOutput(
+      context,
+      execution,
+      Output.parse(redactDeep(report.output, deps.secrets.view("page"))),
+    );
 }
 
 /** Applies one report of the attached page (the handler found this session by the report's realmId). */
@@ -89,7 +86,11 @@ export function applyReport(
     return;
   }
   if (report.output)
-    addOutput(context, execution, Output.parse(redactDeep(report.output, deps.redact)));
+    addOutput(
+      context,
+      execution,
+      Output.parse(redactDeep(report.output, deps.secrets.view("page"))),
+    );
   if (report.defines) remember(state, execution.cell, report.defines);
   applyStatus(context, execution, report, deps);
 }

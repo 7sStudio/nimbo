@@ -113,10 +113,11 @@ async function askPage(
     throw error;
   }
   const answer = Answer.parse(raw);
-  const text = deps.redact(answer.text);
+  const redact = deps.secrets.view("file");
+  const text = redact(answer.text);
   return answer.html === undefined
     ? { ...answer, text }
-    : { ...answer, text, html: deps.redact(answer.html) };
+    : { ...answer, text, html: redact(answer.html) };
 }
 
 export async function snapshotCell(
