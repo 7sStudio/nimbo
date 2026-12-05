@@ -50,6 +50,8 @@ test("a thrown error shows its stack and Jump goes to the cell that threw", asyn
   const error = cell(page, 2).locator('[data-part="run-error"]');
   await saysWhatWentWrong(page, error);
   const clocks = [runOf(page, 1), runOf(page, 2)];
+  // the inspector's Bridge shows the parameters as written until TypeScript's signature arrives
+  await expect(page.locator('[data-part="signature"]')).toHaveText("(amount: any): any");
   await rest(page);
   await settled(page);
   await shot(page, "error", clocks);
