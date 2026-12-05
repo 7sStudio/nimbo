@@ -57,8 +57,13 @@ const instructions =
   "Read a notebook's changes with git_diff (cell by cell, with hunks), not by diffing its JSON; git_status lists " +
   "the changed files, git_log and git_show the history. A git tool that can lose work refuses without confirm: " +
   "true; pass it only when the user asked for that loss. Secret values (.env, key prefixes) read as *** in what " +
-  "these tools return, even when the user shows them in the page; the secrets.* settings are the user's own " +
-  "(user-only, settings_set with scope user): never change them unless the user asks. " +
+  "these tools return, even when the user shows them in the page; no tool returns a value. secrets_list gives each " +
+  "secret's flags: live (held back from cells while secrets.allowLiveKeys is off; a sk_live_ or rk_live_ value is " +
+  "live whatever the flag), public (client cells read it, not redacted), show (printed as it is in the page only), " +
+  "a note, and pending flags a cloned .jsnb/secrets.json holds that apply only once accepted (secrets_accept). " +
+  "secrets_set writes a value with flags, secrets_flag changes flags alone. The secrets.* settings are the user's " +
+  "own (user-only, settings_set with scope user); they, the public and show flags and secrets_accept weaken the " +
+  "user's protection: never use them unless the user asks. " +
   "A .jsnb file written directly while open is merged into " +
   "its session by cell id, but the cell tools keep outputs and need no reload; pass cell_get's textHash as base to " +
   "cell_update.";
