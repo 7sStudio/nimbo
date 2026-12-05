@@ -3,7 +3,7 @@
 import { fileURLToPath } from "node:url";
 
 import type { BridgeEvent, ExecutionId, FullValue, Output, Route } from "@jsnb/core";
-import { InvalidParams, isLiveKey } from "@jsnb/core";
+import { InvalidParams, secretKinds } from "@jsnb/core";
 import { z } from "zod";
 
 import type {
@@ -96,16 +96,18 @@ const PlainOptions = z.object({
   stopTimeoutMs: z.number().int().nonnegative().optional(),
 });
 
-/** The child's environment: `inherited` without its live keys unless they are allowed, and their names. */
+/** The child's environment: `inherited` without its live keys (by prefix or flag) unless they are allowed, and their
+ * names. */
 function childEnv(
   inherited: Readonly<Record<string, string | undefined>>,
-  allowLiveKeys: boolean,
+  secrets: KernelSecretsType,
 ): { readonly env: NodeJS.ProcessEnv; readonly heldBack: readonly string[] } {
   const env: NodeJS.ProcessEnv = {};
   const heldBack: string[] = [];
+  const kinds = secretKinds(secrets);
   for (const [name, value] of Object.entries(inherited)) {
     if (value === undefined) continue;
-    if (!allowLiveKeys && isLiveKey(value)) heldBack.push(name);
+    if (kinds.heldBack(name, value)) heldBack.push(name);
     else env[name] = value;
   }
   return { env, heldBack };
@@ -122,7 +124,7 @@ export function resolveOptions(options: NodeKernelOptions): ResolvedOptions {
   const limits = { ...defaultLimits(), ...options.limits };
   const secrets = options.secrets ?? defaultSecrets();
   const routeBase = `http://127.0.0.1:${String(options.port)}/n/${routeName(notebook)}`;
-  const { env, heldBack } = childEnv(options.env ?? process.env, secrets.allowLiveKeys);
+  const { env, heldBack } = childEnv(options.env ?? process.env, secrets);
   return {
     workspace: options.workspace,
     nodePath: options.nodePath ?? undefined,

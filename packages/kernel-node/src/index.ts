@@ -1,6 +1,6 @@
 // Public API of @jsnb/kernel-node: the server realm process (scope, execution, outputs, built-ins, interrupt) as the
 // daemon drives it, and the helpers the server shares with it (notebook refs, route names, pre-flight, .env, redaction).
-export { isPublicEnvName, maxEnvBytes, parseDotenv, secretValues } from "./builtins/dotenv.js";
+export { maxEnvBytes, parseDotenv } from "./builtins/dotenv.js";
 export type { Exit, KernelEntry } from "./ipc/childProcess.js";
 export {
   CallRefused,

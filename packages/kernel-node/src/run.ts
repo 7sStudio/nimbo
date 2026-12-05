@@ -33,7 +33,7 @@ function announceHeldBack(realm: Realm, store: Store): void {
   const names = realm.environment.unannounced();
   if (names.length === 0) return;
   const text =
-    `nimbo held back ${names.join(", ")}: live payment keys do not reach the kernel. ` +
+    `nimbo held back ${names.join(", ")}: live keys do not reach the kernel. ` +
     "Turn on secrets.allowLiveKeys in your user settings to pass them.\n";
   realm.sink.write(store, "stderr", text);
 }

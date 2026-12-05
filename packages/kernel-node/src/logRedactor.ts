@@ -10,7 +10,9 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
-import { maxEnvBytes, parseDotenv, secretValues } from "./builtins/dotenv.js";
+import { secretKinds } from "@jsnb/core";
+
+import { maxEnvBytes, parseDotenv } from "./builtins/dotenv.js";
 import type { LogFilter } from "./ipc/kernelState.js";
 import type { KernelSecrets } from "./ipc/messages.js";
 import { defaultSecrets } from "./ipc/messages.js";
@@ -41,7 +43,11 @@ export function createLogRedactor(workspace: string, now: () => number = Date.no
   let secrets = defaultSecrets();
   let redact = createRedactor([]);
   const rebuild = (): void => {
-    redact = createRedactor(secretValues(values, secrets.publicNames), {
+    const { isPublic } = secretKinds(secrets);
+    const secretOnes = Object.entries(values).flatMap(([name, value]) =>
+      isPublic(name) ? [] : [value],
+    );
+    redact = createRedactor(secretOnes, {
       ...secrets,
       reveal: secrets.revealLogs,
     });

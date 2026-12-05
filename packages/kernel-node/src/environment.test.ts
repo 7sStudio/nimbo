@@ -123,3 +123,48 @@ describe("createEnvironment and live keys", () => {
     expect(environment.redact("abcdefgh123")).toBe("abcdefgh123");
   });
 });
+
+describe("createEnvironment and the secrets' flags", () => {
+  const settings = (over: Partial<KernelSecrets> = {}): KernelSecrets => ({
+    ...defaultSecrets(),
+    ...over,
+  });
+
+  it("holds a variable flagged live back, with what nimbo's environment gave that name, and passes it once allowed", () => {
+    writeEnv("PROD_TOKEN=plain-prod-value\nOTHER=value-1234\n");
+    const processEnv: ProcessEnv = { PROD_TOKEN: "inherited-value" };
+    const environment = createEnvironment(workspace, processEnv);
+    expect(processEnv.PROD_TOKEN).toBe("plain-prod-value");
+    environment.configure(settings({ flags: { PROD_TOKEN: { live: true } } }));
+    expect(processEnv).toEqual({ OTHER: "value-1234" });
+    expect(() => environment.env.PROD_TOKEN).toThrow(
+      expect.objectContaining({ name: "LiveKeyHeldBack", data: { name: "PROD_TOKEN" } }),
+    );
+    expect(environment.unannounced()).toEqual(["PROD_TOKEN"]);
+    expect(environment.redact("plain-prod-value")).toBe("***");
+    environment.configure(settings({ allowLiveKeys: true, flags: { PROD_TOKEN: { live: true } } }));
+    expect(environment.env.PROD_TOKEN).toBe("plain-prod-value");
+  });
+
+  it("shows only the flagged value to outputs, never in strict, never a held-back one", () => {
+    const live = ["sk", "live", "Zz9".repeat(6)].join("_");
+    writeEnv(`DEBUG_TOKEN=debug-value-123\nSECRET=abcdefgh123\nLIVE=${live}\n`);
+    const environment = createEnvironment(workspace, {});
+    environment.configure(
+      settings({ flags: { DEBUG_TOKEN: { show: true }, LIVE: { show: true } } }),
+    );
+    expect(environment.redact(`debug-value-123 abcdefgh123 ${live}`)).toBe(
+      "debug-value-123 *** ***",
+    );
+    expect(environment.strict("debug-value-123")).toBe("***");
+  });
+
+  it("follows a public flag over the patterns, either way", () => {
+    writeEnv("PUBLIC_KEY=public-but-secret\nMAPS_KEY=maps-value-123\n");
+    const environment = createEnvironment(workspace, {});
+    environment.configure(
+      settings({ flags: { PUBLIC_KEY: { public: false }, MAPS_KEY: { public: true } } }),
+    );
+    expect(environment.redact("public-but-secret maps-value-123")).toBe("*** maps-value-123");
+  });
+});

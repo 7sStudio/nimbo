@@ -40,10 +40,19 @@ export function defaultLimits(): KernelLimits {
   };
 }
 
+/** A secret's honoured flags, as the daemon resolved them from `.jsnb/secrets.json`. */
+const SecretFlags = z
+  .object({
+    live: z.literal(true).optional(),
+    public: z.boolean().optional(),
+    show: z.literal(true).optional(),
+  })
+  .readonly();
+
 /**
- * How the kernel redacts, from the secrets.* settings: `reveal` leaves secrets as they are in outputs (only `always`, the
- * daemon's token and page key, is masked); the rules say what a secret is and whether live keys pass. Sent over IPC,
- * never on the command line, since `always` holds the token.
+ * How the kernel redacts, from the secrets.* settings and the secrets' flags: `reveal` leaves secrets as they are in
+ * outputs (only `always`, the daemon's token and page key, is masked), else only those flagged `show` are; the rules
+ * say what a secret is and which are live. Sent over IPC, never on the command line, since `always` holds the token.
  */
 export const KernelSecrets = z
   .object({
@@ -56,6 +65,7 @@ export const KernelSecrets = z
     publicNames: z.array(z.string()).readonly(),
     patterns: z.array(z.string()).readonly(),
     allowLiveKeys: z.boolean(),
+    flags: z.record(z.string(), SecretFlags).readonly(),
   })
   .readonly();
 export type KernelSecrets = z.infer<typeof KernelSecrets>;

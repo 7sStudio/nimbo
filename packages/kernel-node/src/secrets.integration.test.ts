@@ -1,7 +1,8 @@
 // Tests the secrets.* settings through the real child: secrets shown as they are while revealed (the token still
 // masked, a route's own 500 text still masked, no call result flagged), changed live without a restart, a cap that never
 // leaves part of a secret behind, live keys held back from env and process.env and named once, the key prefixes, the
-// minimum length and the extra patterns, and the kernel log's own lever.
+// minimum length and the extra patterns, the kernel log's own lever, and the secrets' flags (show for one value, live
+// without a prefix).
 import { compileCell } from "@jsnb/test-tools/kernel";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -39,6 +40,10 @@ const book = cellBook({
   raw: "require('node:fs').writeSync(1, env.SECRET + ' ' + process.env.TOKEN_ECHO + '\\n')",
   prefixes:
     "console.log(['sk', 'test', 'Qq1'.repeat(4)].join('_') + ' ' + env.SHORT + ' order-42-xyz')",
+  flagged:
+    "console.log(env.SECRET + ' ' + env.DEBUG_TOKEN + ' ' + typeof process.env.PROD + ' ' + env.has('PROD'))",
+  readProd: "env.PROD",
+  rawFlagged: "require('node:fs').writeSync(1, env.DEBUG_TOKEN + ' ' + env.SECRET + '\\n')",
 });
 
 beforeAll(() => {
@@ -168,6 +173,52 @@ describe("live keys", () => {
           secrets: secrets({ allowLiveKeys: true }),
           env: { ...process.env, FROM_DAEMON: live },
         },
+      },
+    );
+  });
+});
+
+describe("the secrets' flags", () => {
+  const debugToken = "debug-token-5678";
+  const prod = "plain-prod-value-42";
+
+  it("shows only the value flagged show, holds a flagged live one back and names it, and passes it when allowed", async () => {
+    await withKernel(
+      async ({ kernel, run }) => {
+        const flags = { DEBUG_TOKEN: { show: true }, PROD: { live: true } } as const;
+        kernel.secrets(secrets({ flags }));
+        const first = streams(await run(book.cell("flagged")));
+        expect(first).toContain(`*** ${debugToken} undefined false\n`);
+        expect(first).toMatch(/nimbo held back PROD: live keys do not reach the kernel/u);
+        expect(first).not.toContain(prod);
+        const failed = await run(book.cell("readProd"));
+        expect(failed.at(-1)).toMatchObject({
+          status: "error",
+          error: { name: "LiveKeyHeldBack", data: { name: "PROD" } },
+        });
+        kernel.secrets(secrets({ flags, allowLiveKeys: true }));
+        expect(streams(await run(book.cell("flagged")))).toBe(`*** ${debugToken} string true\n`);
+        kernel.secrets(secrets());
+        expect(streams(await run(book.cell("flagged")))).toBe("*** *** string true\n");
+      },
+      {
+        env: { SECRET: secret, DEBUG_TOKEN: debugToken, PROD: prod },
+        kernel: { secrets: secrets() },
+      },
+    );
+  });
+
+  it("keeps a value flagged show masked in the kernel log while its lever is on", async () => {
+    await withKernel(
+      async ({ run, until, seen }) => {
+        await run(book.cell("rawFlagged"));
+        await until(({ logs }) => logs.some((line) => line.includes("***")));
+        expect(seen.logs.join("\n")).toContain("*** ***");
+        expect(seen.logs.join("\n")).not.toContain(debugToken);
+      },
+      {
+        env: { SECRET: secret, DEBUG_TOKEN: debugToken },
+        kernel: { secrets: secrets({ flags: { DEBUG_TOKEN: { show: true } } }) },
       },
     );
   });

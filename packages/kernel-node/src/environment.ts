@@ -2,12 +2,13 @@
 // the redaction set; a key that leaves the file gets its earlier value back. Only a regular file of at most 1 MiB is
 // read, opened without blocking: anything else (a FIFO that would block the kernel for good, a directory) is
 // EnvUnreadable at once, which ends a start before `ready` and a run before its cell. While secrets.allowLiveKeys is off
-// a live payment key is held back: it reaches neither `env` nor process.env, and its name is announced once per kernel.
+// a live key (its value's prefix, or its flag) is held back: it reaches neither `env` nor process.env, nor a value
+// nimbo's own environment gave the same name, and its name is announced once per kernel.
 import { join } from "node:path";
 
-import { isLiveKey } from "@jsnb/core";
+import { secretKinds } from "@jsnb/core";
 
-import { maxEnvBytes, parseDotenv, secretValues } from "./builtins/dotenv.js";
+import { maxEnvBytes, parseDotenv } from "./builtins/dotenv.js";
 import { EnvUnreadable } from "./builtins/errors.js";
 import { createEnv } from "./builtins/env.js";
 import { readRegularFileSync } from "./ipc/regularFile.js";
@@ -23,7 +24,8 @@ export type Environment = {
   readonly env: Readonly<Record<string, unknown>>;
   /** Reads `.env` again (a missing file is empty). */
   readonly reload: () => void;
-  /** What outputs get: the secrets of the latest read masked, or only the daemon's token while they are revealed. */
+  /** What outputs get: the secrets of the latest read masked but those flagged `show`, or only the daemon's token
+   * while every one is revealed. */
   readonly redact: Redact;
   /** Everything masked whatever the settings: for what leaves the app with no output (a route's own 500 text). */
   readonly strict: Redact;
@@ -63,10 +65,11 @@ export function createEnvironment(
   const held = new Set(heldBack);
   /** The latest read applied under the current settings. */
   const apply = (): void => {
+    const kinds = secretKinds(secrets);
     const passed: Record<string, string> = {};
     const holding = new Set<string>();
     for (const [key, value] of Object.entries(read)) {
-      if (!secrets.allowLiveKeys && isLiveKey(value)) holding.add(key);
+      if (kinds.heldBack(key, value)) holding.add(key);
       else passed[key] = value;
     }
     for (const [key, previous] of before) {
@@ -78,12 +81,19 @@ export function createEnvironment(
       if (!before.has(key)) before.set(key, processEnv[key]);
       processEnv[key] = value;
     }
-    for (const key of holding) held.add(key);
+    for (const key of holding) {
+      held.add(key);
+      Reflect.deleteProperty(processEnv, key);
+    }
     builtin.replace(passed, holding);
-    // a held-back value is still masked: it is a secret whether or not it reached the kernel
-    const values = secretValues(read, secrets.publicNames);
-    redact = createRedactor(values, secrets);
-    strict = createRedactor(values, { ...secrets, reveal: false });
+    // a held-back value is still masked, never shown: it is a secret whether or not it reached the kernel
+    const secretOnes = Object.entries(read).filter(([key]) => !kinds.isPublic(key));
+    const shows = ([key]: readonly [string, string]): boolean =>
+      kinds.shows(key) && !holding.has(key);
+    const shown = secretOnes.filter(shows).map(([, value]) => value);
+    const hidden = secretOnes.filter((entry) => !shows(entry)).map(([, value]) => value);
+    redact = createRedactor(hidden, { ...secrets, shown });
+    strict = createRedactor([...hidden, ...shown], { ...secrets, reveal: false });
   };
   const reload = (): void => {
     read = readValues(path);
@@ -102,11 +112,11 @@ export function createEnvironment(
       inspected: (text: string) => strict.inspected(text),
     }),
     configure: (next) => {
-      // live keys turned off: what nimbo's own environment passed at the kernel's start goes too
-      if (secrets.allowLiveKeys && !next.allowLiveKeys) {
-        for (const [key, value] of Object.entries(processEnv)) {
-          if (value !== undefined && isLiveKey(value)) Reflect.deleteProperty(processEnv, key);
-        }
+      // live keys held back now: what nimbo's own environment passed at the kernel's start goes too
+      const kinds = secretKinds(next);
+      for (const [key, value] of Object.entries(processEnv)) {
+        if (value !== undefined && kinds.heldBack(key, value))
+          Reflect.deleteProperty(processEnv, key);
       }
       secrets = next;
       if (next.allowLiveKeys) held.clear();

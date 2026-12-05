@@ -1,7 +1,7 @@
-// Tests the .env parser and the public-name rule.
+// Tests the .env parser.
 import { describe, expect, it } from "vitest";
 
-import { isPublicEnvName, parseDotenv } from "./dotenv.js";
+import { parseDotenv } from "./dotenv.js";
 
 describe("parseDotenv", () => {
   it("reads KEY=value lines with an optional export, comments and blank lines", () => {
@@ -32,21 +32,5 @@ describe("parseDotenv", () => {
   it("keeps a carriage return or a line separator inside a value, as secrets.set writes them raw", () => {
     const text = 'A="x\ry"\r\nB="\r"\nC=a\u2028b\nD="\u2029"';
     expect(parseDotenv(text)).toEqual({ A: "x\ry", B: "\r", C: "a\u2028b", D: "\u2029" });
-  });
-});
-
-describe("isPublicEnvName", () => {
-  it("is true for PUBLIC_* and *_PUBLISHABLE_KEY only", () => {
-    const names = [
-      "PUBLIC_URL",
-      "STRIPE_PUBLISHABLE_KEY",
-      "STRIPE_SECRET_KEY",
-      "PUBLISHABLE_KEY",
-      "MY_PUBLIC",
-    ];
-    expect(names.filter((name) => isPublicEnvName(name))).toEqual([
-      "PUBLIC_URL",
-      "STRIPE_PUBLISHABLE_KEY",
-    ]);
   });
 });

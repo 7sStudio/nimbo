@@ -1,6 +1,7 @@
 // Redaction: the exact non-public .env values of at least the minimum length, longest first, the key-prefix tokens and
 // the user's own patterns; every match becomes ***, repeated until nothing matches. With `reveal` only the `always`
-// strings (the daemon's token) are masked, but every cut still keeps clear of the secrets: a cap never leaves the start
+// strings (the daemon's token) are masked; with `shown`, those values are left as they are (any other secret inside one
+// still masked) and the rest masked. Every cut keeps clear of the secrets, shown or not: a cap never leaves the start
 // of one behind, which no later redaction could recognise.
 import { inspect } from "node:util";
 
@@ -27,6 +28,8 @@ export type RedactorOptions = {
   readonly patterns?: readonly string[];
   /** Leave the secrets as they are (only `always` is masked); cuts still keep clear of them. */
   readonly reveal?: boolean;
+  /** Secrets left as they are when not every one is (those flagged `show`); a value `secrets` holds too is masked. */
+  readonly shown?: Iterable<string>;
 };
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -91,6 +94,46 @@ function maskPartial(before: string, literals: readonly string[]): string {
   return longest === 0 ? before : `${before.slice(0, before.length - longest)}${secretMask}`;
 }
 
+/** Where each occurrence of `literals` starts and ends, overlapping ones included. */
+function spansOf(
+  text: string,
+  literals: readonly string[],
+): readonly (readonly [number, number])[] {
+  if (literals.length === 0) return [];
+  const any = new RegExp(`(?=(${literals.map(escapeRegExp).join("|")}))`, "g");
+  return [...text.matchAll(any)].map(
+    (match) => [match.index, match.index + (match[1] ?? "").length] as const,
+  );
+}
+
+/**
+ * `text` masked but for the occurrences of `kept`: one is left as it is unless a secret it does not wholly hold
+ * crosses it, and a secret inside it is masked still.
+ */
+function redactKeeping(
+  text: string,
+  parts: {
+    readonly kept: RegExp;
+    readonly hidden: readonly string[];
+    readonly inside: RegExp | undefined;
+    readonly mask: readonly RegExp[];
+  },
+): string {
+  const hidden = spansOf(text, parts.hidden);
+  let out = "";
+  let from = 0;
+  for (const match of text.matchAll(parts.kept)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    const crossed = hidden.some(([a, b]) => a < end && start < b && (a < start || b > end));
+    if (crossed) continue;
+    out += replaceAll(text.slice(from, start), parts.mask);
+    out += parts.inside ? replaceAll(match[0], [parts.inside]) : match[0];
+    from = end;
+  }
+  return out + replaceAll(text.slice(from), parts.mask);
+}
+
 /**
  * A redactor over `secrets` plus the token prefixes and the patterns. Secrets come first in the alternation, so a
  * secret that starts like a token is masked whole; replacing until nothing matches means no secret survives a join.
@@ -99,17 +142,30 @@ export function createRedactor(secrets: Iterable<string>, options: RedactorOptio
   const minLength = options.minLength ?? minSecretLength;
   const always = literalsOf(options.always ?? []);
   const values = literalsOf([...secrets].filter((secret) => secret.length >= minLength));
+  const maskedLiterals = new Set([...always, ...values]);
+  const kept = literalsOf(
+    [...(options.shown ?? [])].filter((secret) => secret.length >= minLength),
+  ).filter((literal) => !maskedLiterals.has(literal));
   const tokens = options.matchKeyPrefixes === false ? [] : [keyPrefixPattern];
   const extra = compilePatterns(options.patterns ?? []);
-  const all = alternation(
-    [...always, ...values].sort((a, b) => b.length - a.length),
+  const literals = [...always, ...values];
+  const hidden = [...literals].sort((a, b) => b.length - a.length);
+  const all = alternation(hidden, tokens);
+  const mask = [...(all ? [all] : []), ...extra];
+  // cuts keep clear of the shown secrets too: half of one is no longer recognised as shown
+  const withKept = alternation(
+    [...hidden, ...kept].sort((a, b) => b.length - a.length),
     tokens,
   );
-  const detect = [...(all ? [all] : []), ...extra];
+  const detect = [...(withKept ? [withKept] : []), ...extra];
   const alwaysOnly = alternation(always, []);
-  const mask = options.reveal === true ? (alwaysOnly ? [alwaysOnly] : []) : detect;
-  const literals = [...always, ...values];
-  const redact = (text: string): string => replaceAll(text, mask);
+  const keeping = options.reveal !== true && kept.length > 0 ? alternation(kept, []) : undefined;
+  const inside = alternation(hidden, []);
+  const redact = (text: string): string => {
+    if (options.reveal === true) return alwaysOnly ? replaceAll(text, [alwaysOnly]) : text;
+    if (keeping === undefined) return replaceAll(text, mask);
+    return redactKeeping(text, { kept: keeping, hidden, inside, mask });
+  };
   const safeEnd = (text: string, end: number): number => {
     if (end >= text.length || detect.length === 0) return end;
     const spans = detect.flatMap((pattern) =>
