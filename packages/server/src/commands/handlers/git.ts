@@ -28,9 +28,7 @@ import {
   gitStatus,
   gitSwitch,
   gitSync,
-  gitTextconvInstall,
   gitTextconvStatus,
-  gitTextconvUninstall,
   gitUnstage,
   gitUnstageChange,
 } from "@jsnb/core";
@@ -78,7 +76,5 @@ export function gitHandlers({ workspace }: Services): readonly Bound[] {
     bind(gitShow, (request) => git.show(request)),
     bind(gitInit, () => git.init()),
     bind(gitTextconvStatus, () => git.textconvStatus()),
-    bind(gitTextconvInstall, (request) => git.textconvInstall(request)),
-    bind(gitTextconvUninstall, () => git.textconvUninstall()),
   ];
 }

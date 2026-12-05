@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { productName } from "@jsnb/core";
 
+import { withCliEntry } from "../daemon/entry.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import { writeHelp } from "../io/helpPage.js";
@@ -43,7 +44,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   }
   const child = io.spawn(io.execPath, [mcpEntry()], {
     cwd: io.cwd,
-    env: { ...io.env },
+    env: withCliEntry(io.env),
     stdio: "inherit",
   });
   const forward = (signal: SignalName) => () => {

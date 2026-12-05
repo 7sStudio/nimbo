@@ -125,8 +125,6 @@ export const expected: readonly string[] = [
   "git.show",
   "git.init",
   "git.textconvStatus",
-  "git.textconvInstall",
-  "git.textconvUninstall",
   "cache.clear",
   "sql.status",
   "sql.install",

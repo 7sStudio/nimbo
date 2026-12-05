@@ -14,7 +14,7 @@ import { exitCodes } from "../errors/exit.js";
 import { colourOn, painter } from "../io/colour.js";
 import type { Io, SignalName } from "../io/io.js";
 import { write } from "../io/io.js";
-import { daemonEntry } from "./entry.js";
+import { daemonEntry, withCliEntry } from "./entry.js";
 import type { LineStyle } from "./logLine.js";
 import { logLineText } from "./logLine.js";
 import { uiArguments } from "./ui.js";
@@ -123,7 +123,7 @@ async function spawnDaemon(io: Io, workspace: string, how: Foreground) {
   const ui = await uiArguments(io.env, how.command);
   return io.spawn(io.execPath, [entry, "--workspace", workspace, "--foreground", ...ui], {
     cwd: workspace,
-    env: { ...io.env },
+    env: withCliEntry(io.env),
     stdio: ["ignore", how.echoLog ? "inherit" : "pipe", "pipe"],
     detached: io.platform !== "win32",
   });

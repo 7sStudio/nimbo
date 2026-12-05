@@ -48,6 +48,7 @@ export const settingsKeys = [
   "ui.theme",
   "tutorial.showOnHome",
   "git.enabled",
+  "git.textconv",
   "diffEditor.renderSideBySide",
   "notebookDiff.showEntireNotebook",
   "notebookDiff.rawMarkdown",

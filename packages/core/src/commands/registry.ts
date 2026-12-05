@@ -45,9 +45,7 @@ import {
   gitStage,
   gitStageChange,
   gitStatus,
-  gitTextconvInstall,
   gitTextconvStatus,
-  gitTextconvUninstall,
   gitUnstage,
   gitUnstageChange,
 } from "./git.js";
@@ -258,8 +256,6 @@ export const commands: readonly AnyCommand[] = [
   gitShow,
   gitInit,
   gitTextconvStatus,
-  gitTextconvInstall,
-  gitTextconvUninstall,
   cacheClear,
   sqlStatus,
   sqlInstall,

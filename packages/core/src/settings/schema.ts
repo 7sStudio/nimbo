@@ -87,6 +87,7 @@ export const settingsShape = {
   "ui.theme": describe("ui.theme", z.enum(["system", "light", "dark"]).default("system")),
   "tutorial.showOnHome": flag("tutorial.showOnHome", true),
   "git.enabled": flag("git.enabled", true),
+  "git.textconv": flag("git.textconv", true),
   "diffEditor.renderSideBySide": flag("diffEditor.renderSideBySide", true),
   "notebookDiff.showEntireNotebook": flag("notebookDiff.showEntireNotebook", false),
   "notebookDiff.rawMarkdown": flag("notebookDiff.rawMarkdown", false),

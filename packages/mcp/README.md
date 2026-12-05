@@ -73,7 +73,7 @@ that stops reading ends it at once, quietly.
 - Source Control: `git_status`, `git_diff` (a notebook cell by cell, hunks only; `commit` for a commit's change),
   `git_log`, `git_show`, `git_branches`, `git_stashList`, `git_textconvStatus` (read-only); `git_stage`, `git_unstage`,
   `git_stageChange` and `git_unstageChange` (one hunk or one cell, with the diff's `digest`), `git_commit` (with
-  `amend`), `git_textconvInstall`, `git_textconvUninstall`, `git_fetch`, `git_pull`, `git_push`, `git_publish`, `git_sync`, `git_cancel`, `git_continue`,
+  `amend`), `git_fetch`, `git_pull`, `git_push`, `git_publish`, `git_sync`, `git_cancel`, `git_continue`,
   `git_branchCreate`, `git_switch`, `git_branchRename`, `git_branchDelete`, `git_stash`, `git_stashApply`,
   `git_stashPop`, `git_init`; `git_discard`, `git_discardChange`, `git_abort` and `git_stashDrop` are destructive. Each description says
   what it does, then what it changes, and one that can lose work refuses without `confirm: true` (`GitFailed`, reason `confirm`).

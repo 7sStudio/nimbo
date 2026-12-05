@@ -88,8 +88,6 @@ export const registryTitles: Readonly<Record<string, string>> = {
   "git.discardChange": "Discard Change",
   "git.commit": "Commit",
   "git.textconvStatus": "Git: Notebook Text Driver Status",
-  "git.textconvInstall": "Git: Install Notebook Text Driver",
-  "git.textconvUninstall": "Git: Uninstall Notebook Text Driver",
 };
 
 /** Every view, tab and inspector group by the name ui.panel.open takes, with the palette's words for it. */

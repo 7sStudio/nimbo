@@ -20,7 +20,7 @@ import { testEnv } from "./fixtures/mcp.js";
 import { StdioTransport } from "./server/stdio.js";
 
 // One tool per public command, pinned as a number so a tool that silently goes missing fails here.
-const toolCount = 122;
+const toolCount = 120;
 
 const entry = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 

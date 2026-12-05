@@ -163,6 +163,10 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Source Control",
     "Shows the Source Control view and the branch when the workspace folder is in a git repository.",
   ),
+  "git.textconv": stable(
+    "Notebook text in git",
+    "Plain git diff, log -p and show print notebooks as cells, through this repository's local config and info/attributes.",
+  ),
   "diffEditor.renderSideBySide": stable(
     "Side by side diff",
     "Diffs show the old and the new side by side; off shows them inline.",
