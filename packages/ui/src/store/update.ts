@@ -21,7 +21,7 @@ const reloadedKey = "nimbo.update.reloadedFor";
 /** The versions whose notice was dismissed, by notice: a later version notices again. */
 const dismissedKey = "nimbo.update.dismissed";
 
-type Notice = "available" | "ready" | "updated";
+type Notice = "available" | "ready" | "updated" | "restartFailed";
 
 const dismissed = (storage: Storage | undefined): Record<string, string> => {
   try {
@@ -96,12 +96,20 @@ export const useUpdateStore = defineStore("update", () => {
     storage?.setItem(dismissedKey, JSON.stringify({ ...dismissed(storage), [kind]: version }));
   }
 
+  /** The toast of a version found, taken down once the state moves on (a download started anywhere). */
+  let availableToast: number | undefined;
+
   function announce(previous: UpdateStatus | null, next: UpdateStatus): void {
     const update = next.update;
     const was = previous?.update.state;
-    if (update.state === "available" && was !== "available")
+    if (update.state !== "available" && availableToast !== undefined) {
+      ui.dismiss(availableToast);
+      availableToast = undefined;
+    }
+    // under auto the download starts by itself: only its end is news, as VS Code's Restart to Update
+    if (update.state === "available" && was !== "available" && next.mode !== "auto")
       notice("available", update.version, () => {
-        ui.toast({
+        availableToast = ui.toast({
           kind: "info",
           title: `nimbo ${update.version} is available`,
           action: { label: "Download", command: "ui.update.install" },
@@ -121,7 +129,9 @@ export const useUpdateStore = defineStore("update", () => {
       });
     // a failure the person did not ask for stays in the gear's item; a restart's is said once
     if (update.state === "failed" && update.retry === "restart" && was !== "failed")
-      ui.toast({ kind: "error", title: "Could not restart to update", text: update.reason });
+      notice("restartFailed", update.version ?? "", () => {
+        ui.toast({ kind: "error", title: "Could not restart to update", text: update.reason });
+      });
     if (previous === null && next.updatedFrom !== undefined)
       notice("updated", next.current, () => {
         ui.toast({ kind: "success", title: `Updated to nimbo ${next.current}` });
