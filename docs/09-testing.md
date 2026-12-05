@@ -50,7 +50,7 @@ How tests are written is in 08-code-standards §9; this doc says what is tested,
 | `cli` | argument parsing; the built bin against a real daemon (help, a call, exit 3 with none, the start, `nimbo mcp`) | unit, integration |
 | `mcp` | the built entry over real stdio against a real daemon (tools, a call, a quiet end) | integration |
 
-The Playwright journeys in `packages/ui/e2e/`: `home-empty`, `load`, `cells-run`, `cells-errors`, `editor-language`, `routes-live`, `saving`, `panels-secrets`, `isolation`, `token`, `quality-layout`, `quality-controls`. Each starts its own daemon through the built CLI. A journey takes a screenshot at each step that changes what the user sees, against a committed baseline in `__screenshots__/<spec>/<step>-<project>.png`; a step that changes nothing visible is asserted without a shot.
+The Playwright journeys in `packages/ui/e2e/`: `home-empty`, `load`, `cells-run`, `cells-errors`, `editor-language`, `routes-live`, `saving`, `panels-secrets`, `isolation`, `token`, `debugger`, `quality-layout`, `quality-controls`. Each starts its own daemon through the built CLI and has a 30 s hang guard (the longest set their own), each step 5 s. A journey takes a screenshot at each step that changes what the user sees, against a committed baseline in `__screenshots__/<spec>/<step>-<project>.png`; a step that changes nothing visible is asserted without a shot.
 
 ## 4. Cross-cutting suites
 

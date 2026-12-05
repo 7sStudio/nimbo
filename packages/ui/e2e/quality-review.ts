@@ -12,17 +12,33 @@ import { expect, rest } from "./world.js";
 
 const card = (page: Page): Locator => page.locator('[data-part="agent-card"]');
 
+/** Scrolls the notebook with the wheel until `target` is in view, as a person does: a scroll made by script would
+ * leave the page following the selected cell, which takes the page back to it when a card makes room. */
+async function wheelTo(page: Page, target: Locator): Promise<void> {
+  const view = await page.locator("#page").boundingBox();
+  if (view === null) throw new Error("the notebook has no box");
+  await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
+  for (let turn = 0; turn < 20; turn += 1) {
+    const box = await target.boundingBox();
+    if (box === null) throw new Error("the line number has no box");
+    if (box.y >= view.y && box.y + box.height <= view.y + view.height) return;
+    await page.mouse.wheel(0, (box.y < view.y ? -1 : 1) * (view.height / 2));
+  }
+}
+
 /** Hovers the first violet line number within `scope` and waits for its card. */
 async function hoverMarks(page: Page, scope: Locator): Promise<void> {
-  await scope.locator("[data-agent-line]").first().scrollIntoViewIfNeeded();
-  await scope.locator("[data-agent-line]").first().hover();
+  const number = scope.locator("[data-agent-line]").first();
+  await wheelTo(page, number);
+  await number.hover();
   await expect(card(page)).toBeVisible();
 }
 
 /** The card and the full diff of the first agent edit to review on the page, in the layout check. */
 export async function agentCard(page: Page, state: string): Promise<void> {
   await hoverMarks(page, page.locator(".jsnb-ui"));
-  await sound(page, `the agent edit's card, ${state}`);
+  await sound(page, `the agent edit's card, ${state}`, "stay");
+  await expect(card(page)).toBeVisible();
   await card(page).getByRole("button", { name: "Open full diff" }).click();
   await expect(page.getByTestId("agent-diff")).toBeVisible();
   await sound(page, `the agent edit's full diff, ${state}`);

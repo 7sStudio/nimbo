@@ -83,8 +83,9 @@ function badgesOf(secret: SecretInfo): readonly Badge[] {
       : []),
   ];
 }
+// a badge ends in an ellipsis once the name is down to its 6em, rather than pushing the uses past the row's end
 const badge =
-  "ui:shrink-0 ui:rounded-small ui:px-1 ui:font-sans ui:text-[0.625rem] ui:leading-4 ui:font-medium";
+  "ui:ellipsis ui:min-inline-0 ui:rounded-small ui:px-1 ui:font-sans ui:text-[0.625rem] ui:leading-4 ui:font-medium";
 
 const form = ref(false);
 /** The secret the form edits, or null when it adds one. */
@@ -224,11 +225,12 @@ const checkLabel =
         :data-secret="secret.name"
         class="ui:group/row ui:relative ui:flex ui:items-center ui:gap-1.5 ui:rounded-control ui:ps-1.75 ui:pe-1 ui:block-6.5 ui:min-inline-0 ui:hover:bg-sheet ui:has-[:focus-visible]:bg-sheet"
       >
+        <!-- the name takes the room first, up to its whole length, before the note gets any -->
         <span
           :title="
             secret.note === undefined ? `env.${secret.name}` : `env.${secret.name}: ${secret.note}`
           "
-          class="ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-fg ui:min-inline-[6em]"
+          class="ui:grow-[100000] ui:basis-0 ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-fg ui:max-inline-max ui:min-inline-[6em]"
           ><span class="ui:text-muted">env.</span>{{ secret.name }}</span
         >
         <Tip

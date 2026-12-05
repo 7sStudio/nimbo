@@ -88,7 +88,8 @@ const misaligned = (page: Page) =>
     });
   });
 
-/** Lists of a panel whose rows do not share their left edge, and regions that overlap. */
+/** Lists of a panel whose rows do not share their left edge or whose parts run past a row's end, and regions that
+ * overlap. */
 const uneven = (page: Page) =>
   page.evaluate(() => {
     const lists = [
@@ -119,7 +120,19 @@ const uneven = (page: Page) =>
           : [],
       ),
     );
-    return [...ragged, ...overlaps];
+    // a row's own parts stay inside it: a badge or an end word pushed past it is hidden by the panel's edge
+    const overrun = lists.flatMap((list) =>
+      [...list.children].flatMap((row) => {
+        const end = row.getBoundingClientRect().right;
+        return [...row.children].flatMap((part) => {
+          const box = part.getBoundingClientRect();
+          return box.width > 2 && box.right > end + 1
+            ? [`"${part.textContent.trim().slice(0, 40)}" runs past its row`]
+            : [];
+        });
+      }),
+    );
+    return [...ragged, ...overlaps, ...overrun];
   });
 
 /** Icons of ours drawn narrower or flatter than they are tall or wide (a button's padding squeezing its icon): every
@@ -159,9 +172,10 @@ const homeMisaligned = (page: Page) =>
     );
   });
 
-/** Waits until the page is at rest: the pointer away, the regions loaded, every entrance ended. */
-async function settled(page: Page): Promise<void> {
-  await rest(page);
+/** Waits until the page is at rest: the pointer away (unless it holds something open), the regions loaded, every
+ * entrance ended. */
+async function settled(page: Page, pointer: "rest" | "stay" = "rest"): Promise<void> {
+  if (pointer === "rest") await rest(page);
   await regionsLoaded(page);
   // a block that has just entered (a markdown cell's editor) is measured once its entrance has ended, not mid-scale
   await page.evaluate(async () => {
@@ -187,9 +201,13 @@ export async function homeSound(page: Page, state: string): Promise<void> {
 }
 
 /** The page as it stands holds every rule: nothing cut off, nothing outside, columns aligned, rows even. `state`
- * names it in the failure. */
-export async function sound(page: Page, state: string): Promise<void> {
-  await settled(page);
+ * names it in the failure; `pointer: "stay"` leaves the pointer where it is, on what only shows while it rests there. */
+export async function sound(
+  page: Page,
+  state: string,
+  pointer: "rest" | "stay" = "rest",
+): Promise<void> {
+  await settled(page, pointer);
   const found = [
     ...(await clipped(page)),
     ...(await outside(page)),

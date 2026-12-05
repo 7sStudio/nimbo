@@ -102,7 +102,6 @@ test("typing while the daemon is stalled sends drafts that chain, never a confli
   page,
   world,
 }) => {
-  test.setTimeout(30_000);
   await world.open(page);
   const added = await world.jsnb(
     "cell",

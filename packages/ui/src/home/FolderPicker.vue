@@ -43,17 +43,24 @@ const closeAndOpen = computed(() =>
     : "Close them and open",
 );
 
-/** Lists `path` (the workspace folder without one); the field then says where the listing is. */
+/** The latest listing asked for: the daemon may answer an earlier one after it (the first, asked on open, while a
+ * path typed at once is already on its way), and that answer is dropped. */
+let asked = 0;
+/** Lists `path` (the workspace folder without one); the field then says where the listing is, unless something was
+ * typed in it meanwhile. */
 async function go(path?: string, keepConfirm = false): Promise<void> {
+  const ask = (asked += 1);
+  const before = typed.value;
   error.value = null;
   confirming.value = keepConfirm && confirming.value;
   const answer = await home.listFolders(path);
+  if (ask !== asked) return;
   if ("error" in answer) {
     error.value = answer.error;
     return;
   }
   listing.value = answer.listing;
-  typed.value = answer.listing.path;
+  if (typed.value === before) typed.value = answer.listing.path;
   selected.value = 0;
 }
 
