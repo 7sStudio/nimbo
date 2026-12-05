@@ -532,7 +532,7 @@ updated and removed with `brew`.
 
 ## Building from source
 
-For contributors. You need Node 26 (`.nvmrc`) and pnpm 12.10.1.
+For contributors. You need Node 26 (`.nvmrc`) and pnpm 12.26.0.
 
 ```sh
 pnpm install

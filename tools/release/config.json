@@ -6,12 +6,12 @@
   "copyright": "Copyright 2026 7sStudio",
   "license": "Apache-2.0",
   "node": {
-    "version": "26.7.0",
+    "version": "26.14.0",
     "sha256": {
-      "darwin-arm64": "7ee659a7768e641bbfd5360940660b8e8fd0052f77488f365562bac522fc15d4",
-      "darwin-x64": "f279d1ed28ce57f7788bf23435d2ad7fdd7438904ad5c4d8a1081a7cde3d4b96",
-      "linux-arm64": "925aa6157dd37542d0d7f2e28b7bf61e7b39284411210b0498bc3788db4aef68",
-      "linux-x64": "bd6b6c31e377bad9ad579bed72e5bc11f4c879ac9452ad51d30e646ea3d828df"
+      "darwin-arm64": "1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe",
+      "darwin-x64": "beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8",
+      "linux-arm64": "206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7",
+      "linux-x64": "a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
     }
   },
   "// prune": "Packages a production install carries that nothing in the app loads: DuckDB-WASM is bundled into the UI build, and the native DuckDB binding is installed on demand (nimbo sql install).",
