@@ -19,8 +19,7 @@ What is open. Each item gets its design in the document that owns the topic when
 ## 3. Releases
 
 - **Linux verification** (S): `tools/release/check.sh` on the Linux tarballs in a container.
-- **Signed checksums or provenance** (S to M): a signature over `SHA256SUMS`, or build provenance attested by the release workflow.
-- **Signed MCP bundle** (S): `mcpb sign` with the organisation's certificate, so clients show the bundle as signed rather than unsigned.
+- **Signed MCP bundle** (S): a code-signing certificate for the organisation, given to the release workflow's `release` environment (02 §10.1); the `mcpb sign` step is in place and skipped until then, so clients show the bundle as unsigned.
 
 ## 4. Source Control
 
