@@ -56,7 +56,10 @@ const instructions =
   "keybindings.json, user or workspace). " +
   "Read a notebook's changes with git_diff (cell by cell, with hunks), not by diffing its JSON; git_status lists " +
   "the changed files, git_log and git_show the history. A git tool that can lose work refuses without confirm: " +
-  "true; pass it only when the user asked for that loss. A .jsnb file written directly while open is merged into " +
+  "true; pass it only when the user asked for that loss. Secret values (.env, key prefixes) read as *** in what " +
+  "these tools return, even when the user shows them in the page; the secrets.* settings are the user's own " +
+  "(user-only, settings_set with scope user): never change them unless the user asks. " +
+  "A .jsnb file written directly while open is merged into " +
   "its session by cell id, but the cell tools keep outputs and need no reload; pass cell_get's textHash as base to " +
   "cell_update.";
 
