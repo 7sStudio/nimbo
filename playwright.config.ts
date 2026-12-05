@@ -22,7 +22,9 @@ export default defineConfig({
   projects: [
     ...screens.map((screen) => ({
       name: `browser-${screen.name}`,
-      timeout: 10_000,
+      // a hang guard with a wide margin: the browser stage runs beside the integration and contract stages, which
+      // slow a journey of 5 s to over 10
+      timeout: 30_000,
       testIgnore: ["**/acceptance/**"],
       // Chromium's own user agent, so the page's ⌘ or Ctrl matches the host's ControlOrMeta in the journeys
       use: { browserName: "chromium" as const, viewport: screen.viewport, deviceScaleFactor: 1 },
