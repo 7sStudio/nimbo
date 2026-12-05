@@ -66,7 +66,13 @@ describe("settings.get", () => {
       { workspace: '{ "editor.tabSize": "wide", "my.own": 1 }' },
       async (daemon, ws) => {
         const tab = await daemon.client.settings.get({ key: "editor.tabSize" });
-        expect(tab.values["editor.tabSize"]).toEqual({ value: 2, source: "default" });
+        expect(tab.values["editor.tabSize"]).toEqual({
+          value: 2,
+          source: "default",
+          warnings: [
+            expect.stringMatching(/editor\.tabSize in the workspace settings is invalid/u),
+          ],
+        });
         const log = await readFile(ws.path(".jsnb", "logs", "daemon.log"), "utf8");
         expect(log).toMatch(/editor\.tabSize in the workspace settings is invalid/);
         expect(log).toMatch(/unknown key my\.own in the workspace settings kept/);

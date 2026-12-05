@@ -8,7 +8,9 @@ import { join } from "node:path";
 
 import { createEventBus } from "../events/bus.js";
 import type { Log } from "../events/log.js";
+import { openSecretsMeta } from "../files/secrets/meta.js";
 import { createDaemonRedactor } from "../files/secrets/redactor.js";
+import { openTrust } from "../files/secrets/trust.js";
 import { prepareJsnbDir, resolveWorkspace } from "../files/workspaceDir.js";
 import type { Workspace } from "../notebook/workspace/workspace.js";
 import { openWorkspace } from "../notebook/workspace/workspace.js";
@@ -26,16 +28,20 @@ export const quiet: Log = {
 export async function openTestWorkspace(folder: Folder): Promise<Workspace> {
   const now = () => new Date();
   const root = await resolveWorkspace(folder.dir);
+  const jsnb = await prepareJsnbDir(root);
+  const userConfigDir = folder.path(".user");
+  const secretsMeta = openSecretsMeta(jsnb.dir, openTrust(userConfigDir, root));
   return openWorkspace({
     facts: { root, serverVersion: "0.0.0", pid: process.pid, startedAt: "s" },
-    jsnb: await prepareJsnbDir(root),
-    userConfigDir: folder.path(".user"),
+    jsnb,
+    userConfigDir,
     bus: createEventBus(now),
     log: quiet,
     ids: createIds(1),
     now,
     port: () => 0,
     kernelEntry,
-    redactor: createDaemonRedactor(join(root, ".env"), []),
+    redactor: createDaemonRedactor(join(root, ".env"), [], { meta: secretsMeta }),
+    secretsMeta,
   });
 }

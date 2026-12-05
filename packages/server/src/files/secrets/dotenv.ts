@@ -1,9 +1,9 @@
 // `.env` as secrets.set writes it: only the key's own line is rewritten (or one is appended), every
-// other line, comment and the order kept; the value always double-quoted with `"`, `\` and newlines escaped. The file
+// other line, comment and the order kept (secrets.remove drops the key's lines alone); the value always double-quoted with `"`, `\` and newlines escaped. The file
 // is read the way kernel-node reads it (non-blocking, regular files only, 1 MiB) and never written through a link.
 
 import { JsnbError } from "@jsnb/core";
-import { maxEnvBytes, parseDotenv } from "@jsnb/kernel-node";
+import { maxEnvBytes } from "@jsnb/kernel-node";
 
 import { isSymbolicLink, writeAtomically } from "../atomicWrite.js";
 import { inOrder } from "../writeQueue.js";
@@ -43,16 +43,19 @@ export function withEnvValue(text: string, name: string, value: string): string 
   return `${lead}${envLine(name, value)}\n`;
 }
 
+/** `text` without the lines that assign `name`. */
+function withoutEnvValue(text: string, name: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !assigns(line, name))
+    .join("\n");
+}
+
 /** The text of `.env`, "" when it does not exist; EnvUnusable when it cannot be read as a regular file. */
 export async function readEnvText(path: string): Promise<string> {
   const read = await readRegularFile(path, maxEnvBytes);
   if (read.kind === "refused") throw new EnvUnusable({ path, reason: read.reason });
   return read.kind === "read" ? read.text : "";
-}
-
-/** The names `.env` assigns, in file order (never values, never process.env). */
-export async function envNames(path: string): Promise<readonly string[]> {
-  return Object.keys(parseDotenv(await readEnvText(path)));
 }
 
 /** Refuses a `.env` that is a symbolic link: replacing it would cut the link, writing through it may leave the workspace. */
@@ -63,6 +66,18 @@ async function assertWritable(path: string): Promise<void> {
       reason: "it is a symbolic link, which nimbo does not write through",
     });
   }
+}
+
+/** Removes one secret's lines; one write at a time. False when no line set it. */
+export function removeEnvValue(path: string, name: string): Promise<boolean> {
+  return inOrder(path, async () => {
+    await assertWritable(path);
+    const text = await readEnvText(path);
+    const next = withoutEnvValue(text, name);
+    if (next === text) return false;
+    await writeAtomically(path, next, { mode: 0o600 });
+    return true;
+  });
 }
 
 /** Sets one secret: creates `.env` mode 0600 when absent, keeps an existing file's mode; one write at a time. */

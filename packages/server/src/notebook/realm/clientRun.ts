@@ -27,15 +27,21 @@ import { hold, noteFinished } from "./state.js";
 function realmSecrets(deps: RealmDeps): RealmSecrets {
   const policy = deps.secrets.policy();
   const { always } = deps.secrets.kernelSecrets();
-  const { matchKeyPrefixes, publicNames, patterns } = policy.rules;
+  const { matchKeyPrefixes, publicNames, patterns, flags } = policy.rules;
   const reveal = policy.reveals("page");
+  const publicFlags = Object.fromEntries(
+    Object.entries(flags).flatMap(([name, flag]) =>
+      flag.public === undefined ? [] : [[name, flag.public] as const],
+    ),
+  );
   return {
     reveal,
     always,
     matchKeyPrefixes,
     publicNames,
+    ...(Object.keys(publicFlags).length > 0 ? { publicFlags } : {}),
     patterns,
-    ...(reveal ? { longest: deps.secrets.longest() } : {}),
+    ...(policy.pageHoldsSecrets ? { longest: deps.secrets.longest() } : {}),
   };
 }
 

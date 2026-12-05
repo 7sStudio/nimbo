@@ -56,11 +56,9 @@ export const pageEndpoints = (
     const value = await workspace.notebooks.fullValue(execution, index);
     const { redactor } = workspace;
     const policy = redactor.policy();
-    if (!policy.reveals("page")) return value;
+    if (!policy.pageHoldsSecrets) return value;
     const agent = client.client !== "ui" && !policy.reveals("agent");
-    return policy.reveals("file") && !agent
-      ? value
-      : { json: redactDeep(value.json, redactor.redact) };
+    return { json: redactDeep(value.json, agent ? redactor.redact : redactor.view("file")) };
   },
   ui: (rest) => uiFile(options.uiDir, rest),
   feedback: options.feedback,

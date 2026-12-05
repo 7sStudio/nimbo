@@ -36,7 +36,7 @@ describe("startServer's files", () => {
     await withWorkspace(async (ws) => {
       const server = await start(ws);
       expect(await readFile(ws.path(".jsnb/.gitignore"), "utf8")).toBe(
-        "*\n!.gitignore\n!settings.json\n!keybindings.json\n",
+        "*\n!.gitignore\n!settings.json\n!keybindings.json\n!secrets.json\n",
       );
       for (const folder of ["logs", "cache/npm", "cache/sql"])
         expect(await exists(ws.path(".jsnb", folder))).toBe(true);

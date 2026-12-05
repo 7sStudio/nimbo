@@ -1,7 +1,8 @@
 // The bridge suite, the secrets.* settings in client cells (real kernel, daemon and page): with secrets shown, a
 // secret crossing the bridge reaches the client cell and its outputs as it is, with no warning, while an agent reading
 // the same run gets ***; a cap of the page leaves no start of it behind; the public names decide what a client cell's
-// env holds and say so in its error; a live key never reaches the page while live keys are held back.
+// env holds and say so in its error; a live key never reaches the page while live keys are held back; the secrets'
+// flags do the same in the page: one value shown, a public flag either way, a live flag held back.
 import type { SettingsKey } from "@jsnb/core";
 import { describe, expect, it } from "vitest";
 
@@ -97,6 +98,53 @@ describe("the public names", () => {
         expect(valueOf(passed)).toBe(true);
       },
       { files: { env: { PUBLIC_KEY: live } } },
+    );
+  });
+});
+
+describe("the secrets' flags in client cells", () => {
+  it("show one value as it is in the page while the others and the agent read ***", async () => {
+    await withBridge(
+      async ({ daemon, notebook, server, client, run }) => {
+        await daemon.client.secrets.flag({ name: "STRIPE_SECRET_KEY", show: true });
+        await server(`${exports}\nexport const other = () => env.OTHER_KEY`);
+        const cell = await client("console.log(await leak(), await other())");
+        const agentRun = await run(cell);
+        expect(JSON.stringify(agentRun)).not.toContain(secret);
+        const page = daemon.socket({ client: "ui" });
+        const { execution } = await page.cell.outputs({ notebook, cell });
+        expect(execution?.outputs).toContainEqual({
+          kind: "stream",
+          stream: "stdout",
+          text: `${secret} ***\n`,
+        });
+        page.close();
+      },
+      { files: { env: { STRIPE_SECRET_KEY: secret, OTHER_KEY: "other-secret-value-9" } } },
+    );
+  });
+
+  it("give a client cell a name flagged public, keep one flagged private, and hold back one flagged live", async () => {
+    await withBridge(
+      async ({ daemon, client, run }) => {
+        await daemon.client.secrets.flag({ name: "MAPS_KEY", public: true });
+        await daemon.client.secrets.flag({ name: "PUBLIC_TOKEN", public: false });
+        await daemon.client.secrets.flag({ name: "PUBLIC_PROD", live: true });
+        const read = await run(
+          await client("[env.MAPS_KEY, env.has('PUBLIC_TOKEN'), env.has('PUBLIC_PROD')]"),
+        );
+        expect(read.error).toBeUndefined();
+        expect(valueOf(read)).toEqual(["maps-value-1234", false, false]);
+      },
+      {
+        files: {
+          env: {
+            MAPS_KEY: "maps-value-1234",
+            PUBLIC_TOKEN: "private-after-all-1",
+            PUBLIC_PROD: "prod-value-12345",
+          },
+        },
+      },
     );
   });
 });

@@ -61,8 +61,8 @@ async function load(files: SettingsFiles, log: Log): Promise<State> {
   return { resolved, settings: settingsSchema.parse(values) };
 }
 
-/** The same effective value and source, and the same value in each file (a user value a workspace value outranks still
- * changes what the User tab shows). */
+/** The same effective value and source, the same value in each file (a user value a workspace value outranks still
+ * changes what the User tab shows) and the same warnings (a value a file holds and that does not apply). */
 const same = (a: ResolvedValue, b: ResolvedValue): boolean => {
   const text = (value: ResolvedValue) =>
     JSON.stringify([
@@ -70,6 +70,7 @@ const same = (a: ResolvedValue, b: ResolvedValue): boolean => {
       value.source,
       "user" in value ? [value.user] : [],
       "workspace" in value ? [value.workspace] : [],
+      value.warnings ?? [],
     ]);
   return text(a) === text(b);
 };

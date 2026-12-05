@@ -12,7 +12,9 @@ import { DaemonRunning, liveDaemon } from "./files/existingDaemon.js";
 import { openDaemonLog } from "./files/logs/logger.js";
 import { removeLeftovers } from "./files/notebooks/scan.js";
 import { createAgentView } from "./notebook/secrets/agentView.js";
+import { openSecretsMeta } from "./files/secrets/meta.js";
 import { createDaemonRedactor } from "./files/secrets/redactor.js";
+import { openTrust } from "./files/secrets/trust.js";
 import { pageEndpoints } from "./endpoints.js";
 import { createServerFile, readServerFile, removeServerFile } from "./files/serverFile.js";
 import { prepareJsnbDir, resolveWorkspace } from "./files/workspaceDir.js";
@@ -55,7 +57,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const token = randomBytes(32).toString("base64url");
   // the page cookie's value: 32 random bytes of its own per start, never the token, never in server.json
   const pageKey = randomBytes(32).toString("base64url");
-  const redactor = createDaemonRedactor(join(root, ".env"), [token, pageKey]);
+  const secretsMeta = openSecretsMeta(jsnb.dir, openTrust(resolved.userConfigDir, root));
+  const redactor = createDaemonRedactor(join(root, ".env"), [token, pageKey], {
+    meta: secretsMeta,
+  });
   const daemonLog = openDaemonLog({
     folder: jsnb.logs,
     level: resolved.logLevel,
@@ -86,6 +91,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       bus,
       log,
       redactor,
+      secretsMeta,
       pageCredentials: { token, pageKey },
       ids: resolved.ids,
       now: resolved.now,

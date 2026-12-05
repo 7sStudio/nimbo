@@ -4,12 +4,13 @@ import { defaultRequestTimeoutMs } from "../../kernel/requests.js";
 import { join } from "node:path";
 
 import type { IdGenerator, NotebookList } from "@jsnb/core";
-import { apiVersion, keybindingsFileName, secretsPolicy, settingsFileName } from "@jsnb/core";
+import { apiVersion, keybindingsFileName, settingsFileName } from "@jsnb/core";
 import type { KernelEntry } from "@jsnb/kernel-node";
 
 import type { EventBus } from "../../events/bus.js";
 import { workspaceStream } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
+import type { SecretsMeta } from "../../files/secrets/meta.js";
 import type { DaemonRedactor } from "../../files/secrets/redactor.js";
 import { watchNotebookList } from "./listWatch.js";
 import { notebookList } from "../../files/notebooks/list.js";
@@ -90,6 +91,8 @@ export type WorkspaceOptions = {
   /** The daemon's redaction (its token and the .env secrets) and what each consumer gets of it; it reads `.env` again
    * after every write, and follows the secrets.* settings from here on. */
   readonly redactor: DaemonRedactor;
+  /** The secrets' flags file the redactor reads, which secrets.set, flag, accept and remove write. */
+  readonly secretsMeta?: SecretsMeta;
   /** The token and the page key the headless realm's pages authenticate with; absent, no headless realm. */
   readonly pageCredentials?: { readonly token: string; readonly pageKey: string };
   /** How long one packages.add may run; default 10 minutes. */
@@ -173,28 +176,37 @@ function watchHeadlessOff(
   };
 }
 
-/** The secrets.* settings applied to the daemon's redaction now and on every change, and sent to each live kernel;
- * returns the watch's end. */
+/** The secrets.* settings applied to the daemon's redaction now and on every change, and each change of them or of the
+ * secrets' flags sent to each live kernel (and `flagsChanged` told); returns the watch's end. */
 function followSecrets(
   options: WorkspaceOptions,
   settings: SettingsService,
   notebooks: Notebooks,
+  flagsChanged: () => void,
 ): () => void {
   const { redactor } = options;
-  redactor.configure(secretsPolicy(settings.current()));
+  redactor.configure(settings.current());
+  const tellKernels = (): void => {
+    void notebooks.sessions().then((open) => {
+      for (const session of open) session.secretsChanged();
+    });
+  };
   const id = "secrets-settings";
   options.bus.subscribe({
     id,
     deliver: (event) => {
       if (event.type !== "settings.changed" || !event.data.key.startsWith("secrets.")) return;
-      redactor.configure(secretsPolicy(settings.current()));
-      void notebooks.sessions().then((open) => {
-        for (const session of open) session.secretsChanged();
-      });
+      redactor.configure(settings.current());
+      tellKernels();
     },
+  });
+  const stopFlags = redactor.onFlagsChange(() => {
+    tellKernels();
+    flagsChanged();
   });
   return (): void => {
     options.bus.unsubscribe(id);
+    stopFlags();
   };
 }
 
@@ -214,10 +226,13 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
   const keybindings = await openKeybindings(keybindingFiles, bus, log);
   const engines = createJsonEngines(settings.current);
   let languageEnvChanged = (): void => undefined; // the language service's, once it exists
-  const secrets = createSecrets(join(facts.root, ".env"), redactor, () => {
-    redactor.refresh();
-    languageEnvChanged();
-  });
+  const secrets = createSecrets(
+    join(facts.root, ".env"),
+    { redactor, meta: options.secretsMeta },
+    () => {
+      languageEnvChanged();
+    },
+  );
   const headless = headlessOf(options, settings, { window: false, headed: false });
   const headed = options.debugWindowsHeadless !== true;
   const windows = headlessOf(options, settings, { window: true, headed });
@@ -264,7 +279,9 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     everyMs: options.listCheckMs ?? 5000,
   });
   const stopHeadlessWatch = watchHeadlessOff(options, settings, notebooks);
-  const stopSecretsWatch = followSecrets(options, settings, notebooks);
+  const stopSecretsWatch = followSecrets(options, settings, notebooks, () => {
+    languageEnvChanged();
+  });
   // the language service over the workspace's notebooks, its `.env` names and its settings
   const language = createLanguage({
     root: facts.root,
@@ -272,7 +289,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     log,
     session: notebooks.require,
     envNames: async () => ({
-      server: await secrets.list(),
+      server: await secrets.names(),
       client: Object.keys(await secrets.publicEnv()),
     }),
     setting: (key) => settings.current()[key],

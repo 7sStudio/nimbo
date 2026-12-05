@@ -242,7 +242,11 @@ describe("the scope of the secrets settings", () => {
         );
         await daemon.events.until("settings.changed", (event) => event.data.key === "ui.theme");
         const { values } = await daemon.client.settings.get({ key: "secrets.showInOutputs" });
-        expect(values["secrets.showInOutputs"]).toEqual({ value: false, source: "default" });
+        expect(values["secrets.showInOutputs"]).toEqual({
+          value: false,
+          source: "default",
+          warnings: [expect.stringMatching(/can be set only in the user settings/u)],
+        });
         const book = await createNotebook(daemon);
         const { execution } = await book.ran("env.SECRET_KEY");
         hides(JSON.stringify(execution.outputs));

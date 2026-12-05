@@ -32,7 +32,7 @@ export type RealmDeps = {
   /** The daemon's redaction (secrets and the token) and what each consumer gets of it. */
   readonly secrets: Pick<
     DaemonRedactor,
-    "redact" | "view" | "policy" | "kernelSecrets" | "longest"
+    "redact" | "view" | "policy" | "kernelSecrets" | "longest" | "refresh"
   >;
   /** The client's public env, read again per run. */
   readonly publicEnv: () => Promise<Readonly<Record<string, string>>>;

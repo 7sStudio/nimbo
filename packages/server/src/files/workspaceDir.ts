@@ -5,12 +5,15 @@
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { JsnbError, keybindingsFileName, settingsFileName } from "@jsnb/core";
+import { JsnbError, keybindingsFileName, secretsFileName, settingsFileName } from "@jsnb/core";
 
-/** Everything but the shared settings and keybindings stays out of git. */
-const jsnbGitignore = `*\n!.gitignore\n!${settingsFileName}\n!${keybindingsFileName}\n`;
-/** The .gitignore nimbo wrote before keybindings.json: replaced by the current one, never a user's own. */
-const formerGitignore = `*\n!.gitignore\n!${settingsFileName}\n`;
+/** Everything but the shared settings, keybindings and secrets' flags stays out of git. */
+const jsnbGitignore = `*\n!.gitignore\n!${settingsFileName}\n!${keybindingsFileName}\n!${secretsFileName}\n`;
+/** The .gitignores earlier nimbos wrote: replaced by the current one, never a user's own. */
+const formerGitignores = [
+  `*\n!.gitignore\n!${settingsFileName}\n`,
+  `*\n!.gitignore\n!${settingsFileName}\n!${keybindingsFileName}\n`,
+];
 
 /** The paths of a workspace's `.jsnb/` folder. */
 export type JsnbDir = {
@@ -95,14 +98,14 @@ async function ensureFolder(path: string): Promise<void> {
 }
 
 /** The .gitignore when it is missing (it keeps server.json's token out of git); an existing one stays, unless it is
- * the one an earlier nimbo wrote, word for word. */
+ * one an earlier nimbo wrote, word for word. */
 async function ensureGitignore(dir: string): Promise<void> {
   const path = join(dir, ".gitignore");
   try {
     await writeFile(path, jsnbGitignore, { flag: "wx" });
   } catch (error) {
     if (codeOf(error) !== "EEXIST") throw error;
-    if ((await readFile(path, "utf8").catch(() => "")) === formerGitignore)
+    if (formerGitignores.includes(await readFile(path, "utf8").catch(() => "")))
       await writeFile(path, jsnbGitignore);
   }
 }
