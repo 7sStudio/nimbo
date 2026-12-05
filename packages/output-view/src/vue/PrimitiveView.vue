@@ -1,5 +1,5 @@
 <!-- A primitive or bytes value: its tokens with hints, a URL as a link, "View as tree" for a
-JSON string, a long string folded behind "Show all", and "Copy base64" for bytes. Its end keeps room for the toolbar
+JSON string, a long string folded behind "Show all", and "Copy Base64" for bytes. Its end keeps room for the toolbar
 where it floats over a bare primitive (OutputToolbar.vue, data-bare). -->
 <script setup lang="ts">
 import { computed, ref } from "vue";

@@ -28,12 +28,12 @@ describe("header", () => {
       .map((tool) => tool.attributes("aria-label"));
     expect(labels).toEqual([
       "Find",
-      "Expand all",
-      "Collapse all",
+      "Expand All",
+      "Collapse All",
       "Copy",
       "Export",
-      "Fit to content",
-      "Full screen",
+      "Fit to Content",
+      "Full Screen",
     ]);
     expect(wrapper.find('[role="tree"]').exists()).toBe(true);
     // the view switch is not one of the tools that show on hover: it stays at the header's right end

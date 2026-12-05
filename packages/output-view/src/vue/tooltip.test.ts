@@ -76,7 +76,7 @@ describe("useTooltips and detached buttons", () => {
     tips.show(tip(document.createElement("button")));
     expect([tips.shown.value, time.delays()]).toEqual([undefined, []]);
     const row = anchor();
-    tips.show(tip(row, "Copy row"));
+    tips.show(tip(row, "Copy Row"));
     row.remove();
     time.advance(tooltipDelay);
     expect(tips.shown.value).toBeUndefined();

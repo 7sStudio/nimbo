@@ -89,7 +89,7 @@ describe("ViewerTooltip styles", () => {
 
   it("shows a nested viewer's tip above open full screen", async () => {
     const { wrapper, time } = mountWithTooltip({ output, options: { theme: "light" } });
-    wrapper.get<HTMLButtonElement>('[aria-label="Full screen"]').element.click();
+    wrapper.get<HTMLButtonElement>('[aria-label="Full Screen"]').element.click();
     await nextTick();
     await nextTick();
     document.querySelector<HTMLButtonElement>('[data-part="dialog"] [aria-label="Find"]')?.focus();

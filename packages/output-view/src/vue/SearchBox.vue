@@ -70,9 +70,9 @@ defineExpose({ focus: () => input.value?.select() });
         >{{ counter }}</span
       >
     </span>
-    <Segments v-if="scopes" v-model="scope" label="Search in" :options="scopeOptions" />
-    <IconButton label="Previous match" icon="up" shortcut="⇧↩" @click="emit('step', -1)" />
-    <IconButton label="Next match" icon="down" shortcut="↩" @click="emit('step', 1)" />
-    <IconButton label="Close find" icon="close" shortcut="Esc" @click="emit('close')" />
+    <Segments v-if="scopes" v-model="scope" label="Search In" :options="scopeOptions" />
+    <IconButton label="Previous Match" icon="up" shortcut="⇧↩" @click="emit('step', -1)" />
+    <IconButton label="Next Match" icon="down" shortcut="↩" @click="emit('step', 1)" />
+    <IconButton label="Close Find" icon="close" shortcut="Esc" @click="emit('close')" />
   </div>
 </template>

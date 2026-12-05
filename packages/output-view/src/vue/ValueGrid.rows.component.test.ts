@@ -40,7 +40,7 @@ describe("rows", () => {
     await wrapper.findAll('[data-part="grid-row"]')[2]?.trigger("mouseenter");
     await wrapper
       .findAll('[data-part="grid-row"]')[2]
-      ?.get('[aria-label="Copy row"]')
+      ?.get('[aria-label="Copy Row"]')
       .trigger("click");
     expect(calls.copy[0]?.[1]).toContain('"id": "evt_3"');
     wrapper.unmount();

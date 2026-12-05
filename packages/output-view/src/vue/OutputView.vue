@@ -61,7 +61,7 @@ function arrangeColumns(layout: ColumnLayout): void {
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="300">
+  <TooltipProvider :delay-duration="500">
     <section
       ref="section"
       class="jsnb-ov ov:group/output ov:@container ov:relative ov:block ov:min-inline-0 ov:in-data-[part=dialog]:flex ov:in-data-[part=dialog]:min-block-0 ov:in-data-[part=dialog]:flex-1 ov:in-data-[part=dialog]:flex-col"

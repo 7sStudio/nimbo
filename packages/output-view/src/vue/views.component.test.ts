@@ -116,7 +116,7 @@ describe("ActivityRow", () => {
     expect(wrapper.text()).toContain(
       'charge.succeeded2026-10-12 09:58:00{ id: "ch_1", amount: 2000 }',
     );
-    await wrapper.get('[aria-label="Show data"]').trigger("click");
+    await wrapper.get('[aria-label="Show Data"]').trigger("click");
     expect(wrapper.find('[role="tree"]').exists()).toBe(true);
     expect(mountView(ActivityRow, { ...props, at: "soon" }).wrapper.text()).toContain("soon");
     wrapper.unmount();

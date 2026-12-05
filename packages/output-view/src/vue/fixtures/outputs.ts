@@ -49,7 +49,7 @@ export async function warmUp(): Promise<void> {
     await wrapper.get('[aria-label="Copy"]').trigger("keydown", { key: "Enter" });
     const filter = wrapper.find('[data-action="column-filter"]');
     if (filter.exists()) await filter.trigger("click");
-    await wrapper.get('[aria-label="Full screen"]').trigger("click");
+    await wrapper.get('[aria-label="Full Screen"]').trigger("click");
     await settle();
     await inFullscreen();
     wrapper.unmount();
