@@ -15,7 +15,7 @@ Guidance for contributors and coding agents. nimbo is a local notebook for JavaS
 
 ## Layout
 
-`packages/` holds the product: `core` (model, command registry, settings schema), `transform` (the cell compiler), `kernel-node` (the server realm), `runtime-web` (the client realm), `server` (the daemon), `client` (the typed API client), `language` (the TypeScript language service), `output-view` (the output viewer), `query-json` and `query-sql` (query engines), `tokens` (design tokens), `ui` (the Vue app), `cli` and `mcp`. `docs/02-architecture.md` §2 is the authority on packages and their allowed dependencies; `tools/boundaries.config.js` and `.dependency-cruiser.cjs` enforce it. `tools/` holds the build, test and release tooling.
+`packages/` holds the product: `core` (model, command registry, settings schema), `transform` (the cell compiler), `kernel-node` (the server realm), `runtime-web` (the client realm), `install` (the installs on this machine and their update), `server` (the daemon), `client` (the typed API client), `language` (the TypeScript language service), `output-view` (the output viewer), `query-json` and `query-sql` (query engines), `tokens` (design tokens), `ui` (the Vue app), `cli` and `mcp`. `docs/02-architecture.md` §2 is the authority on packages and their allowed dependencies; `tools/boundaries.config.js` and `.dependency-cruiser.cjs` enforce it. `tools/` holds the build, test and release tooling.
 
 ## Conventions
 

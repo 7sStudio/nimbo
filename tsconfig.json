@@ -21,6 +21,9 @@
       "path": "packages/runtime-web"
     },
     {
+      "path": "packages/install"
+    },
+    {
       "path": "packages/server"
     },
     {

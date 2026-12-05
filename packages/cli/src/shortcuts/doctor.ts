@@ -10,13 +10,13 @@ import { promisify } from "node:util";
 
 import { productCommit, productName, productVersion } from "@jsnb/core";
 import { z } from "zod";
+import { launcherTarget, leftovers, recentDaemons } from "@jsnb/install";
 
+import { findOwnInstallation } from "../install/own.js";
 import { agentOf, declarationText } from "../daemon/agent.js";
 import { uiArguments } from "../daemon/ui.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
-import { findInstallation } from "../install/installation.js";
-import { launcherTarget, leftovers, recentDaemons } from "../install/local.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
@@ -218,7 +218,7 @@ async function leftoverChecks(dataDir: string | undefined, home: string): Promis
 }
 
 async function cliSide(io: Io): Promise<Check[]> {
-  const installation = await findInstallation();
+  const installation = await findOwnInstallation();
   const nodeMajor = Number.parseInt(process.versions.node, 10);
   const ui = await uiArguments(io.env, "doctor").catch(() => []);
   const found = onPath(productName, io.env.PATH ?? "");

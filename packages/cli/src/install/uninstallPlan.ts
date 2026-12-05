@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { productName, xdgDir } from "@jsnb/core";
 
 import type { Registration } from "./agents.js";
-import { versionsDirOf } from "./local.js";
+import { versionsDirOf } from "@jsnb/install";
 
 /** The marker line the installer writes above its PATH line. */
 export const profileMarker = `# added by the ${productName} installer`;

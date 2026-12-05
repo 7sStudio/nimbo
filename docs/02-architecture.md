@@ -66,13 +66,14 @@ This section is the authority on packages and on which package may import which.
 | `language` | a worker thread of the daemon | the TypeScript language service of a notebook: one project per notebook with one service per realm, virtual files per cell, cross-cell and bridge types, notebook-aware diagnostics, completions, hover, signature help, definition, rename (§11.1) | `core` |
 | `kernel-node` | the kernel child process; its `NodeKernel` half in the daemon | the server realm: `__scope`, execution, outputs and their limits, disposers, built-ins (`display`, `env`, `route`, `routeUrl`, `dispose`), redaction (04); the daemon's side of the kernel: the fork, the IPC protocol, the inspector session, interrupt, the process group | `core` |
 | `runtime-web` | the page | the client realm: scope, execution, `display` and containers, the bridge layer (stubs and snapshots), disposers, the page's redaction (04 §4, 05) | `core` |
-| `server` | the daemon | HTTP and WebSocket, authentication, command handlers, notebook sessions (cells, graph, queue, executions, autosave, external edits and conflicts, recovery copies, moves), events, kernel supervision, the client realm's daemon side and the bridge, the headless browser of the headless client realm, routes, the `/npm/` bundler, packages, secrets, settings and keybindings files, the debugger (js-debug), git, output queries, the HTML export, feedback, examples, logs | `core`, `transform`, `language`, `kernel-node`, `output-view` (its `model` only), `query-json`, `query-sql` |
+| `install` | Node (the CLI and the daemon) | the installer's installs on this machine and their update: how this nimbo was installed, the releases' manifest, the download checked against its SHA-256, the versions folder and the launcher link, the processes running from each version, the data folder's lock | — |
+| `server` | the daemon | HTTP and WebSocket, authentication, command handlers, notebook sessions (cells, graph, queue, executions, autosave, external edits and conflicts, recovery copies, moves), events, kernel supervision, the client realm's daemon side and the bridge, the headless browser of the headless client realm, routes, the `/npm/` bundler, packages, secrets, settings and keybindings files, the debugger (js-debug), git, output queries, the HTML export, feedback, examples, updates, logs | `core`, `transform`, `language`, `kernel-node`, `output-view` (its `model` only), `query-json`, `query-sql`, `install` |
 | `client` | anywhere (page, CLI, MCP server) | the typed client generated from the registry (`src/generated.ts`), HTTP and WebSocket transports, retries and reconnects, event subscriptions | `core` |
 | `output-view` | the page; its `model` also in Node | the output viewer: detection, views (tree, grid, raw, text, error, dom), search, filter chips, export, full screen, the renderer registry; `model/` (no DOM, no Vue) also gives the CLI's previews and the HTML export | `core`, `tokens` |
 | `query-json` | the page and Node | JSONPath and jq behind `QueryEngine`, each in its own worker; filter chips compiled to JSONPath (11) | — |
 | `query-sql` | the page (a Web Worker) and the daemon | SQL over records with DuckDB behind `SqlEngine`: DuckDB-WASM in the page, `@duckdb/node-api` in the daemon (11) | — |
 | `ui` | the page | the Vue app: shell, cells, panels, overlays, Home, diff view, feedback layer, stores, commands, keyboard, theme; mounts `runtime-web` as the page's realm (§11.6) | `client`, `output-view`, `query-json`, `query-sql`, `runtime-web`, `tokens` |
-| `cli` | a shell | `nimbo`: the shortcuts and one verb per public command (03 §8); finds or starts the daemon; install, upgrade, uninstall, doctor; renders outputs with `output-view`'s model | `client`, `output-view` (its `model` only) |
+| `cli` | a shell | `nimbo`: the shortcuts and one verb per public command (03 §8); finds or starts the daemon; upgrade, uninstall, doctor over `install`; renders outputs with `output-view`'s model | `client`, `output-view` (its `model` only), `install` |
 | `mcp` | a child of the agent, on stdio | `nimbo mcp`: one tool per public command, two resource templates (03 §9) | `client` |
 
 ```mermaid
@@ -93,6 +94,7 @@ flowchart TB
     transform
     language
     kernel-node
+    install
   end
   ui --> client
   ui --> runtime-web
@@ -102,6 +104,7 @@ flowchart TB
   ui --> tokens
   cli --> client
   cli -->|model| output-view
+  cli --> install
   mcp --> client
   server --> transform
   server --> language
@@ -109,6 +112,7 @@ flowchart TB
   server -->|model| output-view
   server --> query-json
   server --> query-sql
+  server --> install
   output-view --> tokens
   libs -.->|"every package may import core"| core
 ```
@@ -398,7 +402,7 @@ The security suite (09 §5) checks the network rules, the route surface and reda
 - `manifest.json` (per target: file, size, unpacked size, SHA-256), `SHA256SUMS` (every artefact), `install.sh`, and the Homebrew formula `nimbo.rb` (`manifest.mjs`, `homebrew/formula.mjs`).
 - The base URL is `https://github.com/7sStudio/nimbo/releases`, overridden by `NIMBO_INSTALL_BASE` (a URL, a `file://` URL or a folder).
 
-**Install** (`curl -fsSL <base>/latest/download/install.sh | sh`): versions side by side in `<data>/versions/<version>` (`<data>` = `${XDG_DATA_HOME:-~/.local/share}/nimbo`), `~/.local/bin/nimbo` a link to the current one (`NIMBO_BIN_DIR` moves it), `<data>/install.json` the record. At a terminal it shows its plan and asks (proceed, customise PATH, the MCP registration and DuckDB, or cancel); without one it takes the defaults. It refuses root (unless `--allow-root`), a version string that is not a release version, a manifest naming another version, and a link that is not its own; checks each download's size and SHA-256 before unpacking; and repairs when re-run. The installer, `nimbo upgrade`, `nimbo uninstall` and `sql.install` share one lock, `<data>/.lock` (`packages/cli/src/install/lock.ts`, `packages/server/src/files/duckdb/lock.ts`).
+**Install** (`curl -fsSL <base>/latest/download/install.sh | sh`): versions side by side in `<data>/versions/<version>` (`<data>` = `${XDG_DATA_HOME:-~/.local/share}/nimbo`), `~/.local/bin/nimbo` a link to the current one (`NIMBO_BIN_DIR` moves it), `<data>/install.json` the record. At a terminal it shows its plan and asks (proceed, customise PATH, the MCP registration and DuckDB, or cancel); without one it takes the defaults. It refuses root (unless `--allow-root`), a version string that is not a release version, a manifest naming another version, and a link that is not its own; checks each download's size and SHA-256 before unpacking; and repairs when re-run. The installer, `nimbo upgrade`, `nimbo uninstall` and `sql.install` share one lock, `<data>/.lock` (`packages/install/src/lock.ts`).
 
 **Upgrade and uninstall.** `nimbo upgrade` (only when asked) installs the new version beside the running one, switches the link, and removes versions nothing runs from; a version a daemon, kernel or MCP server still runs from stays until it stops, then `nimbo stop` sweeps it. `nimbo uninstall` stops nimbo's processes and removes the versions, DuckDB, the link, its PATH lines and its MCP registrations, keeping settings unless `--purge`. Homebrew installs the same tarball into its cellar (an `install-method` file says so) and upgrades with `brew upgrade`; `nimbo doctor` checks an install.
 

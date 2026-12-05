@@ -14,7 +14,7 @@ git worktree add .worktrees/<branch> -b <branch> main
 
 ## Commits
 
-Conventional Commits with the package as scope (08-code-standards §10). The scopes are the fourteen packages (`core`, `tokens`, `transform`, `language`, `kernel-node`, `runtime-web`, `server`, `client`, `output-view`, `query-json`, `query-sql`, `ui`, `cli`, `mcp`) plus `repo`, `docs`, `tools` and `ui-theme`; the subject starts in lower case; commitlint rejects anything else. Examples:
+Conventional Commits with the package as scope (08-code-standards §10). The scopes are the fifteen packages (`core`, `tokens`, `transform`, `language`, `kernel-node`, `runtime-web`, `install`, `server`, `client`, `output-view`, `query-json`, `query-sql`, `ui`, `cli`, `mcp`) plus `repo`, `docs`, `tools` and `ui-theme`; the subject starts in lower case; commitlint rejects anything else. Examples:
 
 ```
 feat(kernel-node): interrupt through the inspector

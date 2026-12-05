@@ -222,7 +222,7 @@ export default defineConfig([
   },
   {
     files: [
-      "packages/{transform,kernel-node,server,client,cli,mcp}/src/**",
+      "packages/{transform,kernel-node,install,server,client,cli,mcp}/src/**",
       "tools/**",
       "*.ts",
       "packages/*/vite.config.ts",

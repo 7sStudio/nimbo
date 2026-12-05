@@ -28,7 +28,7 @@ export function unicodeOn(env: Readonly<Record<string, string | undefined>>): bo
 type Choice = { readonly label: string; readonly hint?: string };
 type Toggle = Choice & { readonly checked: boolean };
 
-type Progress = {
+export type Progress = {
   /** `done` bytes (or steps) out of the total given at the start. */
   readonly update: (done: number) => void;
   /** Ends the line with its final state. */

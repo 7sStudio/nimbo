@@ -25,6 +25,10 @@ export const Manifest = z.object({
   name: z.string(),
   version: z.string().refine(isReleaseVersion, "not a release version such as 0.2.0"),
   commit: z.string().max(64),
+  /** When the release was made (its commit's time, ISO 8601). */
+  date: z.iso.datetime({ offset: true }).optional(),
+  /** The release's notes page. */
+  notes: z.url({ protocol: /^https?$/u }).optional(),
   targets: z.record(z.string(), Artefact),
 });
 export type Manifest = z.infer<typeof Manifest>;

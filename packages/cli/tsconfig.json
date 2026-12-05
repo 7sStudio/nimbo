@@ -18,6 +18,9 @@
       "path": "../core/tsconfig.build.json"
     },
     {
+      "path": "../install/tsconfig.build.json"
+    },
+    {
       "path": "../../tools/test/tsconfig.build.json"
     },
     {

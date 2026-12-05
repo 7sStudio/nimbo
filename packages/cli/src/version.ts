@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 
 import { apiVersion, productCommit, productName, productVersion } from "@jsnb/core";
 
-import { findInstallation } from "./install/installation.js";
+import { findOwnInstallation } from "./install/own.js";
 
 const run = promisify(execFile);
 
@@ -23,7 +23,7 @@ async function checkoutCommit(folder: string): Promise<string> {
 
 /** `nimbo 0.1.0 (abc1234, installer, API 1)`. */
 export async function versionText(): Promise<string> {
-  const installation = await findInstallation();
+  const installation = await findOwnInstallation();
   const commit =
     productCommit ||
     (installation.method === "source" ? await checkoutCommit(installation.appDir) : "");

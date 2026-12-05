@@ -37,6 +37,7 @@ const packages: readonly (readonly [string, ProjectKind])[] = [
   ["language", "node"],
   ["kernel-node", "node"],
   ["runtime-web", "browser"],
+  ["install", "node"],
   ["server", "node"],
   ["client", "node"],
   ["output-view", "dom"],

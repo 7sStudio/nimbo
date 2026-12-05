@@ -7,24 +7,11 @@ import { readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { productName } from "@jsnb/core";
-
-import { Declined, Interrupted } from "../errors/cli.js";
-import type { ExitCode } from "../errors/exit.js";
-import { exitCodes } from "../errors/exit.js";
-import type { Registration } from "../install/agents.js";
-import { readRegistrations } from "../install/agents.js";
-import { explained } from "../install/errors.js";
-import type { InstallRecord, Installation } from "../install/installation.js";
-import { findInstallation } from "../install/installation.js";
-import type { PlanItem, UninstallFacts } from "../install/uninstallPlan.js";
+import type { InstallRecord, Installation } from "@jsnb/install";
 import {
-  agentLabels,
-  candidateProfiles,
-  profileMarker,
-  uninstallPlan,
-  withoutProfileLine,
-} from "../install/uninstallPlan.js";
-import {
+  explained,
+  howOf,
+  UpgradeElsewhere,
   installedVersions,
   launcherOwned,
   processCommands,
@@ -34,8 +21,23 @@ import {
   userConfigDir,
   versionsDirOf,
   versionsRunning,
-} from "../install/local.js";
-import { withLock } from "../install/lock.js";
+  withLock,
+} from "@jsnb/install";
+
+import { findOwnInstallation } from "../install/own.js";
+import { Declined, Interrupted } from "../errors/cli.js";
+import type { ExitCode } from "../errors/exit.js";
+import { exitCodes } from "../errors/exit.js";
+import type { Registration } from "../install/agents.js";
+import { readRegistrations } from "../install/agents.js";
+import type { PlanItem, UninstallFacts } from "../install/uninstallPlan.js";
+import {
+  agentLabels,
+  candidateProfiles,
+  profileMarker,
+  uninstallPlan,
+  withoutProfileLine,
+} from "../install/uninstallPlan.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
@@ -44,7 +46,6 @@ import { megabytes, shellWord, withScreen } from "../io/screen.js";
 import { unregister } from "./mcpInstall.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut } from "./shortcut.js";
-import { howOf, UpgradeElsewhere } from "./upgrade.js";
 
 const help = `${productName} uninstall: remove ${productName} from this machine
 
@@ -396,7 +397,7 @@ async function runUninstall(argv: readonly string[], io: Io): Promise<ExitCode> 
     await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
-  const installed = installedOf(await findInstallation());
+  const installed = installedOf(await findOwnInstallation());
   const flags = {
     purge: args.values.purge === true,
     keepMcp: args.values["keep-mcp"] === true,

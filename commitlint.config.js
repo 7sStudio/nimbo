@@ -12,6 +12,7 @@ export default {
         "language",
         "kernel-node",
         "runtime-web",
+        "install",
         "server",
         "client",
         "output-view",
