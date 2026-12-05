@@ -14,7 +14,8 @@ describe("the notebook store's mirror", () => {
     await withDaemon(async (daemon) => {
       const { store } = await startPage(daemon, notebook);
       expect(store.connection).toBe("live");
-      await daemon.client.cell.add({ notebook, type: "server", source: "1 + 1" });
+      const agent = daemon.http({ client: "cli", agent: "codex" });
+      await agent.cell.add({ notebook, type: "server", source: "1 + 1" });
       const mine = await store.add("markdown", undefined, "# mine");
       await whenTrue(() => store.cellsInOrder.length === 2);
       expect(store.agentEditCount).toBe(1);

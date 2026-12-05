@@ -1,6 +1,6 @@
 // `nimbo ls`: a notebook's cells from notebook.get, one line each: id, type, status, stale, who
-// edited it last (`you` for the page, `agent` for the CLI and MCP with the agent's name, `disk` for an edit of the file
-// outside nimbo that the daemon merged), its title
+// edited it last (`you` for the page and a CLI that named no agent, `agent` for MCP and a CLI that named one, with the
+// agent's name, `disk` for an edit of the file outside nimbo that the daemon merged), its title
 // (meta.title, set with `nimbo cell update --meta`) and the first line of its source. Who asked for the last run is in
 // --json only: a column more would push the source off an 80-column terminal (nimbo outputs says it per cell).
 import type { Cell } from "@jsnb/core";
@@ -17,8 +17,8 @@ import { notebookFlagHelp, notebookOption, readShortcut, withNotebook } from "./
 
 const help = `nimbo ls [-n <notebook>]: list a notebook's cells
 
-One line per cell: id, type, status, stale, edited by (you: the page; agent: the CLI or MCP, with the agent's name
-when it gave one; disk: an edit of the file outside nimbo), its title when it has one, and the first line of its
+One line per cell: id, type, status, stale, edited by (you: the page or the CLI with no agent named; agent: MCP or
+the CLI with an agent named, with the agent's name when it gave one; disk: an edit of the file outside nimbo), its title when it has one, and the first line of its
 source. --json gives a stale cell's reason too: "edited since its last run", or "count changed in cell 2", and who
 asked for the last run (runBy, runAgent: you or agent, as edited by; nimbo outputs <cell> says it too).
 
@@ -40,7 +40,7 @@ type EditedBy = {
 
 const byWords = { user: "you", agent: "agent", external: "disk" } as const;
 
-/** Who made the cell's last edit: the page is you, the file on disk is disk, everything else an agent. */
+/** Who made the cell's last edit, as the daemon stamped it then. */
 function editedBy(cell: Cell): EditedBy {
   const edit = cell.meta.lastEdit;
   if (edit === undefined) return { editedBy: null, agent: null };
@@ -56,7 +56,7 @@ type RunBy = {
 function runBy(cell: Cell): RunBy {
   const by = cell.lastExecution?.requestedBy;
   if (by === undefined) return { runBy: null, runAgent: null };
-  return { runBy: byWords[actorOf(by.client)], runAgent: by.agent ?? null };
+  return { runBy: byWords[actorOf(by)], runAgent: by.agent ?? null };
 }
 
 const editedText = ({ editedBy: by, agent }: EditedBy): string => {

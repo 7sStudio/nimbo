@@ -2,7 +2,7 @@
 // as plain values a component renders and a component test builds by hand. cells/useCells.ts derives them from the
 // stores; the pure helpers below are what it derives them with.
 import type { Cell, CellMeta, CellType, ExecStatus, Execution, Route } from "@jsnb/core";
-import { runByWords } from "@jsnb/core";
+import { actorOf, runByWords } from "@jsnb/core";
 
 import type { SyntaxPlace } from "../editor/lint.js";
 import { syntaxPlace } from "../editor/lint.js";
@@ -73,9 +73,12 @@ export type CellModel = {
     readonly state: "pending" | "running" | "ran";
     readonly after: number;
   } | null;
-  /** Who asked for its last run when not the user at the page ("Run by claude-code over MCP"); null otherwise. */
-  readonly runBy: string | null;
+  /** Who asked for its last run when not the page; null otherwise. */
+  readonly runBy: RunBy | null;
 };
+
+/** "Run by claude-code over MCP" (`agent`: an agent's run, the bot), "Run over the CLI" (the user at a terminal). */
+export type RunBy = { readonly text: string; readonly agent: boolean };
 
 /** The cell's part in an auto-run cascade, from the cascade's state and the cell's last run. */
 export function autoRunOf(
@@ -94,9 +97,14 @@ export function autoRunOf(
 export function runByOf(
   cell: Pick<Cell, "lastExecution">,
   last: Execution | undefined,
-): string | null {
-  const words = runByWords(last?.requestedBy ?? cell.lastExecution?.requestedBy);
-  return words === null ? null : `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+): RunBy | null {
+  const by = last?.requestedBy ?? cell.lastExecution?.requestedBy;
+  const words = runByWords(by);
+  if (by === undefined || words === null) return null;
+  return {
+    text: `${words.charAt(0).toUpperCase()}${words.slice(1)}`,
+    agent: actorOf(by) === "agent",
+  };
 }
 
 /** "Cell 3, server, ok": the list item's label. */

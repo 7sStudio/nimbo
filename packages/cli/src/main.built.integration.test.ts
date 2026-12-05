@@ -18,13 +18,19 @@ const bin = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 
 type Exit = { readonly code: number; readonly out: string; readonly err: string };
 
-/** `node dist/main.js <argv>` in the workspace, with an environment of its own (no NIMBO_* of the test's). */
-const jsnbBin = (ws: Workspace, argv: readonly string[]): Promise<Exit> =>
+/** `node dist/main.js <argv>` in the workspace, with an environment of its own (no NIMBO_* of the test's, none of the
+ * agent the tests may run under) and `extra`. */
+const jsnbBin = (
+  ws: Workspace,
+  argv: readonly string[],
+  extra: Readonly<Record<string, string>> = {},
+): Promise<Exit> =>
   new Promise((resolve) => {
     const env = {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
       XDG_CONFIG_HOME: ws.path(".user-config"),
+      ...extra,
     };
     execFile(process.execPath, [bin, ...argv], { cwd: ws.dir, env }, (error, out, err) => {
       resolve({ code: typeof error?.code === "number" ? error.code : 0, out, err });
@@ -85,6 +91,42 @@ describe("dist/main.js", () => {
       expect(path).toBe("tutorial/01-first-steps.jsnb");
       expect(paths).toHaveLength(9);
       expect(existsSync(ws.path("tutorial/09-files-and-git.jsnb"))).toBe(true);
+    });
+  });
+});
+
+describe("the agent the CLI names", () => {
+  it("comes from --agent, NIMBO_AGENT or a known agent's environment, and without one the CLI is the user", async () => {
+    await withDaemon(async (daemon, ws) => {
+      await daemon.http().notebook.create({ path: "a.jsnb" });
+      const add = async (args: readonly string[], env: Record<string, string> = {}) => {
+        const argv = ["cell", "add", "-n", "a.jsnb", "--type", "server", "--source", "1", "--json"];
+        const done = await jsnbBin(ws, [...argv, ...args], env);
+        expect(done.err).toBe("");
+        return (JSON.parse(done.out) as { cell: { meta: { lastEdit: unknown } } }).cell.meta
+          .lastEdit;
+      };
+      expect(await add([])).toMatchObject({ by: "user", client: "cli" });
+      expect(await add([], { CLAUDECODE: "1" })).toMatchObject({
+        by: "agent",
+        agent: "claude-code",
+      });
+      expect(await add([], { CLAUDECODE: "1", NIMBO_AGENT: "reviewer" })).toMatchObject({
+        by: "agent",
+        agent: "reviewer",
+      });
+      expect(await add(["--agent", "codex"], { NIMBO_AGENT: "reviewer" })).toMatchObject({
+        by: "agent",
+        agent: "codex",
+      });
+      const none = await add(["--agent="], { CLAUDECODE: "1" });
+      expect(none).toMatchObject({ by: "user", client: "cli" });
+      expect(none).not.toHaveProperty("agent");
+      const status = await jsnbBin(ws, ["status", "--json"], { NIMBO_AGENT: "reviewer" });
+      expect((JSON.parse(status.out) as { cli: unknown }).cli).toEqual({
+        agent: "reviewer",
+        from: "NIMBO_AGENT",
+      });
     });
   });
 });

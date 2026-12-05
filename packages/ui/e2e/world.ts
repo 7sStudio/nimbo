@@ -33,13 +33,18 @@ export type World = {
   readonly open: (page: Page, path?: string) => Promise<void>;
 };
 
-/** The test process's environment without npm's own settings (pnpm sets some), so the workspace's .npmrc decides. */
+/** The test process's environment without npm's own settings (pnpm sets some), so the workspace's .npmrc decides; the
+ * CLI names its agent whatever agent runs the tests, so its edits wait for review. */
 export function cleanEnv(dir: string): Record<string, string> {
   const kept = Object.entries(process.env).filter(
     (entry): entry is [string, string] =>
       entry[1] !== undefined && !entry[0].toLowerCase().startsWith("npm_config_"),
   );
-  return { ...Object.fromEntries(kept), XDG_CONFIG_HOME: join(dir, ".config-home") };
+  return {
+    ...Object.fromEntries(kept),
+    XDG_CONFIG_HOME: join(dir, ".config-home"),
+    NIMBO_AGENT: "claude-code",
+  };
 }
 
 export async function jsnbIn(dir: string, env: Record<string, string>, args: readonly string[]) {

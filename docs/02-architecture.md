@@ -150,7 +150,7 @@ A **notebook session** (`server/src/notebook/session/`) is the daemon's state fo
 ### 4.1 A command, from any client
 
 1. The client calls `client.<domain>.<verb>(input)` (generated) or `client.call(descriptor, input)` [client].
-2. The call travels as JSON-RPC: the UI over its one WebSocket, the CLI and the MCP server as one `POST /rpc` per call. The connection declares its client (`?client=ui|cli|mcp|file&agent=` on the upgrade, `X-Jsnb-Client` and `X-Jsnb-Agent` on HTTP) [client → server].
+2. The call travels as JSON-RPC: the UI over its one WebSocket, the CLI and the MCP server as one `POST /rpc` per call. The connection declares its client (`?client=ui|cli|mcp|file&agent=` on the upgrade, `X-Jsnb-Client` and `X-Jsnb-Agent` on HTTP; the CLI names an agent from `--agent`, `NIMBO_AGENT` or a known agent's environment) [client → server].
 3. The daemon checks `Host`, `Origin` and the token (§8), finds the bound command (`-32601` when none, `NOT_AVAILABLE` for a `planned` one), parses the input with its Zod schema (`INVALID_PARAMS` with the issues) [server/http, server/commands].
 4. The handler is thin: act on the session or the workspace, emit events, return. Mutations schedule an autosave; commands that execute code go to the queue and the kernel or the page [server/notebook].
 5. The result is checked against the output schema (a mismatch is an internal error, logged) and returned; the client parses it again [server → client].

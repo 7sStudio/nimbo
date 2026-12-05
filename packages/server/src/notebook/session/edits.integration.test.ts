@@ -28,8 +28,73 @@ describe("meta.lastEdit", () => {
         client: "mcp",
         agent: "claude-code",
       });
-      expect(cli.cell.meta.lastEdit).toMatchObject({ by: "agent", client: "cli" });
-      expect(undeclared).toMatchObject({ lastEdit: { by: "agent", client: "cli" } });
+      expect(cli.cell.meta.lastEdit).toMatchObject({ by: "user", client: "cli" });
+      expect(undeclared).toMatchObject({ lastEdit: { by: "user", client: "cli" } });
+    });
+  });
+});
+
+describe("who an edit and a run are", () => {
+  it("is the user for a CLI that names no agent, and an agent for a CLI that names one and for MCP", async () => {
+    await withDaemon(async (daemon) => {
+      const notebook = "a.jsnb";
+      await daemon.client.notebook.create({ path: notebook });
+      const page = daemon.socket({ client: "ui" });
+      const connections = {
+        cli: daemon.http({ client: "cli" }),
+        named: daemon.http({ client: "cli", agent: "codex" }),
+        mcp: daemon.http({ client: "mcp", agent: "claude-code" }),
+        nameless: daemon.http({ client: "mcp" }),
+      };
+      const seen: Record<string, unknown> = {};
+      for (const [key, connection] of Object.entries(connections)) {
+        const { cell } = await page.cell.add({ notebook, type: "server", source: "1" });
+        const ref = { notebook, cell: cell.id };
+        const edited = await connection.cell.update({ ...ref, source: "2" });
+        const ran = await connection.cell.run(ref);
+        seen[key] = {
+          by: edited.cell.meta.lastEdit?.by,
+          agent: edited.cell.meta.lastEdit?.agent,
+          review: edited.cell.meta.lastEdit?.review !== undefined,
+          requestedBy: ran.execution.requestedBy,
+        };
+      }
+      expect(seen).toEqual({
+        cli: { by: "user", agent: undefined, review: false, requestedBy: { client: "cli" } },
+        named: {
+          by: "agent",
+          agent: "codex",
+          review: true,
+          requestedBy: { client: "cli", agent: "codex" },
+        },
+        mcp: {
+          by: "agent",
+          agent: "claude-code",
+          review: true,
+          requestedBy: { client: "mcp", agent: "claude-code" },
+        },
+        nameless: { by: "agent", agent: undefined, review: true, requestedBy: { client: "mcp" } },
+      });
+    });
+  });
+
+  it("takes the agent's name as one short line, and a name of nothing as none", async () => {
+    await withDaemon(async (daemon) => {
+      await daemon.client.notebook.create({ path: "a.jsnb" });
+      // a header cannot carry a control character: the socket's query can
+      const add = async (agent: string) =>
+        (
+          await daemon
+            .socket({ client: "cli", agent })
+            .cell.add({ notebook: "a.jsnb", type: "markdown" })
+        ).cell.meta.lastEdit;
+      expect(await add(`bad\n\u001b[2Jname‮ ${"x".repeat(100)}`)).toMatchObject({
+        by: "agent",
+        agent: `bad [2Jname ${"x".repeat(52)}`,
+      });
+      const blank = await add(" \t ");
+      expect(blank).toMatchObject({ by: "user", client: "cli" });
+      expect(blank).not.toHaveProperty("agent");
     });
   });
 });

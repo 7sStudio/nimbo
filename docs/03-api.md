@@ -392,9 +392,9 @@ type Cell = {
 };
 
 type EditInfo = {
-  by: "user" | "agent" | "external";                   // ui → user; cli, mcp → agent; file → external
+  by: "user" | "agent" | "external";                   // §7.1's rule: ui, cli with no agent → user; mcp, cli with an agent → agent; file → external
   client: "ui" | "cli" | "mcp" | "file";               // §7.1
-  agent?: string;                                      // the MCP client's name
+  agent?: string;                                      // the agent's name: the MCP client's, or the one the CLI declares
   at: string;
   review?: { previousSource: string; previousType: CellType; lines: { from: number; to: number }[] };
 };
@@ -420,7 +420,7 @@ type Execution = {
   count?: number;                                      // Jupyter's execution count: the nth run to start since the kernel started (from 1 after a restart); none for a run that never started, a markdown cell's or a saved one
   outputs: Output[]; error?: ErrorInfo;
   stoppedBy?: CellId;                                  // notebook.run's stopOnError
-  requestedBy?: { client: "ui" | "cli" | "mcp" | "file"; agent?: string };   // who asked (§7.1); an auto-run dependent's is that of the run that started it; saved with the run (07-file-format §2). ui is the user, cli and mcp an agent, as EditInfo.by
+  requestedBy?: { client: "ui" | "cli" | "mcp" | "file"; agent?: string };   // who asked (§7.1); an auto-run dependent's is that of the run that started it; saved with the run (07-file-format §2). Who it is follows the rule of EditInfo.by (§7.1)
   autoRun?: { cell: CellId; execution: ExecutionId };   // started by execution.autoRunDependents after that run (04-kernel §4.1)
   restored?: true;                                     // read from the file's saved outputs (07-file-format §2), not run by this kernel
 };
@@ -500,7 +500,7 @@ The UI store is a pure reducer over these events plus `notebook.get`.
 - **Token**: `Authorization: Bearer <token>` on HTTP, `?token=` on the upgrade. `nimbo open` opens `/ui/<name>?token=…`; the token stays in the page's address, where the page reads it for the socket's upgrade. Bad token: 401, or the socket is accepted then closed 4401 (a refused upgrade would look like a drop).
 - **Page cookie**: the first `/ui/<name>?token=` load sets `nimbo-<port>=<page key>; HttpOnly; SameSite=Strict` for `Path=/ui/` and `Path=/npm/` (32 random bytes per start, never the token, never stored). `/ui/` and `/npm/` take bearer or cookie (cookie-only requests need `Sec-Fetch-Site: same-origin|none`); `/outputs/` and `/schema/settings.json` bearer only; `/rpc` never the cookie.
 - **`/npm/`** (04-kernel §8.1): module source of the workspace and linked packages, and packages Node resolves from it; never a hidden file or folder of the workspace or below a package's real folder (pnpm's `.pnpm` packages are served as themselves), never workspace data files; `/npm/_/<key>/…` only for recorded keys that still resolve; the cache is never read through a link. Cookies are per host, not port, so other local servers receive the page key under `/ui/` and `/npm/`.
-- **Client declaration**: `?client=ui|cli|mcp|file&agent=<name>` on the upgrade, `X-Jsnb-Client`/`X-Jsnb-Agent` on HTTP; stamps `meta.lastEdit` and `requestedBy`. Undeclared counts as `cli`; `file` is what the daemon stamps on an edit it merged from disk.
+- **Client declaration**: `?client=ui|cli|mcp|file&agent=<name>` on the upgrade, `X-Jsnb-Client`/`X-Jsnb-Agent` on HTTP; stamps `meta.lastEdit` and `requestedBy`. Undeclared counts as `cli`; `file` is what the daemon stamps on an edit it merged from disk. The agent's name is made one line (control and format characters become spaces), trimmed and cut to 64 characters; an empty one is none. Who that is, for edits and runs alike: `ui` is the user; `mcp` is an agent, named or not; `cli` is an agent only when it names one, else the person at a terminal, the user; `file` is external. An agent's edit waits for review; the user's does not. A stamp keeps the rule it was made under: one stored as an agent's stays reviewable.
 - **User routes** `/n/<notebook-name>/…` (04-kernel §8) are unauthenticated by design. The daemon strips its credentials from what it forwards (the `nimbo-<port>` cookie and the token anywhere, raw or escaped) and drops CORS, hop-by-hop and `nimbo-<port>` cookies from answers. No notebook or kernel: 404; no answer in 30 s: 504; kernel failure: 502.
 
 ### 7.2 JSON-RPC 2.0 over WebSocket
@@ -577,6 +577,7 @@ Used by the CLI, the MCP server and the UI.
 - Destructive commands confirm on a TTY (`--yes` skips); anything but yes prints `Cancelled.`, exit 0.
 - Daemon messages naming an API command get its CLI form added.
 - Help: `nimbo --help` says what nimbo is, the first commands to type, the shortcuts by purpose with one plain line each (no API name), and the domains as areas; `nimbo <domain> --help` what the area is for and each verb with the first sentence of its description; `nimbo <domain> <verb> --help` the first sentence as the summary, the usage, the rest of the description, the flags, the tags and the API name; a shortcut's `--help` its summary, usage, details, examples, flags (with the `--json` shape) and the API commands behind it. Every page is wrapped to the terminal's width (at most 120 columns, 80 when not a terminal).
+- Agent: the CLI declares `X-Jsnb-Agent` from `--agent <name>` (anywhere before `--`; not for `nimbo mcp`, whose `install` has an `--agent` of its own), else `NIMBO_AGENT`, else the variable a known coding agent sets in the shells it runs commands in (`packages/cli/src/daemon/agent.ts`: `CLAUDECODE=1` is `claude-code`, and the others listed there). `--agent=` or an empty `NIMBO_AGENT` declares none, even there. Whether stdin or stdout is a terminal plays no part. Without a name the CLI is the user (§7.1). `nimbo status` and `nimbo doctor` say what it declares and why.
 - Colour (help, error names, labels, the frame lines of `search`) only where the stream takes it: `--color=always|never` first, then `FORCE_COLOR` (`0` turns it off, any other value on), then `NO_COLOR` set and non-empty or `TERM=dumb` off, else when the stream is a terminal. The 16 basic colours, bold and dim only; `--json` output and anything piped carry no escape codes.
 
 **Exit codes**: 0 ok (also a reader gone, `| head`); 1 a run ended `error` (`run`, and `check` with an error); 2 usage or `INVALID_PARAMS`; 3 daemon unreachable; 4 other API or client error; 130 Ctrl-C at the secret prompt.
@@ -599,8 +600,9 @@ nimbo serve                        the daemon in the foreground, its log on the 
 nimbo stop [--force]               workspace.stop, then waits for the daemon to exit (15 s; DaemonStillRunning past it); a live daemon that
                                   does not answer is DaemonUnresponsive (exit 3), --force ends it by its pid once ps shows it is this
                                   workspace's daemon; --json: { stopped, workspace }
-nimbo status                       workspace.info + kernel/realm per open notebook
-nimbo ls                           cells: id, type, status, stale, edited by, first line; --json adds runBy, runAgent
+nimbo status                       workspace.info + kernel/realm per open notebook, and who the CLI calls as;
+                                  --json adds cli: { agent, from }
+nimbo ls                           cells: id, type, status, stale, edited by (you, agent, disk), first line; --json adds runBy, runAgent
 nimbo cat <cell>                   a cell's source
 nimbo outputs <cell> [--where <chips> [--at <jsonpath>] | --query <jsonpath> | --jq <program> | --sql <select>]
                     [--limit <n>] [--format json|pretty|csv|ndjson] [--index <n>] [--full]

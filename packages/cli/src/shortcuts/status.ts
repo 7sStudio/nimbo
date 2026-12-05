@@ -9,6 +9,7 @@ import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { table } from "../render/table.js";
+import { agentOf, declarationText } from "../daemon/agent.js";
 import type { Session } from "../daemon/session.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut, withSession } from "./shortcut.js";
@@ -17,11 +18,13 @@ const help = `nimbo status: show the daemon, and the kernel and page of every op
 
 Prints the daemon's pid, folder, start time and versions, the Node the kernels start on, then each notebook of the
 workspace: open or closed, its kernel's state and pid, whether a page is attached, and a conflict with the file on
-disk. A read-only command: with no daemon running it says so and exits 3.
+disk, and who this CLI calls the daemon as: you, or the agent it names (--agent, NIMBO_AGENT, or a known agent's
+environment), which decides whether its edits wait for review. A read-only command: with no daemon running it says
+so and exits 3.
 
 Flags:
-  --json   print { workspace, notebooks: [{ path, open, kernel?, realm?, conflict?, recovered? }] } as JSON
-           (workspace is what nimbo workspace info prints)
+  --json   print { workspace, cli: { agent, from }, notebooks: [{ path, open, kernel?, realm?, conflict?,
+           recovered? }] } as JSON (workspace is what nimbo workspace info prints; agent is null for you)
 
 API: workspace.info, notebook.get
 `;
@@ -104,16 +107,17 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     return exitCodes.ok;
   }
   const report = await withSession(io, { start: false, command: "status" }, reportOf);
+  const declared = agentOf(io);
   if (args.json) {
     await write(
       io.stdout,
-      `${JSON.stringify({ workspace: report.info, notebooks: report.notebooks })}\n`,
+      `${JSON.stringify({ workspace: report.info, cli: { agent: declared.agent ?? null, from: declared.from }, notebooks: report.notebooks })}\n`,
     );
     return exitCodes.ok;
   }
   const { info } = report;
   const style = stylesOf(colourOn(io, "stdout"));
-  const head = `${style.strong("Daemon")} pid ${String(info.pid)} for ${info.root}, started ${info.startedAt} ${style.dim(`(server ${info.serverVersion}, API ${String(info.apiVersion)})`)}\n${style.strong("Kernels")}${nodeText(info).slice("Kernels".length)}`;
+  const head = `${style.strong("Daemon")} pid ${String(info.pid)} for ${info.root}, started ${info.startedAt} ${style.dim(`(server ${info.serverVersion}, API ${String(info.apiVersion)})`)}\n${style.strong("Kernels")}${nodeText(info).slice("Kernels".length)}${style.strong("CLI")} calls as ${declarationText(declared)}\n`;
   const rows = report.notebooks.map((n) => [
     n.path,
     n.open ? "open" : "closed",

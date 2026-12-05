@@ -64,6 +64,10 @@ WebSocket upgrade at `/rpc`).
 Every request must carry `Host: 127.0.0.1:<port>` or `localhost:<port>`, and an `Origin`, when present, must be the
 daemon's own; anything else is 403. No answer carries a CORS header. Everything else is 404.
 
+The declaration stamps edits (`meta.lastEdit`) and runs (`requestedBy`) by one rule (`actorOf` of `@jsnb/core`): `ui`
+is the user, `mcp` an agent, `cli` an agent only when it names one (else the person at a terminal, the user), `file`
+external. The agent's name is made one line, trimmed and cut to 64 characters (`agentName`).
+
 ## Errors a caller maps
 
 Call failures use the codes of 03-api §7.4: `-32700`, `-32600`, `-32601` (also `events.subscribe` and `realm.attach`

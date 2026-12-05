@@ -1,5 +1,5 @@
 // A page's stores over a real daemon, for the store tests: a fresh Pinia, the page's own socket declared as `ui`
-// (an agent's edits come from the daemon fixture's `cli` client), the session started and the notebook hydrated.
+// (an agent's edits come over the CLI naming an agent), the session started and the notebook hydrated.
 import type { SocketDeclaration, Daemon } from "@jsnb/test-daemon";
 import { realmAttach } from "@jsnb/core";
 import { createPinia, setActivePinia } from "pinia";
@@ -109,9 +109,12 @@ export function heldSocket(): {
   };
 }
 
-/** The agent (the daemon fixture's `cli` client) closes `notebook` and opens it again, or edits a cell's source. */
-export const agent = (daemon: Daemon, notebook: string) => ({
-  close: () => daemon.client.notebook.close({ notebook }),
-  open: () => daemon.client.notebook.open({ path: notebook }),
-  edit: (cell: string, source: string) => daemon.client.cell.update({ notebook, cell, source }),
-});
+/** The agent (the CLI naming one) closes `notebook` and opens it again, or edits a cell's source. */
+export const agent = (daemon: Daemon, notebook: string) => {
+  const client = daemon.http({ client: "cli", agent: "codex" });
+  return {
+    close: () => client.notebook.close({ notebook }),
+    open: () => client.notebook.open({ path: notebook }),
+    edit: (cell: string, source: string) => client.cell.update({ notebook, cell, source }),
+  };
+};

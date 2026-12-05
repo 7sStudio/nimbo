@@ -1,7 +1,7 @@
 // Edit provenance: `meta.lastEdit` stamped from the connection's declaration on every
-// cell.add and cell.update that changes the code; the ui is the user, the file (an edit made on disk outside nimbo)
-// is external, every other client (cli, mcp, an undeclared one) an agent. An agent's or an external edit waits
-// for review: its stamp keeps the code from before the first edit no one reviewed, until the user edits the cell
+// cell.add and cell.update that changes the code, by the rule runs share: the ui and a CLI that named no agent are the
+// user, the file (an edit made on disk outside nimbo) is external, MCP and a CLI that named an agent are an agent.
+// An agent's or an external edit waits for review: its stamp keeps the code from before the first edit no one reviewed, until the user edits the cell
 // (whoever edits a cell has it in front of them), marks it reviewed, or the code is back.
 import type { CellType, EditInfo, FileEditInfo } from "@jsnb/core";
 import { actorOf, changedLines } from "@jsnb/core";
@@ -18,7 +18,7 @@ type Stamp = Omit<FileEditInfo, "review">;
 /** The EditInfo of a change by `editor` at `at`, without a review. */
 function editInfo(editor: Editor, at: string): Stamp {
   return {
-    by: actorOf(editor.client),
+    by: actorOf(editor),
     client: editor.client,
     ...(editor.agent === undefined ? {} : { agent: editor.agent }),
     at,

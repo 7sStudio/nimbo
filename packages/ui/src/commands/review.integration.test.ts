@@ -17,7 +17,7 @@ describe("an agent's edit to review", () => {
       const dispatcher = createDispatcher();
       const cell = await store.add("server", undefined, "1");
       if (cell === undefined) throw new Error("no cell");
-      const agent = daemon.http({ client: "cli" });
+      const agent = daemon.http({ client: "cli", agent: "codex" });
       await agent.cell.update({ notebook, cell: cell.id, source: "2" });
       await whenTrue(() => store.byId.get(cell.id)?.meta.lastEdit?.review !== undefined);
       ui.select(cell.id);
