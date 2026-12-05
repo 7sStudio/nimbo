@@ -70,6 +70,7 @@ import {
 import { gitStash, gitStashApply, gitStashDrop, gitStashList, gitStashPop } from "./gitStash.js";
 import { cacheClear } from "./cache.js";
 import { sqlInstall, sqlStatus } from "./sql.js";
+import { appAbout, updateCheck, updateInstall, updateRestart, updateStatus } from "./update.js";
 import { nodeCancel, nodeInstall, nodeList, nodePin, nodeUse, nodeVersions } from "./node.js";
 import {
   kernelInterrupt,
@@ -259,6 +260,11 @@ export const commands: readonly AnyCommand[] = [
   cacheClear,
   sqlStatus,
   sqlInstall,
+  appAbout,
+  updateStatus,
+  updateCheck,
+  updateInstall,
+  updateRestart,
   languageLsp,
   languageRename,
   bridgeCall,

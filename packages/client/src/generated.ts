@@ -1,6 +1,7 @@
 // Generated from the @jsnb/core registry by scripts/generate.ts; edit the registry, not this file.
 
 import {
+  appAbout,
   bridgeEvents,
   cacheClear,
   cellAdd,
@@ -116,6 +117,10 @@ import {
   settingsSet,
   sqlInstall,
   sqlStatus,
+  updateCheck,
+  updateInstall,
+  updateRestart,
+  updateStatus,
   workspaceInfo,
   workspaceListFolders,
   workspaceOpen,
@@ -432,6 +437,24 @@ const sql = (call: Caller) =>
     install: bindOptional(call, sqlInstall, {}),
   }) as const;
 
+const app = (call: Caller) =>
+  ({
+    /** Show which nimbo runs, on what, and where it was installed. Its version, commit and release date, the API version, the Node versions of the daemon and of the kernels, the platform, how and where it was installed, and the licence files it ships. Read-only. */
+    about: bindOptional(call, appAbout, {}),
+  }) as const;
+
+const update = (call: Caller) =>
+  ({
+    /** Show where the app's update stands. The running version, the update.mode setting, the state (idle, checking, available, downloading with bytes, installing, ready to restart, restarting, failed with its reason, or not applicable with the command that updates this install), when the releases were last read, and the other workspaces still on an older version. Read-only. */
+    status: bindOptional(call, updateStatus, {}),
+    /** Check for a newer nimbo release now. Reads the releases' manifest (nothing about you, the workspace or a notebook is sent) and answers the update status; a check that fails says why. With update.mode at auto, a newer release is then downloaded and installed in the background. */
+    check: bindOptional(call, updateCheck, {}),
+    /** Download and install the newer nimbo release beside the running version. Checks first when none is known; the download is checked against the manifest's SHA-256 before anything is unpacked, progress arrives as update.state events, and the answer is the status once it is ready to restart. The command on PATH points at the new version; daemons keep theirs until they restart. */
+    install: bindOptional(call, updateInstall, {}),
+    /** Restart this workspace's daemon on the installed update. Notebooks are saved, kernels and browsers stop, and the daemon starts again from the new version on the same port with the same token, so open pages reconnect and load the new UI; if the new version does not start, the old one starts again and the status says why. Refused with RunsInProgress while cells run, unless force. */
+    restart: bindOptional(call, updateRestart, {}),
+  }) as const;
+
 const language = (call: Caller) =>
   ({
     /** Rename a name across the notebook's cells and the bridge. As F2 does in the editor; answers the cells it changed. Name it with `name` (the cell that declares it is found when `cell` is left out) or with `cell` and a 0-based `position` on it. Refused (RenameRefused) for a package's or a built-in's name. */
@@ -458,6 +481,8 @@ export const bindCommands = (call: Caller) =>
     git: git(call),
     cache: cache(call),
     sql: sql(call),
+    app: app(call),
+    update: update(call),
     language: language(call),
   }) as const;
 
