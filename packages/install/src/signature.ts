@@ -11,10 +11,22 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 
 import type { SigningKey } from "@jsnb/core";
-import { productName } from "@jsnb/core";
+import { productName, productSigningKeys } from "@jsnb/core";
 
 import { InstallFailed } from "./errors.js";
 import { compareVersions, isReleaseVersion } from "./versions.js";
+
+/** What this build verifies: the ids of the keys it trusts, and that in words. */
+export function buildSigning(): { readonly keys: readonly string[]; readonly summary: string } {
+  const keys = productSigningKeys.map((key) => key.id);
+  return {
+    keys,
+    summary:
+      keys.length === 0
+        ? "verifies nothing: this build trusts no signing key"
+        : `releases must be signed by key ${keys.join(" or ")}`,
+  };
+}
 
 /** The file beside manifest.json that holds its signatures. */
 export const signatureName = "manifest.json.sig";
@@ -45,7 +57,7 @@ function signatureLines(bytes: Uint8Array): readonly Line[] | undefined {
   return lines.length === 0 ? undefined : lines;
 }
 
-type Refusal =
+export type Refusal =
   | "unsigned"
   | "unreadable-signature"
   | "untrusted-key"
@@ -53,7 +65,8 @@ type Refusal =
   | "unreadable-manifest"
   | "other-product"
   | "other-version"
-  | "older";
+  | "older"
+  | "bad-download";
 
 export type ReleaseVerdict =
   | {
@@ -177,11 +190,23 @@ export function verifyRelease(input: {
     : { kind: "verified", version, published, key };
 }
 
-/** The InstallFailed for a refused release, naming the release folder's manifest and why. */
+/** A release refused before anything of it was used: its signature, or what it names, is not what was asked. */
+export class ReleaseRefused extends InstallFailed {
+  readonly refusal: Refusal;
+  constructor(
+    refusal: Refusal,
+    data: { readonly what: string; readonly todo: string; readonly details?: readonly string[] },
+  ) {
+    super(data);
+    this.refusal = refusal;
+  }
+}
+
+/** The ReleaseRefused for a refused release, naming the release folder's manifest and why. */
 export function releaseRefused(
   verdict: Extract<ReleaseVerdict, { kind: "refused" }>,
   url: string,
-): InstallFailed {
+): ReleaseRefused {
   const todo =
     verdict.reason === "older"
       ? `Nothing was installed. To go back to an older version on purpose, name it: ${productName} upgrade --version <version>.`
@@ -190,7 +215,7 @@ export function releaseRefused(
           verdict.reason === "other-version"
         ? "Nothing was installed. The release looks wrong; report it."
         : "Nothing was installed. The release is not the one its publisher signed: do not install it by other means, and report it.";
-  return new InstallFailed({
+  return new ReleaseRefused(verdict.reason, {
     what: `The release at ${url} was refused: ${verdict.detail}.`,
     todo,
   });

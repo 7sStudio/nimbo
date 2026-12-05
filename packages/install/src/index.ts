@@ -6,6 +6,8 @@ export * from "./legacyConfigDir.js";
 export * from "./local.js";
 export * from "./lock.js";
 export * from "./manifest.js";
+export * from "./network.js";
+export * from "./policy.js";
 export * from "./release.js";
 export * from "./signature.js";
 export * from "./versions.js";

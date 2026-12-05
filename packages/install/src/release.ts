@@ -21,7 +21,7 @@ import {
   versionsRunning,
 } from "./local.js";
 import { withLock } from "./lock.js";
-import type { Artefact, Manifest } from "./manifest.js";
+import type { Artefact, FetchOptions, Manifest } from "./manifest.js";
 import {
   fetchBytes,
   parseManifest,
@@ -29,6 +29,7 @@ import {
   ReleaseMissing,
   verifyArtefact,
 } from "./manifest.js";
+import type { UpdatePolicy } from "./policy.js";
 import { releaseRefused, signatureName, verifyRelease } from "./signature.js";
 
 /** An install the installer made: the parts an update needs. */
@@ -49,8 +50,14 @@ export type FoundRelease = {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** The releases base: NIMBO_INSTALL_BASE when set, else the one the build points at. */
-export const releasesBase = (env: Env, installation: Installation): string => {
+/** The releases base: the administrator's when the policy fixes one, else NIMBO_INSTALL_BASE when set, else the one
+ * the build points at. */
+export const releasesBase = (
+  env: Env,
+  installation: Installation,
+  policy: UpdatePolicy,
+): string => {
+  if (policy.releases !== undefined) return policy.releases.url;
   const base = env.NIMBO_INSTALL_BASE ?? "";
   return base === "" ? (installation.release?.releases ?? "") : base;
 };
@@ -121,13 +128,16 @@ function artefactOf(manifest: Manifest, target: string): Artefact {
   return artefact;
 }
 
+/** The releases readRelease accepted: installRelease installs no other. */
+const accepted = new WeakSet<FoundRelease>();
+
 /** The signature file beside a manifest, or undefined when there is none. */
-async function signatureAt(
-  url: string,
-  signal: AbortSignal | undefined,
-): Promise<Uint8Array | undefined> {
+async function signatureAt(url: string, options: FetchOptions): Promise<Uint8Array | undefined> {
   try {
-    return await fetchBytes(url, signal === undefined ? {} : { signal });
+    return await fetchBytes(url, {
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      ...(options.env === undefined ? {} : { env: options.env }),
+    });
   } catch (error) {
     if (error instanceof ReleaseMissing) return undefined;
     throw error;
@@ -144,7 +154,7 @@ export async function readRelease(
   version: string | undefined,
   target: string,
   installed: string,
-  options: { readonly signal?: AbortSignal } = {},
+  options: FetchOptions = {},
 ): Promise<FoundRelease> {
   const folder = releaseFolder(base, version);
   const url = `${folder}/manifest.json`;
@@ -154,7 +164,7 @@ export async function readRelease(
     const document = await fetchBytes(url, options);
     const verdict = verifyRelease({
       document,
-      signature: await signatureAt(`${folder}/${signatureName}`, options.signal),
+      signature: await signatureAt(`${folder}/${signatureName}`, options),
       keys: productSigningKeys,
       expected: { name: productName, version, installed },
     });
@@ -179,7 +189,9 @@ export async function readRelease(
       todo: "The release looks wrong; report it.",
     });
   }
-  return { folder, manifest, artefact: artefactOf(manifest, target), signedBy };
+  const found = { folder, manifest, artefact: artefactOf(manifest, target), signedBy };
+  accepted.add(found);
+  return found;
 }
 
 /** Whether `version` is unpacked whole in the data folder (its command is there). */
@@ -201,6 +213,8 @@ export type InstallStep =
 
 export type InstallOptions = {
   readonly signal?: AbortSignal;
+  /** The environment whose proxy and NODE_EXTRA_CA_CERTS the download takes; the process's by default. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
   /** Bytes received so far and the tarball's size. */
   readonly onProgress?: (received: number, total: number) => void;
   readonly onStep?: (step: InstallStep) => Promise<void> | void;
@@ -239,6 +253,7 @@ async function unpackRelease(
   await step({ kind: "download", file: artefact.file, size: artefact.size });
   const tarball = await fetchBytes(url, {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(options.env === undefined ? {} : { env: options.env }),
     onProgress: (received) => {
       options.onProgress?.(received, artefact.size);
     },
@@ -264,6 +279,13 @@ export function installRelease(
   found: FoundRelease,
   options: InstallOptions = {},
 ): Promise<Sweep> {
+  if (!accepted.has(found))
+    return Promise.reject(
+      new InstallFailed({
+        what: `${productName} ${found.manifest.version} was not read by this ${productName}.`,
+        todo: "The update looks wrong; report it.",
+      }),
+    );
   const { dataDir, record } = installer;
   const { version } = found.manifest;
   return withLock(
