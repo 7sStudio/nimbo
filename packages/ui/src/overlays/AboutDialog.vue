@@ -51,7 +51,9 @@ const updateWords = computed(() => {
     case "disabled":
       return state.reason;
     case "notApplicable":
-      return `${state.reason} ${state.command}`;
+      return state.command === ""
+        ? state.reason
+        : `${state.reason.replace(/\.$/u, "")}: ${state.command}`;
   }
 });
 
