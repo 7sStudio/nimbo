@@ -88,7 +88,9 @@ for (const f of files) {
   }
   if (f.endsWith(".md")) {
     lines.forEach((l, i) => {
-      for (const m of l.matchAll(
+      // code spans hold examples, not links
+      const prose = l.replace(/`[^`]*`/g, "");
+      for (const m of prose.matchAll(
         /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<img[^>]*\bsrc="([^"]+)"/g,
       )) {
         const target = (m[1] ?? m[2]).split("#")[0];
