@@ -62,7 +62,7 @@ The Playwright journeys in `packages/ui/e2e/`: `home-empty`, `load`, `cells-run`
 6. **Restart semantics**: `kernel.restart` clears the bridge layer only; client definitions survive; dependents go stale; a stale stub fails with `KernelRestarted`; `kernel.restart { all }` resets the realm (05-bridge §11).
 7. **Edit provenance**: `cell.add` and `cell.update` from `ui`, `cli` with and without an agent's name, `mcp` and an undeclared connection stamp the expected `lastEdit`, and their runs the same requester (the CLI without a name is the user, with no review); the agent's name is sanitised; a client-sent `meta.lastEdit` is rejected.
 8. **Files**: autosave coalescing, atomic write under a simulated crash, conflict and reload, `.jsnb/.gitignore`, `server.json` cleanup, log rotation (07-file-format §10).
-9. **Settings**: user and workspace scopes and their precedence, live hand edit, invalid value falls back with a warning, comments preserved.
+9. **Settings**: user and workspace scopes and their precedence, live hand edit, invalid value falls back with a warning, comments preserved, the user-only `secrets.*` keys.
 
 ## 5. Security suite
 
@@ -74,7 +74,7 @@ The Playwright journeys in `packages/ui/e2e/`: `home-empty`, `load`, `cells-run`
 | CORS | no `Access-Control-Allow-Origin` on any response |
 | Routes | `/n/<name>/…` needs no token and reaches only user handlers |
 | Bridge surface | only current exports are callable; a non-exported or stale name fails |
-| Secrets | §4.3; `secrets.list` never returns values; `.env` is created `0600` |
+| Secrets | §4.3; `secrets.list` never returns values; `.env` is created `0600`; with the default `secrets.*` settings no reader gets a secret; with secrets shown in outputs only the page does (saved file, export, download, agents' answers and events masked, each until its own lever is off); the token in no output whatever the settings; a cap never leaves half a secret (kernel and page); a live key held back from the kernel and the page and named once; the `secrets.*` keys refused and ignored in the workspace file |
 | Packages | no silent install: an uninstalled import ends with `MissingPackage`; `packages.add` is the only path |
 | Files | reads and writes only inside the workspace, `~/.config/nimbo` and the temp file beside the notebook; a ref with `..` is refused |
 | Isolation | §4.4; one notebook per page |
