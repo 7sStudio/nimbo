@@ -64,6 +64,9 @@ const instructions =
   "secrets_set writes a value with flags, secrets_flag changes flags alone. The secrets.* settings are the user's " +
   "own (user-only, settings_set with scope user); they, the public and show flags and secrets_accept weaken the " +
   "user's protection: never use them unless the user asks. " +
+  "app_about says which nimbo runs and where; update_status says where its update stands. update_install downloads " +
+  "and installs a new release and update_restart restarts the daemon on it (the running cells stop): call them " +
+  "only when the user asks. " +
   "A .jsnb file written directly while open is merged into " +
   "its session by cell id, but the cell tools keep outputs and need no reload; pass cell_get's textHash as base to " +
   "cell_update.";
