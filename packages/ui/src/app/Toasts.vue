@@ -37,6 +37,7 @@ function second(toast: ToastModel): void {
         :action="toast.action && { label: toast.action.label, alt: toast.action.label }"
         :secondary="toast.secondary?.label"
         :duration="toast.sticky ? Infinity : undefined"
+        :sticky="toast.sticky === true"
         @update:open="(open: boolean) => open || emit('dismiss', toast.id)"
         @pause="emit('pause', toast.id)"
         @resume="emit('resume', toast.id)"
