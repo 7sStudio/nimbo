@@ -19,6 +19,7 @@ export type GitReason =
   | "localChanges"
   | "unmerged"
   | "unsaved"
+  | "stale"
   | "detached"
   | "exists";
 

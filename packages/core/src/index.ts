@@ -62,6 +62,7 @@ export * from "./format/parse.js";
 export * from "./format/serialize.js";
 export * from "./format/migrate.js";
 export * from "./format/merge.js";
+export * from "./format/textconv.js";
 
 // analysis (the graph, staleness and selection over CellAnalysis, the line diff of an edit; transform owns the analyser)
 export * from "./analysis/graph.js";
@@ -77,6 +78,7 @@ export * from "./analysis/compareRuns.js";
 // diff (the notebook diff of the Source Control view)
 export * from "./diff/notebookDiff.js";
 export { textDiff } from "./diff/textDiff.js";
+export * from "./diff/partial.js";
 
 // settings
 export * from "./settings/schema.js";

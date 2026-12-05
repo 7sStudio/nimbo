@@ -13,6 +13,11 @@
       "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./textconv": {
+      "development": "./src/format/textconv.ts",
+      "types": "./dist/format/textconv.d.ts",
+      "import": "./dist/format/textconv.js"
     }
   },
   "scripts": {

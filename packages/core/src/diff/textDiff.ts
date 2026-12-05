@@ -1,6 +1,7 @@
 // A text's changes for the Source Control view: the line diff an agent edit's review uses
 // (analysis/lineDiff.ts) as hunks with three kept lines around each change, and the lines added and removed; and the
 // keys that differ between two records (a cell's meta, a notebook's header), whatever their keys' order.
+import type { DiffHunk, DiffLine } from "../analysis/lineDiff.js";
 import { diffHunks, lineDiff } from "../analysis/lineDiff.js";
 import type { KeyChange, TextDiff } from "../model/gitDiff.js";
 
@@ -17,20 +18,42 @@ const wholeLines = (text: string): readonly string[] =>
 /** Two texts that both end in a newline (files): it ends their last lines, as git reads them. */
 const bothEnded = (from: string, to: string): boolean => from.endsWith("\n") && to.endsWith("\n");
 
-/** The changes from `before` to `after` (null: no text on that side): hunks and the lines added and removed. */
-export function textDiff(before: string | null, after: string | null): TextDiff {
+/** Every line of the diff from `before` to `after`, and the newline a text built from such lines ends with: a text
+ * diff's lines leave out a final newline both sides have (or the one side has, when the other is empty). */
+export function diffLines(
+  before: string | null,
+  after: string | null,
+): { readonly lines: readonly DiffLine[]; readonly ending: string } {
   const from = before ?? "";
   const to = after ?? "";
-  const lines =
-    from === ""
-      ? wholeLines(to).map((text, at) => ({ kind: "added" as const, text, after: at + 1 }))
-      : to === ""
-        ? wholeLines(from).map((text, at) => ({ kind: "removed" as const, text, before: at + 1 }))
-        : bothEnded(from, to)
-          ? lineDiff(from.slice(0, -1), to.slice(0, -1))
-          : lineDiff(from, to);
+  if (from === "")
+    return {
+      lines: wholeLines(to).map((text, at) => ({ kind: "added" as const, text, after: at + 1 })),
+      ending: to.endsWith("\n") ? "\n" : "",
+    };
+  if (to === "")
+    return {
+      lines: wholeLines(from).map((text, at) => ({
+        kind: "removed" as const,
+        text,
+        before: at + 1,
+      })),
+      ending: from.endsWith("\n") ? "\n" : "",
+    };
+  return bothEnded(from, to)
+    ? { lines: lineDiff(from.slice(0, -1), to.slice(0, -1)), ending: "\n" }
+    : { lines: lineDiff(from, to), ending: "" };
+}
+
+/** The hunks of a diff's lines, as a text diff shows them. */
+export const hunksOf = (lines: readonly DiffLine[]): readonly DiffHunk[] =>
+  diffHunks(lines, context);
+
+/** The changes from `before` to `after` (null: no text on that side): hunks and the lines added and removed. */
+export function textDiff(before: string | null, after: string | null): TextDiff {
+  const { lines } = diffLines(before, after);
   return {
-    hunks: diffHunks(lines, context),
+    hunks: hunksOf(lines),
     added: lines.filter((line) => line.kind === "added").length,
     removed: lines.filter((line) => line.kind === "removed").length,
   };
