@@ -2,15 +2,17 @@
 // repository's built server and UI: the update checked, installed beside the running version and restarted onto with
 // a notebook open, the new daemon on the same port with the same token and the notebook as it was, the old version
 // removed once its daemon has gone; then a release whose daemon does not start, after which the old version starts
-// again, the launcher points back at it and the status says why. Then signed releases, the daemon a build that trusts
-// throwaway keys: a release signed by a trusted key (the backup one too) installs and says which key signed it; an
-// unsigned one, a changed manifest, a changed tarball, one signed by a key it does not trust and an older one offered
-// as the latest are each refused, the installed version untouched and the state failed with the refusal.
+// again, the launcher points back at it and the status says why, on another port whose address it gives when another
+// program took the old one meanwhile. Then signed releases, the daemon a build that trusts throwaway keys: a release
+// signed by a trusted key (the backup one too) installs and says which key signed it; an unsigned one, a changed
+// manifest, a changed tarball, one signed by a key it does not trust and an older one offered as the latest are each
+// refused, the installed version untouched and the state failed with the refusal.
 import { spawn } from "node:child_process";
 import { existsSync, readlinkSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -195,6 +197,51 @@ describe("Restart to Update", () => {
       .toMatchObject({ notebook: { path: "kept.jsnb" } });
     expect(readlinkSync(install.bin)).toBe(
       join(install.dataDir, "versions", "0.1.0", "bin", "nimbo"),
+    );
+    process.kill(again.pid, "SIGTERM");
+    await expect.poll(() => alive(again.pid), { timeout: 15_000 }).toBe(false);
+  });
+
+  it("says the new address when another program took the port while the old version came back", async () => {
+    const { ws, releases, first, exited } = await setUp();
+    const { port, token } = first;
+    await releases.publish({ version: "0.2.0", links, brokenDaemon: true });
+    await call(port, token, "update.install");
+    expect(await call(port, token, "update.restart", { force: true })).toEqual({
+      version: "0.2.0",
+    });
+    // another program takes the port the moment the old daemon lets go of it
+    const squatter = createServer();
+    for (;;) {
+      const taken = await new Promise<boolean>((resolve) => {
+        squatter.once("error", () => {
+          resolve(false);
+        });
+        squatter.listen(port, "127.0.0.1", () => {
+          resolve(true);
+        });
+      });
+      if (taken) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    cleanups.push(
+      () =>
+        new Promise<void>((resolve) => {
+          squatter.close(() => {
+            resolve();
+          });
+        }),
+    );
+    expect(await exited).toBe(5);
+    const again = await nextDaemon(ws, first.pid);
+    expect(again.port).not.toBe(port);
+    const status = await call(again.port, again.token, "update.status");
+    expect(status).toMatchObject({
+      current: "0.1.0",
+      update: { state: "failed", retry: "restart" },
+    });
+    expect(JSON.stringify(status.update)).toContain(
+      `port ${String(port)} was taken, so it runs on port ${String(again.port)}`,
     );
     process.kill(again.pid, "SIGTERM");
     await expect.poll(() => alive(again.pid), { timeout: 15_000 }).toBe(false);
