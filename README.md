@@ -288,8 +288,11 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   `PUBLIC_*` and `*_PUBLISHABLE_KEY` names. Settings > Secrets (user settings only, so a cloned repository cannot change
   them) holds the levers: show secrets in outputs while saved files, exports and agents keep `***`, the logs, the
   public names, your own patterns, and `secrets.allowLiveKeys`, without which live `sk_live_`/`rk_live_` keys never
-  reach the kernel. The Secrets, Packages, Routes and Bridge sections show the line of code that uses each one, ready to
-  copy.
+  reach the kernel. Each secret can carry flags, set in the Secrets form or with `nimbo secrets flag`: Live (held back
+  like a `sk_live_` key, for providers whose keys do not say so), Public (client cells read it), Show in outputs (that
+  one value in the page), and a note. They live in `.jsnb/secrets.json`, names only; Public and Show from a cloned
+  repository wait for you to accept them. The Secrets, Packages, Routes and Bridge sections show the line of code that
+  uses each one, ready to copy.
 
 ### Run
 
@@ -516,7 +519,8 @@ The specification lives in [docs/](docs/00-overview.md): [architecture](docs/02-
   127.0.0.1 unless you forward them yourself (for example with `stripe listen`).
 - Secrets stay in `.env`, out of the notebook file, and are redacted from outputs, logs and bridge results. Showing them
   in the page is your choice (`secrets.showInOutputs`); saved files, exports and what agents read stay redacted unless
-  you turn that off too, and live payment keys stay out of the kernel until you allow them.
+  you turn that off too, and live keys (by prefix, or flagged Live) stay out of the kernel until you allow them. A
+  `.jsnb/secrets.json` that comes with a repository can only add protection until you accept what it relaxes.
 - No telemetry and no account: nimbo sends nothing about you or your notebooks anywhere. It uses the network where
   a feature needs it (installing and finding packages, the SQL engine's parts, `nimbo upgrade`), and your cells do
   whatever their code does.
