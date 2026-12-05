@@ -97,7 +97,7 @@ const areaSummaries: Readonly<Record<string, string>> = {
   realm: "the page that runs client cells: status and restart",
   packages: "list, add, remove and search packages",
   node: "list, choose and install Node versions for the kernels",
-  secrets: "list and set the secrets in the workspace's .env",
+  secrets: "list, set, flag and remove the secrets in the workspace's .env",
   debug: "debug cells: breakpoints, stepping, the stack and variables",
   settings: "read and change settings",
   keybindings: "list and change keyboard shortcuts",
@@ -109,10 +109,27 @@ const areaSummaries: Readonly<Record<string, string>> = {
   language: "rename a name across the notebook's cells",
 };
 
-/** The line under an area's commands where code reads what they manage: how a cell reads a secret. */
-const areaUsage: Readonly<Record<string, string>> = {
-  secrets:
-    "A server cell reads a secret as env.NAME; a client cell reads only the public names (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed), also as env.NAME. Outputs show *** for a secret unless secrets.showInOutputs is on; what the CLI returns stays redacted unless secrets.redactForAgents is off.",
+/** What follows an area's commands: how code reads what they manage, and examples. */
+const areaUsage: Readonly<Record<string, readonly Block[]>> = {
+  secrets: [
+    text(
+      "A server cell reads a secret as env.NAME; a client cell reads only the public ones (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed, or a public flag), also as env.NAME. Outputs show *** for a secret unless secrets.showInOutputs is on or it is flagged show; what the CLI returns stays redacted unless secrets.redactForAgents is off. Values are never printed; flags live in .jsnb/secrets.json.",
+    ),
+    heading("Examples:"),
+    rows([
+      ["nimbo secrets list", "names, flags and notes"],
+      ["nimbo secrets set --name STRIPE_KEY --live", "asks for the value; held back until allowed"],
+      ['nimbo secrets flag --name STRIPE_KEY --note "read-only"', "a note for people"],
+      ["nimbo secrets flag --name MAPS_KEY --public", "client cells read it as it is"],
+      ["nimbo secrets flag --name DEBUG_TOKEN --show", "printed as it is in the page's outputs"],
+      ["nimbo secrets flag --name PUBLIC_TOKEN --no-public", "private despite secrets.publicNames"],
+      [
+        "nimbo secrets accept --name DEBUG_TOKEN",
+        "apply the flags a cloned .jsnb/secrets.json holds",
+      ],
+      ["nimbo secrets remove --name OLD_KEY --yes", "its .env lines and its flags"],
+    ]),
+  ],
 };
 
 /** `nimbo <area> --help`; undefined for an area with no public command. */
@@ -126,7 +143,7 @@ export function domainHelp(domain: string): Block[] | undefined {
     heading("Commands:"),
     rows(commands.map((command) => [verbOf(command), descriptionParts(command.description).first])),
     blank,
-    ...(areaUsage[domain] === undefined ? [] : [text(areaUsage[domain]), blank]),
+    ...(areaUsage[domain] === undefined ? [] : [...areaUsage[domain], blank]),
     note(
       `Run nimbo ${domain} <verb> --help for a command's whole description and flags. A verb is the API command's name in kebab-case: cell.outputQuery is nimbo cell output-query.`,
     ),

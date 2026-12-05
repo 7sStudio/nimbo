@@ -108,17 +108,48 @@ async function get(io: Io, args: ShortcutArgs, key: string | undefined): Promise
         entry[scope] === undefined ? [] : [[name, entry[scope]]],
       ),
     );
-    if (args.json) return `${JSON.stringify({ scope, values })}\n`;
-    const rows = Object.entries(values).map(([name, value]) => [name, valueText(value)]);
-    return rows.length === 0 ? `the ${scope} settings set nothing\n` : table(rows);
+    // the workspace tab marks the user-only keys, and a value written there by hand that does not apply
+    const userOnly =
+      scope === "workspace"
+        ? Object.keys(output.values).filter((name) => isSettingsKey(name) && isUserOnly(name))
+        : [];
+    const ignored = Object.fromEntries(
+      Object.entries(output.values).flatMap(([name, entry]) =>
+        (entry.warnings ?? []).some(
+          (warning) => warning.includes(`the ${scope} settings`) || userOnly.includes(name),
+        )
+          ? [[name, [...(entry.warnings ?? [])]]]
+          : [],
+      ),
+    );
+    if (args.json)
+      return `${JSON.stringify({ scope, values, ...(userOnly.length > 0 ? { userOnly } : {}), ...(Object.keys(ignored).length > 0 ? { ignored } : {}) })}\n`;
+    const rows = [
+      ...Object.entries(values).map(([name, value]) => [name, valueText(value)]),
+      ...Object.keys(ignored).map((name) => [name, "ignored (see the warning below)"]),
+      ...userOnly
+        .filter((name) => !(name in ignored))
+        .map((name) => [name, "user only: set it with --user"]),
+    ];
+    const warnings = Object.values(ignored)
+      .flat()
+      .map((warning) => `warning: ${warning}\n`)
+      .join("");
+    return (rows.length === 0 ? `the ${scope} settings set nothing\n` : table(rows)) + warnings;
   }
   if (args.json) return `${JSON.stringify(output)}\n`;
-  return table(
-    Object.entries(output.values).map(([name, entry]) => [
-      name,
-      valueText(entry.value),
-      entry.source,
-    ]),
+  const warnings = Object.values(output.values)
+    .flatMap((entry) => entry.warnings ?? [])
+    .map((warning) => `warning: ${warning}\n`)
+    .join("");
+  return (
+    table(
+      Object.entries(output.values).map(([name, entry]) => [
+        name,
+        valueText(entry.value),
+        entry.source,
+      ]),
+    ) + warnings
   );
 }
 
