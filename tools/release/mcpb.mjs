@@ -3,12 +3,23 @@
 // runs the launcher with its own Node, and the launcher runs the nimbo installed on the machine. The manifest lists the
 // tools the built MCP server serves (`packages/mcp/dist`, so the packages must be built). The official MCPB CLI
 // validates and packs it; server.json, beside it, is the registry entry with the bundle's release URL and SHA-256.
-// build.mjs calls it for a release folder; the release workflow publishes what one runner built.
+// build.mjs calls it for a release folder; the release workflow publishes what one runner built. `--sign` signs the
+// bundle already in the folder with `mcpb sign`, when a certificate is given (NIMBO_MCPB_CERT, its key in
+// NIMBO_MCPB_KEY, a chain in NIMBO_MCPB_INTERMEDIATES, all PEM), and points server.json at the signed bytes; without
+// one the bundle stays unsigned, which the step says. Either way manifest.mjs, run after it, pins the bundle published.
 //
-//   node tools/release/mcpb.mjs <release folder> [--version <v>]
+//   node tools/release/mcpb.mjs <release folder> [--version <v>] [--sign]
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -169,6 +180,47 @@ function mcpb(cwd, args) {
   });
 }
 
+const sha256Of = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+
+/**
+ * Signs the bundle of `version` in `dir` with the certificate the environment gives, checks it with `mcpb verify`, and
+ * rewrites server.json for the signed bytes. The certificate's key is written only into a fresh 0700 folder, as the
+ * MCPB CLI reads files, and removed with it. Returns whether it signed.
+ */
+export function signBundle(dir, version) {
+  const cert = process.env.NIMBO_MCPB_CERT ?? "";
+  const key = process.env.NIMBO_MCPB_KEY ?? "";
+  const chain = process.env.NIMBO_MCPB_INTERMEDIATES ?? "";
+  delete process.env.NIMBO_MCPB_CERT;
+  delete process.env.NIMBO_MCPB_KEY;
+  delete process.env.NIMBO_MCPB_INTERMEDIATES;
+  if (cert.trim() === "" || key.trim() === "") {
+    process.stderr.write(
+      "the MCP bundle is not signed: no certificate was given (NIMBO_MCPB_CERT and NIMBO_MCPB_KEY)\n",
+    );
+    return false;
+  }
+  const file = join(dir, bundleName(version));
+  const secrets = mkdtempSync(join(tmpdir(), "nimbo-mcpb-sign-"));
+  try {
+    const write = (name, text) => {
+      writeFileSync(join(secrets, name), text.endsWith("\n") ? text : `${text}\n`, { mode: 0o600 });
+      return join(secrets, name);
+    };
+    const args = ["sign", file, "--cert", write("cert.pem", cert), "--key", write("key.pem", key)];
+    if (chain.trim() !== "") args.push("--intermediate", write("chain.pem", chain));
+    mcpb(secrets, args);
+    mcpb(secrets, ["verify", file]);
+  } finally {
+    rmSync(secrets, { recursive: true, force: true });
+  }
+  writeFileSync(
+    join(dir, "server.json"),
+    `${JSON.stringify(serverJson(version, sha256Of(file)), null, 2)}\n`,
+  );
+  return true;
+}
+
 /** Writes the bundle and server.json into `dir`; returns their names. */
 export function writeBundle(dir, version) {
   const stage = mkdtempSync(join(tmpdir(), "nimbo-mcpb-"));
@@ -185,12 +237,9 @@ export function writeBundle(dir, version) {
     mcpb(stage, ["validate", join(bundle, "manifest.json")]);
     const file = bundleName(version);
     mcpb(stage, ["pack", bundle, join(dir, file)]);
-    const sha256 = createHash("sha256")
-      .update(readFileSync(join(dir, file)))
-      .digest("hex");
     writeFileSync(
       join(dir, "server.json"),
-      `${JSON.stringify(serverJson(version, sha256), null, 2)}\n`,
+      `${JSON.stringify(serverJson(version, sha256Of(join(dir, file))), null, 2)}\n`,
     );
     return { bundle: file, server: "server.json" };
   } finally {
@@ -200,10 +249,17 @@ export function writeBundle(dir, version) {
 
 if (import.meta.main) {
   const { values, positionals } = parseArgs({
-    options: { version: { type: "string", default: productVersion } },
+    options: { version: { type: "string" }, sign: { type: "boolean", default: false } },
     allowPositionals: true,
   });
   const dir = resolve(positionals[0] ?? "");
-  const { bundle } = writeBundle(dir, values.version);
-  console.log(`${bundle} and server.json in ${dir}`);
+  if (values.sign) {
+    const found = readdirSync(dir).find((name) => /^.+-mcp-(.+)\.mcpb$/u.test(name));
+    const version = values.version ?? found?.replace(/^.+-mcp-(.+)\.mcpb$/u, "$1");
+    if (version === undefined) throw new Error(`${dir} holds no MCP bundle`);
+    if (signBundle(dir, version)) console.log(`${bundleName(version)} signed, server.json updated`);
+  } else {
+    const { bundle } = writeBundle(dir, values.version ?? productVersion);
+    console.log(`${bundle} and server.json in ${dir}`);
+  }
 }
