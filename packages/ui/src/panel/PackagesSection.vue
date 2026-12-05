@@ -1,25 +1,31 @@
 <!-- PackagesSection: the workspace's packages, "none yet" or how many are installed beside the title. Add opens a field that installs what is typed (names separated by spaces) and, while one name is typed, searches the npm registry for it (packages.search, a short pause after the last key): each result has its version, weekly downloads and description, as plain text, and Add; a path, a version or several names are an install and never searched; a failed search says why in one quiet line, and a registry without search says so and lists the package named exactly as typed, if any, each with a hint that Enter installs an exact name; the package manager's progress lines show while an install or a removal runs, and a failed one's error stays until dismissed or the next run; the names the cells' last runs found missing each have Install; then the rows name, version and Remove, shown while the row is hovered or holds the keyboard's focus. The line under them says which package manager installs (the one the lockfile names, unless the setting picks one), and that installs are explicit, never silent. -->
 <script setup lang="ts">
 import { isPackageQuery } from "@jsnb/core";
-import { Plus } from "@lucide/vue";
+import { Copy, Plus } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 
 import { runsOff } from "../app/useShell";
 import { useDispatcher } from "../commands/dispatch";
 import Button from "../primitives/button/Button.vue";
+import IconButton from "../primitives/icon-button/IconButton.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import Kbd from "../primitives/kbd/Kbd.vue";
 import TextInput from "../primitives/text-input/TextInput.vue";
+import { copyText } from "../store/clipboard";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
+import { useUiStore } from "../store/ui";
 import type { SearchAnswer } from "../store/workspace";
 import { shownName as shown, useWorkspaceStore } from "../store/workspace";
 import Section from "./Section.vue";
 import { rowAction, rowEnd, wordButton } from "./rows";
+import { importLine, usage } from "./usage";
 import { whenStarted } from "./whenStarted";
 
 const dispatcher = useDispatcher();
 const workspace = useWorkspaceStore();
 const notebook = useNotebookStore();
+const ui = useUiStore();
 const form = ref(false);
 const typed = ref("");
 const names = computed(() => typed.value.split(/\s+/u).filter((name) => name !== ""));
@@ -126,6 +132,7 @@ whenStarted(notebook, workspace.refreshPackages);
     name="packages"
     title="Packages"
     :count="workspace.packages.length"
+    :usage="usage.packages"
     :note="managerNote"
     :force-open="
       form || workspace.installing !== null || workspace.failure !== null || missing.length > 0
@@ -321,9 +328,22 @@ whenStarted(notebook, workspace.refreshPackages);
         <span class="ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-fg ui:min-inline-0">{{
           each.name
         }}</span>
-        <span :class="rowEnd" :title="each.version">{{
-          /^(?:file|link):/u.test(each.version) ? "local" : each.version
-        }}</span>
+        <Tip
+          v-if="/^(?:file|link):/u.test(each.version)"
+          label="Local Package"
+          :detail="each.version"
+        >
+          <span :class="rowEnd">local</span>
+        </Tip>
+        <span v-else :class="rowEnd">{{ each.version }}</span>
+        <IconButton
+          label="Copy Import"
+          :detail="importLine(each.name)"
+          :class="[rowAction, 'ui:block-5 ui:inline-5']"
+          data-part="copy-code"
+          @click="copyText(ui, importLine(each.name), 'the import')"
+          ><Copy class="ui:block-3 ui:inline-3" aria-hidden="true"
+        /></IconButton>
         <button
           type="button"
           :aria-label="`Remove ${each.name}`"

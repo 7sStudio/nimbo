@@ -1,24 +1,30 @@
-<!-- SecretsSection: the secret names of the workspace's .env, never their values. Each row says which cells read it through env (or "unused") and has Edit, shown while the row is hovered or holds the keyboard's focus, which opens the form with the name filled to replace its value; Add opens the form empty. The value field is a password field, never echoed and cleared once saved; a saved value is hidden and never sent to the page. secrets.list on open, since an agent may have set one. -->
+<!-- SecretsSection: the secret names of the workspace's .env, never their values, each as code reads it (env.NAME), the info icon showing how server and client cells do. Each row says which cells read it through env (or "unused") and has Copy as Code and Edit, shown while the row is hovered or holds the keyboard's focus, which opens the form with the name filled to replace its value; Add opens the form empty. The value field is a password field, never echoed and cleared once saved; a saved value is hidden and never sent to the page. secrets.list on open, since an agent may have set one. -->
 <script setup lang="ts">
 import { secretNamePattern } from "@jsnb/core";
-import { Plus } from "@lucide/vue";
+import { Copy, Plus } from "@lucide/vue";
 import { computed, nextTick, ref } from "vue";
 
 import { runsOff } from "../app/useShell";
 import { useDispatcher } from "../commands/dispatch";
 import Button from "../primitives/button/Button.vue";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 import Kbd from "../primitives/kbd/Kbd.vue";
 import TextInput from "../primitives/text-input/TextInput.vue";
+import { copyText } from "../store/clipboard";
 import { useNotebookStore } from "../store/notebook";
+import { useUiStore } from "../store/ui";
 import { useWorkspaceStore } from "../store/workspace";
 import Section from "./Section.vue";
-import { rowAction, rowEnd, wordButton } from "./rows";
+import { note, rowAction, rowEnd, wordButton } from "./rows";
 import { readersOf } from "./secretUses";
+import { envExpression, publicEnvName, usage } from "./usage";
 import { whenStarted } from "./whenStarted";
 
 const dispatcher = useDispatcher();
 const workspace = useWorkspaceStore();
 const notebook = useNotebookStore();
+const ui = useUiStore();
+const copy = (name: string) => void copyText(ui, envExpression(name), "the code");
 const uses = (name: string) => {
   const cells = readersOf(notebook.cellsInOrder, name);
   if (cells.length === 0) return "unused";
@@ -56,7 +62,13 @@ whenStarted(notebook, workspace.refreshSecrets);
 </script>
 
 <template>
-  <Section name="secrets" title="Secrets" :count="workspace.secrets.length" :force-open="form">
+  <Section
+    name="secrets"
+    title="Secrets"
+    :count="workspace.secrets.length"
+    :usage="usage.secrets"
+    :force-open="form"
+  >
     <template #tools>
       <button
         type="button"
@@ -78,10 +90,18 @@ whenStarted(notebook, workspace.refreshSecrets);
         :key="secret"
         class="ui:group/row ui:flex ui:items-center ui:gap-2 ui:rounded-control ui:ps-1.75 ui:pe-1 ui:block-6.5 ui:min-inline-0 ui:hover:bg-sheet ui:has-[:focus-visible]:bg-sheet"
       >
-        <span class="ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-fg ui:min-inline-0">{{
-          secret
-        }}</span>
+        <span class="ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-fg ui:min-inline-0"
+          ><span class="ui:text-muted">env.</span>{{ secret }}</span
+        >
         <span :class="rowEnd" data-part="uses">{{ uses(secret) }}</span>
+        <IconButton
+          label="Copy as Code"
+          :detail="publicEnvName(secret) ? 'Server and Client Cells' : 'Server Cells'"
+          :class="[rowAction, 'ui:block-5 ui:inline-5']"
+          data-part="copy-code"
+          @click="copy(secret)"
+          ><Copy class="ui:block-3 ui:inline-3" aria-hidden="true"
+        /></IconButton>
         <button
           type="button"
           :aria-label="`Edit ${secret}`"
@@ -93,6 +113,12 @@ whenStarted(notebook, workspace.refreshSecrets);
         </button>
       </li>
     </ul>
+    <code
+      v-else-if="!form"
+      data-testid="secrets-empty"
+      :class="[note, 'ui:font-mono ui:whitespace-pre']"
+      >{{ envExpression("NAME") }}<span class="ui:text-faint"> // server cell</span></code
+    >
     <form
       v-if="form"
       aria-label="Set a secret"

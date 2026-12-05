@@ -12,15 +12,11 @@ import { useUiStore } from "../store/ui";
 import { timeOf } from "./activityLines";
 import Section from "./Section.vue";
 import { bridgeOf, compactSignature, signatureTail } from "./bridge";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { wordButton } from "./rows";
+import { usage } from "./usage";
 
 const dispatcher = useDispatcher();
-/** The info icon's popover: what the group lists and what its rows say. */
-const info = [
-  "Functions server cells export. Client cells call them like local functions; they run in Node and return the result.",
-  "Callers: client cells that use it. Last call: this page's latest call.",
-  "Events: what server cells emit(name, data) to client cells' on(name, callback).",
-];
 const store = useNotebookStore();
 const ui = useUiStore();
 const exports = computed(() => bridgeOf(store.cellsInOrder, store.mirror.graph));
@@ -141,7 +137,7 @@ const lastCalls = computed(() => {
 </script>
 
 <template>
-  <Section name="bridge" title="Bridge" :info="info" :count="rows.length + events.length">
+  <Section name="bridge" title="Bridge" :usage="usage.bridge" :count="rows.length + events.length">
     <ul
       v-if="rows.length > 0"
       aria-label="Exports"
@@ -154,15 +150,16 @@ const lastCalls = computed(() => {
             data-part="name"
             >{{ each.name }}</span
           >
-          <button
-            type="button"
-            :class="[wordButton, 'ui:font-normal ui:text-muted']"
-            :title="`Go to cell ${String(each.cell.number)}`"
-            :aria-label="`Go to cell ${String(each.cell.number)}`"
-            @click="go(each.cell.id)"
-          >
-            cell {{ each.cell.number }}
-          </button>
+          <Tip :label="`Go to Cell ${String(each.cell.number)}`">
+            <button
+              type="button"
+              :class="[wordButton, 'ui:font-normal ui:text-muted']"
+              :aria-label="`Go to Cell ${String(each.cell.number)}`"
+              @click="go(each.cell.id)"
+            >
+              cell {{ each.cell.number }}
+            </button>
+          </Tip>
         </div>
         <!-- eslint-disable vue/no-v-html -- codeLine's spans: the signature's text set as textContent, coloured inline -->
         <button
@@ -199,7 +196,7 @@ const lastCalls = computed(() => {
               lastCalls.has(each.name) ? 'ui:font-mono ui:text-fg' : 'ui:text-muted',
             ]"
             data-part="last-call"
-            :title="lastCalls.get(each.name) ?? 'No call from this page yet'"
+            :title="lastCalls.get(each.name)"
             >{{ lastCalls.get(each.name) ?? "none" }}</span
           >
         </p>
@@ -218,12 +215,18 @@ const lastCalls = computed(() => {
             :title="row.name"
             >{{ row.name }}</span
           >
-          <span
-            class="ui:shrink-0 ui:font-mono ui:text-muted"
-            data-part="event-counts"
-            :title="`${String(row.delivered)} delivered`"
-            >{{ countLine(row) }}</span
+          <Tip
+            :label="`${String(row.emitted)} Emitted`"
+            :detail="`${String(row.delivered)} delivered, last at ${timeOf(row.lastAt).slice(0, 8)}`"
           >
+            <span
+              class="ui:shrink-0 ui:rounded-control ui:font-mono ui:text-muted"
+              data-part="event-counts"
+              tabindex="0"
+              :aria-label="`${String(row.emitted)} emitted, ${String(row.delivered)} delivered`"
+              >{{ countLine(row) }}</span
+            >
+          </Tip>
         </span>
         <span v-if="dropLine(row) !== ''" class="ui:text-muted" data-part="event-drops">{{
           dropLine(row)

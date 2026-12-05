@@ -17,8 +17,9 @@ const props = withDefaults(
     count?: number;
     /** It holds nothing: folds it as a count of 0 does, without a badge. */
     empty?: boolean;
-    /** What the section is, shown on hover or focus of an info icon after the title: one line per entry. */
-    info?: readonly string[];
+    /** How code uses what the section lists, shown on hover or focus of an info icon after the title: code lines,
+     * a line starting with // dim. */
+    usage?: readonly string[];
     /** A word after the title where a count does not say it ("pnpm"). */
     note?: string;
     /** Its tools show only while the header is hovered or focused (icon actions, as VS Code has them). */
@@ -32,6 +33,10 @@ const props = withDefaults(
 defineSlots<{ default?: () => unknown; tools?: () => unknown }>();
 
 const ui = useUiStore();
+/** A usage line's code and its comment after two spaces and `//`, which shows dim (a URL's `//` stays code). */
+const at = (line: string) => (line.includes("  //") ? line.indexOf("  //") : line.length);
+const codeOf = (line: string) => line.slice(0, at(line));
+const commentOf = (line: string) => line.slice(at(line));
 const isEmpty = () => props.empty ?? (props.count === undefined ? undefined : props.count === 0);
 const folded = (): boolean | undefined => ui.layout.folds[props.name];
 const open = ref(folded() ?? !(isEmpty() ?? false));
@@ -75,7 +80,7 @@ watch(isEmpty, (empty) => {
         :aria-controls="`section-${props.name}-body`"
         :class="[
           'ui:-ms-1 ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-0.5 ui:text-start ui:block-6 ui:min-inline-0',
-          props.info ? 'ui:shrink' : 'ui:flex-1',
+          props.usage ? 'ui:shrink' : 'ui:flex-1',
         ]"
         @click="toggle"
       >
@@ -100,13 +105,13 @@ watch(isEmpty, (empty) => {
           props.note
         }}</span>
       </button>
-      <template v-if="props.info">
-        <Tooltip :delay-duration="200">
+      <template v-if="props.usage">
+        <Tooltip>
           <TooltipTrigger as-child>
             <button
               type="button"
               data-part="info"
-              :aria-label="`About ${props.title}`"
+              :aria-label="`${props.title} Usage`"
               class="ui:inline-flex ui:shrink-0 ui:cursor-help ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-5 ui:inline-5 ui:hover:text-fg"
             >
               <Info class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
@@ -115,11 +120,15 @@ watch(isEmpty, (empty) => {
           <TooltipContent
             side="bottom"
             align="start"
-            class="ui:flex ui:flex-col ui:gap-1 ui:max-inline-[18rem]"
+            data-testid="usage"
+            class="ui:flex ui:flex-col ui:gap-0.5 ui:max-inline-[min(36rem,90vw)]"
           >
-            <p v-for="line in props.info" :key="line" class="ui:leading-snug ui:m-0">
-              {{ line }}
-            </p>
+            <code
+              v-for="line in props.usage"
+              :key="line"
+              class="ui:leading-snug ui:font-mono ui:whitespace-pre"
+              >{{ codeOf(line) }}<span class="ui:text-pop-muted">{{ commentOf(line) }}</span></code
+            >
           </TooltipContent>
         </Tooltip>
         <!-- the rest of the row folds the section too, as the title does -->
