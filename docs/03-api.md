@@ -163,8 +163,8 @@ No silent auto-install: an uninstalled import ends with `MissingPackage`; the UI
 ### 4.7 secrets
 | Command | Input | Output | Notes |
 |---|---|---|---|
-| `secrets.list` | `{}` | `{ names: string[] }` | Names only, never values. |
-| `secrets.set` | `{ name, value }` | `{}` | mutating. Writes `.env`; the kernel sees it on the next run. The CLI reads the value from stdin or a no-echo prompt, never argv. |
+| `secrets.list` | `{}` | `{ names: string[] }` | Names only, never values. A server cell reads one as `env.NAME`; a client cell reads only `PUBLIC_*` and `*_PUBLISHABLE_KEY` names, also as `env.NAME`. |
+| `secrets.set` | `{ name, value }` | `{}` | mutating. Writes `.env`; the kernel sees it on the next run, as `env.NAME` in a server cell. The CLI reads the value from stdin or a no-echo prompt, never argv. |
 
 ### 4.8 events
 | Command | Input | Output | Notes |
