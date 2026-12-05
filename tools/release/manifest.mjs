@@ -1,4 +1,4 @@
-// A release folder's index: manifest.json (version, commit, and per target its tarball's name,
+// A release folder's index: manifest.json (version, commit, date, notes page, and per target its tarball's name,
 // size and SHA-256), SHA256SUMS for every file published (the MCP bundle and server.json too, which mcpb.mjs wrote),
 // install.sh, and the Homebrew formula. build.mjs calls it for
 // the targets it built; the release workflow calls it once more over the tarballs every runner built.
@@ -34,7 +34,14 @@ export function writeManifest(dir, meta) {
         ];
       }),
   );
-  const manifest = { name: meta.name, version: meta.version, commit: meta.commit, targets };
+  const manifest = {
+    name: meta.name,
+    version: meta.version,
+    commit: meta.commit,
+    ...(meta.date === undefined ? {} : { date: meta.date }),
+    notes: `${config.releases}/tag/v${meta.version}`,
+    targets,
+  };
   writeFileSync(join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   const installer = readFileSync(join(root, "tools/release/install.sh"), "utf8");
   if (!installer.includes(`"${config.releases}"`)) {
@@ -69,6 +76,6 @@ if (import.meta.main) {
   const dir = resolve(process.argv[2] ?? "");
   const part = readdirSync(dir).find((name) => /-(darwin|linux)-(arm64|x64)\.json$/u.test(name));
   if (part === undefined) throw new Error(`${dir} holds no tarball entry`);
-  const { name, version, commit } = JSON.parse(readFileSync(join(dir, part), "utf8"));
-  writeManifest(dir, { name, version, commit });
+  const { name, version, commit, date } = JSON.parse(readFileSync(join(dir, part), "utf8"));
+  writeManifest(dir, { name, version, commit, date });
 }

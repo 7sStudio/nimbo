@@ -83,6 +83,8 @@ const git = (...args) => {
 };
 /** The commit's time, every file's time in the tarball; now for a tree with no commit. */
 const sourceTime = Number(git("log", "-1", "--format=%ct")) || Math.floor(Date.now() / 1000);
+/** The release's date: its commit's time. */
+const releaseDate = new Date(sourceTime * 1000).toISOString();
 const commit = `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "--untracked-files=no") === "" ? "" : "+dirty"}`;
 
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -338,6 +340,7 @@ async function buildTarget(target, ui) {
   const product = join(app, "node_modules/@jsnb/core/dist/product.js");
   stamp(product, `version: "${productVersion}"`, `version: ${JSON.stringify(version)}`);
   stamp(product, 'commit: ""', `commit: ${JSON.stringify(commit)}`);
+  stamp(product, 'date: ""', `date: ${JSON.stringify(releaseDate)}`);
   const release = {
     name: productName,
     version,
@@ -390,6 +393,7 @@ async function buildTarget(target, ui) {
     name: productName,
     version,
     commit,
+    date: releaseDate,
     target,
     file: `${name}.tar.gz`,
     size: statSync(tarball).size,
@@ -416,5 +420,5 @@ const ui = buildUi();
 for (const target of targets) await buildTarget(target, ui);
 log("the MCP bundle and its registry entry");
 writeBundle(releaseDir, version);
-writeManifest(releaseDir, { name: productName, version, commit });
+writeManifest(releaseDir, { name: productName, version, commit, date: releaseDate });
 log(`release in ${releaseDir}`);

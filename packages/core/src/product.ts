@@ -6,16 +6,21 @@
 /** The command and the product: what the launcher, the help and the installer call it. */
 export const productName = "nimbo";
 
-/** What a release build stamps: the version, and the release's short commit ("" when this is not one). */
-const stamped: { readonly version: string; readonly commit: string } = {
+/** What a release build stamps: the version, the release's short commit and its commit's time (both "" when this is
+ * not one). */
+const stamped: { readonly version: string; readonly commit: string; readonly date: string } = {
   version: "0.2.0",
   commit: "",
+  date: "",
 };
 
 export const productVersion = stamped.version;
 
 /** The release's short commit, "" when this is not a release build. */
 export const productCommit = stamped.commit;
+
+/** When the release's commit was made (ISO 8601), "" when this is not a release build. */
+export const productDate = stamped.date;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
