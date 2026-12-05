@@ -35,6 +35,8 @@ import { fullValue, outputValue } from "./runs/outputs.js";
 import type { RunQueue } from "./runs/queue.js";
 import { createRunQueue } from "./runs/queue.js";
 import { rerunClientCells } from "./runs/rerun.js";
+import type { DeathLog } from "./runs/restartOnDeath.js";
+import { restartAfterDeath, serverCellsToRerun } from "./runs/restartOnDeath.js";
 import { runError } from "./runs/errors.js";
 import type { Slice } from "./runs/slice.js";
 import type { LogTail } from "../../files/logs/kernelLog.js";
@@ -130,9 +132,14 @@ export function createRuns(context: SessionContext, realm: RealmPart): SessionRu
   context.hooks.edited = cascade.edited;
   context.hooks.realmEnded = cascade.realmEnded;
   const kernelEnded = context.hooks.kernelEnded;
+  const deaths: DeathLog = [];
   context.hooks.kernelEnded = () => {
+    const died = !context.runs.ending; // a restart or the close forgets the cells itself
+    const rerun = died ? serverCellsToRerun(context, queue.running()?.execution.cell) : [];
     kernelEnded();
-    if (!context.runs.ending) kernelDied(context, queue); // a restart or the close forgets the cells itself
+    if (!died) return;
+    kernelDied(context, queue);
+    restartAfterDeath(context, queue, rerun, deaths);
   };
   context.hooks.deleting = cascade.deleting;
   context.hooks.runEnded = async (cell) => {

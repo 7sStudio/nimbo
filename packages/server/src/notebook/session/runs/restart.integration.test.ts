@@ -124,6 +124,45 @@ describe("a kernel killed from outside", () => {
   });
 });
 
+describe("kernel.restartOnDeath", () => {
+  it("starts a new kernel and runs the server cells that had run well again, the cut one left", async () => {
+    await withDaemon(async (daemon) => {
+      await daemon.client.notebook.create({ path: notebook });
+      await daemon.client.settings.set({ key: "kernel.restartOnDeath", value: true });
+      const add = async (source: string) =>
+        (await daemon.client.cell.add({ notebook, type: "server", source })).cell.id;
+      const a = await add("let a = 1");
+      const b = await add("const b = a + 1");
+      const spin = await add("while (true) {}");
+      await daemon.client.cell.run({ notebook, cell: a });
+      const first = await daemon.client.cell.run({ notebook, cell: b });
+      await daemon.client.cell.run({ notebook, cell: spin, wait: false });
+      await daemon.events.until(
+        "cell.status",
+        (e) => e.data.cell === spin && e.data.status === "running",
+      );
+      const { pid } = await daemon.client.kernel.status({ notebook });
+      process.kill(pid ?? 0, "SIGKILL");
+      await daemon.events.until(
+        "cell.status",
+        (e) =>
+          e.data.cell === b && e.data.status === "ok" && e.data.execution !== first.execution.id,
+      );
+      const cells = (await daemon.client.notebook.get({ notebook })).notebook.cells;
+      expect(cells.map((each) => each.status)).toEqual(["ok", "ok", "error"]);
+      const fresh = await daemon.client.kernel.status({ notebook });
+      expect(fresh.pid).not.toBe(pid);
+      const sum = await daemon.client.cell.add({
+        notebook,
+        type: "server",
+        source: "a + b",
+        run: true,
+      });
+      expect(valueOf(sum.execution)).toBe(3);
+    });
+  });
+});
+
 describe("a paused kernel", () => {
   it("is paused while DevTools holds it at `debugger;`, and runs on when resumed", async () => {
     await withDaemon(async (daemon) => {

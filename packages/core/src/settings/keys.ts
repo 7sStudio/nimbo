@@ -14,6 +14,7 @@ export const settingsKeys = [
   "files.autoSaveInterval",
   "files.mergeExternalChanges",
   "kernel.nodePath",
+  "kernel.restartOnDeath",
   "packages.manager",
   "packages.searchRegistry",
   "realm.headless",
