@@ -1,5 +1,5 @@
-// `nimbo textconv <file>`: a notebook as readable text, the command git runs as the notebook text driver (git
-// textconv-install sets it up). It reads the file and prints; no daemon, so `git log -p` stays fast. A file that is
+// `nimbo textconv <file>`: a notebook as readable text, the command git runs as the notebook text driver (the daemon
+// keeps it installed while git.textconv is on). It reads the file and prints; no daemon, so `git log -p` stays fast. A file that is
 // not a notebook this version reads is printed as it is.
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
@@ -14,11 +14,13 @@ const help = `nimbo textconv <file>: print a notebook as readable text, for git 
 
 Each cell as a "# %% <type> <id> · <title>" line and its source as it is, its saved run in one line; no JSON
 quoting, meta or output values. A file that is not a notebook prints unchanged. git runs it on a temporary copy of
-each notebook it shows once nimbo git textconv-install has set the driver up for the repository.
+each notebook it shows: while the git.textconv setting is on (the default), the daemon sets this up in the
+repository's own config and info/attributes, which never show as a change.
 
 Examples:
-  nimbo textconv demo.jsnb          the notebook as git diff will show it
-  nimbo git textconv-status         whether the repository uses it
+  nimbo textconv demo.jsnb              the notebook as git diff will show it
+  nimbo git textconv-status             whether the repository uses it
+  nimbo config set git.textconv false   stop it
 
 API: none (reads the file; no daemon)
 `;

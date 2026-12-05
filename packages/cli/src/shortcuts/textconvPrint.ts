@@ -8,6 +8,12 @@ import { notebookText } from "@jsnb/core/textconv";
 export async function notebookBytes(cwd: string, file: string): Promise<string | Buffer> {
   const bytes = await readFile(resolve(cwd, file));
   const text = bytes.toString("utf8");
-  const shown = notebookText(text);
+  let shown: string;
+  try {
+    shown = notebookText(text);
+  } catch {
+    // git's diff of the file fails when its driver does: anything the reader cannot take prints as it is
+    return bytes;
+  }
   return shown === text ? bytes : shown;
 }

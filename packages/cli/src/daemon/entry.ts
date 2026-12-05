@@ -21,6 +21,15 @@ const isFile = async (path: string): Promise<boolean> => {
 /** The server's own entry, `dist/main.js` of `@jsnb/server`, as Node resolves it from here. */
 const packagedEntry = (): string => fileURLToPath(import.meta.resolve("@jsnb/server/main"));
 
+/** `env` with NIMBO_CLI_ENTRY naming this CLI's own `main.js`, for what it starts: the daemon runs it with its Node as
+ * git's notebook text driver (`nimbo textconv`), so git uses this nimbo whatever is on PATH. */
+export const withCliEntry = (
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> => ({
+  ...env,
+  NIMBO_CLI_ENTRY: fileURLToPath(new URL("../main.js", import.meta.url)),
+});
+
 /** The file to run as the daemon: NIMBO_DAEMON_ENTRY when set and usable, else the server's entry. */
 export async function daemonEntry(
   env: Readonly<Record<string, string | undefined>>,

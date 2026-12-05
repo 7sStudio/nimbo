@@ -10,7 +10,7 @@ import { z } from "zod";
 
 import { DaemonStartFailed } from "../errors/daemon.js";
 import type { Io } from "../io/io.js";
-import { daemonEntry } from "./entry.js";
+import { daemonEntry, withCliEntry } from "./entry.js";
 import { uiArguments } from "./ui.js";
 import { stderrFile } from "./startFolder.js";
 
@@ -83,7 +83,7 @@ export async function startDaemon(io: Io, workspace: string, command: string): P
   const stderr = await stderrFile(workspace);
   const child = io.spawn(io.execPath, [entry, "--workspace", workspace, ...ui], {
     cwd: workspace,
-    env: { ...io.env },
+    env: withCliEntry(io.env),
     detached: true,
     windowsHide: true,
     stdio: ["ignore", "pipe", stderr.fd],
