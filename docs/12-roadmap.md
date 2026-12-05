@@ -13,7 +13,6 @@ These settings exist in the registry with their schemas as the contract and answ
 - **Snapshot images from a tab** (S): `cell.snapshot { image }` comes from the headless realm only; a tab could render its container to a PNG in the page.
 - **Re-run client cells after a reload** (S): a reloaded or reconnected page runs again, in order, the client cells it had run, so their DOM and `on` listeners come back without a click.
 - **`cell.snapshot` HTML in other browsers** (S): the allowlist serialiser and its hostile-shape tests run in Chromium only; run them in Firefox and WebKit too.
-- **Assets and WASM in client packages** (M): files a package loads relative to `import.meta.url` (WASM, workers, fonts, images) are not served by `/npm/`, so pglite, sql.js's WASM build and onnxruntime-web work only in server cells; serve a package's non-module files under its URL with the same path rule.
 - **Vue single-file components** (M or L): today client cells use Vue's full build with template strings or `h()`; `.vue` imports compiled on the daemon, and JSX later.
 
 ## 3. Debugging

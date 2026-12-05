@@ -18,6 +18,7 @@ export function npmPage(npm: Npm, dir: string) {
   const write = async (url: string): Promise<void> => {
     const answer = await npm(url.slice("/npm/".length), new AbortController().signal);
     if (!answer.ok) throw answer.error ?? new Error(`${url}: ${String(answer.status)}`);
+    if (!("body" in answer)) throw new Error(`${url}: a file, not a module`);
     // Only where a module is imported: a require's URL is a key of the bundle's own maps, left as it is.
     const text = answer.body.replaceAll(
       /(\b(?:from|import)\s*\(?\s*)"(\/npm\/[^"]+)"/g,

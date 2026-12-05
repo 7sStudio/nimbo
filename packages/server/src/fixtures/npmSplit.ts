@@ -43,6 +43,7 @@ export async function modulesOf(
 /** A module's text; throws the failure of a module that could not be made. */
 export const body = (answer: NpmModule): string => {
   if (!answer.ok) throw answer.error ?? new Error(`status ${String(answer.status)}`);
+  if (!("body" in answer)) throw new Error("a file, not a module");
   return answer.body;
 };
 

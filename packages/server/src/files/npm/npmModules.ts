@@ -3,6 +3,7 @@
 // (its main and each subpath without a pattern) comes from one split build of the package (packageGroup.ts), cached
 // together (groupCache.ts), its chunks at `<base>/.chunks/<hash>.js`; any other subpath (a pattern export, a file of a
 // package without `exports`), or every entry of a package whose split build fails, is a standalone bundle (cache.ts).
+// A subpath naming a file that is no module (WASM, a font, an image) is that file, sent as it is (assets.ts).
 // The resolved form `/npm/_/<key>/<name>` of a package folder a bundle imports is served only for a key the index
 // recorded (packageIndex.ts) and cached under `_/<key>/`; a workspace module is transformed per request. The path rule
 // (spec.ts) refuses with a bare 404: a path that names nothing or breaks it, an unrecorded key, and a workspace module
@@ -22,6 +23,8 @@ import { transformFile } from "./bundle.js";
 import type { BuildQueue } from "./buildQueue.js";
 import { BuildTimedOut, createBuildQueue, createTurns, defaultConcurrency } from "./buildQueue.js";
 import type { CachedSpec, NoteLog, Where } from "./cache.js";
+import type { Asset } from "./assets.js";
+import { isAssetPath, packageAsset } from "./assets.js";
 import { cachedBundle, heldBundle } from "./cache.js";
 import { createFailures, timedOutMs } from "./groupMemory.js";
 import { createGroups } from "./groups.js";
@@ -46,9 +49,13 @@ class NpmModuleFailed extends JsnbError {
   }
 }
 
-/** A module, a failure the page shows (`error`), or a refusal of the path rule, answered with no body. */
+/**
+ * A module, a package's file served as it is (`asset`, its handle closed by whoever sends it), a failure the page
+ * shows (`error`), or a refusal of the path rule, answered with no body.
+ */
 export type NpmModule =
   | { readonly ok: true; readonly body: string }
+  | { readonly ok: true; readonly asset: Asset }
   | { readonly ok: false; readonly status: number; readonly error?: Error };
 
 const failed = (status: number, error: Error): NpmModule => ({ ok: false, status, error });
@@ -194,6 +201,10 @@ export function createNpmModules(
       if (spec.chunk !== undefined) {
         const text = await groups.chunk(cached, spec.chunk, signal);
         return text === undefined ? refused(404) : { ok: true, body: text };
+      }
+      if (isAssetPath(spec.subpath)) {
+        const asset = await packageAsset(cached.found.folder, spec.subpath);
+        return asset === undefined ? refused(404) : { ok: true, asset };
       }
       const text = await groups.entry(cached, signal);
       if (text !== undefined) return { ok: true, body: text };

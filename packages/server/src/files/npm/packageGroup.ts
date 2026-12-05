@@ -160,7 +160,7 @@ export async function bundleGroup(
 ): Promise<Group> {
   const { folder, lookup } = pkg.found;
   const seen: Seen = { requires: [], imports: [], identities: new Map() };
-  const bundling = { name: pkg.name, base: pkg.base, subpath: "", lookup, exports: [] };
+  const bundling = { name: pkg.name, base: pkg.base, subpath: "", lookup, folder, exports: [] };
   const specs = await Promise.all(
     pkg.subpaths.map((subpath) => entryOf(pkg.name, subpath, folder)),
   );
