@@ -4,14 +4,17 @@
 // react's index files), over the file Node's require resolves that to. The bundle of a CommonJS entry then exports
 // each name beside `default` and `"module.exports"` (both `module.exports`, as in Node), its value read from
 // `module.exports` once the module ran; a name that is no identifier is a string export name. The names are computed
-// when the bundle is built and cached with it, per real folder. When the lexer finds nothing or throws, the module
-// keeps its default export and its namespace: nothing is refused.
+// when the bundle is built and cached with it, per real folder. A package's entry also exports the keys its
+// `module.exports` holds once it ran in a child Node (loadedExports.ts), which a page's `import { chunk } from
+// "lodash"` needs where the lexer reads nothing. When neither finds a name, the module keeps its default export and its
+// namespace: nothing is refused.
 import { createRequire } from "node:module";
 import { extname, isAbsolute } from "node:path";
 
 import { init, parse } from "cjs-module-lexer";
 
 import { readRegularFile } from "../regularFile.js";
+import { loadedNames } from "./loadedExports.js";
 
 /** A source file the lexer reads: far above any module's. */
 const maxSourceBytes = 64 * 1024 * 1024;
@@ -40,16 +43,43 @@ async function collect(file: string, names: Set<string>, seen: Set<string>): Pro
   }
 }
 
+const reserved = new Set(["default", "module.exports", "__nimboCjs"]);
+
 /** The names Node gives an import of the CommonJS file `file`, `default` aside; none when the lexer throws. */
 export async function commonJsNames(file: string): Promise<string[]> {
   try {
     await (ready ??= init());
     const names = new Set<string>();
     await collect(file, names, new Set());
-    return [...names].filter((name) => !["default", "module.exports", "__nimboCjs"].includes(name));
+    return [...names].filter((name) => !reserved.has(name));
   } catch {
     return []; // the lexer failed: the module keeps its default and its namespace
   }
+}
+
+/**
+ * The named exports of a package's CommonJS entries `files`, by file: the names Node gives (commonJsNames), then the
+ * keys the module holds once it ran (loadedExports.ts), all in one child for the build. A loaded `then` is left out:
+ * it would make the module's namespace a thenable, which `await import()` calls.
+ */
+export async function packageCommonJsNames(
+  files: readonly string[],
+  signal: AbortSignal,
+): Promise<Map<string, string[]>> {
+  const unique = [...new Set(files)];
+  const [lexed, loaded] = await Promise.all([
+    Promise.all(unique.map((file) => commonJsNames(file))),
+    loadedNames(unique, signal),
+  ]);
+  return new Map(
+    unique.map((file, at) => {
+      const names = new Set(lexed[at]);
+      for (const name of loaded.get(file) ?? []) {
+        if (!reserved.has(name) && name !== "then") names.add(name);
+      }
+      return [file, [...names]];
+    }),
+  );
 }
 
 /**

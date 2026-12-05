@@ -18,7 +18,7 @@ import { readRegularFile } from "../regularFile.js";
 
 import type { Resolver } from "./bareImport.js";
 import { buildUnder, refusal } from "./bundle.js";
-import { commonJsNames, withNamedExports } from "./commonJsExports.js";
+import { packageCommonJsNames, withNamedExports } from "./commonJsExports.js";
 import type { Identity } from "./inputs.js";
 import { parsedJson } from "./inputs.js";
 import { checkedInputs, entryOf } from "./packageBundle.js";
@@ -129,16 +129,27 @@ const withEntryUrls = (text: string, pkg: GroupPackage): string =>
     },
   );
 
+/** The real file of each entry built from a CommonJS file, by its entry point. */
+async function commonJsEntries(lookup: string, metafile: Metafile) {
+  const points = Object.values(metafile.outputs).flatMap(({ entryPoint }) =>
+    entryPoint !== undefined && metafile.inputs[entryPoint]?.format === "cjs" ? [entryPoint] : [],
+  );
+  const files = await Promise.all(points.map((point) => realpath(resolve(lookup, point))));
+  return new Map(points.map((point, at) => [point, files[at] ?? ""]));
+}
+
 /** The CommonJS mark and named exports of an entry built from a CommonJS file; else the text as it is. */
-async function asEntry(
+function asEntry(
   text: string,
   entryPoint: string | undefined,
-  lookup: string,
-  metafile: Metafile,
+  commonJs: {
+    readonly files: ReadonlyMap<string, string>;
+    readonly names: ReadonlyMap<string, string[]>;
+  },
 ) {
-  if (entryPoint === undefined || metafile.inputs[entryPoint]?.format !== "cjs") return text;
-  const names = await commonJsNames(await realpath(resolve(lookup, entryPoint)));
-  return `${commonJsMark}${withNamedExports(text, names)}`;
+  const file = entryPoint === undefined ? undefined : commonJs.files.get(entryPoint);
+  if (file === undefined) return text;
+  return `${commonJsMark}${withNamedExports(text, commonJs.names.get(file) ?? [])}`;
 }
 
 /** The split bundle of `pkg`; rejects when it would hold a file outside the package, refused when the rule keeps one. */
@@ -168,6 +179,9 @@ export async function bundleGroup(
   const made = await buildUnder(options, signal);
   const checked = await checkedInputs(folder, lookup, made.metafile, seen);
   if (!checked.ok) return refusal;
+  const files = await commonJsEntries(lookup, made.metafile);
+  const commonJs = { files, names: await packageCommonJsNames([...files.values()], signal) };
+  signal.throwIfAborted();
   // each output shaped for the page (entry URLs, the CommonJS form of a CommonJS entry, the prelude where
   // `__require` is defined): the entries by subpath, the chunks by hash
   const entries = new Map<string, string>();
@@ -177,10 +191,7 @@ export async function bundleGroup(
     const key = relative(lookup, file.path).split(sep).join("/");
     const entryPoint = made.metafile.outputs[key]?.entryPoint;
     const pointed = withEntryUrls(file.text, pkg);
-    const shaped =
-      place.entry === undefined
-        ? pointed
-        : await asEntry(pointed, entryPoint, lookup, made.metafile);
+    const shaped = place.entry === undefined ? pointed : asEntry(pointed, entryPoint, commonJs);
     const text = `${splitPrelude(seen.requires, pkg, shaped)}${shaped}`;
     const subpath = place.entry === undefined ? undefined : pkg.subpaths[place.entry];
     if (subpath !== undefined) entries.set(subpath, text);

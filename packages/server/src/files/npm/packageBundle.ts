@@ -18,7 +18,7 @@ import type { Metafile } from "esbuild";
 
 import type { Resolver } from "./bareImport.js";
 import { buildUnder, fromCommonJs, refusal } from "./bundle.js";
-import { commonJsNames, withNamedExports } from "./commonJsExports.js";
+import { packageCommonJsNames, withNamedExports } from "./commonJsExports.js";
 import type { Identity } from "./inputs.js";
 import { identityOf } from "./inputs.js";
 import type { BareImport, Seen } from "./packagePlugin.js";
@@ -70,11 +70,14 @@ async function textOf(
   made: Awaited<ReturnType<typeof buildUnder>>,
   seen: Seen,
   pkg: { name: string; lookup: string },
+  signal: AbortSignal,
 ) {
   if (!fromCommonJs(made))
     return `${requirePrelude(seen.requires, pkg.name, made.text)}${made.text}`;
   const entry = Object.values(made.metafile.outputs)[0]?.entryPoint ?? "";
-  const names = await commonJsNames(await realpath(resolve(pkg.lookup, entry)));
+  const file = await realpath(resolve(pkg.lookup, entry));
+  const names = (await packageCommonJsNames([file], signal)).get(file) ?? [];
+  signal.throwIfAborted();
   const text = withNamedExports(made.text, names);
   return `${requirePrelude(seen.requires, pkg.name, text)}${commonJsMark}${text}`;
 }
@@ -119,7 +122,7 @@ export async function bundlePackage(
   const checked = await checkedInputs(folder, lookup, made.metafile, seen);
   if (!checked.ok) return refusal;
   const { inputs } = checked;
-  const text = await textOf(made, seen, { name: pkg.name, lookup });
+  const text = await textOf(made, seen, { name: pkg.name, lookup }, signal);
   return { ok: true, text, inputs, imports: seen.imports };
 }
 

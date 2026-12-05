@@ -36,7 +36,7 @@ export type NoteLog = {
 };
 
 /** The path rule's version a cached bundle passed: one cached under an earlier rule is built and checked again. */
-const pathRule = 9; // 9: a subpath's bundle named apart from the main's and from other cases
+const pathRule = 10; // 10: a package's CommonJS entries export the keys they hold once loaded
 
 /** A cached bundle's meta.json: the esbuild version and the rule that made it decide whether it is still good. */
 const CacheMeta = z.looseObject({ esbuild: z.string(), rule: z.number().optional() });
