@@ -7,6 +7,7 @@ import type { Run } from "./run.js";
 import { createRun } from "./run.js";
 import { exposeView } from "./debugScope.js";
 import type { RealmState } from "./state.js";
+import { configureRedaction } from "./redact.js";
 import { refusalOf } from "./unbound.js";
 import { valueOutput } from "./value.js";
 
@@ -114,6 +115,7 @@ export async function execute(
     throw new RealmNotAttached({ notebook: state.options.notebook });
   }
   const fn = compile(params.code);
+  configureRedaction(params.secrets);
   if (params.env) state.env.replace(params.env);
   state.files.register(params.cell, params.map);
   const refusal = refusalOf(state.record, params.unbound);

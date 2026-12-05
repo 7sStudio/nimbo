@@ -32,6 +32,7 @@ export function serializeValue(
     maxBytes: limits.maxValueBytes,
     bytesPreview,
     redact,
+    safeEnd: redact.safeEnd,
   });
   return { json, repr: repr(value, redact), truncated };
 }
@@ -45,6 +46,7 @@ function fullForm(value: unknown, limits: ValueLimits, redact: Redact): FullValu
       maxBytes: limits.retainMaxBytes,
       bytesPreview,
       redact,
+      safeEnd: redact.safeEnd,
     });
   } catch (error) {
     // A RangeError means the walk itself failed (stack overflow); the capped output still stands without `full`.

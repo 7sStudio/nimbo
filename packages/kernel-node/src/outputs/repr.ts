@@ -15,7 +15,8 @@ const options = {
 /** The longest repr, `…` included. */
 const reprLimit = 4096;
 
-/** `util.inspect(value)` with the repr options, redacted before it is cut. */
+/** `util.inspect(value)` with the repr options, redacted (a secret inspect's own cut of a long string left half of
+ * included) before it is cut clear of any secret. */
 export function repr(value: unknown, redact: Redact): string {
-  return cut(redact(inspect(value, options)), reprLimit);
+  return cut(redact(redact.inspected(inspect(value, options))), reprLimit, redact.safeEnd);
 }

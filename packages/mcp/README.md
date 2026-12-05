@@ -45,6 +45,10 @@ that stops reading ends it at once, quietly.
   `node_use` chooses one for the workspace (a running kernel keeps its Node until `kernel_restart`); `node_pin` writes
   `.nvmrc`; `node_versions` lists the releases on offer; `node_install` runs the machine's version manager (nvm, else
   fnm, mise or asdf), its progress as `node.progress` events, `node_cancel` stopping it (03-api §4.17).
+- `secrets_list` answers each `.env` name with its flags (live and held back, public and read by client cells, shown in
+  the page, a note, the pending flags a cloned `.jsnb/secrets.json` holds), never a value; `secrets_set` writes a value
+  with flags, `secrets_flag` changes flags alone, `secrets_accept` applies pending ones, `secrets_remove` removes one
+  (03-api §4.7). The server's instructions tell an agent it reads no value and leaves the weakening flags to the user.
 - `packages_search` searches the npm registry with words (never a path or a URL), reaching it as the package manager
   does: the proxy, certificates and credentials of `.npmrc`, or of `.yarnrc.yml` in a yarn workspace (the
   `packages.searchRegistry` setting picks another registry); a registry without search answers `exactOnly` with the

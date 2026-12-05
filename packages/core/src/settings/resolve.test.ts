@@ -25,7 +25,8 @@ describe("resolveSettings", () => {
       user: { "editor.fontSize": "big" },
       workspace: {},
     });
-    expect(values["editor.fontSize"]).toEqual({ value: 13, source: "default" });
+    expect(values["editor.fontSize"]).toMatchObject({ value: 13, source: "default" });
+    expect(values["editor.fontSize"].warnings).toEqual([warnings[0]?.message]);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatchObject({ key: "editor.fontSize", file: "user" });
     expect(warnings[0]?.message).toMatch(
@@ -36,7 +37,7 @@ describe("resolveSettings", () => {
       workspace: { "ui.theme": "sepia" },
     });
     // the refused workspace value is not the workspace's value either
-    expect(lower.values["ui.theme"]).toEqual({ value: "dark", source: "user", user: "dark" });
+    expect(lower.values["ui.theme"]).toMatchObject({ value: "dark", source: "user", user: "dark" });
   });
 });
 

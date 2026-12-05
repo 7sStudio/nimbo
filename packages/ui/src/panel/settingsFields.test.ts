@@ -24,11 +24,13 @@ describe("settings fields", () => {
     expect(field("bridge.rpcTimeoutMs")?.control).toEqual({ kind: "number", min: 1 });
     expect(field("outputs.expandDepth")?.control).toEqual({ kind: "number", min: 0 });
     expect(field("kernel.nodePath")?.control).toEqual({ kind: "text", nullable: true });
+    expect(field("secrets.patterns")?.control).toEqual({ kind: "list" });
     expect(controlOf({ type: "string" })).toEqual({ kind: "text", nullable: false });
   });
 
-  it("keeps titles", () => {
-    expect(field("ui.theme")).toMatchObject({ title: "Theme" });
+  it("keeps titles, and marks the user-only keys", () => {
+    expect(field("ui.theme")).toMatchObject({ title: "Theme", userOnly: false });
+    expect(field("secrets.showInOutputs")).toMatchObject({ userOnly: true });
   });
 
   it("turns typed text into a value or an error", () => {

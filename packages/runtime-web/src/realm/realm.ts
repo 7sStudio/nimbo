@@ -17,7 +17,7 @@ import { listenForStrayErrors } from "./fallback.js";
 import { interrupt } from "./interrupt.js";
 import type { RealmOptions } from "./options.js";
 import { resolveOptions } from "./options.js";
-import { redact } from "./redact.js";
+import { clearOfCut, redact } from "./redact.js";
 import type { RealmRequestMethod } from "./requests.js";
 import { parseParams } from "./requests.js";
 import { reset, resetQuietly } from "./reset.js";
@@ -150,12 +150,18 @@ export class Realm {
       maxBytes: maxBytes ?? defaultMaxBytes,
       html: html === true,
     });
-    const text = redact(shot.text);
     const truncated = shot.truncated;
+    const text = redact(truncated ? clearOfCut(shot.text) : shot.text);
     const drawn = image === undefined ? {} : await imageOf(container, image);
     return shot.html === undefined
       ? { text, rendered: true, truncated, ...drawn }
-      : { text, html: redact(shot.html), rendered: true, truncated, ...drawn };
+      : {
+          text,
+          html: redact(truncated ? clearOfCut(shot.html) : shot.html),
+          rendered: true,
+          truncated,
+          ...drawn,
+        };
   }
 
   /** A deleted cell: its cleanups run (a throw goes to `onError`, the cell has no run to show it), its run ends

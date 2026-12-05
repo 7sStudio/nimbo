@@ -77,7 +77,7 @@ ${serverDisplay}
 /** The declaration file of the client realm's built-ins, of the bridge's types and of `.vue` imports. */
 export function clientBuiltins(env: readonly string[]): string {
   return `declare module "nimbo:client" {
-  /** The public env: PUBLIC_* and *_PUBLISHABLE_KEY names only. */
+  /** The public env: the names of secrets.publicNames only (PUBLIC_* and *_PUBLISHABLE_KEY unless changed). */
   export const env: ${envType(env)};
   export const display: {
     /** The cell's container, created once and emptied when the cell runs again. */

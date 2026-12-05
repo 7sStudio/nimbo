@@ -3,6 +3,11 @@
 import type { SettingMeta, SettingsKey } from "./keys.js";
 
 const stable = (title: string, description: string): SettingMeta => ({ title, description });
+const userOnly = (title: string, description: string): SettingMeta => ({
+  title,
+  description,
+  scope: "user",
+});
 
 /** Title and description per key, for the settings panel, the CLI and the JSON Schema. */
 export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
@@ -181,5 +186,41 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   "notebookDiff.hideOutputs": stable(
     "Hide outputs",
     "A notebook diff leaves out the changes to the cells' saved runs (the file's outputs).",
+  ),
+  "secrets.showInOutputs": userOnly(
+    "Show in outputs",
+    "Cell outputs, values, errors, the Inspector and bridge results show .env secrets as they are; off shows ***.",
+  ),
+  "secrets.redactFiles": userOnly(
+    "Redact files",
+    "Saved outputs, HTML exports, snapshots and value downloads hold *** in place of a secret, whatever outputs show.",
+  ),
+  "secrets.redactForAgents": userOnly(
+    "Redact for agents",
+    "What the CLI and MCP return holds *** in place of a secret, whatever the page shows.",
+  ),
+  "secrets.redactLogs": userOnly(
+    "Redact logs",
+    "The kernel and daemon logs, package-manager output and debugger values hold *** in place of a secret.",
+  ),
+  "secrets.allowLiveKeys": userOnly(
+    "Allow live keys",
+    "Pass values starting sk_live_ or rk_live_ to the kernel and client cells; off holds them back and names them once per kernel start.",
+  ),
+  "secrets.matchKeyPrefixes": userOnly(
+    "Match key prefixes",
+    "Redact sk_live_, sk_test_, rk_ and whsec_ tokens wherever they appear, and keep values holding one from client cells.",
+  ),
+  "secrets.minLength": userOnly(
+    "Minimum length",
+    "The shortest .env value treated as a secret; shorter ones (ports, flags) stay visible.",
+  ),
+  "secrets.publicNames": userOnly(
+    "Public names",
+    ".env names client cells may read and redaction leaves alone; * matches any run of characters.",
+  ),
+  "secrets.patterns": userOnly(
+    "Extra patterns",
+    "Regular expressions whose matches are redacted too.",
   ),
 };

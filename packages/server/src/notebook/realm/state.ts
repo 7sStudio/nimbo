@@ -5,6 +5,7 @@
 import type { CellId, ExecutionId, RealmStatus } from "@jsnb/core";
 import type { ExportEntry } from "@jsnb/kernel-node";
 
+import type { DaemonRedactor } from "../../files/secrets/redactor.js";
 import type { ExecutionRecord } from "../session/records.js";
 import type { HeadlessService } from "./headlessService.js";
 
@@ -28,8 +29,11 @@ export type Attachment = {
 };
 
 export type RealmDeps = {
-  /** The daemon's redaction (secrets and the token) for what a page reports. */
-  readonly redact: (text: string) => string;
+  /** The daemon's redaction (secrets and the token) and what each consumer gets of it. */
+  readonly secrets: Pick<
+    DaemonRedactor,
+    "redact" | "view" | "policy" | "kernelSecrets" | "longest" | "refresh"
+  >;
   /** The client's public env, read again per run. */
   readonly publicEnv: () => Promise<Readonly<Record<string, string>>>;
   /** The daemon's headless pages (realm.headless); undefined, no headless realm. */

@@ -6,6 +6,8 @@ import { homedir } from "node:os";
 import { join, win32 } from "node:path";
 
 import {
+  isSettingsKey,
+  isUserOnly,
   productConfigDir,
   settingsFileName,
   settingsGet,
@@ -31,7 +33,8 @@ import type { Shortcut } from "./shortcut.js";
 const help = `nimbo config get|set|unset|path|schema: read and change settings
 
 Defaults < the user file < the workspace file (.jsnb/settings.json), as VS Code's user and workspace settings: a
-workspace value wins over a user one.
+workspace value wins over a user one. The secrets.* settings are user-only: a workspace file, which a cloned repository
+can carry, cannot set them, and set and unset write them to the user file.
 
 Commands:
   get [key]              the effective values, each with where it comes from (default, user, workspace); with
@@ -45,10 +48,11 @@ Commands:
 Examples:
   nimbo config get ui.theme          the theme in effect, and where it comes from
   nimbo config set --user ui.theme dark   dark for every workspace
+  nimbo config set secrets.showInOutputs true   secrets shown in outputs (files and agents keep ***)
 
 Flags:
   --user        the user file
-  --workspace   the workspace file (the default for set and unset)
+  --workspace   the workspace file (the default for set and unset, but for the user-only secrets.* keys)
   --json        print the command's output as JSON
 
 API: settings.get, settings.set, settings.schema
@@ -104,22 +108,57 @@ async function get(io: Io, args: ShortcutArgs, key: string | undefined): Promise
         entry[scope] === undefined ? [] : [[name, entry[scope]]],
       ),
     );
-    if (args.json) return `${JSON.stringify({ scope, values })}\n`;
-    const rows = Object.entries(values).map(([name, value]) => [name, valueText(value)]);
-    return rows.length === 0 ? `the ${scope} settings set nothing\n` : table(rows);
+    // the workspace tab marks the user-only keys, and a value written there by hand that does not apply
+    const userOnly =
+      scope === "workspace"
+        ? Object.keys(output.values).filter((name) => isSettingsKey(name) && isUserOnly(name))
+        : [];
+    const ignored = Object.fromEntries(
+      Object.entries(output.values).flatMap(([name, entry]) =>
+        (entry.warnings ?? []).some(
+          (warning) => warning.includes(`the ${scope} settings`) || userOnly.includes(name),
+        )
+          ? [[name, [...(entry.warnings ?? [])]]]
+          : [],
+      ),
+    );
+    if (args.json)
+      return `${JSON.stringify({ scope, values, ...(userOnly.length > 0 ? { userOnly } : {}), ...(Object.keys(ignored).length > 0 ? { ignored } : {}) })}\n`;
+    const rows = [
+      ...Object.entries(values).map(([name, value]) => [name, valueText(value)]),
+      ...Object.keys(ignored).map((name) => [name, "ignored (see the warning below)"]),
+      ...userOnly
+        .filter((name) => !(name in ignored))
+        .map((name) => [name, "user only: set it with --user"]),
+    ];
+    const warnings = Object.values(ignored)
+      .flat()
+      .map((warning) => `warning: ${warning}\n`)
+      .join("");
+    return (rows.length === 0 ? `the ${scope} settings set nothing\n` : table(rows)) + warnings;
   }
   if (args.json) return `${JSON.stringify(output)}\n`;
-  return table(
-    Object.entries(output.values).map(([name, entry]) => [
-      name,
-      valueText(entry.value),
-      entry.source,
-    ]),
+  const warnings = Object.values(output.values)
+    .flatMap((entry) => entry.warnings ?? [])
+    .map((warning) => `warning: ${warning}\n`)
+    .join("");
+  return (
+    table(
+      Object.entries(output.values).map(([name, entry]) => [
+        name,
+        valueText(entry.value),
+        entry.source,
+      ]),
+    ) + warnings
   );
 }
 
+/** The file set and unset write: the flag's, else the workspace's, but the user's for a user-only key. */
+const writtenScope = (args: ShortcutArgs, key: string): Scope =>
+  scopeOf(args) ?? (isSettingsKey(key) && isUserOnly(key) ? "user" : "workspace");
+
 async function set(io: Io, args: ShortcutArgs, key: string, text: string): Promise<string> {
-  const scope = scopeOf(args) ?? "workspace";
+  const scope = writtenScope(args, key);
   const input = checkedInput(settingsSet, { key, value: settingValue(text), scope }, labels);
   const output = await withSession(io, { start: true, command: "config" }, (session) =>
     session.call(settingsSet, input),
@@ -130,7 +169,7 @@ async function set(io: Io, args: ShortcutArgs, key: string, text: string): Promi
 }
 
 async function unset(io: Io, args: ShortcutArgs, key: string): Promise<string> {
-  const scope = scopeOf(args) ?? "workspace";
+  const scope = writtenScope(args, key);
   const input = checkedInput(settingsSet, { key, scope, reset: true }, labels);
   await withSession(io, { start: true, command: "config" }, (session) =>
     session.call(settingsSet, input),

@@ -62,15 +62,19 @@ mark `status`'s labels and `search`'s frame lines; `--json` and piped output car
   - `--notebook / -n` defaults, in order, to `NIMBO_NOTEBOOK`, the only open notebook, the only `.jsnb` of the
     workspace (both from `workspace.info`); otherwise exit 2 listing the candidates;
   - `secrets.set`'s value is never a flag (03-api §4.7): it is read from stdin (one trailing line ending dropped), or
-    asked for, unechoed, on a terminal.
+    asked for, unechoed, on a terminal; its flags (`--live`, `--public`/`--no-public`, `--show`, `--note`) are flags,
+    as for `nimbo secrets flag`, which changes them alone.
   - Generated commands take flags only; the shortcuts take positionals. A value starting with `-` is written
     `--flag=-value`.
 - **Checks.** The input is checked with the command's own Zod schema before any daemon is contacted: a bad flag is
   exit 2 with the issues, named by flag (`InvalidParams: Invalid params: --timeout-ms: …`).
 - **Output.** `--json` prints the command's output object verbatim, one JSON document and a newline (the typed
   client's result). Without it the output is read for people: runs as the page shows them (status, outputs, a value
-  as output-view's tree, the error and its frames), a cell as one line, anything else as an indented outline.
-- **Destructive commands** (`workspace.stop`, `notebook.close`, `cell.delete`, `kernel.restart`, `realm.restart`) ask
+  as output-view's tree, the error and its frames), a cell as one line, the git outputs as git prints them, the
+  secrets one row each with their flags in words and their note (pending flags and the file's warnings after),
+  anything else as an indented outline.
+- **Destructive commands** (`workspace.stop`, `notebook.close`, `cell.delete`, `kernel.restart`, `realm.restart`,
+  `secrets.remove`) ask
   `y/N` on stderr when stdin is a terminal, once the daemon is found; `--yes` / `-y` skips it. An explicit no, an empty
   answer or the end of input prints `Cancelled.` on stderr, sends nothing and exits 0. Off a terminal there is no
   question. The secret prompt is the same: an empty value is `Cancelled.`, and Ctrl-C there exits 130, nothing sent. The

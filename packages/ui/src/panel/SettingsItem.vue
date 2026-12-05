@@ -1,6 +1,6 @@
-<!-- SettingsItem: one setting of the Settings editor, as VS Code draws one: "Group: Title" with the title bold, the description under it, then the control the schema asks for (a checkbox beside the description for a boolean, a select, a number or text field); a bar at its start while the file of the chosen scope sets it, "Modified in: Workspace" (or "Also modified in" when this tab's file sets it too) when the other file sets it, a link to that tab, and a gear in the gutter at its start (on hover or focus) with Reset Setting, Copy Setting ID and Copy Setting as JSON. A field writes on change; a typed value the schema refuses is said under it and not written, and a write that failed puts the value shown back. -->
+<!-- SettingsItem: one setting of the Settings editor, as VS Code draws one: "Group: Title" with the title bold, the description under it, then the control the schema asks for (a checkbox beside the description for a boolean, a select, a number or text field, a list of strings with Add Item); a user-only key reads "User only" in the Workspace tab, its control disabled; a value a file holds that does not apply (a user-only key written in the workspace file by hand, an invalid value) is a warning under it; a bar at its start while the file of the chosen scope sets it, "Modified in: Workspace" (or "Also modified in" when this tab's file sets it too) when the other file sets it, a link to that tab, and a gear in the gutter at its start (on hover or focus) with Reset Setting, Copy Setting ID and Copy Setting as JSON. A field writes on change; a typed value the schema refuses is said under it and not written, and a write that failed puts the value shown back. -->
 <script setup lang="ts">
-import { Settings2 } from "@lucide/vue";
+import { Settings2, TriangleAlert, X } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
 import { computed, ref, watch } from "vue";
 
@@ -8,6 +8,7 @@ import DropdownMenu from "../primitives/dropdown-menu/DropdownMenu.vue";
 import DropdownMenuContent from "../primitives/dropdown-menu/DropdownMenuContent.vue";
 import DropdownMenuItem from "../primitives/dropdown-menu/DropdownMenuItem.vue";
 import DropdownMenuSeparator from "../primitives/dropdown-menu/DropdownMenuSeparator.vue";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 import TextInput from "../primitives/text-input/TextInput.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { copyText } from "../store/clipboard";
@@ -32,6 +33,19 @@ const modified = computed(() => here.value.set);
 /** The other file sets it too: "Modified in: Workspace", a link to that tab. */
 const elsewhere = computed(() => modifiedElsewhere(entry.value, props.scope));
 const id = computed(() => `setting-${props.field.key.replace(/\./gu, "-")}`);
+/** A user-only key in the Workspace tab: shown, not written. */
+const userOnlyHere = computed(() => props.field.userOnly && props.scope === "workspace");
+const locked = computed(() => props.off || userOnlyHere.value);
+const items = computed((): readonly string[] =>
+  Array.isArray(value.value) ? value.value.filter((each) => typeof each === "string") : [],
+);
+const adding = ref("");
+async function addItem(): Promise<void> {
+  const item = adding.value.trim();
+  if (item === "") return;
+  if ((await write([...items.value, item])) !== undefined) adding.value = "";
+}
+const removeItem = (index: number) => write(items.value.filter((_, at) => at !== index));
 
 const shown = (raw: unknown): string =>
   typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean" ? String(raw) : "";
@@ -93,8 +107,18 @@ const control =
         <span class="ui:text-fg-2">{{ props.group }}: </span
         ><span class="ui:font-semibold">{{ itemTitle(props.group, props.field.title) }}</span>
       </label>
+      <span v-if="userOnlyHere" data-testid="setting-user-only" class="ui:text-tiny ui:text-muted"
+        >(<button
+          type="button"
+          class="ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:font-inherit ui:text-accent-text ui:hover:underline"
+          @click="emit('scope', 'user')"
+        >
+          User
+        </button>
+        only)</span
+      >
       <span
-        v-if="elsewhere !== null"
+        v-else-if="elsewhere !== null"
         data-testid="setting-elsewhere"
         class="ui:text-tiny ui:text-muted"
         >({{ modified ? "Also modified in" : "Modified in" }}:
@@ -120,7 +144,7 @@ const control =
         </DropdownMenuTrigger>
         <DropdownMenuContent data-overlay="menu" align="start" class="ui:min-inline-[12rem]">
           <DropdownMenuItem
-            :disabled="!modified || props.off"
+            :disabled="!modified || locked"
             @select="settings.reset(key, props.scope)"
             >Reset Setting</DropdownMenuItem
           >
@@ -143,7 +167,7 @@ const control =
         :id="id"
         type="checkbox"
         :checked="value === true"
-        :disabled="props.off"
+        :disabled="locked"
         class="ui:m-0 ui:mbs-0.5 ui:shrink-0 ui:cursor-pointer ui:accent-fg ui:block-3.5 ui:inline-3.5 ui:disabled:cursor-default"
         @change="choose"
       />
@@ -157,7 +181,7 @@ const control =
         v-if="props.field.control.kind === 'select'"
         :id="id"
         :value="shown(value)"
-        :disabled="props.off"
+        :disabled="locked"
         :aria-describedby="`${id}-about`"
         :class="[control, 'ui:mbs-1 ui:inline-fit ui:min-inline-[10rem]']"
         @change="choose"
@@ -166,6 +190,35 @@ const control =
           {{ option }}
         </option>
       </select>
+      <div v-else-if="props.field.control.kind === 'list'" class="ui:mbs-1 ui:max-inline-[32rem]">
+        <ul class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0">
+          <li
+            v-for="(item, index) in items"
+            :key="`${index}:${item}`"
+            data-testid="setting-list-item"
+            class="ui:group/row ui:flex ui:items-center ui:gap-2 ui:rounded-small ui:px-2 ui:font-mono ui:text-small ui:text-fg ui:block-7 ui:hover:bg-well"
+          >
+            <span class="ui:flex-1 ui:truncate ui:min-inline-0">{{ item }}</span>
+            <IconButton
+              v-if="!locked"
+              :label="`Remove ${item}`"
+              class="ui:opacity-0 ui:group-hover/row:opacity-100 ui:focus-visible:opacity-100"
+              @click="removeItem(index)"
+            >
+              <X class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </IconButton>
+          </li>
+        </ul>
+        <TextInput
+          v-if="!locked"
+          :id="id"
+          v-model="adding"
+          placeholder="Add Item"
+          :aria-describedby="`${id}-about`"
+          class="ui:mbs-1 ui:border ui:border-border ui:max-inline-[24rem]"
+          @keydown.enter="addItem"
+        />
+      </div>
       <TextInput
         v-else
         :id="id"
@@ -177,7 +230,7 @@ const control =
             ? 'not set'
             : undefined
         "
-        :disabled="props.off"
+        :disabled="locked"
         :aria-invalid="error !== null"
         :aria-describedby="`${id}-about`"
         class="ui:mbs-1 ui:border ui:border-border ui:max-inline-[24rem]"
@@ -188,6 +241,16 @@ const control =
     </template>
     <p v-if="error !== null" class="ui:m-0 ui:text-small ui:text-err-text" role="alert">
       {{ error }}
+    </p>
+    <p
+      v-for="warning in entry?.warnings ?? []"
+      :key="warning"
+      data-testid="setting-warning"
+      role="status"
+      class="ui:m-0 ui:flex ui:items-start ui:gap-1 ui:text-small ui:text-warn-text"
+    >
+      <TriangleAlert class="ui:mbs-0.5 ui:shrink-0 ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      <span>{{ warning }}</span>
     </p>
   </div>
 </template>

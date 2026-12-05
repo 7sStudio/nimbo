@@ -14,8 +14,9 @@ describe("ten secrets.set at once", () => {
       const answers = await Promise.all(
         names.map((name, index) => daemon.http().secrets.set({ name, value: `v${String(index)}` })),
       );
-      expect(answers).toEqual(ten.map(() => ({})));
-      expect((await daemon.client.secrets.list({})).names.sort()).toEqual([...names].sort());
+      expect(answers.map((answer) => answer.secret.name)).toEqual(names);
+      const listed = (await daemon.client.secrets.list({})).secrets.map((each) => each.name);
+      expect(listed.sort()).toEqual([...names].sort());
       const env = await readFile(ws.path(".env"), "utf8");
       for (const [index, name] of names.entries())
         expect(env).toContain(`${name}="v${String(index)}"`);

@@ -4,7 +4,7 @@
 // public env and the run's limits, both read again per run. The page's realm.report calls
 // carry the outputs and the terminal status, and its answer ends the wait; a page that goes away (detach, closed
 // socket) or a kernel.interrupt ends the run `interrupted`.
-import type { RealmLimits, Settings, SnapshotBinding } from "@jsnb/core";
+import type { RealmLimits, RealmSecrets, Settings, SnapshotBinding } from "@jsnb/core";
 import { afterRun, JsnbError, MissingPackage, RealmNotAttached } from "@jsnb/core";
 import { missingPackages } from "@jsnb/kernel-node";
 
@@ -23,6 +23,28 @@ import type { Attachment, RealmDeps, RealmState } from "./state.js";
 import { hold, noteFinished } from "./state.js";
 
 /** The settings a client run applies in the page, the timeout clamped as the daemon's own (kernel/timers.ts). */
+/** How the page redacts this run: the page's view, the rules it can apply knowing no secret value, the token. */
+function realmSecrets(deps: RealmDeps): RealmSecrets {
+  const policy = deps.secrets.policy();
+  const { always } = deps.secrets.kernelSecrets();
+  const { matchKeyPrefixes, publicNames, patterns, flags } = policy.rules;
+  const reveal = policy.reveals("page");
+  const publicFlags = Object.fromEntries(
+    Object.entries(flags).flatMap(([name, flag]) =>
+      flag.public === undefined ? [] : [[name, flag.public] as const],
+    ),
+  );
+  return {
+    reveal,
+    always,
+    matchKeyPrefixes,
+    publicNames,
+    ...(Object.keys(publicFlags).length > 0 ? { publicFlags } : {}),
+    patterns,
+    ...(policy.pageHoldsSecrets ? { longest: deps.secrets.longest() } : {}),
+  };
+}
+
 const limitsOf = (settings: Settings): RealmLimits => ({
   rpcTimeoutMs: timerMs(settings["bridge.rpcTimeoutMs"]),
   maxBytesPerValue: settings["bridge.maxBytesPerValue"],
@@ -147,6 +169,7 @@ async function execute(
       bindings,
       env,
       limits: limitsOf(context.settings()),
+      secrets: realmSecrets(deps),
       ...(Object.keys(resolution.unbound).length > 0 ? { unbound: resolution.unbound } : {}),
     };
     await attachment.page.request("realm.execute", params, signal);

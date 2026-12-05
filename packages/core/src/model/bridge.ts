@@ -29,6 +29,27 @@ export const RealmLimits = z
   .readonly();
 export type RealmLimits = z.infer<typeof RealmLimits>;
 
+/**
+ * How the page redacts a client run, from the secrets.* settings: with `reveal` only `always` (the daemon's token) is
+ * masked; the key prefixes and the patterns are what the page can match, knowing no secret value. `longest`, given
+ * while the page may receive a secret as it is (every one revealed, or some flagged `show`), is the length of the
+ * longest secret's text: a cut the page makes drops that much before it, so it never leaves the start of a secret it
+ * received as it is (a bridge result) behind.
+ */
+export const RealmSecrets = z
+  .object({
+    reveal: z.boolean(),
+    always: z.array(z.string()).readonly(),
+    matchKeyPrefixes: z.boolean(),
+    publicNames: z.array(z.string()).readonly(),
+    /** The names whose public flag wins over `publicNames`, either way. */
+    publicFlags: z.record(z.string(), z.boolean()).readonly().optional(),
+    patterns: z.array(z.string()).readonly(),
+    longest: z.number().int().nonnegative().optional(),
+  })
+  .readonly();
+export type RealmSecrets = z.infer<typeof RealmSecrets>;
+
 export const RealmExecute = z
   .object({
     execution: ExecutionId,
@@ -36,10 +57,12 @@ export const RealmExecute = z
     code: z.string(),
     map: z.string(),
     bindings: z.record(z.string(), SnapshotBinding),
-    /** The client's public env (`PUBLIC_*`, `*_PUBLISHABLE_KEY`), re-read by the daemon per run. */
+    /** The client's public env (secrets.publicNames), re-read by the daemon per run. */
     env: z.record(z.string(), z.string()).optional(),
     /** The run's limits from the notebook's settings; absent, the page's own defaults (the settings' defaults). */
     limits: RealmLimits.optional(),
+    /** The run's redaction; absent, the settings' defaults. */
+    secrets: RealmSecrets.optional(),
     /**
      * The server names the daemon could not bind (NotExported, KernelRestarted, ExportNotRun), in
      * the order the cell uses them: the page fails the run with the first one it does not hold itself (one of its

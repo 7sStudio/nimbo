@@ -26,6 +26,8 @@ export type ForkOptions = {
   readonly execPath: string;
   readonly entry: KernelEntry;
   readonly config: ChildConfig;
+  /** The child's environment: the daemon's, live keys held back unless allowed. */
+  readonly env: NodeJS.ProcessEnv;
   readonly timeoutMs: number;
   /** Every line the child writes to stdout or stderr, and the notices of this side. */
   readonly onLog: (line: string) => void;
@@ -81,6 +83,7 @@ const exitOf = (code: number | null, signal: string | null): Exit => ({
 function spawn(options: ForkOptions): ChildProcess {
   const child = fork(options.entry.path, [JSON.stringify(options.config)], {
     cwd: options.workspace,
+    env: options.env,
     execPath: options.execPath,
     execArgv: ["--inspect=127.0.0.1:0", ...(options.entry.execArgv ?? [])],
     serialization: "advanced",

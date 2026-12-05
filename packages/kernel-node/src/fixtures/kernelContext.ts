@@ -15,7 +15,12 @@ export function world() {
     { workspace: "/w", notebook: "t.jsnb", port: 1, onLog: (line: string) => logs.push(line) },
     createExecutions(() => 0),
     createRequests(),
-    { chunk: () => undefined, refresh: () => undefined, line: (text) => text },
+    {
+      chunk: () => undefined,
+      refresh: () => undefined,
+      line: (text) => text,
+      configure: () => undefined,
+    },
   );
   const session: Session = {
     child: {

@@ -12,7 +12,7 @@ import { decode, encode } from "@jsnb/core";
 import type { Disposers } from "./disposers.js";
 import type { Callable } from "./guard.js";
 import { isCallable } from "./guard.js";
-import { redact } from "./redact.js";
+import { redact, safeEnd } from "./redact.js";
 import type { Streams } from "./streams.js";
 
 /** The run a listener reports on. */
@@ -72,7 +72,7 @@ function record(kept: WeakMap<ListeningRun, Kept>, run: ListeningRun, event: Eve
   kept.set(run, so);
   if (so.count < maxEventOutputs && so.bytes < maxEventBytes) {
     so.count += 1;
-    const { json } = encode(decode(event.data), { maxBytes: run.maxValueBytes, redact });
+    const { json } = encode(decode(event.data), { maxBytes: run.maxValueBytes, redact, safeEnd });
     so.bytes += JSON.stringify(json).length;
     run.report({ kind: "event", name: event.name, data: json, at: event.at });
     return;

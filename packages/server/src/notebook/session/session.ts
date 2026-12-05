@@ -2,6 +2,7 @@
 // cells' status, the graph and stale flags, the autosave, the kernel and the queries; its parts share its context.
 import type { Cell, CellId, NotebookState } from "@jsnb/core";
 import { textHash } from "@jsnb/core";
+import type { KernelSecrets } from "@jsnb/kernel-node";
 
 import { identityOf } from "../../files/atomicWrite.js";
 import { kernelLogPath } from "../../files/logs/kernelLog.js";
@@ -81,6 +82,8 @@ export type Session = SessionRuns & {
   readonly realm: SessionRealm & { readonly restart: () => Promise<void> };
   /** The notebook's debugger. */
   readonly debug: DebugSession;
+  /** The secrets.* settings changed: the live kernel applies them at once (the next one starts with them). */
+  readonly secretsChanged: () => void;
   readonly close: () => Promise<void>;
 };
 
@@ -189,6 +192,22 @@ async function moveSession(
 
 /** The notebook's debugger, which a run waits for, a client cell's compile asks for its lines and the headless realm
  * asks before it closes its page or sends it a request it must answer. */
+/** What each session last sent its kernel of the secrets (settings, flags, token). */
+const sentSecrets = new WeakMap<SessionContext, string>();
+
+function sendSecrets(context: SessionContext, secrets: KernelSecrets): void {
+  sentSecrets.set(context, JSON.stringify(secrets));
+  context.kernel.secrets(secrets);
+}
+
+/** Before a server run: the flags file and `.env` looked at now, so a hand edit applies to this run, and the kernel told
+ * what changed since it last heard. */
+function syncSecrets(options: SessionOptions, context: SessionContext): void {
+  options.realm.secrets.refresh();
+  const secrets = options.realm.secrets.kernelSecrets();
+  if (sentSecrets.get(context) !== JSON.stringify(secrets)) sendSecrets(context, secrets);
+}
+
 function debuggerOf(
   options: SessionOptions,
   context: SessionContext,
@@ -197,7 +216,7 @@ function debuggerOf(
   const debug = new DebugSession(context, {
     adapter: options.debugAdapter,
     listen: options.bus.listen,
-    redact: options.realm.redact,
+    redact: options.realm.secrets.view("log"),
     realm: {
       page: realm.headlessPage,
       // a debug window's realm page is the daemon's own page, as the headless one
@@ -208,7 +227,10 @@ function debuggerOf(
       headlessOn: () => context.settings()["realm.headless"],
     },
   });
-  context.hooks.beforeServerRun = (cell) => debug.beforeRun(cell);
+  context.hooks.beforeServerRun = async (cell) => {
+    await debug.beforeRun(cell);
+    syncSecrets(options, context);
+  };
   context.hooks.beforeClientRun = (cell) => debug.beforeClientRun(cell);
   context.hooks.debuggerLines = (cell) => debug.clientLines(cell);
   context.hooks.debugPause = (realm) => debug.pauseDetails(realm);
@@ -265,7 +287,10 @@ async function compareDisk(
 /** The file text a save would write now. */
 function sessionText(options: SessionOptions, context: SessionContext): string {
   const save = savesOutputs(context.settings(), context.header);
-  return textOf(context.header, context.cells.list(), { save, redact: options.realm.redact });
+  return textOf(context.header, context.cells.list(), {
+    save,
+    redact: options.realm.secrets.view("file"),
+  });
 }
 
 /** The recovery copy: kept by the autosave's hook, taken back at open; `opened` once that is done. */
@@ -350,9 +375,12 @@ export function createSession(options: SessionOptions): Session {
     errors: () => errorsOf(context),
     outputQuery: (request) => outputQuery(context, query, request),
     compare: (cell, limit) => compareCell(context, cell, limit),
-    exportPage: (request) => exportNotebook(context, request, options.realm.redact),
+    exportPage: (request) => exportNotebook(context, request, options.realm.secrets.view("file")),
     realm: { ...realm, restart: runs.restartRealm },
     debug,
+    secretsChanged: () => {
+      sendSecrets(context, options.realm.secrets.kernelSecrets());
+    },
     close: async () => {
       watch.close();
       await debug.close();

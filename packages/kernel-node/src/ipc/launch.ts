@@ -92,6 +92,7 @@ export async function launch(options: ResolvedOptions, hooks: LaunchHooks): Prom
     execPath: options.execPath,
     entry: options.entry,
     config: options.config,
+    env: options.env,
     timeoutMs: options.startTimeoutMs,
     onLog: hooks.onLog,
     onChunk: hooks.onChunk,

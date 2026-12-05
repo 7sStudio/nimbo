@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { makeFifo } from "./fixtures/fifo.js";
+import { defaultSecrets } from "./ipc/messages.js";
 import { createLogRedactor } from "./logRedactor.js";
 
 let workspace = "";
@@ -95,3 +96,14 @@ function mkdirSyncFresh(path: string): void {
   rmSync(path, { force: true });
   mkdirSync(path);
 }
+
+describe("createLogRedactor under the secrets settings", () => {
+  it("leaves the log as it is with its lever off, the always strings masked still", () => {
+    writeFileSync(join(workspace, ".env"), "SECRET=abcdefgh123\n");
+    const filter = createLogRedactor(workspace, () => 0);
+    filter.refresh();
+    expect(filter.line("abcdefgh123 tok-12")).toBe("*** tok-12");
+    filter.configure({ ...defaultSecrets(), revealLogs: true, always: ["tok-12"] });
+    expect(filter.line("abcdefgh123 tok-12")).toBe("abcdefgh123 ***");
+  });
+});

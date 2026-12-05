@@ -17,6 +17,6 @@ export const previewLimit = 120;
 
 /** A one-line preview of `value`: redacted as inspected, then line breaks (an error's stack) fold into spaces. */
 export function preview(value: unknown, redact: Redact): string {
-  const line = redact(inspect(value, options)).replace(/\s*\n\s*/g, " ");
-  return cut(line, previewLimit);
+  const line = redact(redact.inspected(inspect(value, options))).replace(/\s*\n\s*/g, " ");
+  return cut(line, previewLimit, redact.safeEnd);
 }

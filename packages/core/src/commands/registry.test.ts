@@ -122,7 +122,7 @@ it("the tags mark the mutating commands, the debug.* that change state included"
     ...[
       ...packages,
       ...node,
-      "secrets.set",
+      ...["secrets.set", "secrets.flag", "secrets.accept", "secrets.remove"],
       ...debugMutations,
       "settings.set",
       "settings.writeFile",
@@ -142,7 +142,12 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
   const workspace = ["workspace.stop", "workspace.open"];
   const destructive = [...workspace, "notebook.close", "notebook.delete", "cell.delete"];
   const restarts = ["kernel.restart", "realm.restart"];
-  expect(tagged("destructive")).toEqual([...destructive, ...restarts, ...gitDestructive]);
+  expect(tagged("destructive")).toEqual([
+    ...destructive,
+    ...restarts,
+    "secrets.remove",
+    ...gitDestructive,
+  ]);
   const internal = ["realm.attach", "realm.detach", "realm.report", "events.subscribe"];
   expect(tagged("internal")).toEqual([
     ...internal,
@@ -171,6 +176,8 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "cell.move",
     "node.use",
     "node.pin",
+    "secrets.flag",
+    "secrets.accept",
     "keybindings.set",
     "keybindings.reset",
     "feedback.update",

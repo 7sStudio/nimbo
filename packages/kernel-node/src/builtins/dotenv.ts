@@ -1,6 +1,6 @@
 // The workspace .env: KEY=value lines with an optional `export `, single or double quotes
 // (double quotes unescape \" \\ and \n, as secrets.set writes them), # comment lines, blank lines, CRLF tolerated,
-// no expansion; and which names the client realm may see.
+// no expansion.
 
 /** The most a .env may hold: no dotenv file is that large, and it is read before every run. */
 export const maxEnvBytes = 1024 * 1024;
@@ -45,14 +45,4 @@ export function parseDotenv(text: string): Readonly<Record<string, string>> {
     if (match?.[1] !== undefined) values[match[1]] = valueOf(match[2] ?? "");
   }
   return values;
-}
-
-/** True for the names a client cell may read: `PUBLIC_*` and `*_PUBLISHABLE_KEY`. */
-export function isPublicEnvName(name: string): boolean {
-  return name.startsWith("PUBLIC_") || name.endsWith("_PUBLISHABLE_KEY");
-}
-
-/** The values of the non-public names: what redaction masks. */
-export function secretValues(values: Readonly<Record<string, string>>): readonly string[] {
-  return Object.entries(values).flatMap(([name, value]) => (isPublicEnvName(name) ? [] : [value]));
 }

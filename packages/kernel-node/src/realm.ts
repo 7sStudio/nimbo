@@ -17,6 +17,7 @@ import { createEnvironment } from "./environment.js";
 import type { ChildConfig, KernelMessage } from "./ipc/messages.js";
 import { notice } from "./ipc/notice.js";
 import { toErrorInfo } from "./outputs/errors.js";
+import { noRedaction } from "./outputs/redact.js";
 import { rewritePositions } from "./outputs/frames.js";
 import type { Sink, StreamName } from "./outputs/sink.js";
 import { createSink } from "./outputs/sink.js";
@@ -93,7 +94,7 @@ export function logCleanupFailure(
 /** Builds the realm and reads `.env` once. */
 export function createRealm(deps: RealmDeps): Realm {
   const { config, workspace, log } = deps;
-  const environment = createEnvironment(workspace, deps.processEnv);
+  const environment = createEnvironment(workspace, deps.processEnv, config.heldBack);
   const { redact } = environment;
   const compiler = createCompiler();
   const sink = createSink({
@@ -115,7 +116,7 @@ export function createRealm(deps: RealmDeps): Realm {
   };
   const errorInfo = (error: unknown): ErrorInfo => toErrorInfo(error, { ...frames, redact });
   const logErrorInfo = (error: unknown): ErrorInfo =>
-    toErrorInfo(error, { ...frames, redact: (text) => text });
+    toErrorInfo(error, { ...frames, redact: noRedaction });
   const reportError = (store: Store | undefined, error: unknown): void => {
     if (store) {
       sink.emit(store, { kind: "error", error: errorInfo(error) });
@@ -167,7 +168,9 @@ export function createRealm(deps: RealmDeps): Realm {
     afterCallback: (store) => {
       void checkHooks(store);
     },
-    encode: (value) => encode(value, { maxBytes: config.limits.maxValueBytes, redact }).json,
+    encode: (value) =>
+      encode(value, { maxBytes: config.limits.maxValueBytes, redact, safeEnd: redact.safeEnd })
+        .json,
     events: {
       send: deps.send,
       schedule: deps.schedule,

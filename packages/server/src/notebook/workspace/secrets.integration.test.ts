@@ -17,7 +17,7 @@ describe("secrets.set", () => {
         'STRIPE_SECRET_KEY="sk_test_abc\\n\\"x\\""\n',
       );
       const listed = await daemon.client.secrets.list({});
-      expect(listed).toEqual({ names: ["STRIPE_SECRET_KEY"] });
+      expect(listed.secrets.map((each) => each.name)).toEqual(["STRIPE_SECRET_KEY"]);
       expect(JSON.stringify(listed)).not.toContain("sk_test_abc");
     });
   });
@@ -32,7 +32,8 @@ describe("secrets.set", () => {
         '# keys\nA="9"\nB=two # trailing\nC="3"\n',
       );
       expect((await stat(ws.path(".env"))).mode & 0o777).toBe(0o640);
-      expect((await daemon.client.secrets.list({})).names).toEqual(["A", "B", "C"]);
+      const listed = await daemon.client.secrets.list({});
+      expect(listed.secrets.map((each) => each.name)).toEqual(["A", "B", "C"]);
     });
   });
 });
@@ -42,7 +43,7 @@ describe("secrets.list", () => {
     await withDaemon(async (daemon) => {
       process.env.NIMBO_TEST_ONLY_IN_SHELL = "1";
       try {
-        expect((await daemon.client.secrets.list({})).names).toEqual([]);
+        expect((await daemon.client.secrets.list({})).secrets).toEqual([]);
       } finally {
         delete process.env.NIMBO_TEST_ONLY_IN_SHELL;
       }

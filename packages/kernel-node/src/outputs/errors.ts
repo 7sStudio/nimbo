@@ -49,7 +49,7 @@ export function toErrorInfo(error: unknown, context: ErrorContext): ErrorInfo {
 function describe(error: unknown, context: ErrorContext, level: number): ErrorInfo {
   const { redact } = context;
   if (!isError(error)) {
-    const message = redact(guarded(() => inspect(error), undescribed));
+    const message = redact(redact.inspected(guarded(() => inspect(error), undescribed)));
     return { name: "Error", message, frames: [], raw: message };
   }
   const name = guarded(() => textOf(Reflect.get(error, "name")), "Error");
@@ -77,7 +77,10 @@ function redactFrame(frame: Frame, redact: Redact): Frame {
 }
 
 const encodeData = (value: unknown, redact: Redact): unknown =>
-  guarded(() => encode(value, { ...dataLimits, redact }).json, undescribed);
+  guarded(
+    () => encode(value, { ...dataLimits, redact, safeEnd: redact.safeEnd }).json,
+    undescribed,
+  );
 
 function dataOf(
   error: Error,

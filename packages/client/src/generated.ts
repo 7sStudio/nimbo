@@ -108,7 +108,10 @@ import {
   packagesSearch,
   realmRestart,
   realmStatus,
+  secretsAccept,
+  secretsFlag,
   secretsList,
+  secretsRemove,
   secretsSet,
   settingsGet,
   settingsSchemaCommand,
@@ -169,7 +172,7 @@ const notebook = (call: Caller) =>
     errors: bind(call, notebookErrors),
     /** Show what each cell defines, uses and exports. The dependency graph, from static analysis. */
     graph: bind(call, notebookGraph),
-    /** Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted; no script runs in it. With path, also written there (inside the workspace). */
+    /** Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted unless the user's secrets.redactFiles is off; no script runs in it. With path, also written there (inside the workspace). */
     export: bind(call, notebookExport),
     /** List type errors and unknown names in the notebook's code. In its code cells, or in one cell. */
     diagnostics: bind(call, notebookDiagnostics),
@@ -271,10 +274,16 @@ const node = (call: Caller) =>
 
 const secrets = (call: Caller) =>
   ({
-    /** List the secret names in the workspace .env, never their values. A server cell reads one as env.NAME; a client cell reads only PUBLIC_* and *_PUBLISHABLE_KEY names, also as env.NAME. */
+    /** List the secrets in the workspace .env with their flags, never their values. A server cell reads one as env.NAME; a client cell reads only the public ones, also as env.NAME. Each says whether it is live (by its flag, or by a sk_live_ or rk_live_ prefix: livePrefix) and held back while secrets.allowLiveKeys is off, public and read by client cells, shown in the page's outputs, its note, and the flags .jsnb/secrets.json holds that are pending: a public or show flag nobody accepted through nimbo is not applied, since the file can come with a cloned repository (secrets.accept applies it). Outputs show *** in place of a secret's value unless the user shows it, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off. warnings says what of .jsnb/secrets.json could not be read. */
     list: bindOptional(call, secretsList, {}),
-    /** Write one secret to the workspace .env. The kernel sees it on the next run, where a server cell reads it as env.NAME. */
+    /** Write one secret to the workspace .env, with its flags if given. They go to .jsnb/secrets.json. The kernel sees it on the next run, where a server cell reads it as env.NAME. Flags: live (a live or production credential: held back from cells, which read it as unset, while secrets.allowLiveKeys is off; a value starting sk_live_ or rk_live_ is live whatever the flag says, so live: false is refused for it), public (client cells may read it and redaction leaves it alone; without it secrets.publicNames decide, and public: false keeps a matching name private), show (printed as it is in the page's outputs, while saved files, agents and logs keep *** under their own settings), note (a line of text for people, at most 200 characters, never holding a secret's value). A flag left out stays as it is. */
     set: bind(call, secretsSet),
+    /** Change a secret's flags, not its value. They go to .jsnb/secrets.json and apply from the next run, without a restart. The secret must be in .env. Flags: live (a live or production credential: held back from cells, which read it as unset, while secrets.allowLiveKeys is off; a value starting sk_live_ or rk_live_ is live whatever the flag says, so live: false is refused for it), public (client cells may read it and redaction leaves it alone; without it secrets.publicNames decide, and public: false keeps a matching name private), show (printed as it is in the page's outputs, while saved files, agents and logs keep *** under their own settings), note (a line of text for people, at most 200 characters, never holding a secret's value). A flag left out stays as it is. Setting public or show here also accepts it where it was pending. A value a cell already copied into its own variables stays there until kernel.restart. */
+    flag: bind(call, secretsFlag),
+    /** Apply the pending flags of one secret. They are the public and show flags .jsnb/secrets.json holds that nobody set or accepted through nimbo (a file that came with a cloned repository). The acceptance is kept in the user's config folder, for this workspace. Answers the flags accepted. */
+    accept: bind(call, secretsAccept),
+    /** Remove one secret from the workspace .env, with its flags. Every line that sets it goes. A cell that reads it gets EnvNotSet from the next run. */
+    remove: bind(call, secretsRemove),
   }) as const;
 
 const debug = (call: Caller) =>
@@ -313,9 +322,9 @@ const settings = (call: Caller) =>
   ({
     /** Read the effective settings, one key or all of them. Each with the source it comes from and the value the user and the workspace file each set (absent when that file does not set the key). */
     get: bindOptional(call, settingsGet, {}),
-    /** Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. Planned keys are refused. */
+    /** Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. The secrets.* keys are user-only: written to the workspace file they are refused, so a cloned repository cannot weaken them. */
     set: bind(call, settingsSet),
-    /** Read the settings' JSON Schema, with titles and status. For the panel and external tools. */
+    /** Read the settings' JSON Schema, with titles. A user-only key has scope user; for the panel and external tools. */
     schema: bindOptional(call, settingsSchemaCommand, {}),
   }) as const;
 

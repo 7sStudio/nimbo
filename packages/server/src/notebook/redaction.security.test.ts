@@ -25,7 +25,7 @@ describe("a secret set with secrets.set", () => {
       await daemon.client.secrets.set({ name: "SECRET_KEY", value: secret });
       expect((await stat(ws.path(".env"))).mode & 0o777).toBe(0o600);
       const listed = await daemon.client.secrets.list({});
-      expect(listed).toEqual({ names: ["SECRET_KEY"] });
+      expect(listed.secrets.map((each) => each.name)).toEqual(["SECRET_KEY"]);
       const book = await createNotebook(daemon);
       const { cell, execution } = await book.ran(source);
       const { bindings } = await daemon.client.cell.bindings({ notebook: book.notebook, cell });

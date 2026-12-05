@@ -10,6 +10,7 @@ import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import { outline } from "./outline.js";
 import { gitText } from "./git.js";
+import { secretsText } from "./secrets.js";
 import { executionText, runLineLimit } from "./outputs.js";
 import { firstLine } from "./table.js";
 
@@ -144,8 +145,8 @@ function snapshotText(output: unknown): string | undefined {
 }
 
 function readable(name: string, output: unknown): string {
-  const git = gitText(name, output);
-  if (git !== undefined) return git;
+  const own = gitText(name, output) ?? secretsText(name, output);
+  if (own !== undefined) return own;
   const runs = executionsOf(output);
   if (name === "cell.outputs" && runs.length === 0) return "The cell has not run yet.\n";
   const notes = skippedNotes(output);

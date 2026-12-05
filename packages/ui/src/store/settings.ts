@@ -9,12 +9,14 @@ import { attempter, usePageReport } from "./attempt.js";
 import { useSessionStore } from "./socket.js";
 
 type Source = "default" | "user" | "workspace";
-/** A key's effective value and source, and what the user and the workspace file each set it to (absent when unset). */
+/** A key's effective value and source, what the user and the workspace file each set it to (absent when unset), and
+ * why a file's value does not apply. */
 export type SettingValue = {
   readonly value: unknown;
   readonly source: Source;
   readonly user?: unknown;
   readonly workspace?: unknown;
+  readonly warnings?: readonly string[] | undefined;
 };
 export type Scope = "user" | "workspace";
 

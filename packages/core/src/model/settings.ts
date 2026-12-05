@@ -7,4 +7,6 @@ export const resolvedValueSchema = z.object({
   source: z.enum(["default", "user", "workspace"]),
   user: z.unknown().optional(),
   workspace: z.unknown().optional(),
+  /** Why a file's value for the key is not applied (a user-only key in the workspace file, an invalid value). */
+  warnings: z.array(z.string()).readonly().optional(),
 });

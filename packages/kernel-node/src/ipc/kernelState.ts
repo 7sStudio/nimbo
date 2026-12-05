@@ -9,7 +9,8 @@ import type { Executions } from "./executions.js";
 import type { Cdp } from "./inspector.js";
 import type { InterruptRefusal } from "./interrupt.js";
 import type { NodeKernelOptions } from "./kernelOptions.js";
-import type { DaemonMessage, ExportEntry, KernelMessage } from "./messages.js";
+import type { DaemonMessage, ExportEntry, KernelMessage, KernelSecrets } from "./messages.js";
+import { defaultSecrets } from "./messages.js";
 import { notice } from "./notice.js";
 import type { Requests } from "./requests.js";
 
@@ -57,6 +58,8 @@ export type LogFilter = {
   readonly chunk: () => string | undefined;
   readonly refresh: () => string | undefined;
   readonly line: (text: string) => string;
+  /** The secrets.* settings changed. */
+  readonly configure: (secrets: KernelSecrets) => void;
 };
 
 export type Context = {
@@ -70,6 +73,10 @@ export type Context = {
   readonly chunk: () => void;
   /** Called when an `execute` leaves for the kernel, which reads .env again then. */
   readonly refresh: () => void;
+  /** The secrets.* settings the kernel was last sent. */
+  secrets: KernelSecrets;
+  /** Applies new secrets.* settings to the log's redaction. */
+  readonly secretsChanged: (secrets: KernelSecrets) => void;
 };
 
 /** A context with nothing started yet. */
@@ -100,7 +107,19 @@ export function createContext(
   const refresh = (): void => {
     logged(logFilter.refresh());
   };
-  return { options, state, executions, requests, log, chunk, refresh };
+  const secrets = options.secrets ?? defaultSecrets();
+  logFilter.configure(secrets);
+  return {
+    options,
+    state,
+    executions,
+    requests,
+    log,
+    chunk,
+    refresh,
+    secrets,
+    secretsChanged: logFilter.configure,
+  };
 }
 
 /** The started session; KernelDead before start() resolved, after stop() or kill(), or after the child died. */

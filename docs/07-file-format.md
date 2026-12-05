@@ -96,12 +96,12 @@ Two scopes, as VS Code's; code in `core/settings/` and `server/src/files/setting
 | | User | Workspace |
 |---|---|---|
 | Path | `$XDG_CONFIG_HOME/nimbo/settings.json` (an empty or relative `XDG_CONFIG_HOME` counts as unset, as the XDG specification says; `core`'s `xdgDir` is the one rule), default `~/.config/nimbo/settings.json`; `%APPDATA%\nimbo\settings.json` on Windows | `<workspace>/.jsnb/settings.json` (`workspaceSettingsFolder` + `settingsFileName` in core) |
-| Written by | scope `user`: `--user`, the User tab, by hand | scope `workspace` (the default), the Workspace tab, by hand |
+| Written by | scope `user`: `--user`, the User tab, by hand; the only file for the user-only `secrets.*` keys | scope `workspace` (the default), the Workspace tab, by hand |
 | In git | no | yes if the team wants (the `.jsnb/.gitignore` keeps it) |
 
 - **Old folder**: a user folder named `jsnb` beside the `nimbo` one (from versions before the rename) is moved to `nimbo` once, by the daemon at start and by the CLI before it reads or writes the user files, when no `nimbo` folder exists yet.
 - **Precedence**: schema defaults < user < workspace. `settings.get` returns per key `{ value, source, user?, workspace? }`: the effective value, its source (`default`, `user`, `workspace`), and each file's own valid value (absent when that file does not set the key). `settings.changed` has the same shape and fires when any of the four changes. The Settings editor's User and Workspace tabs show their own file's value else the default.
-- **Writing**: `settings.set { key, value?, scope = "workspace", reset? }` validates, writes, applies at once; `reset` removes the key from that file. Planned keys are refused. The page's Settings (JSON) uses `settings.file` / `settings.writeFile { scope, text }` (internal).
+- **Writing**: `settings.set { key, value?, scope = "workspace", reset? }` validates, writes, applies at once; `reset` removes the key from that file. A user-only key (the `secrets.*` ones) is refused in the workspace file, and a value the workspace file holds for one is ignored with a warning: a cloned repository cannot weaken the secrets' protection. The page's Settings (JSON) uses `settings.file` / `settings.writeFile { scope, text }` (internal).
 - **CLI**: `nimbo config get [key] [--user|--workspace]` (effective values with sources, or only what one file sets), `set <key> <value> [--user|--workspace]` (value read as JSON when it parses, else text), `unset <key> [--user|--workspace]`, `path` (both files), `schema`. Set and unset default to the workspace file.
 - **Format**: JSONC via `jsonc-parser`, edited in place so comments survive; flat dotted keys; over 1 MB refused. An invalid value is skipped with a warning (key and file) and the next layer applies; unknown keys are kept and reported.
 - **Watching**: both files; hand edits apply live; every key applies at once except `kernel.nodePath` (kernel start). The workspace root's `.nvmrc` and `.node-version` are read the same way, never written but by `node.pin` (03-api §4.17).
@@ -112,16 +112,17 @@ Two scopes, as VS Code's; code in `core/settings/` and `server/src/files/setting
 
 ## 7. The workspace directory `.jsnb/`
 
-A workspace is a folder containing `.jsnb/` (03-api §2); the daemon creates it (`prepareJsnbDir` in `workspaceDir.ts`). Everything inside belongs to the daemon and is safe to delete while no daemon runs, except `settings.json`, `keybindings.json` and `recovery/` (unsaved text); `cache/npm/` is emptied while it runs by `cache.clear` (03-api §4.14).
+A workspace is a folder containing `.jsnb/` (03-api §2); the daemon creates it (`prepareJsnbDir` in `workspaceDir.ts`). Everything inside belongs to the daemon and is safe to delete while no daemon runs, except `settings.json`, `keybindings.json`, `secrets.json` and `recovery/` (unsaved text); `cache/npm/` is emptied while it runs by `cache.clear` (03-api §4.14).
 
 ```
 <workspace>/
   .jsnb/
-    .gitignore      written when missing: "*", "!.gitignore", "!settings.json", "!keybindings.json"; an existing one is left
-                    alone, unless it is word for word the one written before keybindings.json
+    .gitignore      written when missing: "*", "!.gitignore", "!settings.json", "!keybindings.json", "!secrets.json"; an
+                    existing one is left alone, unless it is word for word one an earlier nimbo wrote
     server.json     { pid, port, token, startedAt, version, root }, 0600; written at start, deleted on clean stop (03-api §7.1)
     settings.json   workspace settings (§6)
     keybindings.json  workspace keybindings (§6)
+    secrets.json    each secret's flags, by .env name, never a value (§8)
     loader.mjs      written at kernel start: the ESM loader packages are imported through (04-kernel §8.1)
     headless/       0700: the headless browser's fresh profiles (profile-*) and the debugger's relay folders, removed at
                     close (a dead daemon's at the next start) (03-api §4.5)
@@ -161,15 +162,30 @@ A workspace is a folder containing `.jsnb/` (03-api §2); the daemon creates it 
 - **Recovery copy** (`recoveryCopy.ts`, `files/notebooks/recovery.ts`): `{ version: 1, notebook, at, base, mine }`, `notebook` the ref (a copy naming another is not taken), `mine` the text a save would write and `base` the file's text the session last read or wrote. Never written or read through a symbolic link: `.jsnb` and `recovery/` are checked with `lstat` before each read and write, a copy is opened with `O_NOFOLLOW` and read only when the file opened is the one at its path (device and inode), and a write that did not land at its path fails with a logged warning. Written atomically, at most every 200 ms, while a conflict is open (§5) or a save fails and the session holds unsaved text, and at once when a close or a stop could not write it; removed once the file holds the session's state (a save, Reload, a merge that leaves nothing unsaved). So a close, a stop or a crash during a conflict loses nothing. At the next open of the notebook, a copy whose text the file does not already hold is merged with the file against its base and reopens the conflict on the cells it differs in, the copy's text as the session's: `notebook.get` carries `recovered` (when it was written) and the conflict; the page says "Recovered unsaved text", `nimbo ls` and `nimbo status` name it. A copy whose base the file shares nothing with (the file is not its base and keeps none of its base's cell ids, or of its own text's when it has no base: another notebook now at the path) is set aside as `<hash>.orphaned-<time>.json` with a logged warning, its cells left out; one that cannot be taken (cut short, not JSON, another version or ref, a text that does not parse) is set aside as `<hash>.unusable-<time>.json`, an empty one removed, so no open reads it again.
 - **Logs**: a line the disk refuses is dropped and counted in a warning before the next line; a line cut short is truncated off, so each line is one JSON object.
 - **Unusable**: `.jsnb`, `logs/`, `recovery/`, `cache/`, `cache/npm/`, `cache/sql/` as symbolic links, or a `.jsnb` the daemon may not write (`EACCES`, `EPERM`, `EROFS`), are `WorkspaceUnusable` with a remedy. Log files open without following links.
-- **Git**: `.jsnb/.gitignore` keeps all but `settings.json` out of git. `nimbo open` warns once when the workspace is a git repository and `.env` exists but is not ignored; it never edits the user's ignore rules.
+- **Git**: `.jsnb/.gitignore` keeps all but `settings.json`, `keybindings.json` and `secrets.json` out of git: those three are the workspace's to share, as `.vscode/settings.json` is. `nimbo open` warns once when the workspace is a git repository and `.env` exists but is not ignored; it never edits the user's ignore rules.
 
 ## 8. `.env` and secrets
 
-- One file, `<workspace>/.env`: `KEY=value`, optional single or double quotes, `#` comments, blank lines, no expansion, CRLF tolerated. Names match `^[A-Z][A-Z0-9_]*$`; `secrets.set` rejects others with the pattern in the message.
-- `secrets.set { name, value }` rewrites only that key's line (or appends), keeping every other line and the order; new values are written double-quoted with `"`, `\` and newlines escaped. Created 0600 by nimbo; an existing file keeps its mode. A `.env` that is a symbolic link is read but not written.
-- `secrets.list` returns names parsed from the file, never from `process.env`.
-- The kernel reads `.env` at start and before every run (04-kernel §2); the client realm sees only `PUBLIC_*` and `*_PUBLISHABLE_KEY` (04-kernel §8); every other value is in the redaction set (04-kernel §10).
-- Secrets never appear in a notebook file, log, cache entry or export.
+- One file, `<workspace>/.env`: `KEY=value`, optional single or double quotes, `#` comments, blank lines, no expansion, CRLF tolerated. Names match `^[A-Z][A-Z0-9_]*$`; `secrets.set` rejects others with the pattern in the message. Nothing nimbo-specific is written in it, so other tools read it as they always do.
+- `secrets.set { name, value }` rewrites only that key's line (or appends), keeping every other line and the order; new values are written double-quoted with `"`, `\` and newlines escaped. `secrets.remove` drops every line that sets the key. Created 0600 by nimbo; an existing file keeps its mode. A `.env` that is a symbolic link is read but not written.
+- `secrets.list` returns names parsed from the file, never from `process.env`, with their flags.
+- The kernel reads `.env` at start and before every run (04-kernel §2); the client realm sees only the public names (04-kernel §8); every other value is in the redaction set (04-kernel §10).
+- Secrets never appear in a notebook file, log, cache entry or export unless the user's own settings or flags say so (04-kernel §10).
+
+**`.jsnb/secrets.json`**: each secret's flags under its `.env` name, names and flags only, never a value; written by `secrets.set`, `secrets.flag` and `secrets.remove` (and by hand).
+
+```json
+{
+  "DEBUG_TOKEN": { "show": true },
+  "MAPS_KEY": { "public": true },
+  "STRIPE_KEY": { "live": true, "note": "restricted, read-only" }
+}
+```
+
+- **Flags**, all optional: `live` (boolean: a live credential, held back while `secrets.allowLiveKeys` is off; a value with a live key prefix is live whatever it says), `public` (boolean: client cells read it and redaction leaves it alone; absent, `secrets.publicNames` decide; `false` keeps a matching name private), `show` (boolean: printed as it is in the page's outputs, files, agents and logs keeping their own levers), `note` (one line of at most 200 characters for people, never interpreted; nimbo refuses one holding a `.env` value and redacts what a hand-written one holds).
+- **Reading** is strict: the file is read as a regular file of at most 256 KiB without blocking, when its identity (type, inode, mtime, size) changed, before every server run and at most every 250 ms of the daemon's use, so a hand edit applies without a restart. An entry whose name is no `.env` name, with an unknown flag or a value of the wrong type is ignored with one warning naming it, keeping only what of it adds protection (`live: true`, `public: false`). A file that is not one JSON object, or cannot be read, applies nothing but the protective flags its last good read gave and says so; nimbo then refuses to write it (`SecretsFileUnusable`) until it is fixed by hand. The warnings come with `secrets.list` and show above the Secrets section. An entry for a name no longer in `.env` is ignored.
+- **Writing**: atomically, never through a symbolic link, one read-modify-write at a time; the names sorted, each entry's flags in the order `live`, `public`, `show`, `note`, a flag at its default left out (`public` written only where it differs from `secrets.publicNames`), an entry with nothing left and entries for names gone from `.env` dropped, and the file removed when nothing is left. Two-space JSON, one trailing newline.
+- **Trust**: the file can come with a cloned repository, while the `secrets.*` settings are user-only, so a flag that weakens a protection (`public: true`, `show: true`) applies only once the person set it through nimbo (`secrets.set`, `secrets.flag`, the Secrets form) or accepted it (`secrets.accept`, Accept in the Secrets section). nimbo records those in the user's config folder, `trust/<first 32 hex of SHA-256 of the workspace's real path>.json` (`{ root, secrets: { NAME: ["public", "show"] } }`, 0600, in a 0700 folder; a file naming another root trusts nothing). Until then such a flag is listed as `pending` and not applied; one that changes nothing (`public: true` on a name `secrets.publicNames` already makes public) is neither. `live: true`, `public: false` and `note` apply at once. Unsetting a flag through nimbo, or removing the secret, takes its trust back.
 
 ## 9. Other files the app writes
 
@@ -184,7 +200,7 @@ A workspace is a folder containing `.jsnb/` (03-api §2); the daemon creates it 
 
 **HTML export** (`notebook.export`, output-view's `notebookToHTML`): one self-contained page titled with the notebook's name, every cell in order. Markdown is rendered (`marked`, `<script>` elements dropped); a code cell has a header line (type, name, status unless `ok`, duration, "run by claude-code over MCP" for a run not asked for at the page), its source, then its last finished run's outputs (a saved run included), each drawn as output-view's single-output export draws it and redacted again; `outputs: false` leaves them out. The page carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; frame-src 'self'`: no script runs, HTML outputs stay in sandboxed frames, images only as data or http(s) URLs. Both themes follow the reader's preference unless `theme` pins one.
 
-Beside `settings.json` and `recent.json`, nothing is written to the home directory.
+Beside `settings.json`, `keybindings.json`, `recent.json` and `trust/` (§8), nothing is written to the home directory.
 
 ## 10. Tests
 

@@ -17,7 +17,7 @@ export const settingsGet = defineCommand({
 export const settingsSet = defineCommand({
   name: "settings.set",
   description:
-    "Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. Planned keys are refused.",
+    "Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. The secrets.* keys are user-only: written to the workspace file they are refused, so a cloned repository cannot weaken them.",
   input: z.object({
     key,
     value: z.unknown().optional(),
@@ -51,7 +51,7 @@ export const settingsWriteFile = defineCommand({
 export const settingsSchemaCommand = defineCommand({
   name: "settings.schema",
   description:
-    "Read the settings' JSON Schema, with titles and status. For the panel and external tools.",
+    "Read the settings' JSON Schema, with titles. A user-only key has scope user; for the panel and external tools.",
   input: z.object({}),
   output: z.object({ schema: z.record(z.string(), z.unknown()) }),
 });

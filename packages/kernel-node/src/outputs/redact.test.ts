@@ -54,3 +54,82 @@ describe("createRedactor tokens", () => {
     expect(redact("*".repeat(15))).not.toContain("********");
   });
 });
+
+describe("createRedactor under the secrets settings", () => {
+  it("masks only the always strings while secrets are shown", () => {
+    const redact = createRedactor(["hunter22secret"], { always: ["tok"], reveal: true });
+    expect(redact(`hunter22secret tok ${token("sk_test_")}`)).toBe(
+      `hunter22secret *** ${token("sk_test_")}`,
+    );
+  });
+
+  it("follows the minimum length, the key prefixes and the extra patterns", () => {
+    const redact = createRedactor(["pass12"], {
+      minLength: 4,
+      matchKeyPrefixes: false,
+      patterns: [String.raw`order-\d+`, "a*"],
+    });
+    expect(redact(`pass12 ${token("sk_test_")} order-42 aaa`)).toBe(
+      `*** ${token("sk_test_")} *** aaa`,
+    );
+  });
+
+  it("says where a cut keeps clear of a secret, shown or masked", () => {
+    for (const reveal of [true, false]) {
+      const { safeEnd } = createRedactor(["hunter22secret"], { reveal });
+      const text = "ab hunter22secret cd";
+      expect(safeEnd(text, 8)).toBe(3);
+      expect(safeEnd(text, 3)).toBe(3);
+      expect(safeEnd(text, 18)).toBe(18);
+      expect(safeEnd(text, 40)).toBe(40);
+    }
+    const nested = createRedactor(["0123456789"], { patterns: ["56789xy"] });
+    expect(nested.safeEnd("0123456789xyz", 11)).toBe(0);
+    expect(createRedactor([]).safeEnd("plain", 2)).toBe(2);
+  });
+
+  it("masks the start of a secret util.inspect cut a string at, and nothing shorter", () => {
+    const { inspected } = createRedactor(["hunter22secret"]);
+    const cut = (visible: string) => `{ a: '${visible}'... 40 more characters }`;
+    expect(inspected(cut("xxhunt"))).toBe(cut("xx***"));
+    expect(inspected(cut("xxhun"))).toBe(cut("xxhun"));
+    expect(inspected(`'xx'`)).toBe(`'xx'`);
+    expect(createRedactor([]).inspected(cut("xxhunt"))).toBe(cut("xxhunt"));
+  });
+});
+
+describe("createRedactor with shown secrets", () => {
+  it("leaves a shown secret as it is, in its escaped forms too, and masks the others and the token", () => {
+    const shown = 'debug"token-1234';
+    const redact = createRedactor(["hidden-secret-99"], { shown: [shown], always: ["tok-123456"] });
+    expect(redact(`${shown} hidden-secret-99 tok-123456`)).toBe(`${shown} *** ***`);
+    expect(redact(JSON.stringify({ shown }))).toBe(JSON.stringify({ shown }));
+    expect(redact(inspect({ shown }))).toBe(inspect({ shown }));
+  });
+
+  it("keeps a shown secret that looks like a token, while masking real tokens and patterns around it", () => {
+    const shown = token("sk_test_");
+    const redact = createRedactor([], { shown: [shown], patterns: [String.raw`order-\d+`] });
+    expect(redact(`${shown} ${token("rk_")} order-42`)).toBe(`${shown} *** ***`);
+  });
+
+  it("masks another secret inside a shown one, and one crossing a shown one", () => {
+    const redact = createRedactor(["pass-word-99", "123456789"], {
+      shown: ["postgres://u:pass-word-99@db", "zzzz-12345"],
+    });
+    expect(redact("postgres://u:pass-word-99@db")).toBe("postgres://u:***@db");
+    expect(redact("zzzz-123456789")).toBe("zzzz-***");
+  });
+
+  it("masks a value another name holds too, and shows nothing while every secret is masked", () => {
+    expect(createRedactor(["same-value-12"], { shown: ["same-value-12"] })("same-value-12")).toBe(
+      "***",
+    );
+    expect(createRedactor([], { shown: ["short"] })("short")).toBe("short");
+  });
+
+  it("keeps every cut clear of a shown secret as of a masked one", () => {
+    const redact = createRedactor(["hidden-secret-99"], { shown: ["shown-secret-77"] });
+    expect(redact.safeEnd("ab shown-secret-77", 8)).toBe(3);
+  });
+});

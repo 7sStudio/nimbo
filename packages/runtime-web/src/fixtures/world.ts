@@ -1,5 +1,5 @@
 // A test's own world: a fresh transport, a mount root, an attached Realm, and a daemon-like `run`.
-import type { Output, RealmReport, SnapshotBinding } from "@jsnb/core";
+import type { Output, RealmLimits, RealmReport, RealmSecrets, SnapshotBinding } from "@jsnb/core";
 import { decode } from "@jsnb/core";
 
 import type { RealmOptions } from "../realm/options.js";
@@ -12,6 +12,8 @@ type RunRequest = {
   readonly cell?: string;
   readonly bindings?: Readonly<Record<string, SnapshotBinding>>;
   readonly env?: Readonly<Record<string, string>>;
+  readonly secrets?: RealmSecrets;
+  readonly limits?: RealmLimits;
 };
 
 export type RunResult = {
@@ -70,7 +72,18 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     if (!compiled.ok) throw new Error(`${compiled.name}: ${compiled.message}`);
     const { code, map } = compiled;
     const env = request.env === undefined ? {} : { env: request.env };
-    const params = { execution, cell, code, map, bindings: request.bindings ?? {}, ...env };
+    const secrets = request.secrets === undefined ? {} : { secrets: request.secrets };
+    const limits = request.limits === undefined ? {} : { limits: request.limits };
+    const params = {
+      execution,
+      cell,
+      code,
+      map,
+      bindings: request.bindings ?? {},
+      ...env,
+      ...secrets,
+      ...limits,
+    };
     await realm.handle("realm.execute", params);
     const status = await transport.until(
       (r) => r.execution === execution && r.status !== undefined,

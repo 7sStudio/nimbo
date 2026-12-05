@@ -61,8 +61,8 @@ async function load(files: SettingsFiles, log: Log): Promise<State> {
   return { resolved, settings: settingsSchema.parse(values) };
 }
 
-/** The same effective value and source, and the same value in each file (a user value a workspace value outranks still
- * changes what the User tab shows). */
+/** The same effective value and source, the same value in each file (a user value a workspace value outranks still
+ * changes what the User tab shows) and the same warnings (a value a file holds and that does not apply). */
 const same = (a: ResolvedValue, b: ResolvedValue): boolean => {
   const text = (value: ResolvedValue) =>
     JSON.stringify([
@@ -70,6 +70,7 @@ const same = (a: ResolvedValue, b: ResolvedValue): boolean => {
       value.source,
       "user" in value ? [value.user] : [],
       "workspace" in value ? [value.workspace] : [],
+      value.warnings ?? [],
     ]);
   return text(a) === text(b);
 };
@@ -83,21 +84,22 @@ function emitChanges(bus: EventBus, before: ResolvedSettings, after: ResolvedSet
   }
 }
 
-/** Validates `value` for `key`; InvalidParams for a value the schema refuses. */
-function checked(key: SettingsKey, value: unknown): unknown {
-  const valid = validateSetting(key, value);
+/** Validates `value` for `key` in the file of `scope`; InvalidParams for a value the schema refuses, or a user-only key
+ * written to the workspace file. */
+function checked(key: SettingsKey, value: unknown, scope: SettingsFile): unknown {
+  const valid = validateSetting(key, value, scope);
   if (!valid.ok) throw valid.error;
   return valid.value;
 }
 
 /** InvalidParams naming what a hand-written settings text gets wrong: a parse problem, a known key's bad value. */
-function textProblems(text: string): InvalidParams | undefined {
+function textProblems(text: string, scope: SettingsFile): InvalidParams | undefined {
   const read = parseSettings(text);
   const issues = [
     ...read.problems.map((message) => ({ path: ["text"], message })),
     ...Object.entries(read.values).flatMap(([key, value]) => {
       if (!isSettingsKey(key)) return []; // unknown keys are kept and reported, as in a file edited by hand
-      const valid = validateSetting(key, value);
+      const valid = validateSetting(key, value, scope);
       return valid.ok ? [] : valid.error.data.issues;
     }),
   ];
@@ -113,7 +115,7 @@ function fileAccess(
   return {
     file: async (scope) => ({ path: pathOf(scope), text: await readSettingsText(pathOf(scope)) }),
     writeFile: async (scope, text) => {
-      const problem = textProblems(text);
+      const problem = textProblems(text, scope);
       if (problem) throw problem;
       await writeSettingsText(pathOf(scope), text);
       await reload();
@@ -152,7 +154,7 @@ export async function openSettings(
     },
     set: async (key, value, scope) => {
       // no value: the key leaves that file (Reset Setting), and the next scope or the default applies
-      const valid = value === undefined ? undefined : checked(key, value);
+      const valid = value === undefined ? undefined : checked(key, value, scope);
       await writeSettingsKey(scope === "user" ? files.user : files.workspace, key, valid);
       await reload();
       return valid;

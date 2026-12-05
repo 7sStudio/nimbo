@@ -1,6 +1,7 @@
 // The Settings panel's fields, generated from settings.schema: one field per key,
 // grouped by the key's prefix in the schema's order, its control read from the JSON Schema (an enum is a select, a
-// boolean a switch, an integer a number field, a string a text field, null when it may be and is left empty).
+// boolean a switch, an integer a number field, a list of strings a list, a string a text field, null when it may be and
+// is left empty); a key whose schema says `scope: "user"` is set in the user file only.
 // Nothing here knows a key by name.
 import type { SettingsKey } from "@jsnb/core";
 import { isSettingsKey } from "@jsnb/core";
@@ -9,6 +10,7 @@ export type Control =
   | { readonly kind: "select"; readonly options: readonly string[] }
   | { readonly kind: "switch" }
   | { readonly kind: "number"; readonly min: number }
+  | { readonly kind: "list" }
   | { readonly kind: "text"; readonly nullable: boolean };
 
 export type Field = {
@@ -18,6 +20,8 @@ export type Field = {
   readonly control: Control;
   /** The schema's default: what a tab shows while its file does not set the key. */
   readonly fallback: unknown;
+  /** Only the user file sets it: the Workspace tab shows it read-only. */
+  readonly userOnly: boolean;
 };
 
 export type Group = { readonly name: string; readonly fields: readonly Field[] };
@@ -36,6 +40,7 @@ export function controlOf(property: Property): Control {
     return { kind: "select", options: options.filter((each) => typeof each === "string") };
   const kinds = types(property);
   if (kinds.includes("boolean")) return { kind: "switch" };
+  if (kinds.includes("array")) return { kind: "list" };
   if (kinds.includes("integer") || kinds.includes("number")) {
     const exclusive = property.exclusiveMinimum;
     const minimum = property.minimum;
@@ -81,6 +86,7 @@ export function groupsOf(schema: Readonly<Record<string, unknown>>): readonly Gr
       description: text(property.description),
       control: controlOf(property),
       fallback: property.default,
+      userOnly: property.scope === "user",
     });
     groups.set(prefix, fields);
   }

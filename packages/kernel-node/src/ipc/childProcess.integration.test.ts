@@ -65,6 +65,7 @@ function optionsFor(dir: string) {
     execPath: process.execPath,
     entry: kernelEntry,
     config,
+    env: process.env,
     timeoutMs: 5000,
     onLog: logs.push,
     onChunk: () => undefined,

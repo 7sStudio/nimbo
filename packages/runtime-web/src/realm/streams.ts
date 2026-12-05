@@ -1,4 +1,5 @@
 // A run's stdout and stderr: chunks coalesced per 16 ms, a cap per execution, `[output truncated]`.
+import { safeEnd } from "./redact.js";
 
 export type StreamName = "stdout" | "stderr";
 
@@ -63,7 +64,7 @@ export function createStreams(maxBytes: number, emit: (output: StreamOutput) => 
       timer ??= startTimer(flush, coalesceMs);
       return;
     }
-    append(stream, fitBytes(text, maxBytes - used));
+    append(stream, text.slice(0, safeEnd(text, fitBytes(text, maxBytes - used).length)));
     flush();
     emit({ kind: "stream", stream, text: truncatedLine });
     truncated = true;
