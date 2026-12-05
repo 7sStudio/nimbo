@@ -43,7 +43,7 @@ export function loadDocument(text: string, path: string, ids: IdGenerator): Load
   };
 }
 
-/** A saved run as the cell's last: a fresh execution id, nothing defined in this kernel. */
+/** A saved run as the cell's last: a fresh execution id, nothing defined in this kernel, who asked for it kept. */
 function restoredRun(saved: SavedRun, cell: string, ids: IdGenerator): ExecutionRecord {
   return {
     id: ids.execution(),
@@ -52,6 +52,7 @@ function restoredRun(saved: SavedRun, cell: string, ids: IdGenerator): Execution
     startedAt: saved.startedAt,
     ...(saved.endedAt === undefined ? {} : { endedAt: saved.endedAt }),
     ...(saved.durationMs === undefined ? {} : { durationMs: saved.durationMs }),
+    ...(saved.requestedBy === undefined ? {} : { requestedBy: saved.requestedBy }),
     outputs: [...saved.outputs],
     ...(saved.error === undefined ? {} : { error: saved.error }),
     defines: [],
@@ -93,6 +94,7 @@ function savedRunOf(record: CellRecord, redact: (text: string) => string): Saved
     startedAt: run.startedAt,
     ...(run.endedAt === undefined ? {} : { endedAt: run.endedAt }),
     ...(run.durationMs === undefined ? {} : { durationMs: run.durationMs }),
+    ...(run.requestedBy === undefined ? {} : { requestedBy: run.requestedBy }),
     outputs: run.outputs,
     ...(run.error === undefined ? {} : { error: run.error }),
   };

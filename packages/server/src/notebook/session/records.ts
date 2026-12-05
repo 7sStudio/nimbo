@@ -85,6 +85,7 @@ function toSummary(execution: ExecutionRecord): ExecutionSummary {
     ...(execution.durationMs === undefined ? {} : { durationMs: execution.durationMs }),
     hasError: execution.status === "error",
     defines: [...execution.defines],
+    ...(execution.requestedBy === undefined ? {} : { requestedBy: execution.requestedBy }),
   };
 }
 

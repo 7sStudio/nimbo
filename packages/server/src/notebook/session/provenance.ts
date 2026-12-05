@@ -4,7 +4,7 @@
 // for review: its stamp keeps the code from before the first edit no one reviewed, until the user edits the cell
 // (whoever edits a cell has it in front of them), marks it reviewed, or the code is back.
 import type { CellType, EditInfo, FileEditInfo } from "@jsnb/core";
-import { changedLines } from "@jsnb/core";
+import { actorOf, changedLines } from "@jsnb/core";
 
 /** Who made a change: the connection's declaration. */
 export type Editor = { readonly client: EditInfo["client"]; readonly agent?: string };
@@ -18,7 +18,7 @@ type Stamp = Omit<FileEditInfo, "review">;
 /** The EditInfo of a change by `editor` at `at`, without a review. */
 function editInfo(editor: Editor, at: string): Stamp {
   return {
-    by: editor.client === "ui" ? "user" : editor.client === "file" ? "external" : "agent",
+    by: actorOf(editor.client),
     client: editor.client,
     ...(editor.agent === undefined ? {} : { agent: editor.agent }),
     at,
