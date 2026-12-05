@@ -20,6 +20,8 @@ export type EndpointOptions = {
   readonly log: Log;
   /** The feedback notes, shared with the feedback commands. */
   readonly feedback: FeedbackStore;
+  /** The licence files below /ui/notices/ (app.about links to them), or undefined for another path. */
+  readonly notices?: (rest: string) => Promise<{ body: Buffer; type: string } | undefined>;
 };
 
 type NpmModules = PageEndpoints["npm"];
@@ -60,7 +62,10 @@ export const pageEndpoints = (
     const agent = client.client !== "ui" && !policy.reveals("agent");
     return { json: redactDeep(value.json, agent ? redactor.redact : redactor.view("file")) };
   },
-  ui: (rest) => uiFile(options.uiDir, rest),
+  ui: async (rest) => {
+    const notice = await options.notices?.(rest);
+    return notice === undefined ? uiFile(options.uiDir, rest) : { kind: "file", ...notice };
+  },
   feedback: options.feedback,
   routes: async (call, signal) =>
     serveRoute(await workspace.notebooks.sessions(), call, {

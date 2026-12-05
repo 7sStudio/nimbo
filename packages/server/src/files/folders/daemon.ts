@@ -1,4 +1,5 @@
-// The daemon of another workspace folder, for workspace.open: the live one its server.json names, found
+// Starting a daemon process (launchDaemon, which an update's restart uses too), and the daemon of another workspace
+// folder, for workspace.open: the live one its server.json names, found
 // as a start finds it (files/existingDaemon.ts), else one this daemon starts as `nimbo open` forks it:
 // its own entry with `--workspace <folder>`, the same built UI and user config folder, detached, its stdout read
 // until the listening line, its stderr in a file of its own (in the temp folder until it listens, then moved into the
@@ -97,25 +98,30 @@ async function keepStderr(file: string, workspace: string): Promise<boolean> {
   }
 }
 
-/** Starts the daemon of `workspace`; resolves once it listens (or another start won), else FolderDaemonFailed. */
-async function start(
-  workspace: string,
-  launch: DaemonLaunch & { readonly entry: string },
-): Promise<void> {
+/** How a daemon process is started: the Node, its arguments (the entry first) and its environment. */
+export type DaemonProcess = {
+  readonly node: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string | undefined>>;
+};
+
+/** How a start ended: listening (or another start won), else the daemon's own words. */
+export type Launched =
+  | { readonly listening: true }
+  | { readonly listening: false; readonly name: string; readonly message: string };
+
+/** Starts a daemon of `workspace` detached; resolves once it listens or has ended. */
+export async function launchDaemon(workspace: string, how: DaemonProcess): Promise<Launched> {
   const dir = await mkdtemp(join(tmpdir(), "nimbo-open-"));
   const file = join(dir, "stderr.log");
   const handle = await open(file, "w", 0o600);
-  const args = [launch.entry, "--workspace", workspace, "--user-config", launch.userConfigDir];
-  const child = spawn(
-    process.execPath,
-    [
-      ...args,
-      "--log-level",
-      launch.logLevel,
-      ...(launch.uiDir === undefined ? [] : ["--ui", launch.uiDir]),
-    ],
-    { cwd: workspace, detached: true, windowsHide: true, stdio: ["ignore", "pipe", handle.fd] },
-  );
+  const child = spawn(how.node, [...how.args], {
+    cwd: workspace,
+    env: how.env,
+    detached: true,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", handle.fd],
+  });
   const watching = watch(child);
   await handle.close(); // the daemon holds its own copy
   const { listening } = await watching;
@@ -123,12 +129,36 @@ async function start(
     child.stdout?.destroy(); // its one line is read
     child.unref();
     if (await keepStderr(file, workspace)) await rm(dir, { recursive: true, force: true });
-    return;
+    return { listening: true };
   }
   const said = failureIn(await readFile(file, "utf8").catch(() => ""));
   await rm(dir, { recursive: true, force: true });
-  if (said?.name === "DaemonRunning") return;
-  throw new FolderDaemonFailed({ workspace, reason: said?.name ?? "DaemonExited" }, said?.message);
+  if (said?.name === "DaemonRunning") return { listening: true };
+  return {
+    listening: false,
+    name: said?.name ?? "DaemonExited",
+    message: said?.message ?? "",
+  };
+}
+
+/** Starts the daemon of `workspace`; resolves once it listens (or another start won), else FolderDaemonFailed. */
+async function start(
+  workspace: string,
+  launch: DaemonLaunch & { readonly entry: string },
+): Promise<void> {
+  const args = [launch.entry, "--workspace", workspace, "--user-config", launch.userConfigDir];
+  const launched = await launchDaemon(workspace, {
+    node: process.execPath,
+    args: [
+      ...args,
+      "--log-level",
+      launch.logLevel,
+      ...(launch.uiDir === undefined ? [] : ["--ui", launch.uiDir]),
+    ],
+    env: process.env,
+  });
+  if (!launched.listening)
+    throw new FolderDaemonFailed({ workspace, reason: launched.name }, launched.message);
 }
 
 /** The port and token of `workspace`'s daemon: the live one, else one started for it. */
