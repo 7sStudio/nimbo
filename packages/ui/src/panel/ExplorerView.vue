@@ -1,7 +1,7 @@
-<!-- ExplorerView: where things are, as VS Code's Explorer. Outline: the notebook's markdown headings nested by level, and under them the cells a heading does not tell about (a title, a run going, a failed run, a stale result, an unreviewed agent edit), an agent's bot on a cell whose last run an agent asked for; outline.showAllCells lists every cell instead. A click goes to the cell. Below, the workspace's notebooks as a file tree, unfolded down to this one. -->
+<!-- ExplorerView: where things are, as VS Code's Explorer. Outline: the notebook's markdown headings nested by level, and under them the cells a heading does not tell about (a title, a run going, a failed run, a stale result, an unreviewed agent edit), an agent's bot on a cell whose last run an agent asked for, a terminal on one the CLI asked for with no agent named; outline.showAllCells lists every cell instead. A click goes to the cell. Below, the workspace's notebooks as a file tree, unfolded down to this one. -->
 <script setup lang="ts">
 import { staleReason } from "@jsnb/core";
-import { Bot, CircleX, History, LoaderCircle } from "@lucide/vue";
+import { Bot, CircleX, History, LoaderCircle, Terminal } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 
 import FileTree from "../app/FileTree.vue";
@@ -169,10 +169,16 @@ onMounted(() => {
               v-if="row.runBy !== null"
               data-part="run-by"
               role="img"
-              :title="row.runBy"
-              :aria-label="row.runBy"
-              class="ui:flex ui:shrink-0 ui:text-agent"
-              ><Bot class="ui:block-3 ui:inline-3" aria-hidden="true"
+              :title="row.runBy.text"
+              :aria-label="row.runBy.text"
+              :class="['ui:flex ui:shrink-0', row.runBy.agent ? 'ui:text-agent' : 'ui:text-muted']"
+              ><Bot
+                v-if="row.runBy.agent"
+                class="ui:block-3 ui:inline-3"
+                aria-hidden="true" /><Terminal
+                v-else
+                class="ui:block-3 ui:inline-3"
+                aria-hidden="true"
             /></span>
             <LoaderCircle
               v-if="row.running"
