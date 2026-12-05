@@ -74,8 +74,8 @@ for (const f of files) {
   if (text.includes("\0")) continue;
   const lines = text.split("\n");
   if (!linksOnly) {
-    // third-party licence texts are kept verbatim
-    const thirdParty = /licences\/|THIRD-PARTY|NOTICE$/.test(f);
+    // third-party licence texts are kept verbatim; the lockfile's integrity hashes are base64, which can spell anything
+    const thirdParty = /licences\/|THIRD-PARTY|NOTICE$|^pnpm-lock\.yaml$/.test(f);
     lines.forEach((l, i) => {
       for (const re of personal)
         if (re.test(l)) report(f, i + 1, "personal name", l.replace(re, "<name>"));
