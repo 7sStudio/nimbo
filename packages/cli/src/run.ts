@@ -18,6 +18,7 @@ import { shortcutNamed } from "./shortcuts/all.js";
 import { openHome } from "./shortcuts/open.js";
 import { markedWorkspace } from "./daemon/workspace.js";
 import { versionText } from "./version.js";
+import { takeAgentFlag } from "./daemon/agent.js";
 
 const isHelp = (word: string | undefined): boolean => word === "--help" || word === "-h";
 
@@ -118,12 +119,15 @@ async function report(io: Io, error: unknown, asJson: boolean): Promise<void> {
 export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   guard(io.stdout);
   guard(io.stderr);
-  let args = reordered(argv);
+  let args = argv;
   let world = io;
   try {
+    const named = takeAgentFlag(args);
+    args = reordered(named.argv);
+    if (named.agent !== undefined) world = { ...world, agent: named.agent };
     const taken = takeColourFlag(args);
     args = taken.argv;
-    if (taken.colour !== undefined) world = { ...io, colour: taken.colour };
+    if (taken.colour !== undefined) world = { ...world, colour: taken.colour };
     return await dispatch(args, world);
   } catch (error) {
     await report(world, error, args.includes("--json"));

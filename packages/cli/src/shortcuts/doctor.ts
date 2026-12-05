@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { productCommit, productName, productVersion } from "@jsnb/core";
 import { z } from "zod";
 
+import { agentOf, declarationText } from "../daemon/agent.js";
 import { uiArguments } from "../daemon/ui.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
@@ -29,7 +30,8 @@ const run = promisify(execFile);
 const help = `${productName} doctor: check this install
 
 Reports, in groups, how and where ${productName} is installed (its version, the command's link, folders an
-interrupted install left), the runtime (Node, the bundled npm, the UI build), the components (esbuild,
+interrupted install left), the runtime (Node, the bundled npm, the UI build, who the CLI calls the daemon as: you, or the agent
+it names), the components (esbuild,
 TypeScript, DuckDB, js-debug), the daemons of recent workspaces with their versions, PATH, and the package
 manager this folder's notebook installs use. Under each problem, the command that fixes it. Exits 1 when
 something is broken; a warning alone is exit 0.
@@ -242,6 +244,12 @@ async function cliSide(io: Io): Promise<Check[]> {
       name: "node",
       level: level(nodeMajor >= 26),
       detail: `${process.versions.node} (${io.execPath})`,
+    },
+    {
+      group: "Runtime",
+      name: "calls as",
+      level: "ok",
+      detail: declarationText(agentOf(io)),
     },
     {
       group: "Runtime",

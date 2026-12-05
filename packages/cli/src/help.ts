@@ -74,6 +74,10 @@ export function rootHelp(): Block[] {
       ["--version", "print the CLI's version and API version"],
       ["--color=<when>", "auto (colour on a terminal, the default), always or never"],
       [
+        "--agent <name>",
+        "an agent runs this command: its edits wait for review and its runs show its name; --agent= for none",
+      ],
+      [
         "--flag=-…",
         "a value that starts with - (a markdown list, -1): --source='- item', --jq='-.a'",
       ],
@@ -90,6 +94,10 @@ export function rootHelp(): Block[] {
     heading("Environment:"),
     rows([
       ["NIMBO_NOTEBOOK", "the notebook -n defaults to"],
+      [
+        "NIMBO_AGENT",
+        "the agent that runs nimbo, as --agent; without either, a known agent's own variable names it (CLAUDECODE is claude-code); empty for none",
+      ],
       [
         "NIMBO_DAEMON_ENTRY",
         "the absolute path of the daemon entry to start instead of the installed one",

@@ -2,7 +2,8 @@
 // asked once for workspace.info (a dead pid, a refused port or another daemon there is no daemon); one whose root is
 // another folder (a workspace copied with its .jsnb/) is not this workspace's: a mutating command starts the
 // workspace's own, any other is DaemonForeign. HTTP for calls and a WebSocket only for what needs events, both
-// declared `client: "cli"`; the socket reports stray errors to stderr and gives up after a few reconnects.
+// declared `client: "cli"` with the agent the CLI names, if any; the socket reports stray errors to stderr and gives
+// up after a few reconnects.
 import { realpath, stat } from "node:fs/promises";
 
 import type { Caller, Client, DaemonOptions, SocketClient } from "@jsnb/client";
@@ -13,6 +14,7 @@ import { isJsnbError } from "@jsnb/core";
 import { DaemonForeign, DaemonNotRunning, DaemonStartFailed } from "../errors/daemon.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
+import { agentOf } from "./agent.js";
 import { isAlive, readServerFile, serverFilePath } from "./serverFile.js";
 import { startDaemon } from "./start.js";
 import { findWorkspace } from "./workspace.js";
@@ -41,10 +43,11 @@ export type Session = {
 export const startsDaemon = (command: AnyCommand): boolean =>
   command.tags.mutating && !command.tags.planned;
 
-const optionsOf = (file: ServerFile): DaemonOptions => ({
+const optionsOf = (file: ServerFile, agent?: string): DaemonOptions => ({
   url: `http://127.0.0.1:${String(file.port)}`,
   token: file.token,
   client: "cli",
+  ...(agent === undefined ? {} : { agent }),
 });
 
 /** How long the probe may wait by default, the server's own probe's time; a silent listener is no daemon. */
@@ -170,7 +173,7 @@ const stderrReport = (io: Io) => (error: unknown) => {
 export async function openSession(io: Io, options: SessionOptions): Promise<Session> {
   const workspace = await findWorkspace(io.cwd);
   const { file, started } = await reach(io, workspace, options);
-  const daemon = optionsOf(file);
+  const daemon = optionsOf(file, agentOf(io).agent);
   const http: Client = createHttpClient(daemon);
   let socket: SocketClient | undefined;
   return {
