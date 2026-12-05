@@ -27,14 +27,26 @@ type Prepared =
   | { readonly ok: true; readonly fn: CellFunction }
   | { readonly ok: false; readonly error: unknown };
 
+/** The run's stderr line naming the live keys held back that this kernel has not named yet (names, never values; no
+ * key prefix either, which redaction would mask). */
+function announceHeldBack(realm: Realm, store: Store): void {
+  const names = realm.environment.unannounced();
+  if (names.length === 0) return;
+  const text =
+    `nimbo held back ${names.join(", ")}: live payment keys do not reach the kernel. ` +
+    "Turn on secrets.allowLiveKeys in your user settings to pass them.\n";
+  realm.sink.write(store, "stderr", text);
+}
+
 /** Re-reads `.env` (values, process.env, the redaction set) and compiles the cell; either may fail the run. */
-function prepare(realm: Realm, message: ExecuteMessage): Prepared {
+function prepare(realm: Realm, message: ExecuteMessage, store: Store): Prepared {
   try {
     realm.environment.reload();
   } catch (error) {
     // An unreadable .env ends this run with the read error; the next run reads it again.
     return { ok: false, error };
   }
+  announceHeldBack(realm, store);
   return realm.compiler.compile(message.cell, message.code, message.map);
 }
 
@@ -126,7 +138,7 @@ export async function runCell(realm: Realm, message: ExecuteMessage): Promise<vo
   realm.sink.begin(store);
   let terminal: Terminal;
   try {
-    const prepared = prepare(realm, message);
+    const prepared = prepare(realm, message, store);
     terminal = prepared.ok
       ? await execute(realm, store, message, prepared.fn)
       : failed(realm, prepared.error, 0);

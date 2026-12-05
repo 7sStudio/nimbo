@@ -3,7 +3,7 @@
 import { fileURLToPath } from "node:url";
 
 import type { BridgeEvent, ExecutionId, FullValue, Output, Route } from "@jsnb/core";
-import { InvalidParams } from "@jsnb/core";
+import { InvalidParams, isLiveKey } from "@jsnb/core";
 import { z } from "zod";
 
 import type {
@@ -11,8 +11,9 @@ import type {
   DroppedEvents,
   ExportEntry,
   KernelLimits as KernelLimitsType,
+  KernelSecrets as KernelSecretsType,
 } from "./messages.js";
-import { defaultLimits, KernelLimits } from "./messages.js";
+import { defaultLimits, defaultSecrets, KernelLimits, KernelSecrets } from "./messages.js";
 import type { Exit, KernelEntry } from "./childProcess.js";
 import { routeName, validateNotebookRef } from "./notebookRef.js";
 
@@ -39,6 +40,10 @@ export type NodeKernelOptions = {
   /** kernel.nodePath; null or absent runs the daemon's own Node. */
   readonly nodePath?: string | null;
   readonly limits?: Partial<KernelLimitsType>;
+  /** The secrets.* settings at the kernel's start (core's defaults when absent); `secrets()` changes them later. */
+  readonly secrets?: KernelSecretsType;
+  /** The environment the child inherits; default the daemon's own. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
   /** The kernel script; default the built main.js of this package. */
   readonly entry?: KernelEntry;
   /** How long start() waits for `ready`; default 10 000 ms. */
@@ -66,6 +71,8 @@ export type ResolvedOptions = {
   readonly execPath: string;
   readonly entry: KernelEntry;
   readonly config: ChildConfig;
+  readonly env: NodeJS.ProcessEnv;
+  readonly secrets: KernelSecretsType;
   readonly startTimeoutMs: number;
   readonly stopTimeoutMs: number;
 };
@@ -81,12 +88,28 @@ const PlainOptions = z.object({
   port: z.number().int().min(0).max(65_535),
   nodePath: z.string().nullable().optional(),
   limits: KernelLimits.unwrap().partial().optional(),
+  secrets: KernelSecrets.optional(),
   entry: z
     .object({ path: z.string().min(1), execArgv: z.array(z.string()).readonly().optional() })
     .optional(),
   startTimeoutMs: z.number().int().positive().optional(),
   stopTimeoutMs: z.number().int().nonnegative().optional(),
 });
+
+/** The child's environment: `inherited` without its live keys unless they are allowed, and their names. */
+function childEnv(
+  inherited: Readonly<Record<string, string | undefined>>,
+  allowLiveKeys: boolean,
+): { readonly env: NodeJS.ProcessEnv; readonly heldBack: readonly string[] } {
+  const env: NodeJS.ProcessEnv = {};
+  const heldBack: string[] = [];
+  for (const [name, value] of Object.entries(inherited)) {
+    if (value === undefined) continue;
+    if (!allowLiveKeys && isLiveKey(value)) heldBack.push(name);
+    else env[name] = value;
+  }
+  return { env, heldBack };
+}
 
 /** The settings of a kernel for `options`; InvalidParams for options that are not valid or a ref that names no notebook. */
 export function resolveOptions(options: NodeKernelOptions): ResolvedOptions {
@@ -97,13 +120,17 @@ export function resolveOptions(options: NodeKernelOptions): ResolvedOptions {
   }
   const notebook = validateNotebookRef(options.notebook);
   const limits = { ...defaultLimits(), ...options.limits };
+  const secrets = options.secrets ?? defaultSecrets();
   const routeBase = `http://127.0.0.1:${String(options.port)}/n/${routeName(notebook)}`;
+  const { env, heldBack } = childEnv(options.env ?? process.env, secrets.allowLiveKeys);
   return {
     workspace: options.workspace,
     nodePath: options.nodePath ?? undefined,
     execPath: options.nodePath ?? process.execPath,
     entry: options.entry ?? defaultEntry(),
-    config: { notebook, routeBase, limits },
+    config: { notebook, routeBase, limits, heldBack },
+    env,
+    secrets,
     startTimeoutMs: options.startTimeoutMs ?? 10_000,
     stopTimeoutMs: options.stopTimeoutMs ?? 2000,
   };

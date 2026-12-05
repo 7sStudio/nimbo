@@ -14,7 +14,7 @@ import type { Context, LogFilter } from "./kernelState.js";
 import { requestInterrupt } from "./interrupting.js";
 import { createContext, died, fire, live, receive, send } from "./kernelState.js";
 import { launch } from "./launch.js";
-import type { ExportEntry } from "./messages.js";
+import type { ExportEntry, KernelSecrets } from "./messages.js";
 import { checkedMessage } from "./messages.js";
 import { createRequests } from "./requests.js";
 
@@ -32,6 +32,8 @@ export type NodeKernel = Kernel &
     readonly routes: () => readonly Route[];
     /** Whether a page holds the client realm: without one, `emit` drops at once. */
     readonly listening: (listening: boolean) => void;
+    /** The secrets.* settings changed: the kernel applies them at once. */
+    readonly secrets: (secrets: KernelSecrets) => void;
     /** SIGKILL now; like stop(), idempotent and never reported to onExit. */
     readonly kill: () => Promise<void>;
   };
@@ -62,6 +64,7 @@ async function begin(
   }
   state.session = session;
   send(context, session, { type: "page", listening: options.pageListening?.() ?? true });
+  send(context, session, { type: "secrets", secrets: context.secrets });
   const { inspectorUrl } = session.ready;
   return inspectorUrl === undefined ? {} : { inspectorUrl };
 }
@@ -120,6 +123,12 @@ export function createKernel(options: NodeKernelOptions, logFilter: LogFilter): 
     listening: (listening) => {
       const { session } = context.state;
       if (session) send(context, session, { type: "page", listening });
+    },
+    secrets: (secrets) => {
+      context.secrets = secrets;
+      context.secretsChanged(secrets);
+      const { session } = context.state;
+      if (session) send(context, session, { type: "secrets", secrets });
     },
   };
 }

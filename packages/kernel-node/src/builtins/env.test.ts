@@ -8,7 +8,7 @@ import { createEnv } from "./env.js";
 
 const make = (values: Record<string, string> = { STRIPE_KEY: "value-1" }) => {
   const builtin = createEnv();
-  builtin.replace(values);
+  builtin.replace(values, new Set());
   return builtin;
 };
 
@@ -48,7 +48,7 @@ describe("createEnv writes", () => {
   it("replaces the values in place, so a reference kept by a cell sees the new file", () => {
     const builtin = make({ OLD: "1" });
     const kept = builtin.env;
-    builtin.replace({ NEW: "2" });
+    builtin.replace({ NEW: "2" }, new Set());
     expect(kept.NEW).toBe("2");
     expect(Object.keys(kept)).toEqual(["NEW"]);
   });

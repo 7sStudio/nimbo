@@ -100,7 +100,12 @@ export function daemonContext(session: Session, ws: Workspace): Context {
     { workspace: ws.dir, notebook: "test.jsnb", port: 4321 },
     createExecutions(() => 0),
     createRequests(),
-    { chunk: () => undefined, refresh: () => undefined, line: (text) => text },
+    {
+      chunk: () => undefined,
+      refresh: () => undefined,
+      line: (text) => text,
+      configure: () => undefined,
+    },
   );
   context.state.session = session;
   return context;

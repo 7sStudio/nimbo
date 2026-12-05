@@ -47,8 +47,10 @@ async function answer(
     return await toRouteResponse(result, entry.spec);
   } catch (error) {
     realm.reportError(store, error);
+    // the answer leaves the app: masked whatever the outputs show
+    const { strict } = realm.environment;
     const info = realm.errorInfo(error);
-    return textResponse(500, cut(`${info.name}: ${info.message}`, 500));
+    return textResponse(500, cut(strict(`${info.name}: ${info.message}`), 500, strict.safeEnd));
   }
 }
 
@@ -72,9 +74,9 @@ async function routeResult(realm: Realm, message: RouteMessage): Promise<RouteRe
   const from = senderOf(message);
   const data = {
     status: response.status,
-    ...(type === undefined ? {} : { type: cut(redact(type), typeMax) }),
+    ...(type === undefined ? {} : { type: cut(redact(type), typeMax, redact.safeEnd) }),
     durationMs,
-    ...(from === undefined ? {} : { from: cut(redact(from), fromMax) }),
+    ...(from === undefined ? {} : { from: cut(redact(from), fromMax, redact.safeEnd) }),
   };
   const name = redact(`${entry.method} ${entry.path}`);
   realm.sink.emit(store, { kind: "event", name, data, at: realm.clock() });

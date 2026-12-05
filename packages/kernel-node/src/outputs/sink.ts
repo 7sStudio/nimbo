@@ -80,7 +80,8 @@ export function createSink(options: SinkOptions): Sink {
       send(execution, { kind: "stream", stream: segment.stream, text });
       return;
     }
-    const head = fitBytes(text, maxStreamBytes - state.bytes);
+    const fitted = fitBytes(text, maxStreamBytes - state.bytes);
+    const head = text.slice(0, redact.safeEnd(text, fitted.length));
     if (head !== "") send(execution, { kind: "stream", stream: segment.stream, text: head });
     send(execution, { kind: "stream", stream: segment.stream, text: truncatedNotice });
     state.bytes = maxStreamBytes;

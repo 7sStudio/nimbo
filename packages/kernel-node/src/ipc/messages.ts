@@ -11,6 +11,7 @@ import {
   Output,
   Route,
   RouteRequest,
+  secretsPolicy,
   settingsDefaults,
 } from "@jsnb/core";
 import { z } from "zod";
@@ -39,9 +40,46 @@ export function defaultLimits(): KernelLimits {
   };
 }
 
-/** What the daemon passes to the child as `argv[2]` JSON. */
+/**
+ * How the kernel redacts, from the secrets.* settings: `reveal` leaves secrets as they are in outputs (only `always`, the
+ * daemon's token and page key, is masked); the rules say what a secret is and whether live keys pass. Sent over IPC,
+ * never on the command line, since `always` holds the token.
+ */
+export const KernelSecrets = z
+  .object({
+    reveal: z.boolean(),
+    /** The kernel log as it is (redacted daemon-side, so the child ignores it). */
+    revealLogs: z.boolean(),
+    always: z.array(z.string()).readonly(),
+    minLength: z.number().int().positive(),
+    matchKeyPrefixes: z.boolean(),
+    publicNames: z.array(z.string()).readonly(),
+    patterns: z.array(z.string()).readonly(),
+    allowLiveKeys: z.boolean(),
+  })
+  .readonly();
+export type KernelSecrets = z.infer<typeof KernelSecrets>;
+
+/** The secrets of core's settings defaults, with nothing always masked: what a kernel applies until told otherwise. */
+export function defaultSecrets(): KernelSecrets {
+  const policy = secretsPolicy(settingsDefaults());
+  return {
+    reveal: policy.reveals("page"),
+    revealLogs: policy.reveals("log"),
+    always: [],
+    ...policy.rules,
+  };
+}
+
+/** What the daemon passes to the child as `argv[2]` JSON; `heldBack` names the live keys of the daemon's own
+ * environment it left out of the child's (names only: argv is public to the machine). */
 export const ChildConfig = z
-  .object({ notebook: z.string().min(1), routeBase: z.string().min(1), limits: KernelLimits })
+  .object({
+    notebook: z.string().min(1),
+    routeBase: z.string().min(1),
+    limits: KernelLimits,
+    heldBack: z.array(z.string()).readonly().optional(),
+  })
   .readonly();
 export type ChildConfig = z.infer<typeof ChildConfig>;
 
@@ -81,6 +119,8 @@ export const DaemonMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("dispose"), id: RequestId, cell: CellId }),
   /** Whether a page holds the client realm: without one, `emit` counts and drops at once. */
   z.object({ type: z.literal("page"), listening: z.boolean() }),
+  /** The secrets.* settings now: applied at once, to the runs queued too. */
+  z.object({ type: z.literal("secrets"), secrets: KernelSecrets }),
   /** Requests whose signal aborted before their result: the kernel starts none of them. */
   z.object({ type: z.literal("cancel"), ids: z.array(RequestId).readonly() }),
   z.object({ type: z.literal("shutdown") }),

@@ -44,6 +44,9 @@ describe("isPublicEnvName", () => {
       "PUBLISHABLE_KEY",
       "MY_PUBLIC",
     ];
-    expect(names.filter(isPublicEnvName)).toEqual(["PUBLIC_URL", "STRIPE_PUBLISHABLE_KEY"]);
+    expect(names.filter((name) => isPublicEnvName(name))).toEqual([
+      "PUBLIC_URL",
+      "STRIPE_PUBLISHABLE_KEY",
+    ]);
   });
 });

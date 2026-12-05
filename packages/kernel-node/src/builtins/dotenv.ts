@@ -1,6 +1,7 @@
 // The workspace .env: KEY=value lines with an optional `export `, single or double quotes
 // (double quotes unescape \" \\ and \n, as secrets.set writes them), # comment lines, blank lines, CRLF tolerated,
 // no expansion; and which names the client realm may see.
+import { publicNameMatcher } from "@jsnb/core";
 
 /** The most a .env may hold: no dotenv file is that large, and it is read before every run. */
 export const maxEnvBytes = 1024 * 1024;
@@ -47,12 +48,22 @@ export function parseDotenv(text: string): Readonly<Record<string, string>> {
   return values;
 }
 
-/** True for the names a client cell may read: `PUBLIC_*` and `*_PUBLISHABLE_KEY`. */
-export function isPublicEnvName(name: string): boolean {
-  return name.startsWith("PUBLIC_") || name.endsWith("_PUBLISHABLE_KEY");
+/** The public names of secrets.publicNames' default. */
+const defaultPublicNames: readonly string[] = ["PUBLIC_*", "*_PUBLISHABLE_KEY"];
+
+/** True for the names a client cell may read: those `publicNames` matches (`PUBLIC_*` and `*_PUBLISHABLE_KEY`). */
+export function isPublicEnvName(
+  name: string,
+  publicNames: readonly string[] = defaultPublicNames,
+): boolean {
+  return publicNameMatcher(publicNames)(name);
 }
 
 /** The values of the non-public names: what redaction masks. */
-export function secretValues(values: Readonly<Record<string, string>>): readonly string[] {
-  return Object.entries(values).flatMap(([name, value]) => (isPublicEnvName(name) ? [] : [value]));
+export function secretValues(
+  values: Readonly<Record<string, string>>,
+  publicNames: readonly string[] = defaultPublicNames,
+): readonly string[] {
+  const isPublic = publicNameMatcher(publicNames);
+  return Object.entries(values).flatMap(([name, value]) => (isPublic(name) ? [] : [value]));
 }

@@ -1,16 +1,19 @@
 // The kernel log's redaction on the daemon side: every line the child writes to its stdout and
 // stderr pipes (a raw write to fd 1 or 2, a crash report) and every notice of the daemon side passes the redaction
-// outputs pass, built from the workspace .env with the same rules. The one redacting boundary of the log: the child
-// does not redact it. The .env is read again when its identity (type, inode, mtime, size) changed, checked at most once
-// every 250 ms of the child's output and whenever an `execute` leaves for the kernel (which re-reads it then): a stat
-// per chunk was the daemon's latency per chunk on a slow mount. It is read only as a regular file of at most 1 MiB,
-// opened without blocking, since a FIFO with no writer froze the daemon's event loop and every kernel it served;
-// anything else is one notice per change of the file, and the redaction keeps the secrets read last.
+// outputs pass, built from the workspace .env with the same rules, unless secrets.redactLogs is off (then only the
+// daemon's token is masked). The one redacting boundary of the log: the child does not redact it. The .env is read
+// again when its identity (type, inode, mtime, size) changed, checked at most once every 250 ms of the child's output
+// and whenever an `execute` leaves for the kernel (which re-reads it then): a stat per chunk was the daemon's latency
+// per chunk on a slow mount. It is read only as a regular file of at most 1 MiB, opened without blocking, since a FIFO
+// with no writer froze the daemon's event loop and every kernel it served; anything else is one notice per change of
+// the file, and the redaction keeps the secrets read last.
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
 import { maxEnvBytes, parseDotenv, secretValues } from "./builtins/dotenv.js";
 import type { LogFilter } from "./ipc/kernelState.js";
+import type { KernelSecrets } from "./ipc/messages.js";
+import { defaultSecrets } from "./ipc/messages.js";
 import { notice } from "./ipc/notice.js";
 import { readRegularFileSync } from "./ipc/regularFile.js";
 import { createRedactor } from "./outputs/redact.js";
@@ -34,7 +37,15 @@ export function createLogRedactor(workspace: string, now: () => number = Date.no
   const path = join(workspace, ".env");
   let seen: string | undefined;
   let checkedAt = Number.NEGATIVE_INFINITY;
+  let values: Readonly<Record<string, string>> = {};
+  let secrets = defaultSecrets();
   let redact = createRedactor([]);
+  const rebuild = (): void => {
+    redact = createRedactor(secretValues(values, secrets.publicNames), {
+      ...secrets,
+      reveal: secrets.revealLogs,
+    });
+  };
   const check = (): string | undefined => {
     checkedAt = now();
     const identity = identityOf(path);
@@ -46,12 +57,17 @@ export function createLogRedactor(workspace: string, now: () => number = Date.no
         "the workspace .env could not be read, so the kernel log is redacted with the secrets read last";
       return notice(msg, { path, reason: read.reason });
     }
-    redact = createRedactor(read.kind === "read" ? secretValues(parseDotenv(read.text)) : []);
+    values = read.kind === "read" ? parseDotenv(read.text) : {};
+    rebuild();
     return undefined;
   };
   return {
     chunk: () => (now() - checkedAt >= everyMs ? check() : undefined),
     refresh: check,
     line: (text) => redact(text),
+    configure: (next: KernelSecrets) => {
+      secrets = next;
+      rebuild();
+    },
   };
 }
