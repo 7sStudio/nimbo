@@ -257,7 +257,7 @@ Each run it starts records `autoRun { cell, execution }`, the run that started i
 
 **Lazy globals.** A termination inside Node's first-use loaders breaks that global for good, so before `ready` the kernel uses `performance.now()`, `Headers`/`Request`/`Response` (with a body read), a `data:` `fetch`, `crypto.getRandomValues`/`randomUUID`/`subtle`, `navigator.userAgent` and `structuredClone` once (about 20 ms; a failure is a log notice).
 
-**Queue, restart, death.** An interrupt clears the notebook's queue. **Restart** kills and respawns, marks server cells `idle` with stale flags cleared, and clears the client realm's **bridge layer** (snapshots, stubs), marking client cells that used it stale; client definitions survive. `kernel.restart { all }` also resets the client realm (05-bridge §8). A kernel that dies on its own makes `kernel.status` `dead` with its exit code; the next `cell.run` starts a fresh one.
+**Queue, restart, death.** An interrupt clears the notebook's queue. **Restart** kills and respawns, marks server cells `idle` with stale flags cleared, and clears the client realm's **bridge layer** (snapshots, stubs), marking client cells that used it stale; client definitions survive. `kernel.restart { all }` also resets the client realm (05-bridge §8). A kernel that dies on its own makes `kernel.status` `dead` with its exit code and leaves the cells as a restart does (the run it cut ends `error`); the next `cell.run` starts a fresh one.
 
 ## 7. Disposers
 

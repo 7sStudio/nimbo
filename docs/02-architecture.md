@@ -289,7 +289,7 @@ sequenceDiagram
 
 **Restart**: `kernel.restart` kills the kernel's process group with `SIGKILL` and forks a new kernel; every server cell becomes `idle` and keeps its last outputs; the page gets `realm.reset { bridge }`, which turns its bridge layer into tombstones, and client cells that depend on a server cell are marked stale; client definitions survive. A client run the page is running goes on; one still waiting for its snapshot ends `interrupted`. `kernel.restart { all }` (and `realm.restart`) first resets the client realm, ending queued and waiting client runs `interrupted` (05 §8).
 
-**Death**: a kernel that exits on its own is reported `dead` by `kernel.status`, its routes are cleared and its exports kept as former exports for the bridge's errors; the running cell ends with an error, reads get `KERNEL_DEAD`, and the next run forks a new kernel.
+**Death**: a kernel that exits on its own is reported `dead` by `kernel.status`, its routes are cleared and its exports kept as former exports for the bridge's errors; the running cell ends with an error, the other server cells go `idle` and the client cells that used them stale (as after a restart), reads get `KERNEL_DEAD`, and the next run forks a new kernel.
 
 ## 6. Where state lives, and what survives what
 
