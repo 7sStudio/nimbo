@@ -84,8 +84,7 @@ function act(id: string): void {
             <td class="ui:pe-3 ui:break-all ui:whitespace-pre-wrap">
               <span class="ui:visually-hidden">{{
                 row.kind === "same" ? "kept: " : `${row.kind}: `
-              }}</span
-              ><span aria-hidden="true">{{ sign[row.kind] }} </span>{{ row.text }}
+              }}</span><span aria-hidden="true">{{ sign[row.kind] }} </span>{{ row.text }}
             </td>
           </tr>
         </tbody>

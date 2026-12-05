@@ -18,6 +18,8 @@ enableAutoUnmount(afterEach);
 for (const [name, size] of [
   ["offsetWidth", 640],
   ["offsetHeight", 400],
+  ["clientWidth", 640],
+  ["clientHeight", 400],
 ] as const) {
   Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => size });
 }

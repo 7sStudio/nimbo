@@ -92,7 +92,7 @@ export default defineConfig({
       formats: ["es"],
       cssFileName: "style",
     },
-    rollupOptions: {
+    rolldownOptions: {
       external: isDependency,
       output: { chunkFileNames: "chunks/[name]-[hash].js", sourcemapPathTransform: inPackage },
     },
