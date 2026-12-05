@@ -117,7 +117,7 @@ const close = () => {
         :href="notice.path"
         target="_blank"
         rel="noopener"
-        class="ui:text-accent-text ui:underline ui:underline-offset-2"
+        class="ui:text-accent-text ui:underline ui:underline-offset-[0.2em]"
         >{{ notice.name }}</a
       >
       <a
@@ -125,7 +125,7 @@ const close = () => {
         :href="notes"
         target="_blank"
         rel="noopener"
-        class="ui:text-accent-text ui:underline ui:underline-offset-2"
+        class="ui:text-accent-text ui:underline ui:underline-offset-[0.2em]"
         >Release Notes</a
       >
     </p>

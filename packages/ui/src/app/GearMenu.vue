@@ -67,7 +67,7 @@ const available = (item: Item) => dispatcher.available(item.command, item.args);
             v-if="marked"
             data-testid="update-badge"
             aria-hidden="true"
-            class="ui:absolute ui:end-1.5 ui:inset-bs-1.5 ui:rounded-full ui:bg-accent ui:block-1.75 ui:inline-1.75"
+            class="ui:absolute ui:end-1.5 ui:inset-bs-1.5 ui:rounded-[50%] ui:bg-accent ui:block-1.75 ui:inline-1.75"
           />
         </button>
       </Tip>
