@@ -5,6 +5,7 @@ import { computed } from "vue";
 
 import { plural } from "../app/models";
 import StatusBranch from "../app/StatusBranch.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 
 const props = defineProps<{
   root: string;
@@ -27,12 +28,13 @@ const count = computed(() =>
 const name = computed(
   () => props.root.split(/[\\/]/u).findLast((part) => part !== "") ?? props.root,
 );
-const title = computed(() =>
-  [
-    props.root,
-    ...(props.version === "" ? [] : [`nimbo ${props.version}`]),
-    ...(props.pid === null ? [] : [`daemon pid ${String(props.pid)}`]),
-  ].join("\n"),
+/** The tooltip's second line: the server's version and the daemon's pid. */
+const about = computed(
+  () =>
+    [
+      ...(props.version === "" ? [] : [`nimbo ${props.version}`]),
+      ...(props.pid === null ? [] : [`daemon pid ${String(props.pid)}`]),
+    ].join(" · ") || undefined,
 );
 </script>
 
@@ -51,15 +53,18 @@ const title = computed(() =>
     <span v-if="props.loaded && props.running > 0" data-testid="running-count">{{
       `${plural(props.running, "kernel")} running`
     }}</span>
-    <span
-      class="ui:flex ui:flex-1 ui:items-center ui:gap-1 ui:min-inline-0"
-      data-testid="workspace-path"
-      :title="title"
-      ><Folder
-        v-if="props.root !== ''"
-        class="ui:shrink-0 ui:block-3 ui:inline-3"
-        aria-hidden="true"
-      /><span class="ui:ellipsis ui:min-inline-0">{{ name }}</span></span
-    >
+    <span class="ui:flex ui:flex-1 ui:min-inline-0" data-testid="workspace-path">
+      <Tip :label="props.root" :detail="about" :disabled="props.root === ''">
+        <span
+          class="ui:flex ui:items-center ui:gap-1 ui:rounded-control ui:min-inline-0"
+          :tabindex="props.root === '' ? undefined : 0"
+          ><Folder
+            v-if="props.root !== ''"
+            class="ui:shrink-0 ui:block-3 ui:inline-3"
+            aria-hidden="true"
+          /><span class="ui:ellipsis ui:min-inline-0">{{ name }}</span></span
+        >
+      </Tip>
+    </span>
   </footer>
 </template>

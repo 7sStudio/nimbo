@@ -5,6 +5,7 @@ import { computed } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
 import Kbd from "../primitives/kbd/Kbd.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { wordButton } from "../panel/rows";
 import type { Lines } from "./resultLines";
 
@@ -57,15 +58,15 @@ const pinKeys = computed(() => keysShown("ui.cell.pin", props.mac));
       >
         {{ props.expanded ? (props.sevenLines ? "Cap at 7 lines" : "Cap the height") : "Expand" }}
       </button>
-      <button
+      <Tip
         v-if="!props.expanded"
-        type="button"
-        :class="wordButton"
-        title="Hide the result under one row, O"
-        @click="emit('command', 'ui.cell.toggleOutputs')"
+        label="Fold Result"
+        :keys="keysShown('ui.cell.toggleOutputs', props.mac)"
       >
-        Fold
-      </button>
+        <button type="button" :class="wordButton" @click="emit('command', 'ui.cell.toggleOutputs')">
+          Fold
+        </button>
+      </Tip>
     </span>
   </div>
 </template>

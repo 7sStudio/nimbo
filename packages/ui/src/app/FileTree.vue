@@ -4,6 +4,7 @@ import { ChevronRight, Folder, FolderOpen, LoaderCircle, NotebookText } from "@l
 import { TreeItem, TreeRoot } from "reka-ui";
 import { computed } from "vue";
 
+import Tip from "../primitives/tooltip/Tip.vue";
 import type { TreeNode } from "../store/homeTree";
 
 const props = defineProps<{
@@ -26,6 +27,8 @@ const emit = defineEmits<{
   remove: [node: TreeNode];
 }>();
 defineSlots<{ rename?: (props: { node: TreeNode }) => unknown }>();
+/** A row's state in words: its mark's name and its tooltip's second line. */
+const stateWords = { open: "Open", busy: "Running", none: undefined } as const;
 
 const byKey = computed(() => {
   const map = new Map<string, TreeNode>();
@@ -81,64 +84,68 @@ function keyed(event: KeyboardEvent, node: TreeNode): void {
     data-keys="own"
     class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0"
   >
-    <TreeItem
+    <Tip
       v-for="item in flattenItems"
-      v-slot="{ isExpanded }"
       :key="item._id"
-      v-bind="item.bind"
-      :data-key="item.value.key"
-      :data-path="item.value.path"
-      :data-folder="item.value.folder ? '' : undefined"
-      :aria-current="item.value.path === props.current ? 'page' : undefined"
-      :style="indent(item.level)"
-      class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-small ui:pe-2 ui:text-fg-2 ui:select-none ui:block-[1.375rem] ui:hover:bg-well ui:aria-[current=page]:font-semibold ui:aria-[current=page]:text-fg ui:data-[selected]:bg-head-focus ui:data-[selected]:text-fg"
-      @select="(event) => (event.preventDefault(), emit('select', item.value))"
-      @dblclick="item.value.folder ? undefined : emit('open', item.value)"
-      @keydown="keyed($event, item.value)"
+      :label="item.value.path"
+      :detail="stateWords[props.states?.[item.value.path] ?? 'none']"
+      side="right"
     >
-      <span
-        v-if="item.level > 1"
-        aria-hidden="true"
-        data-part="guide"
-        :style="guides(item.level)"
-        class="ui:pointer-events-none ui:absolute ui:inset-bs-0 ui:inset-be-0"
-      />
-      <ChevronRight
-        v-if="item.value.folder"
-        :class="[
-          'ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5 ui:motion-safe:transition-transform',
-          isExpanded ? 'ui:rotate-90' : '',
-        ]"
-        aria-hidden="true"
-      />
-      <span v-else aria-hidden="true" class="ui:shrink-0 ui:inline-3.5" />
-      <component
-        :is="item.value.folder ? (isExpanded ? FolderOpen : Folder) : NotebookText"
-        :class="[
-          'ui:shrink-0 ui:block-3.5 ui:inline-3.5',
-          item.value.folder ? 'ui:text-fg-2' : 'ui:text-fill',
-        ]"
-        aria-hidden="true"
-      />
-      <slot
-        v-if="props.renaming === item.value.path && !item.value.folder"
-        name="rename"
-        :node="item.value"
-      />
-      <span v-else class="ui:flex-1 ui:ellipsis ui:min-inline-0" :title="item.value.path">{{
-        item.value.name
-      }}</span>
-      <LoaderCircle
-        v-if="props.states?.[item.value.path] === 'busy'"
-        class="ui:shrink-0 ui:text-hot ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
-        aria-label="running"
-      />
-      <span
-        v-else-if="props.states?.[item.value.path] === 'open'"
-        role="img"
-        aria-label="open"
-        class="ui:shrink-0 ui:rounded-[1em] ui:bg-ok ui:block-1.5 ui:inline-1.5"
-      />
-    </TreeItem>
+      <TreeItem
+        v-slot="{ isExpanded }"
+        v-bind="item.bind"
+        :data-key="item.value.key"
+        :data-path="item.value.path"
+        :data-folder="item.value.folder ? '' : undefined"
+        :aria-current="item.value.path === props.current ? 'page' : undefined"
+        :style="indent(item.level)"
+        class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-small ui:pe-2 ui:text-fg-2 ui:select-none ui:block-[1.375rem] ui:hover:bg-well ui:aria-[current=page]:font-semibold ui:aria-[current=page]:text-fg ui:data-[selected]:bg-head-focus ui:data-[selected]:text-fg"
+        @select="(event) => (event.preventDefault(), emit('select', item.value))"
+        @dblclick="item.value.folder ? undefined : emit('open', item.value)"
+        @keydown="keyed($event, item.value)"
+      >
+        <span
+          v-if="item.level > 1"
+          aria-hidden="true"
+          data-part="guide"
+          :style="guides(item.level)"
+          class="ui:pointer-events-none ui:absolute ui:inset-bs-0 ui:inset-be-0"
+        />
+        <ChevronRight
+          v-if="item.value.folder"
+          :class="[
+            'ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5 ui:motion-safe:transition-transform',
+            isExpanded ? 'ui:rotate-90' : '',
+          ]"
+          aria-hidden="true"
+        />
+        <span v-else aria-hidden="true" class="ui:shrink-0 ui:inline-3.5" />
+        <component
+          :is="item.value.folder ? (isExpanded ? FolderOpen : Folder) : NotebookText"
+          :class="[
+            'ui:shrink-0 ui:block-3.5 ui:inline-3.5',
+            item.value.folder ? 'ui:text-fg-2' : 'ui:text-fill',
+          ]"
+          aria-hidden="true"
+        />
+        <slot
+          v-if="props.renaming === item.value.path && !item.value.folder"
+          name="rename"
+          :node="item.value"
+        />
+        <span v-else class="ui:flex-1 ui:ellipsis ui:min-inline-0">{{ item.value.name }}</span>
+        <LoaderCircle
+          v-if="props.states?.[item.value.path] === 'busy'"
+          class="ui:shrink-0 ui:text-hot ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
+          :aria-label="stateWords.busy"
+        />
+        <span
+          v-else-if="props.states?.[item.value.path] === 'open'"
+          role="img"
+          :aria-label="stateWords.open"
+          class="ui:shrink-0 ui:rounded-[1em] ui:bg-ok ui:block-1.5 ui:inline-1.5"
+        />
+      </TreeItem>
+    </Tip>
   </TreeRoot>
 </template>

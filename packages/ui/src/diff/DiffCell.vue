@@ -6,6 +6,7 @@ import { computed } from "vue";
 
 import { typeTone } from "../cells/tones";
 import TypeIcon from "../cells/TypeIcon.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import LazyPane from "./LazyPane.vue";
 import MarkdownDiff from "./MarkdownDiff.vue";
 import OutputsDiff from "./OutputsDiff.vue";
@@ -75,44 +76,48 @@ const number = computed(() => (side.value?.index ?? 0) + 1);
     tabindex="-1"
     class="ui:flex ui:flex-col ui:border ui:border-border ui:bg-sheet ui:min-inline-0"
   >
-    <button
-      type="button"
-      :title="`Open the notebook at cell ${String(number)}`"
-      class="ui:flex ui:cursor-pointer ui:items-center ui:gap-3 ui:border-0 ui:bg-head ui:px-3 ui:text-start ui:font-inherit ui:text-fg-2 ui:block-7.5 ui:min-inline-0 ui:hover:bg-head-focus"
-      @click="emit('open', side?.id ?? '')"
-    >
-      <span class="ui:text-end ui:font-mono ui:text-name ui:font-medium ui:inline-6">{{
-        number
-      }}</span>
-      <span class="ui:inline-flex ui:items-center ui:gap-1.5 ui:text-small">
-        <TypeIcon :type="type" :class="['ui:block-3.25 ui:inline-3.25', typeTone[type]]" />
-        <template v-if="props.row.changes.type"
-          >{{ props.row.changes.type.from }} → {{ props.row.changes.type.to }}</template
+    <Tip label="Open in Notebook" :detail="`Cell ${String(number)}`" side="bottom">
+      <button
+        type="button"
+        class="ui:flex ui:cursor-pointer ui:items-center ui:gap-3 ui:border-0 ui:bg-head ui:px-3 ui:text-start ui:font-inherit ui:text-fg-2 ui:block-7.5 ui:min-inline-0 ui:hover:bg-head-focus"
+        @click="emit('open', side?.id ?? '')"
+      >
+        <span class="ui:text-end ui:font-mono ui:text-name ui:font-medium ui:inline-6">{{
+          number
+        }}</span>
+        <span class="ui:inline-flex ui:items-center ui:gap-1.5 ui:text-small">
+          <TypeIcon :type="type" :class="['ui:block-3.25 ui:inline-3.25', typeTone[type]]" />
+          <template v-if="props.row.changes.type"
+            >{{ props.row.changes.type.from }} → {{ props.row.changes.type.to }}</template
+          >
+          <template v-else>{{ type }}</template>
+        </span>
+        <span
+          :class="[
+            'ui:ellipsis ui:text-name ui:font-medium ui:text-fg ui:min-inline-0',
+            type === 'markdown' ? '' : 'ui:font-mono',
+          ]"
+          >{{ name }}</span
         >
-        <template v-else>{{ type }}</template>
-      </span>
-      <span
-        :class="[
-          'ui:ellipsis ui:text-name ui:font-medium ui:text-fg ui:min-inline-0',
-          type === 'markdown' ? '' : 'ui:font-mono',
-        ]"
-        >{{ name }}</span
-      >
-      <span class="ui:flex-1" />
-      <span v-if="moved !== ''" class="ui:text-tiny ui:text-muted">moved {{ moved }}</span>
-      <span
-        v-for="count in counts"
-        :key="count.text"
-        :class="['ui:font-mono ui:text-tiny', count.tone]"
-        >{{ count.text }}</span
-      >
-      <span
-        v-if="badge !== null"
-        data-part="badge"
-        :class="['ui:rounded-small ui:px-1.5 ui:text-tiny ui:leading-5 ui:font-medium', badge.tone]"
-        >{{ badge.text }}</span
-      >
-    </button>
+        <span class="ui:flex-1" />
+        <span v-if="moved !== ''" class="ui:text-tiny ui:text-muted">moved {{ moved }}</span>
+        <span
+          v-for="count in counts"
+          :key="count.text"
+          :class="['ui:font-mono ui:text-tiny', count.tone]"
+          >{{ count.text }}</span
+        >
+        <span
+          v-if="badge !== null"
+          data-part="badge"
+          :class="[
+            'ui:rounded-small ui:px-1.5 ui:text-tiny ui:leading-5 ui:font-medium',
+            badge.tone,
+          ]"
+          >{{ badge.text }}</span
+        >
+      </button>
+    </Tip>
     <div :class="['ui:py-2 ui:pe-3', band]">
       <MarkdownDiff
         v-if="markdown"

@@ -31,6 +31,7 @@ import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import Tooltip from "../primitives/tooltip/Tooltip.vue";
 import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import type { ClusterModel, TopBarModel } from "./models";
 import ToolbarButton from "./ToolbarButton.vue";
 import type { Fixed, Forms, Tool, ToolKey } from "./toolbarFit";
@@ -110,7 +111,7 @@ const tools = computed<readonly Entry[]>(() => {
       key: "runStale",
       label: "Run Stale",
       chip: String(stale),
-      tip: "Run Stale Cells",
+      tip: `Run ${String(stale)} Stale ${stale === 1 ? "Cell" : "Cells"}`,
       icons: [{ is: History, class: icon }],
       command: "notebook.run",
       args: { select: { stale: true } },
@@ -266,6 +267,12 @@ const missing = computed(() => {
   return wanted === null ? "" : `; ${wanted.file} wants ${wanted.spec}, not installed`;
 });
 
+/** The kernel button's dim tooltip line: the kernel's state and pid, and a Node .nvmrc wants that is missing. */
+const kernelDetail = computed(() => {
+  const pid = props.cluster.pid === null ? "" : `, pid ${String(props.cluster.pid)}`;
+  return `Kernel ${kernelWords[props.cluster.kernel]}${pid}${missing.value}`;
+});
+
 const bar = ref<HTMLElement | null>(null);
 const ruler = ref<HTMLElement | null>(null);
 
@@ -414,16 +421,20 @@ watch(
     @focusin="focusin"
   >
     <DropdownMenu v-if="merged">
-      <DropdownMenuTrigger
-        :class="button"
-        data-tool="plus"
-        data-testid="toolbar-add"
-        aria-label="Add Cell"
-        title="Add Cell"
-        :disabled="props.model.runsOff"
-        :tabindex="tabindex('plus')"
-      >
-        <Plus :class="icon" aria-hidden="true" />
+      <DropdownMenuTrigger as-child>
+        <Tip label="Add Cell" side="bottom">
+          <button
+            type="button"
+            :class="button"
+            data-tool="plus"
+            data-testid="toolbar-add"
+            aria-label="Add Cell"
+            :disabled="props.model.runsOff"
+            :tabindex="tabindex('plus')"
+          >
+            <Plus :class="icon" aria-hidden="true" />
+          </button>
+        </Tip>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         data-overlay="menu"
@@ -477,15 +488,19 @@ watch(
     </Tooltip>
     <span v-if="rules.beforeMore" :class="rule" aria-hidden="true" />
     <DropdownMenu>
-      <DropdownMenuTrigger
-        :class="button"
-        aria-label="More Actions"
-        title="More Actions"
-        data-tool="more"
-        data-testid="toolbar-more"
-        :tabindex="tabindex('more')"
-      >
-        <Ellipsis :class="icon" aria-hidden="true" />
+      <DropdownMenuTrigger as-child>
+        <Tip label="More Actions" side="bottom">
+          <button
+            type="button"
+            :class="button"
+            aria-label="More Actions"
+            data-tool="more"
+            data-testid="toolbar-more"
+            :tabindex="tabindex('more')"
+          >
+            <Ellipsis :class="icon" aria-hidden="true" />
+          </button>
+        </Tip>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         data-overlay="menu"
@@ -517,34 +532,40 @@ watch(
       <TooltipContent side="bottom">{{ tool.tip }}</TooltipContent>
     </Tooltip>
     <span v-if="rules.beforeKernel" :class="rule" aria-hidden="true" />
-    <button
-      type="button"
-      :class="[button, 'ui:font-mono ui:font-normal']"
-      data-anchor="restart-button"
-      data-tool="kernel"
-      data-testid="toolbar-kernel"
-      aria-haspopup="dialog"
-      :aria-expanded="props.model.nodeOpen"
-      :aria-label="`Kernel: ${kernelLabel}${missing}. Select the kernel's Node`"
-      :title="`Kernel: ${kernelLabel}${props.cluster.pid === null ? '' : `, pid ${String(props.cluster.pid)}`}${missing}`"
-      :tabindex="tabindex('kernel')"
-      @click="run('ui.nodePicker.open')"
+    <Tip
+      label="Select Kernel Node"
+      :keys="keysShown('ui.nodePicker.open', props.mac)"
+      :detail="kernelDetail"
+      side="bottom"
     >
-      <span
-        aria-hidden="true"
-        :class="['ui:shrink-0 ui:rounded-[1em] ui:block-2 ui:inline-2', dot]"
-      />
-      {{ node }}
-      <span
-        v-if="props.cluster.nodeMissing !== null"
-        class="ui:inline-flex ui:items-center ui:gap-0.5 ui:text-muted"
-        data-testid="toolbar-node-missing"
+      <button
+        type="button"
+        :class="[button, 'ui:font-mono ui:font-normal']"
+        data-anchor="restart-button"
+        data-tool="kernel"
+        data-testid="toolbar-kernel"
+        aria-haspopup="dialog"
+        :aria-expanded="props.model.nodeOpen"
+        :aria-label="`Kernel: ${kernelLabel}${missing}. Select Kernel Node`"
+        :tabindex="tabindex('kernel')"
+        @click="run('ui.nodePicker.open')"
       >
-        <Download class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />{{
-          props.cluster.nodeMissing.spec
-        }}
-      </span>
-    </button>
+        <span
+          aria-hidden="true"
+          :class="['ui:shrink-0 ui:rounded-[1em] ui:block-2 ui:inline-2', dot]"
+        />
+        {{ node }}
+        <span
+          v-if="props.cluster.nodeMissing !== null"
+          class="ui:inline-flex ui:items-center ui:gap-0.5 ui:text-muted"
+          data-testid="toolbar-node-missing"
+        >
+          <Download class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />{{
+            props.cluster.nodeMissing.spec
+          }}
+        </span>
+      </button>
+    </Tip>
     <!-- every item in each of its forms, laid out and never seen, so the fit knows each width before it draws -->
     <div
       aria-hidden="true"

@@ -131,20 +131,20 @@ const labels: Readonly<Record<SwitchView, string>> = {
       </template>
       <template v-if="state.shown === 'tree'">
         <IconButton
-          label="Expand all"
+          label="Expand All"
           icon="expandAll"
           :class="stacked.minor"
           @click="emit('action', 'expand')"
         />
         <IconButton
-          label="Collapse all"
+          label="Collapse All"
           icon="collapseAll"
           :class="stacked.minor"
           @click="emit('action', 'collapse')"
         />
       </template>
       <template v-if="state.shown === 'stream'">
-        <IconButton label="Wrap lines" icon="wrap" :pressed="wrap" @click="wrap = !wrap" />
+        <IconButton label="Wrap Lines" icon="wrap" :pressed="wrap" @click="wrap = !wrap" />
         <IconButton
           v-if="state.timestamps"
           label="Timestamps"
@@ -155,7 +155,7 @@ const labels: Readonly<Record<SwitchView, string>> = {
       </template>
       <IconButton
         v-if="state.shown === 'error'"
-        label="Raw stack"
+        label="Raw Stack"
         icon="code"
         :pressed="raw"
         @click="raw = !raw"
@@ -163,14 +163,14 @@ const labels: Readonly<Record<SwitchView, string>> = {
       <slot name="menus" />
       <template v-if="!state.nested">
         <IconButton
-          :label="state.fit ? 'Cap the height' : 'Fit to content'"
+          :label="state.fit ? 'Cap the Height' : 'Fit to Content'"
           icon="fit"
           :pressed="state.fit"
           :class="stacked.minor"
           @click="emit('action', 'fit')"
         />
         <IconButton
-          label="Full screen"
+          label="Full Screen"
           icon="maximize"
           shortcut="⌘⇧O"
           @click="emit('action', 'fullscreen')"

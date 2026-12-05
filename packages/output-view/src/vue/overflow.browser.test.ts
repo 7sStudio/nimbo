@@ -62,7 +62,7 @@ describe("a grid that fits, its last row active", () => {
         shown.querySelector('[data-part="grid-row"][data-active]')?.getAttribute("aria-rowindex"),
       ).toBe("4");
     });
-    const action = shown.querySelector('[data-active] [aria-label="Copy row"]');
+    const action = shown.querySelector('[data-active] [aria-label="Copy Row"]');
     await frame();
     expect(action?.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       shown.getBoundingClientRect().bottom,

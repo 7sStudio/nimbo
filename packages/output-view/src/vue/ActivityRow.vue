@@ -26,7 +26,7 @@ const when = computed(() => {
     class="ov:flex ov:items-center ov:gap-2 ov:px-2 ov:py-0.5 ov:font-mono ov:text-value ov:leading-code ov:whitespace-nowrap"
   >
     <IconButton
-      :label="open ? 'Hide data' : 'Show data'"
+      :label="open ? 'Hide Data' : 'Show Data'"
       :icon="open ? 'chevronDown' : 'chevronRight'"
       :aria-expanded="open"
       @click="open = !open"

@@ -177,17 +177,17 @@ function rowOf(view: EditorView, parts: Parts): HTMLElement {
     svg(icons.search),
     element("span", { class: "cm-findBox" }, [parts.find, parts.count]),
     parts.said,
-    button("Previous match", withKeys("Previous match", "Shift Enter"), () => findPrevious(view), [
+    button("Previous Match", withKeys("Previous Match", "Shift Enter"), () => findPrevious(view), [
       svg(icons.up),
     ]),
-    button("Next match", withKeys("Next match", "Enter"), () => findNext(view), [svg(icons.down)]),
+    button("Next Match", withKeys("Next Match", "Enter"), () => findNext(view), [svg(icons.down)]),
     element(
       "span",
       { class: "cm-findToggles", role: "group", "aria-label": "Find options" },
       Object.values(parts.toggles),
     ),
     ...writes,
-    button("Close find", withKeys("Close find", "Esc"), () => closeSearchPanel(view), [
+    button("Close Find", withKeys("Close Find", "Esc"), () => closeSearchPanel(view), [
       svg(icons.close),
     ]),
   ]);

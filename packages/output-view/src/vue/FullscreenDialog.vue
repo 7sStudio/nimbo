@@ -124,12 +124,12 @@ const crumbClass =
             </button>
           </nav>
           <IconButton
-            label="Copy path"
+            label="Copy Path"
             icon="link"
             @click="viewer.copy('path', formatPath(path))"
           />
           <IconButton
-            label="Open in a new tab"
+            label="Open in New Tab"
             icon="external"
             @click="emit('open-in-tab', formatPath(path))"
           />

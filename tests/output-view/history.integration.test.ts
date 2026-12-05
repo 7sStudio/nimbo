@@ -59,7 +59,7 @@ describe("running", () => {
     await until(() => {
       expect(wrapper.text()).toContain("Running,");
     });
-    await wrapper.get('[aria-label="Cancel query"]').trigger("click");
+    await wrapper.get('[aria-label="Cancel Query"]').trigger("click");
     expect(wrapper.get('[data-part="query-error"]').text()).toBe("Cancelled.");
   });
 

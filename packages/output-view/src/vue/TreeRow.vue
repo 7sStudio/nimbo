@@ -143,14 +143,14 @@ async function loadMore(): Promise<void> {
   <HintList v-if="hints.length > 0" :hints="hints" @view-tree="viewTree" />
   <span v-if="showActions" data-part="row-actions" class="ov:ms-auto ov:inline-flex ov:gap-0.5">
     <IconButton
-      label="Copy value"
+      label="Copy Value"
       icon="copy"
       shortcut="⌘C"
       size="row"
       @click.stop="emit('copy-value')"
     />
     <IconButton
-      label="Copy path"
+      label="Copy Path"
       icon="link"
       shortcut="⌘⇧C"
       size="row"
@@ -158,7 +158,7 @@ async function loadMore(): Promise<void> {
     />
     <IconButton
       v-if="base64 !== undefined"
-      label="Copy base64"
+      label="Copy Base64"
       icon="code"
       size="row"
       @click.stop="viewer.copy('base64', base64)"

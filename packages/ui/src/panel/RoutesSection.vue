@@ -10,6 +10,7 @@ import { useNotebookStore } from "../store/notebook";
 import { useUiStore } from "../store/ui";
 import Section from "./Section.vue";
 import { wordButton } from "./rows";
+import { usage } from "./usage";
 
 const dispatcher = useDispatcher();
 const store = useNotebookStore();
@@ -31,7 +32,7 @@ watch(
 </script>
 
 <template>
-  <Section name="routes" title="Routes" :count="routes.length">
+  <Section name="routes" title="Routes" :count="routes.length" :usage="usage.routes">
     <ul
       v-if="routes.length > 0"
       aria-label="Routes"

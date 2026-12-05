@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { keyWords } from "../keyboard/keymap";
 import Button from "../primitives/button/Button.vue";
 import Kbd from "../primitives/kbd/Kbd.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import type { Note } from "../store/feedback";
 import type { Rect } from "../store/feedbackApi";
 import { useFeedbackStore } from "../store/feedback";
@@ -149,16 +150,20 @@ const saveKeys = computed(() => keyWords("Mod+Enter", props.mac));
       >
       <span class="ui:shrink-0 ui:font-mono">{{ where.tag }}</span>
       <span v-if="cell" class="ui:shrink-0 ui:rounded-small ui:bg-well ui:px-1">{{ cell }}</span>
-      <button
+      <Tip
         v-if="!props.note.entry"
-        type="button"
-        class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:rounded-small ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:bg-well ui:hover:text-fg"
-        :title="`Select Parent (${keyWords('Alt+ArrowUp', props.mac)})`"
-        aria-label="Select Parent"
-        @click="parent"
+        label="Select Parent"
+        :keys="keyWords('Alt+ArrowUp', props.mac)"
       >
-        <ChevronUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-      </button>
+        <button
+          type="button"
+          class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:rounded-small ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:bg-well ui:hover:text-fg"
+          aria-label="Select Parent"
+          @click="parent"
+        >
+          <ChevronUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </button>
+      </Tip>
     </div>
     <textarea
       ref="field"

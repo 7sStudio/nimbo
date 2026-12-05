@@ -168,7 +168,7 @@ const addChip = (column: Column, text: string) =>
           stuck out of the last row, so a grid that fits scrolled and showed Expand -->
           <IconButton
             v-if="hovered === at || keys.active.value === at"
-            label="Copy row"
+            label="Copy Row"
             icon="copy"
             shortcut="⌘C"
             size="row"

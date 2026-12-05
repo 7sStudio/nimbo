@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { Ellipsis } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
+import Tip from "../primitives/tooltip/Tip.vue";
 
 import { useDispatcher } from "../commands/dispatch";
 import { keysFor } from "../keyboard/keymap";
@@ -79,13 +80,17 @@ const available = (item: Item) => dispatcher.available(item.command, item.args);
 
 <template>
   <DropdownMenu>
-    <DropdownMenuTrigger
-      aria-label="More Actions…"
-      title="More Actions…"
-      data-testid="scm-more"
-      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
-    >
-      <Ellipsis class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+    <DropdownMenuTrigger as-child>
+      <Tip label="More Actions" side="bottom">
+        <button
+          type="button"
+          aria-label="More Actions"
+          data-testid="scm-more"
+          class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:aria-expanded:bg-well ui:aria-expanded:text-fg"
+        >
+          <Ellipsis class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </button>
+      </Tip>
     </DropdownMenuTrigger>
     <DropdownMenuContent data-overlay="menu" align="end" class="ui:min-inline-[13rem]">
       <MenuItems

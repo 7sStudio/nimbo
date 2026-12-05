@@ -13,6 +13,7 @@ import { useUiStore } from "../store/ui";
 import { exportersOf } from "./exporters";
 import Section from "./Section.vue";
 import { note } from "./rows";
+import { usage } from "./usage";
 import type { Realm } from "./useScope";
 import { useScope } from "./useScope";
 
@@ -131,7 +132,7 @@ const output = (each: BindingValue) => ({
 </script>
 
 <template>
-  <Section name="variables" title="Variables" :count="count">
+  <Section name="variables" title="Variables" :count="count" :usage="usage.variables">
     <div class="ui:flex ui:items-center ui:gap-2 ui:pbe-1">
       <Segmented v-model="realm" label="Realm">
         <SegmentedItem value="server">Server</SegmentedItem>

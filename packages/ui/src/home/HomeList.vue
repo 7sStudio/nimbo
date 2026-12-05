@@ -5,6 +5,7 @@ import { computed, nextTick, ref, toRef, watch } from "vue";
 
 import { keysShown, keyWords } from "../keyboard/keymap";
 import Button from "../primitives/button/Button.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useHomeStore } from "../store/home";
 import { useSettingsStore } from "../store/settings";
 import HomeContextMenu from "./HomeContextMenu.vue";
@@ -71,24 +72,26 @@ const grid =
       @command="command"
       @leave="learn?.focus()"
     />
-    <button
-      v-if="home.folder !== ''"
-      type="button"
-      data-testid="folder-filter"
-      :aria-label="`Show every notebook, not only ${home.folder}`"
-      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-[1em] ui:border ui:border-border ui:bg-sheet ui:px-2 ui:font-mono ui:text-tiny ui:text-fg-2 ui:block-6 ui:hover:text-fg"
-      @click="command('ui.home.folder', { folder: '' })"
-    >
-      {{ home.folder }}/
-      <X class="ui:block-3 ui:inline-3" aria-hidden="true" />
-    </button>
+    <Tip v-if="home.folder !== ''" label="Show All Notebooks" side="bottom">
+      <button
+        type="button"
+        data-testid="folder-filter"
+        :aria-label="`${home.folder}/, Show All Notebooks`"
+        class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-[1em] ui:border ui:border-border ui:bg-sheet ui:px-2 ui:font-mono ui:text-tiny ui:text-fg-2 ui:block-6 ui:hover:text-fg"
+        @click="command('ui.home.folder', { folder: '' })"
+      >
+        {{ home.folder }}/
+        <X class="ui:block-3 ui:inline-3" aria-hidden="true" />
+      </button>
+    </Tip>
     <span class="ui:flex-1" />
-    <Button
-      data-testid="new-notebook"
-      :title="keysShown('ui.notebook.new', props.mac)"
-      @click="command('ui.notebook.new', typed === '' ? undefined : { name: typed })"
-      ><Plus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />New Notebook</Button
-    >
+    <Tip label="New Notebook" :keys="keysShown('ui.notebook.new', props.mac)" side="bottom">
+      <Button
+        data-testid="new-notebook"
+        @click="command('ui.notebook.new', typed === '' ? undefined : { name: typed })"
+        ><Plus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />New Notebook</Button
+      >
+    </Tip>
   </div>
   <template v-if="empty">
     <HomeLearn

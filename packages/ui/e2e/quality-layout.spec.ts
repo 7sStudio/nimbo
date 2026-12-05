@@ -170,7 +170,7 @@ test("long names never spill, columns stay aligned and rows even, at every size 
   await sizes(page);
   await page
     .getByRole("listitem", { name: /^Cell 2,/u })
-    .getByRole("button", { name: "Fold the cell to this row" })
+    .getByRole("button", { name: "Fold Cell" })
     .click();
   await sound(page, "a folded cell");
   await page.getByTestId("command-input").click();

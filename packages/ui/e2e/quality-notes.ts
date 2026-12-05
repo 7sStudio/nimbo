@@ -27,7 +27,7 @@ export async function notes(page: Page, world: World): Promise<void> {
   await page.keyboard.press("N");
   await expect(third.getByRole("region", { name: "Values" })).toHaveCount(0);
   await page.keyboard.press("Space");
-  await expect(third.getByRole("button", { name: "Unfold the cell" })).toBeVisible();
+  await expect(third.getByRole("button", { name: "Unfold Cell" })).toBeVisible();
   await page.keyboard.press("Space");
   await page.keyboard.press("O");
   const hidden = third.getByRole("button", { name: /^Show the outputs/u });
@@ -47,11 +47,11 @@ async function dismissAll(page: Page): Promise<void> {
 export async function markdownFold(page: Page): Promise<void> {
   const prose = cell(page, 5);
   await prose.locator('[data-part="head"]').hover();
-  await prose.getByRole("button", { name: "Fold the cell to this row" }).click();
+  await prose.getByRole("button", { name: "Fold Cell" }).click();
   await expect(prose.getByRole("heading", { name: "Notes" })).toHaveCount(0);
   await expect(prose.locator('[data-part="about"]')).toHaveText("3 lines of prose");
   await sound(page, "with a markdown cell folded");
-  await prose.getByRole("button", { name: "Unfold the cell" }).click();
+  await prose.getByRole("button", { name: "Unfold Cell" }).click();
   await expect(prose.getByRole("heading", { name: "Notes" })).toBeVisible();
 }
 

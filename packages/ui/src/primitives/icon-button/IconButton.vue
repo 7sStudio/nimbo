@@ -14,6 +14,8 @@ const props = withDefaults(
     label: string;
     /** The shortcut shown in the tooltip, in words (`Alt Shift Enter`, keyboard/keymap.ts keyWords). */
     keys?: string;
+    /** A few dim words under the label: what it acts on, or when. */
+    detail?: string;
     size?: "toolbar" | "rail";
     /** A toggle's state, as aria-pressed (the rail's open panel). */
     pressed?: boolean;
@@ -51,8 +53,9 @@ defineOptions({ inheritAttrs: false });
       </button>
     </TooltipTrigger>
     <TooltipContent :side="side">
-      {{ label }}
+      <span :class="detail ? 'ui:font-medium' : ''">{{ label }}</span>
       <Kbd v-if="keys">{{ keys }}</Kbd>
+      <span v-if="detail" class="ui:block ui:text-pop-muted">{{ detail }}</span>
     </TooltipContent>
   </Tooltip>
 </template>

@@ -52,15 +52,15 @@ describe("Cancel query's tip", () => {
     typeQuery("[range(1000000000)] | length");
     pressInQuery("Enter");
     await until(() => {
-      expect(wrapper.find('[aria-label="Cancel query"]').exists()).toBe(true);
+      expect(wrapper.find('[aria-label="Cancel Query"]').exists()).toBe(true);
     });
-    await wrapper.get('[aria-label="Cancel query"]').trigger("focus");
+    await wrapper.get('[aria-label="Cancel Query"]').trigger("focus");
     await until(() => {
-      expect(shownLabel()).toBe("Cancel query");
+      expect(shownLabel()).toBe("Cancel Query");
     });
     pressInQuery("Escape");
     await until(() => {
-      expect(wrapper.find('[aria-label="Cancel query"]').exists()).toBe(false);
+      expect(wrapper.find('[aria-label="Cancel Query"]').exists()).toBe(false);
     });
     expect(shownLabel()).toBeUndefined();
   });
@@ -70,7 +70,7 @@ describe("full screen", () => {
   it("offers the query bar, and no fit or full-screen tool", async () => {
     const small = { kind: "value", json: { a: 1, b: { c: 2 } }, repr: "", truncated: false };
     const { wrapper } = mountOutput({ output: small, engines });
-    await wrapper.get('[aria-label="Full screen"]').trigger("click");
+    await wrapper.get('[aria-label="Full Screen"]').trigger("click");
     await settle();
     const inDialog = (selector: string) => [
       ...document.querySelectorAll<HTMLElement>(`[data-part="dialog"] ${selector}`),
@@ -79,8 +79,8 @@ describe("full screen", () => {
     await settle();
     expect(inDialog('[data-part="query-bar"]')).toHaveLength(1);
     expect([
-      inDialog('[aria-label="Full screen"]'),
-      inDialog('[aria-label="Fit to content"]'),
+      inDialog('[aria-label="Full Screen"]'),
+      inDialog('[aria-label="Fit to Content"]'),
     ]).toEqual([[], []]);
   });
 });

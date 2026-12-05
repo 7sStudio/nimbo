@@ -15,6 +15,8 @@ const props = withDefaults(
   defineProps<TooltipContentProps & { class?: HTMLAttributes["class"] }>(),
   {
     sideOffset: 4,
+    // kept off the window's edges rather than clipped there
+    collisionPadding: 8,
   },
 );
 

@@ -87,15 +87,15 @@ export async function editorParts(page: Page, n: number): Promise<void> {
   const find = code.getByRole("search", { name: "Find in the cell" });
   await page.keyboard.type("n");
   await expect(find.locator(".cm-findCount")).toHaveText(/^(?:\d+|\?) \/ \d+$/u);
-  await find.getByRole("button", { name: "Next match" }).click();
-  await find.getByRole("button", { name: "Previous match" }).click();
+  await find.getByRole("button", { name: "Next Match" }).click();
+  await find.getByRole("button", { name: "Previous Match" }).click();
   await find.getByRole("button", { name: "Match case" }).click();
   await expect(find.getByRole("button", { name: "Match case" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await sound(page, "the find row open under a cell's header");
-  await find.getByRole("button", { name: "Close find" }).click();
+  await find.getByRole("button", { name: "Close Find" }).click();
   await expect(find).toHaveCount(0);
   await code.locator(".cm-line").first().click();
   await page.keyboard.press("End");
@@ -150,7 +150,7 @@ export async function searchView(page: Page, text: string): Promise<void> {
     .getByRole("button", { name: /^Explorer/u })
     .click();
   await cell(page, 1).locator('[data-part="head"]').hover();
-  await cell(page, 1).getByRole("button", { name: "More" }).click();
+  await cell(page, 1).getByRole("button", { name: "More Actions" }).click();
   await expect(page.getByRole("menuitem", { name: /^Move Up/u })).toContainText(/Alt Up$/u);
   await page.keyboard.press("Escape");
 }

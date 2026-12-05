@@ -81,7 +81,7 @@ const run = (pin: boolean) => void props.bar.run(pin);
     <div data-part="query-row" class="ov:flex ov:flex-wrap ov:items-center ov:gap-1.5">
       <Segments
         :model-value="state.mode"
-        label="Query mode"
+        label="Query Mode"
         :options="modeOptions"
         @update:model-value="(mode) => bar.setMode(mode)"
       />
@@ -136,7 +136,7 @@ const run = (pin: boolean) => void props.bar.run(pin);
       </TextButton>
       <IconButton
         v-if="state.status === 'running'"
-        label="Cancel query"
+        label="Cancel Query"
         icon="stop"
         @click="bar.cancel()"
       />

@@ -10,13 +10,13 @@ import { expect, regionsLoaded, rest, shot } from "./world.js";
 /** The side panel's views, by the title each is named by. */
 export type View = "Explorer" | "Environment" | "Agent";
 
-/** The icon bar's button for `title` ("Explorer, outline and files", /^Agent/u). */
+/** The icon bar's button for `title` ("Explorer", /^Agent/u). */
 export const railButton = (page: Page, title: string | RegExp): Locator =>
   page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: title });
 
 /** The icon that opens `view`. */
 export const viewButton = (page: Page, view: View): Locator =>
-  railButton(page, new RegExp(`^${view},`, "u"));
+  railButton(page, new RegExp(`^${view}(,|$)`, "u"));
 
 /** The open side panel (named by its view's title) or the inspector ("Inspector"). */
 export const panel = (page: Page, title: string | RegExp): Locator =>

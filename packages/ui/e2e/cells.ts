@@ -43,5 +43,37 @@ export async function axeClean(page: Page): Promise<void> {
   );
 }
 
+/** Every control or indicator in sight whose text does not say what it is (an icon, a count, a time, `[3]`) has a
+ * name and the app's tooltip, which shows on hover and on focus alike. */
+export async function tipsClean(page: Page): Promise<void> {
+  const untipped = await page.locator(".jsnb-ui").evaluate((root) => {
+    const cryptic = /^[\s[\]\d*/.,·:<>%()+\-–…]*(ms|s|min)?[\s\]\d]*$/u;
+    const controls = root.querySelectorAll<HTMLElement>(
+      'button, a[href], [role="button"], [role="img"][tabindex], [tabindex="0"]',
+    );
+    return [...controls]
+      .filter((each) => {
+        if (each.closest('[aria-hidden="true"], [inert], [data-slot="tooltip-content"]'))
+          return false;
+        if (each.matches(".cm-content, [role=row], [role=rowgroup], [role=tree], [role=grid]"))
+          return false;
+        const box = each.getBoundingClientRect();
+        const style = getComputedStyle(each);
+        if (box.width < 2 || style.visibility === "hidden" || style.opacity === "0") return false;
+        return cryptic.test(each.innerText.trim());
+      })
+      .filter((each) => {
+        const named =
+          (each.getAttribute("aria-label") ?? "") !== "" || each.hasAttribute("aria-labelledby");
+        // the app's tooltip trigger, or the output viewer's icon button with the viewer's own tooltip
+        const tipped =
+          each.closest('[data-grace-area-trigger], [data-part="icon-button"]') !== null;
+        return !named || !tipped;
+      })
+      .map((each) => each.getAttribute("aria-label") ?? each.outerHTML.slice(0, 120));
+  });
+  expect(untipped).toEqual([]);
+}
+
 /** The run fact of cell `n` ("ok", "error", "running", …). */
 export const runOf = (page: Page, n: number): Locator => cell(page, n).getByTestId("run-fact");

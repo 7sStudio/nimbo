@@ -31,12 +31,12 @@ const secretsWith = (answer: unknown, live = true) => {
 const add = 'button[aria-label="Add secret"]';
 
 describe("SecretsSection", () => {
-  it("says which cells read each secret", () => {
+  it("names each secret as code reads it and says which cells read it", () => {
     const { wrapper } = secretsWith({});
     expect(wrapper.findAll('ul[aria-label="Secrets"] li').map((li) => li.text())).toEqual([
-      "API_KEYcells 1, 3 Edit",
-      "ONEcell 3 Edit",
-      "OTHERunused Edit",
+      "env.API_KEYcells 1, 3 Edit",
+      "env.ONEcell 3 Edit",
+      "env.OTHERunused Edit",
     ]);
   });
 
