@@ -1,7 +1,7 @@
 // Journey: the Environment view's Secrets, opened from the icon bar: a secret added through the form (the
 // value a password field, never shown again and never in the page once set), the cells that read it through env,
-// a name the dotenv rule refuses, Edit with the name filled in, an agent's secret appearing on the next open; the
-// dark theme; axe clean in both themes.
+// a name the dotenv rule refuses, Edit with the name fixed and the value empty, an agent's secret appearing on the
+// next open; the dark theme; axe clean in both themes.
 import { appendFile } from "node:fs/promises";
 
 import type { Locator, Page } from "@playwright/test";
@@ -27,10 +27,12 @@ async function addOne(page: Page, secrets: Locator, form: Locator): Promise<void
   expect(await page.content()).not.toContain("sk_test_secret_123");
 }
 
-/** Edit fills the name and focuses the value; Enter sets it. */
-async function replace(page: Page, secrets: Locator, form: Locator): Promise<void> {
+/** Edit names the secret, keeps its name fixed and focuses an empty value; Enter sets it. */
+async function replace(page: Page, secrets: Locator): Promise<void> {
   await secrets.getByRole("button", { name: "Edit STRIPE_KEY" }).click();
-  await expect(form.getByRole("textbox", { name: "Name" })).toHaveValue("STRIPE_KEY");
+  const form = secrets.getByRole("form", { name: "Edit STRIPE_KEY" });
+  await expect(form).toContainText("STRIPE_KEY");
+  await expect(form.getByRole("textbox", { name: "Name" })).toHaveCount(0);
   await expect(form.getByLabel("Value")).toBeFocused();
   await expect(form.getByLabel("Value")).toHaveValue("");
   await form.getByLabel("Value").fill("sk_test_other");
@@ -47,7 +49,7 @@ test("the Secrets section adds secrets, says which cells read them and replaces 
   const secrets = section(await openView(page, "Environment"), "Secrets");
   const count = secrets.locator('[data-part="count"]');
   await expect(count).toHaveText("0");
-  const form = secrets.getByRole("form", { name: "Set a secret" });
+  const form = secrets.getByRole("form", { name: "Add a secret" });
   const rows = secrets.getByRole("list", { name: "Secrets" }).getByRole("listitem");
   await addOne(page, secrets, form);
   await expect(rows).toHaveCount(1);
@@ -64,7 +66,7 @@ test("the Secrets section adds secrets, says which cells read them and replaces 
   await viewButton(page, "Environment").click();
   await expect(rows).toHaveCount(2);
   await panelShot(page, "secrets-listed");
-  await replace(page, secrets, form);
+  await replace(page, secrets);
   await expect(rows).toHaveCount(2);
   await setTheme(page, "Dark");
   await panelShot(page, "secrets-dark");
