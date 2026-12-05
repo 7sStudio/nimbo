@@ -167,6 +167,7 @@ const defaultHooks = (): SessionHooks => ({
   runEnded: () => Promise.resolve(),
   deleting: () => undefined,
   realmEnded: () => undefined,
+  rerunClient: () => undefined,
   autoRunState: () => ({ running: null, pending: [] }),
 });
 

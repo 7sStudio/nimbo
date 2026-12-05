@@ -56,6 +56,9 @@ export type RealmState = {
   readonly stops: Map<ExecutionId, ClientStop>;
   /** The client runs the page finished, the last 1 000, for their late outputs, kept across a detach. */
   readonly finished: Set<ExecutionId>;
+  /** Each client cell a page was sent since the client realm's last full reset, in the order it was first sent: what a
+   * tab that loads afresh runs again (realm.rerunOnReload), kept across detaches and pages. */
+  readonly sent: CellId[];
   /** A reset no page was attached to take (a kernel restart, or Restart all, while the page was away): sent to the
    * next page that attaches, so a page that comes back holds no value of the kernel that went. */
   owed: "bridge" | "all" | undefined;
@@ -74,6 +77,7 @@ export const createRealmState = (): RealmState => ({
   running: new Map(),
   stops: new Map(),
   finished: new Set(),
+  sent: [],
   owed: undefined,
 });
 

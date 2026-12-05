@@ -33,6 +33,7 @@ import type { ValueRequest } from "./runs/outputs.js";
 import { fullValue, outputValue } from "./runs/outputs.js";
 import type { RunQueue } from "./runs/queue.js";
 import { createRunQueue } from "./runs/queue.js";
+import { rerunClientCells } from "./runs/rerun.js";
 import { runError } from "./runs/errors.js";
 import type { Slice } from "./runs/slice.js";
 import type { LogTail } from "../../files/logs/kernelLog.js";
@@ -133,6 +134,17 @@ export function createRuns(context: SessionContext, realm: RealmPart): SessionRu
     await (running?.execution.cell === cell ? running.done : undefined);
   };
   context.hooks.autoRunState = cascade.state;
+  // bumped by an interrupt, a restart or the close: the runs again under way stop there
+  let reruns = 0;
+  const stopReruns = (): void => {
+    reruns += 1;
+  };
+  context.hooks.rerunClient = (rerun) => {
+    const started = reruns;
+    rerunClientCells(context, queue, rerun, () => reruns === started).catch((error: unknown) => {
+      context.log.error({ err: error }, "the client cells' runs again failed inside the daemon");
+    });
+  };
   context.hooks.lateOutput = (late) => {
     const execution = findExecution(context, late.execution);
     if (execution) addOutput(context, execution, late.output, late.full);
@@ -168,6 +180,7 @@ export function createRuns(context: SessionContext, realm: RealmPart): SessionRu
     runAll: (input) => runNotebook(context, runs, input),
     interrupt: () => {
       cascade.stop();
+      stopReruns();
       return interruptRuns(context, queue, realm);
     },
     clearOutputs: (cells) => clearOutputs(context, cells),
@@ -175,17 +188,20 @@ export function createRuns(context: SessionContext, realm: RealmPart): SessionRu
     // kernel.restart, with `all` the page's full reset first
     restart: async (all) => {
       cascade.stop();
+      stopReruns();
       clearQueue(context, queue);
       if (all) await realm.reset(true); // the page drops its client run first, as runtime-web reports it
       await restartKernel(context, queue, realm.runs);
       if (!all) await realm.reset(false);
     },
     restartRealm: async () => {
+      stopReruns();
       clearClientRuns(context, queue);
       await realm.reset(true);
     },
     stop: async () => {
       cascade.stop();
+      stopReruns();
       clearQueue(context, queue);
       context.runs.ending = true;
       await context.kernel.stop();

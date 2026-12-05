@@ -1,13 +1,7 @@
 // A session's client realm: the attached page, the client runs it runs,
 // its reports, the bridge calls into the kernel and the resets; what the runs need of it (RealmPart) and what the
 // realm commands call. The kernel's exports reach it through the session's hooks.
-import type {
-  BindingValue,
-  CellId,
-  RealmReport,
-  RealmSnapshotAnswer,
-  RealmStatus,
-} from "@jsnb/core";
+import type { BindingValue, CellId, RealmReport, RealmStatus } from "@jsnb/core";
 import { InvalidParams, undefinedMarker } from "@jsnb/core";
 import type { ExportEntry } from "@jsnb/kernel-node";
 
@@ -21,13 +15,13 @@ import type { EventChannel } from "./events.js";
 import { createEventChannel } from "./events.js";
 import type { HeadlessRealm } from "./headless.js";
 import { createHeadlessRealm } from "./headless.js";
-import type { SnapshotRequest } from "./snapshot.js";
+import type { SnapshotAnswer, SnapshotRequest } from "./snapshot.js";
 import { snapshotCell } from "./snapshot.js";
 import { runClientCell } from "./clientRun.js";
 import { interruptClientRun } from "./interrupt.js";
 import { applyReport } from "./reports.js";
 import { resetRealm } from "./reset.js";
-import type { GuardedPage, Shot } from "../../kernel/headless/page.js";
+import type { GuardedPage } from "../../kernel/headless/page.js";
 import type { PageSocket, RealmDeps, RealmState } from "./state.js";
 import { createRealmState, realmStatusOf } from "./state.js";
 
@@ -42,7 +36,11 @@ export type SessionRealm = RealmPart & {
   readonly attach: (
     page: PageSocket,
     kind: "tab" | "headless",
-    options?: { readonly takeover?: boolean; readonly key?: string | undefined },
+    options?: {
+      readonly takeover?: boolean;
+      readonly fresh?: boolean;
+      readonly key?: string | undefined;
+    },
   ) => string;
   readonly detach: (realmId: string) => boolean;
   readonly owns: (realmId: string) => boolean;
@@ -52,7 +50,7 @@ export type SessionRealm = RealmPart & {
   readonly events: EventChannel["stats"];
   /** cell.snapshot: the client cell's container as the page holding the realm renders it (the headless page started
    * first when needed); with `image`, its PNG from the headless page. */
-  readonly snapshot: (request: SnapshotRequest) => Promise<RealmSnapshotAnswer & { image?: Shot }>;
+  readonly snapshot: (request: SnapshotRequest) => Promise<SnapshotAnswer>;
   /** The notebook closes: the page is detached. */
   readonly close: () => void;
 };
@@ -91,7 +89,9 @@ function hookExports(context: SessionContext, state: RealmState): void {
 }
 
 /** Attaches the page; a reset it missed while away goes out once the attach is answered (realm.reset is the daemon's
- * request). Only the session's own headless page attaches as `headless`, its socket counted as use. */
+ * request), then, for a tab holding no client run, the client cells run again (realm.rerunOnReload). Only the session's
+ * own headless page attaches as `headless`, its socket counted as use; it never runs cells again, as it opens for a run
+ * of its own. */
 function attachOwing(
   context: SessionContext,
   state: RealmState,
@@ -100,11 +100,13 @@ function attachOwing(
     page,
     kind,
     takeover,
+    fresh,
     key,
   }: {
     page: PageSocket;
     kind: "tab" | "headless";
     takeover?: boolean | undefined;
+    fresh?: boolean | undefined;
     key?: string | undefined;
   },
 ): string {
@@ -117,9 +119,17 @@ function attachOwing(
   const realmId = attach(context, state, socket, { kind, takeover });
   if (kind === "headless") headless.attached(realmId);
   const owed = state.owed;
-  if (owed !== undefined)
+  const live = (): boolean => state.attachment?.realmId === realmId;
+  const rerun =
+    kind === "tab" && fresh === true && context.settings()["realm.rerunOnReload"]
+      ? [...state.sent]
+      : [];
+  if (owed !== undefined || rerun.length > 0)
     setImmediate(() => {
-      if (state.attachment?.realmId === realmId) void resetRealm(context, state, owed === "all");
+      void (async () => {
+        if (owed !== undefined && live()) await resetRealm(context, state, owed === "all");
+        if (rerun.length > 0) context.hooks.rerunClient({ realmId, cells: rerun, live });
+      })();
     });
   return realmId;
 }

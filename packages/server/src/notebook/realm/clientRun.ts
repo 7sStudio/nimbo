@@ -72,6 +72,7 @@ const goneWords: Readonly<Record<string, string>> = {
   "headless:moved": "the notebook moved",
   "headless:closed": "the notebook closed",
   "headless:idle": "the headless page closed after realm.headlessIdleMs unused",
+  rerun: "the tab it was to run again in went away before it started",
 };
 
 /** The error of a run cut because its page went away, or undefined when it did not (an interrupt, a restart). */
@@ -169,6 +170,21 @@ export async function runClientCell(
   run: { readonly execution: ExecutionRecord; readonly ensure: () => Promise<void> },
 ): Promise<void> {
   const { execution } = run;
+  // a run again for a tab that loaded afresh belongs to that tab: another page (a headless one opened for it
+  // included) would run the cell a second time for nobody
+  if (execution.rerunFor !== undefined && state.attachment?.realmId !== execution.rerunFor) {
+    const gone = new JsnbError({
+      name: "PageGone",
+      message: `The cell stopped: ${goneWords.rerun ?? ""}. Run it again.`,
+      data: { notebook: context.ref, reason: "rerun" },
+    });
+    finish(context, execution, {
+      status: "interrupted",
+      durationMs: 0,
+      error: runError(gone, execution.cell),
+    });
+    return;
+  }
   const unready = await run.ensure().then(
     () => undefined,
     (error: unknown) => error,
@@ -210,6 +226,8 @@ export async function runClientCell(
     state.running.delete(execution.id);
     state.stops.delete(execution.id);
     noteFinished(state, execution.id);
+    if (execution.count !== undefined && !state.sent.includes(execution.cell))
+      state.sent.push(execution.cell);
   }
   if (execution.status === "ok")
     restale(context, afterRun(context.cells.graph(), context.cells.stale(), execution.cell));

@@ -346,7 +346,7 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   "run by claude-code over MCP" in `nimbo outputs` and the HTML export.
 - You watch the agent's cells appear and run live in the page.
 - An agent reads what a client cell renders: `nimbo cell snapshot <cell>` (MCP `cell_snapshot`) answers its visible
-  text, its sanitised HTML with `--html`, and a PNG of it with `--image` from the headless realm.
+  text, its sanitised HTML with `--html`, and a PNG of it with `--image`, drawn by the tab or the headless page holding it.
 - An agent working alone runs client cells too: with `nimbo config set realm.headless true`, a client cell with no tab
   open runs in your own Chrome, Chromium or Edge, headless, with a fresh profile, its sandbox on and no debugging
   port; push events reach it, and when you open the notebook your tab takes over.

@@ -289,7 +289,7 @@ root.querySelector("#s").value = "b"`);
 });
 
 describe("cell.snapshot", () => {
-  it("answers rendered false for a cell not run, refuses a server cell and an image, and needs a page", async () => {
+  it("answers rendered false for a cell not run, refuses a server cell, and needs a page", async () => {
     await withBridge(async (world) => {
       const { client, server, daemon, notebook, page } = world;
       const ui = await client("display.html('x')");
@@ -302,15 +302,41 @@ describe("cell.snapshot", () => {
       await expect(daemon.client.cell.snapshot({ notebook, cell: back })).rejects.toMatchObject({
         name: "InvalidParams",
       });
-      await expect(
-        daemon.client.cell.snapshot({ notebook, cell: ui, image: true }),
-      ).rejects.toMatchObject({
-        name: "NotAvailable",
+      expect(await daemon.client.cell.snapshot({ notebook, cell: ui, image: true })).toMatchObject({
+        rendered: false,
       });
       await page.detach();
       await expect(daemon.client.cell.snapshot({ notebook, cell: ui })).rejects.toMatchObject({
         name: "RealmNotAttached",
       });
+    });
+  });
+});
+
+describe("cell.snapshot { image } from a tab", () => {
+  it("draws the container in the page as a PNG, scaled down to fit imageMaxBytes", async () => {
+    await withBridge(async (world) => {
+      const { client, run, daemon, notebook, page } = world;
+      const ui = await client(`const box = display.div()
+box.style.cssText = "width: 300px; height: 120px; background: rgb(200, 30, 30)"
+box.textContent = "drawn in the tab"`);
+      await run(ui);
+      await page.untilText(ui, "drawn in the tab");
+      const shot = await daemon.client.cell.snapshot({ notebook, cell: ui, image: true });
+      expect(shot.image).toMatchObject({ mime: "image/png", scale: 1, cropped: false });
+      expect(shot.image?.width).toBeGreaterThanOrEqual(300);
+      expect(shot.image?.height).toBeGreaterThanOrEqual(120);
+      const png = Buffer.from(shot.image?.data ?? "", "base64");
+      expect(png.subarray(1, 4).toString()).toBe("PNG");
+      expect(png.readUInt32BE(16)).toBe(shot.image?.width);
+      const small = await daemon.client.cell.snapshot({
+        notebook,
+        cell: ui,
+        image: true,
+        imageMaxBytes: 4096,
+      });
+      expect(small.image?.scale).toBeLessThanOrEqual(1);
+      expect(Buffer.from(small.image?.data ?? "", "base64").length).toBeLessThanOrEqual(4096);
     });
   });
 });

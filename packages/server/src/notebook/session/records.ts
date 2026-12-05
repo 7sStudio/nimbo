@@ -39,6 +39,10 @@ export type ExecutionRecord = {
   defines: readonly string[];
   /** Read from the file's saved outputs: a run of an earlier session. */
   readonly restored?: true;
+  /** A run again of a client cell for the tab with this realmId, which loaded afresh (realm.rerunOnReload). */
+  readonly rerunFor?: string;
+  /** How many of `outputs` the run had when it ended: the rest came later (a timer's, a listener's). */
+  ownOutputs?: number;
 };
 
 export type CellRecord = {

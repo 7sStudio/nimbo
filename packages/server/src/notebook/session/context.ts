@@ -32,6 +32,16 @@ export type DocumentHeader = {
 
 export type Emit = <T extends EventType>(type: T, data: EventInput<T>) => void;
 
+/** The client cells to run again for a tab that attached holding no client run. */
+export type Rerun = {
+  /** The tab the runs are for. */
+  readonly realmId: string;
+  /** The cells to run again, in order. */
+  readonly cells: readonly CellId[];
+  /** Whether that tab still holds the realm. */
+  readonly live: () => boolean;
+};
+
 /** What the kernel reports outside a run, wired by the parts that use it (runs, the bridge). */
 export type SessionHooks = {
   lateOutput: (late: LateOutput) => void;
@@ -65,6 +75,8 @@ export type SessionHooks = {
   deleting: (cell: CellId) => void;
   /** The kernel ended (died, restarted, closed) or the page's realm was reset: what ran there is gone. */
   realmEnded: (realm: "server" | "client") => void;
+  /** A tab attached holding no client run: the client cells its realm had run go again for it (realm.rerunOnReload). */
+  rerunClient: (rerun: Rerun) => void;
   /** NotebookState.autoRun: the cascade under way. */
   autoRunState: () => NonNullable<NotebookState["autoRun"]>;
 };
