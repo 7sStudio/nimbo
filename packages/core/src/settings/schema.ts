@@ -28,6 +28,7 @@ export const settingsShape = {
   "files.autoSaveInterval": int("files.autoSaveInterval", 120_000),
   "files.mergeExternalChanges": flag("files.mergeExternalChanges", true),
   "kernel.nodePath": describe("kernel.nodePath", z.string().nullable().default(null)),
+  "kernel.restartOnDeath": flag("kernel.restartOnDeath", false),
   "packages.manager": describe(
     "packages.manager",
     z.enum(["auto", "pnpm", "npm", "yarn", "bun"]).default("auto"),

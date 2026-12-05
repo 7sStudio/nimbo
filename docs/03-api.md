@@ -230,6 +230,7 @@ Files: user `$XDG_CONFIG_HOME/nimbo/settings.json` (default `~/.config/nimbo/`, 
 | `files.autoSaveInterval` | `120000` | ms |
 | `files.mergeExternalChanges` | `true` | merge edits of an open notebook's file made outside nimbo into its session (07-file-format §5); `false`: the next save finds a conflict |
 | `kernel.nodePath` | `null` | the Node binary kernels start on; `null`: `.nvmrc`'s or `.node-version`'s installed match, else the daemon's Node (§4.17) |
+| `kernel.restartOnDeath` | `false` | a kernel that dies on its own is replaced at once and the server cells that had run well in it run again in order, ahead of the waiting runs, stopping at the first failure; the cell whose run it cut and the cells depending on a cell left are not run; at most 3 times a minute (04-kernel §6) |
 | `realm.headless` | `false` | run client cells in a headless browser when no tab holds the notebook (§4.5) |
 | `realm.headlessBrowser` | `null` | the Chrome, Chromium or Edge executable; `null` finds one (`CHROME_PATH`, then the usual install places) |
 | `realm.headlessIdleMs` | `600000` | the headless page closes after this long unused |

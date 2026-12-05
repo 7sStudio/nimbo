@@ -12,7 +12,7 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   ),
   "bridge.maxBytesPerValue": stable(
     "Bridge byte limit",
-    "The largest Uint8Array or Buffer that crosses the bridge whole, in either direction.",
+    "The largest binary value (Uint8Array, Buffer, any typed array, ArrayBuffer, DataView) that crosses the bridge whole, in either direction.",
   ),
   "execution.autoRunDependents": stable(
     "Auto-run dependents",
@@ -41,6 +41,10 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   "kernel.nodePath": stable(
     "Node path",
     "The Node binary that runs kernels; null means the Node that runs the daemon.",
+  ),
+  "kernel.restartOnDeath": stable(
+    "Restart kernel on death",
+    "When the kernel dies on its own, start a new one and run again the server cells that had run well, in order; the cell whose run it cut and the cells that depend on it are left. At most 3 times a minute.",
   ),
   "packages.manager": stable(
     "Package manager",

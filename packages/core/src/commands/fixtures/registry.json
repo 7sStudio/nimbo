@@ -11200,6 +11200,7 @@
             "files.autoSaveInterval",
             "files.mergeExternalChanges",
             "kernel.nodePath",
+            "kernel.restartOnDeath",
             "packages.manager",
             "packages.searchRegistry",
             "realm.headless",
@@ -11296,6 +11297,7 @@
             "files.autoSaveInterval",
             "files.mergeExternalChanges",
             "kernel.nodePath",
+            "kernel.restartOnDeath",
             "packages.manager",
             "packages.searchRegistry",
             "realm.headless",
@@ -13303,8 +13305,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13385,8 +13386,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13467,8 +13467,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14636,8 +14635,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14673,8 +14671,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14715,8 +14712,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
