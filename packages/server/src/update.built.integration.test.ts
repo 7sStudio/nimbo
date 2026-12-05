@@ -1,8 +1,11 @@
 // Restart to Update on the built daemon, run from an installer's install of small releases whose app links this
 // repository's built server and UI: the update checked, installed beside the running version and restarted onto with
-// a notebook open, the new daemon on the same port with the same token and the notebook as it was; then a release whose
-// daemon does not start, after which the old version starts again, the launcher points back at it and the status says
-// why.
+// a notebook open, the new daemon on the same port with the same token and the notebook as it was, the old version
+// removed once its daemon has gone; then a release whose daemon does not start, after which the old version starts
+// again, the launcher points back at it and the status says why. Then signed releases, the daemon a build that trusts
+// throwaway keys: a release signed by a trusted key (the backup one too) installs and says which key signed it; an
+// unsigned one, a changed manifest, a changed tarball, one signed by a key it does not trust and an older one offered
+// as the latest are each refused, the installed version untouched and the state failed with the refusal.
 import { spawn } from "node:child_process";
 import { existsSync, readlinkSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -12,8 +15,9 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { ServerFile } from "@jsnb/core";
-import { installFake, releasesFolder } from "@jsnb/test-tools/releases";
-import { afterEach, describe, expect, it } from "vitest";
+import type { SigningPair } from "@jsnb/test-tools/releases";
+import { installFake, releasesFolder, signingPair, trustingBuild } from "@jsnb/test-tools/releases";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { bodyOf, postRpc } from "./fixtures/raw.js";
 
@@ -50,17 +54,18 @@ const alive = (pid: number): boolean => {
   }
 };
 
-/** A scratch home with the installer's install of 0.1.0 and a releases folder, and 0.1.0's daemon started. */
-async function setUp() {
+/** A scratch home with the installer's install of 0.1.0 and a releases folder, and 0.1.0's daemon started: this
+ * repository's build, or `signed`'s, whose releases its key signs and whose daemon trusts `signed.trusted`. */
+async function setUp(signed?: { readonly signer: SigningPair; readonly links: typeof links }) {
   const home = await mkdtemp(join(tmpdir(), "nimbo-restart-"));
-  const releases = await releasesFolder();
+  const releases = await releasesFolder(signed?.signer);
   cleanups.push(async () => {
     const file = await serverFile(join(home, "ws")).catch(() => undefined);
     if (file !== undefined && alive(file.pid)) process.kill(file.pid, "SIGKILL");
     await releases.remove();
     await rm(home, { recursive: true, force: true });
   });
-  const install = await installFake(home, { version: "0.1.0", links });
+  const install = await installFake(home, { version: "0.1.0", links: signed?.links ?? links });
   const ws = join(home, "ws");
   await mkdir(ws);
   // notify: the check says what it found and the install waits for the call
@@ -157,8 +162,10 @@ describe("Restart to Update", () => {
       .toMatchObject({ notebook: { path: "demo.jsnb" } });
     const opened = await call(port, token, "notebook.get", { notebook: "demo.jsnb" });
     expect(JSON.stringify(opened)).toContain("const answer = 6 * 7;");
-    // the version it left is not removed under the daemon that ran from it: the next sweep takes it
-    expect(existsSync(join(install.dataDir, "versions", "0.1.0"))).toBe(true);
+    // the version it left goes once its daemon has ended
+    await expect
+      .poll(() => existsSync(join(install.dataDir, "versions", "0.1.0")), { timeout: 15_000 })
+      .toBe(false);
     process.kill(next.pid, "SIGTERM");
     await expect.poll(() => alive(next.pid), { timeout: 15_000 }).toBe(false);
   });
@@ -191,5 +198,89 @@ describe("Restart to Update", () => {
     );
     process.kill(again.pid, "SIGTERM");
     await expect.poll(() => alive(again.pid), { timeout: 15_000 }).toBe(false);
+  });
+});
+
+/** Calls `method`, which must fail; its message. */
+async function failing(port: number, token: string, method: string): Promise<string> {
+  try {
+    await call(port, token, method);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error(`${method} did not fail`);
+}
+
+describe("signed updates through the daemon", () => {
+  const owner = signingPair();
+  const backup = signingPair();
+  const stranger = signingPair();
+  const built = { dir: "", links };
+  beforeAll(async () => {
+    built.dir = await mkdtemp(join(tmpdir(), "nimbo-trusting-"));
+    const trusting = await trustingBuild(built.dir, [owner.key, backup.key]);
+    built.links = trusting;
+  });
+  afterAll(async () => {
+    await rm(built.dir, { recursive: true, force: true });
+  });
+
+  it("refuses every release that is not the one a trusted key signed, and installs the ones that are", async () => {
+    const { install, releases, first } = await setUp({ signer: owner, links: built.links });
+    const { port, token } = first;
+    const untouched = async () => {
+      expect(readlinkSync(install.bin)).toBe(
+        join(install.dataDir, "versions", "0.1.0", "bin", "nimbo"),
+      );
+      expect(existsSync(join(install.dataDir, "versions", "0.2.0"))).toBe(false);
+      return call(port, token, "update.status");
+    };
+    expect(await call(port, token, "update.status")).toMatchObject({
+      signing: { keys: [owner.key.id, backup.key.id] },
+    });
+    const refusedAtCheck = [
+      [{ signer: null }, "it carries no signature (manifest.json.sig)"],
+      [{ manifest: true }, `its signature by ${owner.key.id} does not match its manifest`],
+      [{ signer: stranger }, `it is signed by ${stranger.key.id}, a key this nimbo does not trust`],
+    ] as const;
+    for (const [forged, says] of refusedAtCheck) {
+      await releases.publish({ version: "0.2.0", links: built.links }, forged);
+      expect(await failing(port, token, "update.check")).toContain(says);
+      expect(await untouched()).toMatchObject({
+        update: { state: "failed", retry: "check", refused: true },
+      });
+      expect(JSON.stringify((await untouched()).update)).toContain(says);
+    }
+    await releases.publish({ version: "0.0.9", links: built.links });
+    expect(await failing(port, token, "update.check")).toContain(
+      "it is nimbo 0.0.9, older than the installed 0.1.0",
+    );
+    expect(await untouched()).toMatchObject({ update: { state: "failed", refused: true } });
+    // the manifest is the one signed, the tarball is not the one it pins
+    await releases.publish({ version: "0.2.0", links: built.links }, { tarball: true });
+    expect(await call(port, token, "update.check")).toMatchObject({
+      update: { state: "available", version: "0.2.0", signedBy: owner.key.id },
+    });
+    expect(await failing(port, token, "update.install")).toContain("does not match its checksum");
+    expect(await untouched()).toMatchObject({
+      update: { state: "failed", retry: "install", version: "0.2.0", refused: true },
+    });
+    await releases.publish({ version: "0.2.0", links: built.links }, { signer: backup });
+    expect(await call(port, token, "update.check")).toMatchObject({
+      update: { state: "available", version: "0.2.0", signedBy: backup.key.id },
+    });
+    expect(await call(port, token, "update.install")).toMatchObject({
+      update: { state: "ready", version: "0.2.0", signedBy: backup.key.id },
+    });
+    await releases.publish({ version: "0.3.0", links: built.links });
+    expect(await call(port, token, "update.check")).toMatchObject({
+      update: { state: "available", version: "0.3.0", signedBy: owner.key.id },
+    });
+    expect(await call(port, token, "update.install")).toMatchObject({
+      update: { state: "ready", version: "0.3.0", signedBy: owner.key.id },
+    });
+    expect(readlinkSync(install.bin)).toBe(
+      join(install.dataDir, "versions", "0.3.0", "bin", "nimbo"),
+    );
   });
 });
