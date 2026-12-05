@@ -198,7 +198,9 @@ evil="$work/evil"
 mkdir -p "$evil/download/v9.0.0" "$evil/download/v9.0.1" "$evil/download/v9.0.2"
 echo keep >"$data/canary"
 manifest() { printf '{"name":"nimbo","version":"%s","commit":"x","published":"2026-01-01T00:00:00Z","targets":{"%s":{"file":"nimbo-%s-%s.tar.gz","size":%s,"sha256":"%s"}}}' "$@"; }
-host=$(sed -n 's/.*"\([a-z]*-[a-z0-9]*\)": *{.*/\1/p' "$root/download/v$v1/manifest.json" | head -1)
+# this machine's target, as the installer names it: a release holds every target, and a forged one must offer ours
+case $(uname -m) in x86_64 | amd64) host_arch=x64 ;; *) host_arch=arm64 ;; esac
+host="$(uname -s | tr '[:upper:]' '[:lower:]')-$host_arch"
 manifest "x/../../canary" "$host" 9.0.0 "$host" 10 "$(printf '0%.0s' $(seq 64))" >"$evil/download/v9.0.0/manifest.json"
 manifest "$v1" "$host" "$v1" "$host" 10 "$(printf '0%.0s' $(seq 64))" >"$evil/download/v9.0.1/manifest.json"
 printf 'not a tarball' >"$evil/download/v9.0.2/nimbo-9.0.2-$host.tar.gz"

@@ -86,7 +86,8 @@ const baseOf = (p: Project) => ({
   root: p.root,
   include: [...includeOf(p)],
   exclude: [...excludeOf(p)],
-  testTimeout: 10_000,
+  // a built entry's tests start real processes (daemons, installers, browsers), which a loaded machine starts slowly
+  testTimeout: p.name.endsWith(":integration") ? 30_000 : 10_000,
   // transformed modules are kept on disk (node_modules/.vite/vitest) and reused by the next run and the second vitest
   // process of the unit stage: transforming the client alone took 32 s a run
   fsModuleCache: true,
