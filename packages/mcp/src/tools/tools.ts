@@ -39,15 +39,8 @@ function toolOf(command: AnyCommand): Tool {
 
 let listed: readonly Tool[] | undefined;
 
-/**
- * Every tool, in registry order, built once, but the planned ones (v1.x contracts): each would cost an
- * agent's context on every turn for a call that can only answer NotAvailable. A call to one by name still gets that
- * answer.
- */
-export const tools = (): readonly Tool[] =>
-  (listed ??= publicCommands()
-    .filter((command) => !command.tags.planned)
-    .map(toolOf));
+/** Every tool, in registry order, built once. */
+export const tools = (): readonly Tool[] => (listed ??= publicCommands().map(toolOf));
 
 const byName = new Map(publicCommands().map((command) => [toolName(command), command]));
 

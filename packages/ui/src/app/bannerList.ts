@@ -16,11 +16,13 @@ export type BannerFacts = {
   /** Some tab holds the notebook's page (the mirror's realm.attached). */
   readonly pageAttached: boolean;
   /** This tab's own attach: a banner about the page waits until it settled, so the holding tab never flashes it. */
-  readonly ownAttach: "pending" | "attached" | "viewOnly" | "failed";
+  readonly ownAttach: "pending" | "attached" | "viewOnly" | "watching" | "failed";
   /** Why this tab's attach failed, when it did for another reason than a second tab. */
   readonly attachError: string | null;
   /** This tab held the page until another tab took it over. */
   readonly takenOver?: boolean;
+  /** A debug window holds the page (debug.watch). */
+  readonly window?: boolean;
   /** The name of the error that stopped the page's start (Unauthorized for a stale token), or null. */
   readonly failure: string | null;
   /** The page's start stopped (a stale token, a notebook that is gone): the failure banner shows whatever the socket. */
@@ -127,14 +129,17 @@ const notebookClosed = (notebook: string, live: boolean): BannerModel => ({
   actions: live ? [{ label: "Home", command: "ui.home.open" }] : [],
 });
 
-/** A second tab, or the tab another one took the page from: Take Over moves the live page here. */
-const viewOnly = (takenOver: boolean): BannerModel => ({
+/** A second tab, or the tab another one took the page from: Take Over moves the live page here (from a debug window,
+ * closing it). */
+const viewOnly = (takenOver: boolean, window: boolean): BannerModel => ({
   id: "viewOnly",
   tone: "warn",
   title: "View only",
-  text: takenOver
-    ? "Another tab took over the live page. Client outputs here are snapshots."
-    : "Another tab owns the live page for this notebook. Client outputs here are snapshots.",
+  text: window
+    ? "A debug window holds the live page. Client outputs here are snapshots."
+    : takenOver
+      ? "Another tab took over the live page. Client outputs here are snapshots."
+      : "Another tab owns the live page for this notebook. Client outputs here are snapshots.",
   actions: [{ label: "Take Over", command: "ui.realm.takeOver" }],
 });
 
@@ -175,7 +180,9 @@ export function bannersOf(facts: BannerFacts): readonly BannerModel[] {
       ? conflict(facts.notebook, facts.connection === "viewOnly", facts.recovered ?? null)
       : null,
     pageMissing(facts) ? noPage(facts.attachError) : null,
-    facts.connection === "viewOnly" ? viewOnly(facts.takenOver === true) : null,
+    facts.connection === "viewOnly"
+      ? viewOnly(facts.takenOver === true, facts.window === true)
+      : null,
     facts.installing === null ? null : installing(facts.installing),
   ].filter((banner) => banner !== null);
 }

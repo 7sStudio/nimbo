@@ -9,9 +9,6 @@ export type CommandTags = {
   readonly internal: boolean;
   readonly streaming: boolean;
   readonly idempotent: boolean;
-  /** Our addition to the registry entry: a v1.x surface registered as the contract that the server
-   * answers with NotAvailable until it is built. */
-  readonly planned: boolean;
 };
 
 export type CommandDescriptor<I extends z.ZodObject, O extends z.ZodObject> = {
@@ -55,7 +52,6 @@ const noTags: CommandTags = {
   internal: false,
   streaming: false,
   idempotent: false,
-  planned: false,
 };
 
 /** Builds a typed descriptor; a name outside the pattern throws at module load, so a typo never registers. */

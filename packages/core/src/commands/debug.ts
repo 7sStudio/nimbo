@@ -1,6 +1,6 @@
-// The debug commands: breakpoints, a realm (the server kernel, or the client cells' headless page)
+// The debug commands: breakpoints, a realm (the server kernel, or the client cells' headless page or debug window)
 // paused, stepped and resumed, the stack, scopes, variables and evaluations of the paused realm, over the daemon's
-// debugger (js-debug).
+// debugger (js-debug); the debug window a person watches client cells' debugging in.
 import { z } from "zod";
 
 import {
@@ -126,5 +126,23 @@ export const debugEvaluate = defineCommand({
     type: z.string().optional(),
     ref: z.number().int().nonnegative(),
   }),
+  tags: mutating,
+});
+
+export const debugWatch = defineCommand({
+  name: "debug.watch",
+  description:
+    "Open a browser window where a person watches and drives client-cell debugging. It starts the system's Chrome, Chromium or Edge (realm.headlessBrowser) with a visible window in a fresh profile. One window holds the notebook's client realm, as the headless page does, so client cells stop at their breakpoints there and show what they draw; beside it a second window shows the notebook read-only, its Run and Debug view, gutter and stack following the debugger, its steps, continue, breakpoints and evaluations going through the debug commands. It takes the client realm from the tab or the headless page holding it (a tab turns view-only, the headless page closes; their client state is lost, as in a takeover); the client cells that page ran run again in it (realm.rerunOnReload), and needs no realm.headless. While it is open a tab that loads is view-only and takes the realm only with Take Over, which closes the window. Closing either window, debug.unwatch, closing the notebook or stopping the daemon ends it, and the client realm is free again. Already open: shown again, with opened false. Without a display it is NOT_AVAILABLE; a browser not found or that does not start is REALM_NOT_ATTACHED with data.headless saying why.",
+  input: notebook,
+  output: z.object({ opened: z.boolean() }),
+  tags: mutating,
+});
+
+export const debugUnwatch = defineCommand({
+  name: "debug.unwatch",
+  description:
+    "Close the notebook's debug window. Both its windows close and the client realm is free again: a client run waiting in it ends interrupted, and a view-only tab takes the realm. closed is false when no debug window was open.",
+  input: notebook,
+  output: z.object({ closed: z.boolean() }),
   tags: mutating,
 });

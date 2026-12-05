@@ -83,6 +83,7 @@ function bannerFacts(notebook: Notebook, workspace: Workspace, reconnectingLong:
     recovered: notebook.mirror.recovered,
     connection: notebook.connection,
     pageAttached: state?.realm.attached ?? true,
+    window: state?.realm.kind === "window",
     installing:
       install === null
         ? null
@@ -186,6 +187,7 @@ export function useShell() {
       closed: notebook.mirror.closed,
       attach: notebook.attach.state,
       attached: notebook.mirror.notebook?.realm.attached ?? false,
+      window: notebook.mirror.notebook?.realm.kind === "window",
     }),
   }));
   const banners = computed(() =>

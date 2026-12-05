@@ -192,18 +192,13 @@ export class Conflict extends ApiError {
 
 type Feature = {
   readonly feature: string;
-  readonly planned?: boolean;
   /** Why it is not available here, and how to fix it. */
   readonly reason?: string;
 };
-/** A planned setting says "not implemented yet"; a reason is given as it is; every other v1.x surface
- * names the version. */
-const notAvailableMessage = ({ feature, planned, reason }: Feature): string => {
-  if (reason !== undefined) return `${feature} is not available: ${reason}`;
-  return planned === true
-    ? `${feature} is not implemented yet.`
-    : `${feature} is not available in this version of nimbo.`;
-};
+const notAvailableMessage = ({ feature, reason }: Feature): string =>
+  reason === undefined
+    ? `${feature} is not available in this version of nimbo.`
+    : `${feature} is not available: ${reason}`;
 
 export class NotAvailable extends ApiError {
   declare readonly data: Feature;

@@ -1,4 +1,4 @@
-// settingsJsonSchema: the JSON Schema of the settings object with each key's title and status.
+// settingsJsonSchema: the JSON Schema of the settings object with each key's title.
 import { z } from "zod";
 
 import { settingsKeys, settingsMeta, settingsSchema } from "./schema.js";
@@ -18,8 +18,8 @@ export function settingsJsonSchema(): SettingsJsonSchema {
     settingsKeys.map((key) => {
       const property = base[key];
       const known = typeof property === "object" && property !== null ? property : {};
-      const { title, status } = settingsMeta[key];
-      return [key, { ...known, title, status }];
+      const { title } = settingsMeta[key];
+      return [key, { ...known, title }];
     }),
   );
   return {

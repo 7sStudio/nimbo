@@ -78,12 +78,6 @@ describe("the API errors", () => {
     );
   });
 
-  it("says not implemented yet for a planned key", () => {
-    expect(new NotAvailable({ feature: "editor.keymap", planned: true }).message).toBe(
-      "editor.keymap is not implemented yet.",
-    );
-  });
-
   it("attaches a cause", () => {
     const cause = new Error("disk");
     expect(new NotebookConflict({ path: "a.jsnb" }, { cause }).cause).toBe(cause);

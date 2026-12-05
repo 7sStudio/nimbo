@@ -85,7 +85,7 @@ Two runtimes, no shared memory: shared scope within a kind, a **bridge** across 
 21. Markdown cells render as prose; the editor opens on Enter, double click or Edit.
 22. Variables panel and `kernel.scope`: what each realm defines, with previews.
 23. TypeScript language service in the editor: completions, hover, signature help, definition, diagnostics and rename, with cross-cell and bridge types, holding in a cell still being typed.
-24. Headless client realm (`realm.headless`): with no tab open, client cells, `cell.snapshot` (with a PNG of the container) and push events run in the system's Chrome, Chromium or Edge, for an agent working alone; a tab that opens takes the realm over.
+24. Headless client realm (`realm.headless`): with no tab open, client cells, `cell.snapshot` (with a PNG of the container) and push events run in the system's Chrome, Chromium or Edge, for an agent working alone; a tab that opens takes the realm over. A debug window (`debug.watch`) is that page in a visible window beside a read-only view of the notebook, for a person to watch and drive a client-cell debug session.
 25. A tutorial shipped with the app: nine runnable lessons, offered first on an empty workspace's Home, then from its own place on Home with the progress the daemon keeps, and by `examples.list` and `examples.copy` (kind `tutorial`), kept true by a test that runs every cell.
 26. npm search: `packages.search` finds packages on the registry from the Packages panel (as the user types), `nimbo search` and MCP, sending only the query, to the registry installs use or `packages.searchRegistry`, reached as the package manager reaches it (the proxy, certificates and credentials of `.npmrc`, or of `.yarnrc.yml` in a yarn workspace), with the exact name asked for where a registry has no search (03 §4.6); `packages.add` takes local package folders and tarballs too, named in `package.json` from the workspace root.
 27. The kernels' Node: the machine's Nodes (nvm, fnm, volta, asdf, mise, n, Homebrew, PATH) in the kernel button's picker, `node.list`, `nimbo node` and MCP; the workspace's `.nvmrc` or `.node-version` followed while the daemon runs; a version installed through nvm (else fnm, mise or asdf) with `node.install`, never by nimbo itself (03 §4.17).
@@ -93,7 +93,7 @@ Two runtimes, no shared memory: shared scope within a kind, a **bridge** across 
 
 ### 3.2 Not built yet
 
-Debugging client cells in the page. Open work is in [12-roadmap.md](12-roadmap.md).
+Open work is in [12-roadmap.md](12-roadmap.md).
 
 ### 3.3 Out of scope
 
@@ -162,12 +162,12 @@ Client code runs inline in the notebook page; each cell's output is a container 
 
 - **Editor:** CodeMirror 6, one small `EditorView` per cell.
 - **Intellisense:** the TypeScript language service runs in a worker thread of the daemon (`packages/language`) over the workspace's real `node_modules`, one virtual project per notebook and realm. Completions, hover, signature help and definition go over LSP, carried by the internal `language.lsp` command on the page's socket; diagnostics and rename go through registry commands and events.
-- **Debugging:** level 0, streams, values and mapped stacks under each cell. Level 1, the kernel runs with `--inspect=127.0.0.1:0` and source maps, so DevTools or VS Code attach and `debugger;` works; client cells use the browser's DevTools. Level 2, the built-in debugger for server cells on js-debug: breakpoints, stepping, the call stack, variables, watches and evaluation in the page, and as the `debug.*` commands (03 §4.9); a client cell's breakpoint is a `debugger;` for the browser's DevTools.
+- **Debugging:** level 0, streams, values and mapped stacks under each cell. Level 1, the kernel runs with `--inspect=127.0.0.1:0` and source maps, so DevTools or VS Code attach and `debugger;` works; client cells use the browser's DevTools. Level 2, the built-in debugger on js-debug: breakpoints, stepping, the call stack, variables, watches and evaluation in the page, and as the `debug.*` commands (03 §4.9); for server cells in the kernel, for client cells in the daemon's own pages (the headless page, or a debug window a person watches); in a tab, a client cell's breakpoint is a `debugger;` for the browser's DevTools.
 
 ### 4.11 Settings
 
 - User file `$XDG_CONFIG_HOME/nimbo/settings.json` (else `~/.config/nimbo/settings.json`, `%APPDATA%\nimbo` on Windows) and workspace file `<workspace>/.jsnb/settings.json`; JSONC; precedence default, then user, then workspace, as VS Code's; hand edits apply live.
-- One Zod schema in `core` gives each key its type, default, title, description, scope and status (`stable` or `planned`; planned keys show disabled). The Settings page, `nimbo config` (`--user`, `--workspace`) and the MCP settings tools all come from it. Keys and commands in 03 §4.10, files in 07 §6.
+- One Zod schema in `core` gives each key its type, default, title, description and scope. The Settings page, `nimbo config` (`--user`, `--workspace`) and the MCP settings tools all come from it. Keys and commands in 03 §4.10, files in 07 §6.
 
 ### 4.12 Visual direction
 
@@ -202,7 +202,7 @@ Each cell compiles to `async (__scope) => { … }` where top-level declarations 
 
 ## 7. Status
 
-The core product is built: kernel, transform, bridge, routes, graph, UI, CLI, MCP, language service, debugger for server cells, Source Control (with remotes, branches, stash and history), auto-run of stale dependents, settings scopes, feedback mode and the tutorial. What remains is in [12-roadmap.md](12-roadmap.md).
+The core product is built: kernel, transform, bridge, routes, graph, UI, CLI, MCP, language service, debugger for server and client cells, Source Control (with remotes, branches, stash and history), auto-run of stale dependents, settings scopes, feedback mode and the tutorial. What remains is in [12-roadmap.md](12-roadmap.md).
 
 ## 8. Open questions
 

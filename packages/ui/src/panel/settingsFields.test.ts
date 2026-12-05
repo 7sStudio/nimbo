@@ -1,5 +1,5 @@
 // Tests the Settings panel's fields from the real settings schema (core's settingsJsonSchema, what settings.schema
-// returns): groups by prefix, controls from the JSON Schema, planned keys, and what a typed value becomes.
+// returns): groups by prefix, controls from the JSON Schema, and what a typed value becomes.
 import { settingsJsonSchema, settingsKeys } from "@jsnb/core";
 import { describe, expect, it } from "vitest";
 
@@ -8,15 +8,9 @@ import { controlOf, groupsOf, matching, parsed } from "./settingsFields.js";
 const groups = groupsOf(settingsJsonSchema());
 const field = (key: string) => groups.flatMap((g) => g.fields).find((f) => f.key === key);
 
-/** The schema's planned keys, which the panel leaves out. */
-const planned = new Set(["editor.keymap", "secrets.allowLiveKeys"]);
-
 describe("settings fields", () => {
   it("lists every key once, grouped by its prefix in the schema's order", () => {
-    // a planned key is not offered
-    expect(groups.flatMap((g) => g.fields.map((f) => f.key))).toEqual(
-      settingsKeys.filter((key) => !planned.has(key)),
-    );
+    expect(groups.flatMap((g) => g.fields.map((f) => f.key))).toEqual(settingsKeys);
     expect(groups.map((g) => g.name)).toContain("Interface");
     expect(groups[0]?.name).toBe("Bridge");
   });
@@ -33,8 +27,7 @@ describe("settings fields", () => {
     expect(controlOf({ type: "string" })).toEqual({ kind: "text", nullable: false });
   });
 
-  it("leaves planned keys out and keeps titles", () => {
-    expect(field("editor.keymap")).toBeUndefined();
+  it("keeps titles", () => {
     expect(field("ui.theme")).toMatchObject({ title: "Theme" });
   });
 

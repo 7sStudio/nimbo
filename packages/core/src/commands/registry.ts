@@ -28,7 +28,9 @@ import {
   debugStepOut,
   debugStepOver,
   debugState,
+  debugUnwatch,
   debugVariables,
+  debugWatch,
 } from "./debug.js";
 import type { AnyCommand } from "./define.js";
 import { eventsSubscribe } from "./events.js";
@@ -205,6 +207,8 @@ export const commands: readonly AnyCommand[] = [
   debugScope,
   debugVariables,
   debugEvaluate,
+  debugWatch,
+  debugUnwatch,
   settingsGet,
   settingsSet,
   settingsSchemaCommand,

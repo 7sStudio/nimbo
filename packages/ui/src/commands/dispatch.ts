@@ -90,14 +90,23 @@ function refusal(
 
 export const dispatcherKey: InjectionKey<Dispatcher> = Symbol("jsnb.dispatcher");
 
+/** A debug window's notebook view: the debugger's commands only. */
+const watching: NewToast = {
+  kind: "info",
+  title: "Debug window",
+  text: "Edits are off here: only the debugger's commands run.",
+};
+
 /** Why `command` cannot run now in this tab, or null: only a command that writes can be refused. */
 function refusalOf(
   command: Command,
   notebook: ReturnType<typeof useNotebookStore>,
 ): NewToast | null {
-  return command.writes === true
-    ? refusal(notebook.connection, notebook.attach.state, notebook.mirror.closed)
-    : null;
+  if (command.writes !== true) return null;
+  const live = notebook.connection === "live" && !notebook.mirror.closed;
+  if (live && notebook.attach.state === "watching")
+    return command.debugs === true ? null : watching;
+  return refusal(notebook.connection, notebook.attach.state, notebook.mirror.closed);
 }
 
 /** True when `command` exists, its when() holds for `args` and this tab may run it. */

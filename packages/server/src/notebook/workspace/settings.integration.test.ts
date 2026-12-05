@@ -1,5 +1,5 @@
 // Settings through the daemon: precedence with sources, settings.set into either
-// file with comments kept, a hand edit applied live as settings.changed, invalid and planned values refused, and the
+// file with comments kept, a hand edit applied live as settings.changed, invalid values refused, and the
 // page's Settings (JSON): a file read as text and replaced once it parses and its values are valid.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -114,12 +114,9 @@ describe("settings.changed for each file", () => {
 });
 
 describe("settings.set refusals", () => {
-  it("refuses a planned key with NOT_AVAILABLE and an invalid value with INVALID_PARAMS", async () => {
+  it("refuses an invalid value with INVALID_PARAMS", async () => {
     await withDaemon(async (daemon) => {
       const set = daemon.client.settings.set;
-      await expect(set({ key: "editor.keymap", value: "vim" })).rejects.toMatchObject({
-        code: 1009,
-      });
       await expect(set({ key: "editor.fontSize", value: -3 })).rejects.toMatchObject({
         code: -32602,
       });
@@ -147,7 +144,7 @@ describe("a hand edit of a settings file", () => {
       const { schema } = await daemon.client.settings.schema({});
       expect(schema).toMatchObject({
         type: "object",
-        properties: { "editor.keymap": { status: "planned" } },
+        properties: { "ui.theme": { title: "Theme", default: "system" } },
       });
     });
   });

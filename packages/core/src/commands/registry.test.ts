@@ -7,9 +7,8 @@ import { notebookRun } from "./notebook.js";
 import { expected } from "./fixtures/expected.js";
 import { commandByName, commandNames, commands, publicCommands } from "./registry.js";
 
-const tagged = (
-  tag: "mutating" | "destructive" | "internal" | "streaming" | "idempotent" | "planned",
-) => commands.filter((c) => c.tags[tag]).map((c) => c.name);
+const tagged = (tag: "mutating" | "destructive" | "internal" | "streaming" | "idempotent") =>
+  commands.filter((c) => c.tags[tag]).map((c) => c.name);
 
 describe("commands", () => {
   it("has every command in registry order", () => {
@@ -28,7 +27,6 @@ describe("commands", () => {
         "idempotent",
         "internal",
         "mutating",
-        "planned",
         "streaming",
       ]);
     }
@@ -140,7 +138,7 @@ it("the tags mark the mutating commands, the debug.* that change state included"
   expect(tagged("mutating")).toEqual([...base, ...cells, ...rest]);
 });
 
-it("the tags mark destructive, internal, streaming, idempotent and planned commands", () => {
+it("the tags mark destructive, internal, streaming and idempotent commands", () => {
   const workspace = ["workspace.stop", "workspace.open"];
   const destructive = [...workspace, "notebook.close", "notebook.delete", "cell.delete"];
   const restarts = ["kernel.restart", "realm.restart"];
@@ -183,7 +181,6 @@ it("the tags mark destructive, internal, streaming, idempotent and planned comma
     "cache.clear",
     "sql.install",
   ]);
-  expect(tagged("planned")).toEqual([]);
 });
 
 describe("commandByName and publicCommands", () => {

@@ -89,9 +89,9 @@ const stepRequests = {
 
 /** Why a client cell's breakpoint cannot bind now. */
 const reasons = {
-  tab: "A tab holds the client realm: nimbo stops in client cells only in its headless page (the line is a debugger; statement for the tab's DevTools).",
+  tab: "A tab holds the client realm: nimbo stops in client cells only in its own pages, the headless page or a debug window (debug.watch); the line is a debugger; statement for the tab's DevTools.",
   noHeadless:
-    "realm.headless is off: client cells stop only in the daemon's headless page (realm.headless on, no tab holding the notebook).",
+    "realm.headless is off: client cells stop only in nimbo's own pages, a debug window (debug.watch) or the headless page (realm.headless on, no tab holding the notebook).",
   noPage: "Binds when the headless page starts, at the next client run.",
   notAttached: "Binds at the next client run in the headless page.",
 } as const;

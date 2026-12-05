@@ -74,6 +74,8 @@ export const expected: readonly string[] = [
   "debug.scope",
   "debug.variables",
   "debug.evaluate",
+  "debug.watch",
+  "debug.unwatch",
   "settings.get",
   "settings.set",
   "settings.schema",

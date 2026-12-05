@@ -68,7 +68,7 @@ function pausedNote(execution: Execution): string | undefined {
   if (paused === undefined) return undefined;
   const where =
     paused.cell === undefined ? "" : ` at ${paused.cell} line ${String(paused.line ?? "?")}`;
-  const what = paused.realm === "client" ? "the headless page" : "the kernel";
+  const what = paused.realm === "client" ? "the client page" : "the kernel";
   const stale = paused.stale === true ? ", in the cell's code from before its last edit" : "";
   return ` (${what} is paused in the debugger${where}${stale}: ${paused.reason})\n  nimbo debug stack to see where, nimbo debug resume to go on`;
 }

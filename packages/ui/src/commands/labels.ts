@@ -70,6 +70,8 @@ export const registryTitles: Readonly<Record<string, string>> = {
   "debug.variables": "Paused Variable Children",
   "debug.state": "Debugger State",
   "debug.evaluate": "Evaluate in Frame",
+  "debug.watch": "Open Debug Window",
+  "debug.unwatch": "Close Debug Window",
   "settings.get": "Read Setting",
   "settings.set": "Change Setting",
   "settings.schema": "Settings Schema",

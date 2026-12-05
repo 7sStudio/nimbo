@@ -1,9 +1,6 @@
-// The daemon's side of the registry: one bound handler per command name, the planned ones answering
-// NOT_AVAILABLE; the contract test holds it against core's `commands`.
-import { commands } from "@jsnb/core";
-
+// The daemon's side of the registry: one bound handler per command name; the contract test holds it against core's
+// `commands`.
 import type { Bound } from "./bind.js";
-import { planned } from "./bind.js";
 import { cellHandlers } from "./handlers/cell.js";
 import { debugHandlers } from "./handlers/debug.js";
 import { eventsHandlers } from "./handlers/events.js";
@@ -49,7 +46,6 @@ export function createCommandTable(services: Services): ReadonlyMap<string, Boun
     ...sqlHandlers(services),
     ...languageHandlers(services),
     ...debugHandlers(services),
-    ...commands.filter((command) => command.tags.planned).map(planned),
   ];
   return new Map(bound.map((entry) => [entry.command.name, entry]));
 }

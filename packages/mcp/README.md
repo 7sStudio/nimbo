@@ -25,22 +25,20 @@ that stops reading ends it at once, quietly.
 
 ## Tools
 
-- One tool per command not tagged `internal`, named with `_` for `.`: `cell.run` is `cell_run`; `tools/list` leaves out
-  the `planned` ones (an agent pays for each listed tool on every turn). A call to any other
-  name is the JSON-RPC error -32602 `Unknown tool: <name>`.
+- One tool per command not tagged `internal`, named with `_` for `.`: `cell.run` is `cell_run`. A call to any other name is the JSON-RPC error -32602 `Unknown tool: <name>`.
 - `inputSchema` and `outputSchema` are core's JSON Schema of the command (`commandJsonSchema`), the description the
   registry's. Annotations: `readOnlyHint` only when neither `mutating` nor `destructive`, `destructiveHint`,
   `idempotentHint`, each given.
 - The arguments are checked with the command's schema first: a bad call is `InvalidParams` and reaches no daemon.
   Nothing is defaulted: `notebook` is the notebook's path from the workspace root, as the schema requires. A notebook
   that exists but is not open is opened first and the call made again (`openingClosed` of `@jsnb/client`).
-- A planned tool (none now), called by name, is answered `NotAvailable` (1009) from the registry once its arguments
-  check, and never seeks, starts or asks a daemon. `cell_snapshot` answers a client cell's visible text (`html: true`
+- `cell_snapshot` answers a client cell's visible text (`html: true`
   adds its sanitised HTML) from the page holding the notebook, a tab or, with the setting `realm.headless` on, the
   daemon's headless Chrome; `image: true` adds the container's PNG, drawn by the tab or the headless page, as an MCP image block after
   the JSON (its cuts lowered so the result fits); `bridge_events` counts the push events by name. Client cells need a
   page: a tab, or `realm.headless` (`settings_set`), which runs them with no tab. The `debug_*` tools debug server cells in the kernel
-  and client cells in that headless page (not in a tab); `debug_state` names the paused realm, and `debug_stack`,
+  and client cells in that headless page (not in a tab), or in a debug window `debug_watch` opens on the user's screen
+  for them to watch (it takes the client realm from their tab; `debug_unwatch` closes it); `debug_state` names the paused realm, and `debug_stack`,
   `debug_scope`, `debug_variables` and `debug_evaluate` read from the page come after a line marking them as the page's
   untrusted data.
 - `node_list` names the machine's Nodes, the kernels' one and why, and what `.nvmrc` or `.node-version` asks;

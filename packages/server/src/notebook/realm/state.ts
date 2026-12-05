@@ -20,6 +20,8 @@ export type Attachment = {
   readonly realmId: string;
   readonly page: PageSocket;
   readonly kind: "tab" | "headless";
+  /** A debug window's realm page (a `headless` one): no tab takes it without `takeover`. */
+  readonly window: boolean;
   readonly attachedAt: string;
   /** Aborted at detach: the daemon's requests to that page stop waiting. */
   readonly detached: AbortController;
@@ -32,6 +34,8 @@ export type RealmDeps = {
   readonly publicEnv: () => Promise<Readonly<Record<string, string>>>;
   /** The daemon's headless pages (realm.headless); undefined, no headless realm. */
   readonly headless?: HeadlessService | undefined;
+  /** The daemon's debug windows (debug.watch): the same pages, in a headed browser; undefined, none. */
+  readonly windows?: HeadlessService | undefined;
 };
 
 /** How a client run in flight is stopped, and when it started (`performance.now()`), for its duration. */
@@ -111,5 +115,9 @@ export function noteFinished(state: RealmState, execution: ExecutionId): void {
 /** realm.status: whether a page is attached, of which kind, since when. */
 export const realmStatusOf = (state: RealmState): RealmStatus =>
   state.attachment
-    ? { attached: true, kind: state.attachment.kind, attachedAt: state.attachment.attachedAt }
+    ? {
+        attached: true,
+        kind: state.attachment.window ? "window" : state.attachment.kind,
+        attachedAt: state.attachment.attachedAt,
+      }
     : { attached: false, kind: null, attachedAt: null };

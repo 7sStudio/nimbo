@@ -100,6 +100,8 @@ export type WorkspaceOptions = {
   readonly listCheckMs?: number;
   /** Where the Nodes and the version managers are looked for (the tests give a home of their own). */
   readonly nodes?: Pick<NodesOptions, "env" | "home" | "homebrew" | "checkMs">;
+  /** The debug windows' browser runs headless (the tests'). */
+  readonly debugWindowsHeadless?: boolean;
   /** The language worker's options (the tests hear each worker started). */
   readonly languageWorker?: LanguageOptions["worker"];
 };
@@ -124,15 +126,18 @@ function announcer(root: string, opened: () => readonly string[], bus: EventBus,
   };
 }
 
-/** The headless realm's browser pages, its profiles in `.jsnb/headless/`, when the daemon gave its page credentials. */
+/** The headless realm's browser pages, its profiles in `.jsnb/headless/`, or the debug windows', in `.jsnb/window/`,
+ * when the daemon gave its page credentials. */
 function headlessOf(
   options: WorkspaceOptions,
   settings: SettingsService,
+  { window, headed }: { readonly window: boolean; readonly headed: boolean },
 ): HeadlessService | undefined {
   const credentials = options.pageCredentials;
   if (credentials === undefined) return undefined;
   return createHeadlessService({
-    dir: join(options.jsnb.dir, "headless"),
+    dir: join(options.jsnb.dir, window ? "window" : "headless"),
+    headed: window && headed,
     log: options.log,
     credentials: { ...credentials, port: options.port },
     settings: () => {
@@ -186,8 +191,10 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     onEnvWrite();
     languageEnvChanged();
   });
-  const headless = headlessOf(options, settings);
-  const realm = { redact: options.redact, publicEnv: secrets.publicEnv, headless };
+  const headless = headlessOf(options, settings, { window: false, headed: false });
+  const headed = options.debugWindowsHeadless !== true;
+  const windows = headlessOf(options, settings, { window: true, headed });
+  const realm = { redact: options.redact, publicEnv: secrets.publicEnv, headless, windows };
   const debugAdapter = createAdapter({ log });
   const nodes = createNodes({
     root: facts.root,
@@ -283,7 +290,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
       await packages.close();
       await nodes.close();
       await notebooks.closeAll();
-      await headless?.stop();
+      await Promise.all([headless?.stop(), windows?.stop()]);
       await engines.dispose();
       settings.close();
       keybindings.close();

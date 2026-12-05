@@ -2,8 +2,8 @@
 // one is refused with REALM_ATTACHED (1011: runtime-web then shows that page view-only) until the first one
 // detaches or its socket closes, or until it takes over (`takeover`): the page that held it is told with
 // realm.reset { takenOver } and detached, and realm.status names the new page at once, never a page-less moment.
-// A tab's attach takes the realm from the headless page without asking. A detach forgets the page's record and ends its
-// client runs; realm.status follows.
+// A tab's attach takes the realm from the headless page without asking, never from a debug window: that takes a
+// takeover, as from a tab. A detach forgets the page's record and ends its client runs; realm.status follows.
 import { randomUUID } from "node:crypto";
 
 import { RealmAttached } from "@jsnb/core";
@@ -47,10 +47,10 @@ function tellTakenOver(context: SessionContext, page: PageSocket): void {
 
 /** Whether an attach of `kind` may take the realm from `held`: asked to, or a tab over the headless page. */
 const takes = (held: Attachment, kind: "tab" | "headless", takeover: boolean): boolean =>
-  takeover || (held.kind === "headless" && kind === "tab");
+  takeover || (held.kind === "headless" && !held.window && kind === "tab");
 
 /** Attaches `page` as the notebook's realm; RealmAttached while another page is attached, unless `takeover` or a tab
- * coming to a notebook the headless realm holds (a tab always wins over it). */
+ * coming to a notebook the headless page holds (a tab always wins over it, not over a debug window). */
 export function attach(
   context: SessionContext,
   state: RealmState,
@@ -58,7 +58,12 @@ export function attach(
   {
     kind,
     takeover = false,
-  }: { readonly kind: "tab" | "headless"; readonly takeover?: boolean | undefined },
+    window = false,
+  }: {
+    readonly kind: "tab" | "headless";
+    readonly takeover?: boolean | undefined;
+    readonly window?: boolean;
+  },
 ): string {
   const held = state.attachment;
   const live = held !== undefined && !held.page.closed.aborted;
@@ -68,7 +73,7 @@ export function attach(
     detach(context, state, held.realmId, { why: live ? "takenOver" : "socket", quiet: live });
   const realmId = `realm_${randomUUID()}`;
   const attachedAt = context.now().toISOString();
-  state.attachment = { realmId, page, kind, attachedAt, detached: new AbortController() };
+  state.attachment = { realmId, page, kind, window, attachedAt, detached: new AbortController() };
   context.kernel.live()?.listening(true);
   page.closed.addEventListener(
     "abort",
