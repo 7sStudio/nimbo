@@ -169,7 +169,7 @@ const notebook = (call: Caller) =>
     errors: bind(call, notebookErrors),
     /** Show what each cell defines, uses and exports. The dependency graph, from static analysis. */
     graph: bind(call, notebookGraph),
-    /** Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted; no script runs in it. With path, also written there (inside the workspace). */
+    /** Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted unless the user's secrets.redactFiles is off; no script runs in it. With path, also written there (inside the workspace). */
     export: bind(call, notebookExport),
     /** List type errors and unknown names in the notebook's code. In its code cells, or in one cell. */
     diagnostics: bind(call, notebookDiagnostics),
@@ -271,7 +271,7 @@ const node = (call: Caller) =>
 
 const secrets = (call: Caller) =>
   ({
-    /** List the secret names in the workspace .env, never their values. A server cell reads one as env.NAME; a client cell reads only PUBLIC_* and *_PUBLISHABLE_KEY names, also as env.NAME. */
+    /** List the secret names in the workspace .env, never their values. A server cell reads one as env.NAME; a client cell reads only the public names (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed), also as env.NAME. Outputs show *** in place of a secret's value unless the user turned secrets.showInOutputs on, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off. */
     list: bindOptional(call, secretsList, {}),
     /** Write one secret to the workspace .env. The kernel sees it on the next run, where a server cell reads it as env.NAME. */
     set: bind(call, secretsSet),
@@ -313,9 +313,9 @@ const settings = (call: Caller) =>
   ({
     /** Read the effective settings, one key or all of them. Each with the source it comes from and the value the user and the workspace file each set (absent when that file does not set the key). */
     get: bindOptional(call, settingsGet, {}),
-    /** Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. Planned keys are refused. */
+    /** Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. The secrets.* keys are user-only: written to the workspace file they are refused, so a cloned repository cannot weaken them. */
     set: bind(call, settingsSet),
-    /** Read the settings' JSON Schema, with titles and status. For the panel and external tools. */
+    /** Read the settings' JSON Schema, with titles. A user-only key has scope user; for the panel and external tools. */
     schema: bindOptional(call, settingsSchemaCommand, {}),
   }) as const;
 
