@@ -48,7 +48,7 @@ export class Realm {
     this.#state = createState(resolveOptions(options));
   }
 
-  /** `realm.attach { notebook, kind }`; a rejection propagates (the host shows the page view-only). With `takeover`
+  /** `realm.attach { notebook, kind, fresh }` (fresh: the realm holds no run); a rejection propagates (the host shows the page view-only). With `takeover`
    * the page takes the notebook from the tab that holds it. */
   async attach(takeover = false): Promise<string> {
     const { notebook, kind, transport, attachKey } = this.#state.options;
@@ -56,6 +56,7 @@ export class Realm {
       notebook,
       kind,
       ...(takeover ? { takeover } : {}),
+      ...(this.#state.runs.size === 0 ? { fresh: true } : {}),
       ...(attachKey === undefined ? {} : { key: attachKey }),
     };
     const { realmId } = realmAttach.output.parse(await transport.call("realm.attach", params));

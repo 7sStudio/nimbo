@@ -75,6 +75,10 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Headless sandbox",
     "Run the headless browser in its sandbox. Off only where Chrome cannot start sandboxed (some containers): client cells then run without the browser's sandbox.",
   ),
+  "realm.rerunOnReload": stable(
+    "Re-run client cells on reload",
+    "A tab that loads afresh (a reload, a takeover) runs again, in their first order, the client cells the notebook's page had run, so their DOM and listeners come back; cells edited since, failed, or depending on one are left.",
+  ),
   "outputs.maxValueBytes": stable(
     "Value output limit",
     "Bytes of a value output that reach the page or an API caller before truncation.",

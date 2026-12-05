@@ -42,7 +42,11 @@ export type SessionRealm = RealmPart & {
   readonly attach: (
     page: PageSocket,
     kind: "tab" | "headless",
-    options?: { readonly takeover?: boolean; readonly key?: string | undefined },
+    options?: {
+      readonly takeover?: boolean;
+      readonly fresh?: boolean;
+      readonly key?: string | undefined;
+    },
   ) => string;
   readonly detach: (realmId: string) => boolean;
   readonly owns: (realmId: string) => boolean;
@@ -91,7 +95,9 @@ function hookExports(context: SessionContext, state: RealmState): void {
 }
 
 /** Attaches the page; a reset it missed while away goes out once the attach is answered (realm.reset is the daemon's
- * request). Only the session's own headless page attaches as `headless`, its socket counted as use. */
+ * request), then, for a tab holding no client run, the client cells run again (realm.rerunOnReload). Only the session's
+ * own headless page attaches as `headless`, its socket counted as use; it never runs cells again, as it opens for a run
+ * of its own. */
 function attachOwing(
   context: SessionContext,
   state: RealmState,
@@ -100,11 +106,13 @@ function attachOwing(
     page,
     kind,
     takeover,
+    fresh,
     key,
   }: {
     page: PageSocket;
     kind: "tab" | "headless";
     takeover?: boolean | undefined;
+    fresh?: boolean | undefined;
     key?: string | undefined;
   },
 ): string {
@@ -117,9 +125,17 @@ function attachOwing(
   const realmId = attach(context, state, socket, { kind, takeover });
   if (kind === "headless") headless.attached(realmId);
   const owed = state.owed;
-  if (owed !== undefined)
+  const live = (): boolean => state.attachment?.realmId === realmId;
+  const rerun =
+    kind === "tab" && fresh === true && context.settings()["realm.rerunOnReload"]
+      ? [...state.sent]
+      : [];
+  if (owed !== undefined || rerun.length > 0)
     setImmediate(() => {
-      if (state.attachment?.realmId === realmId) void resetRealm(context, state, owed === "all");
+      void (async () => {
+        if (owed !== undefined && live()) await resetRealm(context, state, owed === "all");
+        if (rerun.length > 0) context.hooks.rerunClient({ realmId, cells: rerun, live });
+      })();
     });
   return realmId;
 }

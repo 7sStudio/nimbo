@@ -54,6 +54,7 @@ function clearClientCells(context: SessionContext, state: RealmState): void {
   context.hooks.realmEnded("client");
   state.record.clear();
   state.held.clear();
+  state.sent.length = 0;
   for (const record of context.cells.list()) {
     if (record.type !== "client" || !record.last) continue;
     context.runs.retained.drop(record.last.id);

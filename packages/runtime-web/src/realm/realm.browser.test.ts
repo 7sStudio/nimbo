@@ -17,14 +17,14 @@ afterEach(async () => {
 });
 
 describe("Realm.attach and detach", () => {
-  it("attaches with the notebook and kind and detaches with the realm id", async () => {
+  it("attaches with the notebook, its kind and fresh while it holds no run, and detaches with the realm id", async () => {
     const transport = createTestTransport();
     const realm = new Realm({ notebook: "demo.jsnb", transport, kind: "headless" });
     expect(await realm.attach()).toBe(testRealmId);
     await realm.detach();
     await realm.detach();
     expect(transport.calls).toEqual([
-      { method: "realm.attach", params: { notebook: "demo.jsnb", kind: "headless" } },
+      { method: "realm.attach", params: { notebook: "demo.jsnb", kind: "headless", fresh: true } },
       { method: "realm.detach", params: { realmId: testRealmId } },
     ]);
   });

@@ -31,9 +31,10 @@ export function createExecution(
   by: {
     readonly requestedBy?: ExecutionRecord["requestedBy"];
     readonly autoRun?: ExecutionRecord["autoRun"];
+    readonly rerunFor?: string;
   } = {},
 ): ExecutionRecord {
-  const { requestedBy, autoRun } = by;
+  const { requestedBy, autoRun, rerunFor } = by;
   const record = context.cells.require(cell);
   if (record.last) context.runs.retained.drop(record.last.id);
   if (record.last && terminalStatuses.has(record.last.status)) record.previous = record.last;
@@ -46,6 +47,7 @@ export function createExecution(
     defines,
     ...(requestedBy === undefined ? {} : { requestedBy }),
     ...(autoRun === undefined ? {} : { autoRun }),
+    ...(rerunFor === undefined ? {} : { rerunFor }),
   };
   record.last = execution;
   record.status = "queued";
@@ -84,11 +86,26 @@ export type Ending = {
 export function finish(context: SessionContext, execution: ExecutionRecord, ending: Ending): void {
   execution.endedAt = context.now().toISOString();
   execution.durationMs = ending.durationMs;
+  execution.ownOutputs = execution.outputs.length;
   if (ending.error) execution.error = ending.error;
   setStatus(context, execution, ending.status);
   // a finished run is a change of the file when the file keeps outputs, or holds some the policy now leaves out
   const outputsInFile = savesOutputs(context.settings(), context.header) || context.header.outputs;
-  if (isLatest(context, execution) && outputsInFile) context.autosave.touched();
+  if (isLatest(context, execution) && outputsInFile && !repeated(context, execution))
+    context.autosave.touched();
+}
+
+/** The outputs a run made itself, without those that joined it after it ended. */
+const ownOf = (execution: ExecutionRecord): readonly Output[] =>
+  execution.outputs.slice(0, execution.ownOutputs ?? execution.outputs.length);
+
+/** A run again for a tab that loaded afresh that ended as the run before it did, with the same outputs of its own: the
+ * file has nothing new to keep. */
+function repeated(context: SessionContext, execution: ExecutionRecord): boolean {
+  const before = context.cells.get(execution.cell)?.previous;
+  if (execution.rerunFor === undefined || before === undefined) return false;
+  if (before.status !== execution.status) return false;
+  return JSON.stringify(ownOf(before)) === JSON.stringify(ownOf(execution));
 }
 
 /**

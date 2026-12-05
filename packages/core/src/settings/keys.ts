@@ -22,6 +22,7 @@ export const settingsKeys = [
   "realm.headlessBrowser",
   "realm.headlessIdleMs",
   "realm.headlessSandbox",
+  "realm.rerunOnReload",
   "outputs.maxValueBytes",
   "outputs.maxStreamBytes",
   "outputs.maxHeightPx",

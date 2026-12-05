@@ -43,6 +43,7 @@ export const settingsShape = {
   "realm.headlessBrowser": describe("realm.headlessBrowser", z.string().nullable().default(null)),
   "realm.headlessIdleMs": int("realm.headlessIdleMs", 600_000),
   "realm.headlessSandbox": flag("realm.headlessSandbox", true),
+  "realm.rerunOnReload": flag("realm.rerunOnReload", true),
   "outputs.maxValueBytes": int("outputs.maxValueBytes", 262_144),
   "outputs.maxStreamBytes": int("outputs.maxStreamBytes", 1_048_576),
   "outputs.maxHeightPx": int("outputs.maxHeightPx", 400),
