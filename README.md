@@ -318,7 +318,8 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 
 ### Build UIs
 
-- Plain DOM, **Vue 3** (`import { createApp } from "vue"`, with `template` strings) or any browser library from npm.
+- Plain DOM, **Vue 3** (`import { createApp } from "vue"`, with `template` strings, or a single-file component:
+  `import Counter from "./Counter.vue"`, compiled by the daemon) or any browser library from npm.
 - Timers, listeners and routes a cell registers are cleaned up when it runs again (`dispose(fn)` for your own).
 - `display.iframe()` when a cell wants full isolation from the page.
 
@@ -523,7 +524,8 @@ Known limits today:
 
 - nimbo's debugger stops in client cells only in the headless page; while your tab holds the notebook, client-cell
   breakpoints go to the browser's DevTools, and you cannot watch a headless debug session in a tab yet.
-- Vue works with `template` strings or `h()`; no `.vue` files and no JSX.
+- `.vue` files take plain CSS (no Sass or Less, no `<style module>`), no custom blocks and no JSX; server cells
+  cannot import them (no server-side rendering).
 
 Planned, not yet available:
 
