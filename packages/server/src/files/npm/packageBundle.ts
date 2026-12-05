@@ -15,12 +15,15 @@ import { realpath, stat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 
 import type { Metafile } from "esbuild";
+import { z } from "zod";
 
+import { readRegularFile } from "../regularFile.js";
 import type { Resolver } from "./bareImport.js";
 import { buildUnder, fromCommonJs, refusal } from "./bundle.js";
-import { commonJsNames, withNamedExports } from "./commonJsExports.js";
+import { packageCommonJsNames, withNamedExports } from "./commonJsExports.js";
 import type { Identity } from "./inputs.js";
-import { identityOf } from "./inputs.js";
+import { identityOf, parsedJson } from "./inputs.js";
+import { patternEntry } from "./packageFields.js";
 import type { BareImport, Seen } from "./packagePlugin.js";
 import { packagePlugin } from "./packagePlugin.js";
 import { resolveExtensions } from "./relativeImport.js";
@@ -57,12 +60,33 @@ const filesOf = (from: string, metafile: Metafile) =>
  */
 const pageEntries: Readonly<Record<string, string>> = { vue: "/dist/vue.esm-bundler.js" };
 
-/** The specifier esbuild bundles for the subpath `subpath` of `name`, found in the real folder `folder`. */
+const Exports = z.looseObject({ exports: z.unknown().optional() });
+
+/** Whether `subpath` (`/sub`) is one the package's `exports` names, by an exact key or a pattern; true without `exports`. */
+async function exported(folder: string, subpath: string): Promise<boolean> {
+  const read = await readRegularFile(join(folder, "package.json"), 1024 * 1024);
+  const fields = read.kind === "read" ? Exports.safeParse(parsedJson(read.text)).data : undefined;
+  if (fields?.exports === undefined) return true;
+  const map = z.record(z.string(), z.unknown()).safeParse(fields.exports).data;
+  if (map === undefined || !Object.keys(map).some((key) => key.startsWith("."))) return false; // the main alone
+  return Object.hasOwn(map, `.${subpath}`) || patternEntry(map, `.${subpath}`) !== undefined;
+}
+
+/**
+ * The specifier esbuild bundles for the subpath `subpath` of `name`, found in the real folder `folder`. A module file
+ * of the package that its `exports` does not name is bundled from its path: no import names it, but a module of the
+ * package loads it by URL beside itself (a worker, onnxruntime-web's WASM glue).
+ */
 export async function entryOf(name: string, subpath: string, folder: string): Promise<string> {
   const page = subpath === "" ? pageEntries[name] : undefined;
-  if (page === undefined) return `${name}${subpath}`;
-  const file = await stat(join(folder, page)).catch(() => undefined);
-  return file?.isFile() === true ? `${name}${page}` : name;
+  if (page !== undefined) {
+    const file = await stat(join(folder, page)).catch(() => undefined);
+    return file?.isFile() === true ? `${name}${page}` : name;
+  }
+  if (subpath === "" || (await exported(folder, subpath))) return `${name}${subpath}`;
+  const path = join(folder, ...subpath.slice(1).split("/"));
+  const file = await stat(path).catch(() => undefined);
+  return file?.isFile() === true && /\.(?:[cm]?js|jsx)$/i.test(path) ? path : `${name}${subpath}`;
 }
 
 /** The bundle's text: its prelude, its CommonJS mark and its named exports around esbuild's output. */
@@ -70,11 +94,14 @@ async function textOf(
   made: Awaited<ReturnType<typeof buildUnder>>,
   seen: Seen,
   pkg: { name: string; lookup: string },
+  signal: AbortSignal,
 ) {
   if (!fromCommonJs(made))
     return `${requirePrelude(seen.requires, pkg.name, made.text)}${made.text}`;
   const entry = Object.values(made.metafile.outputs)[0]?.entryPoint ?? "";
-  const names = await commonJsNames(await realpath(resolve(pkg.lookup, entry)));
+  const file = await realpath(resolve(pkg.lookup, entry));
+  const names = (await packageCommonJsNames([file], signal)).get(file) ?? [];
+  signal.throwIfAborted();
   const text = withNamedExports(made.text, names);
   return `${requirePrelude(seen.requires, pkg.name, text)}${commonJsMark}${text}`;
 }
@@ -100,7 +127,13 @@ export async function bundlePackage(
   const seen: Seen = { requires: [], imports: [], identities: new Map() };
   const manifest = await identityOf(join(folder, "package.json"));
   const stamp = `${String(manifest?.size)}:${String(manifest?.mtimeMs)}`;
-  const bundling = { ...pkg, lookup, exports: pkg.siblings.filter((sub) => sub !== ""), stamp };
+  const bundling = {
+    ...pkg,
+    lookup,
+    folder,
+    exports: pkg.siblings.filter((sub) => sub !== ""),
+    stamp,
+  };
   const plugins = [
     packagePlugin(resolver, bundling, seen, {
       split: false,
@@ -119,7 +152,7 @@ export async function bundlePackage(
   const checked = await checkedInputs(folder, lookup, made.metafile, seen);
   if (!checked.ok) return refusal;
   const { inputs } = checked;
-  const text = await textOf(made, seen, { name: pkg.name, lookup });
+  const text = await textOf(made, seen, { name: pkg.name, lookup }, signal);
   return { ok: true, text, inputs, imports: seen.imports };
 }
 

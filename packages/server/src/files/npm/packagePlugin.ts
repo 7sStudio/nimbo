@@ -9,13 +9,24 @@
 // check it again, each literal require for the prelude (requires.ts), and each file's identity before
 // esbuild reads it. In a package's split build (packageGroup.ts) the entries share their code through esbuild's chunks
 // instead, and a bare import of the package itself that lands on one of the build's entries is bundled with them. A
-// static import of a Node built-in that no installed package provides is a stand-in whose use throws an error naming
-// it (as Vite's browser-external does). Once the build's signal aborts, every callback answers at once with an error.
+// static or dynamic import of a Node built-in that no installed package provides is a stand-in whose use throws an
+// error naming it (as Vite's browser-external does). A file that reads `import.meta.url` reads its own URL below the
+// package's instead of the bundle's. Once the build's signal aborts, every callback answers at once with an error.
+import { realpath } from "node:fs/promises";
 import { isBuiltin } from "node:module";
-import { basename, dirname, extname, resolve } from "node:path";
+import { basename, dirname, extname, relative, resolve, sep } from "node:path";
 
-import type { ImportKind, OnResolveArgs, OnResolveResult, Plugin, PluginBuild } from "esbuild";
+import type {
+  ImportKind,
+  OnLoadResult,
+  OnResolveArgs,
+  OnResolveResult,
+  Plugin,
+  PluginBuild,
+} from "esbuild";
+import { transform } from "esbuild";
 
+import { readRegularFile } from "../regularFile.js";
 import type { Resolver } from "./bareImport.js";
 import { bareUrlOf } from "./bareImport.js";
 import type { Identity } from "./inputs.js";
@@ -61,6 +72,8 @@ export type Bundling = {
   readonly base: string;
   readonly subpath: string;
   readonly lookup: string;
+  /** The package's real folder, whose files the page names below `base`. */
+  readonly folder: string;
   readonly exports: readonly string[];
   /** The state of its package.json, part of the key its entries' resolution is kept under. */
   readonly stamp?: string;
@@ -138,9 +151,13 @@ var thrower = new Proxy({}, { get(_, key) {
 module.exports = new Proxy({}, { get: (_, key) => thrower[key], getPrototypeOf: () => thrower });
 `;
 
-/** Whether `args` is a static import of a Node built-in that no installed package of its name provides. */
+/**
+ * Whether `args` is an import of a Node built-in that no installed package of its name provides: a static one, or a
+ * dynamic one with a literal name (Emscripten's `await import("node:module")` on its Node branch).
+ */
 async function isBuiltinImport(args: OnResolveArgs): Promise<boolean> {
-  if (args.kind !== "import-statement" || !isBuiltin(args.path)) return false;
+  const imported = args.kind === "import-statement" || args.kind === "dynamic-import";
+  if (!imported || !isBuiltin(args.path)) return false;
   const name = packageSpecOf(args.path)?.name ?? args.path;
   return (await findPackage(name, args.resolveDir)) === undefined;
 }
@@ -218,6 +235,37 @@ function onRelative(builder: PluginBuild, pkg: Bundling, seen: Seen, resolver: R
   };
 }
 
+/** What a file's `import.meta.url` becomes in a bundle, declared at its top. */
+const metaUrl = "__nimboImportMetaUrl";
+
+/**
+ * A JavaScript file of the package that reads `import.meta.url`, which the bundle's own URL would answer for every
+ * file it inlines: the file's own URL below the package's instead, so `new URL("./x.wasm", import.meta.url)` and a
+ * worker's URL land on the file beside it, which /npm/ serves. Undefined (esbuild reads it as usual) for any other
+ * file, or one esbuild's own parse refuses here.
+ */
+async function withOwnUrl(pkg: Bundling, path: string): Promise<OnLoadResult | undefined> {
+  const read = await readRegularFile(path, maxSourceBytes);
+  if (read.kind !== "read" || !read.text.includes("import.meta.url")) return undefined;
+  const real = await realpath(path).catch(() => path);
+  if (!real.startsWith(`${pkg.folder}${sep}`)) return undefined; // the bundle is refused for it anyway
+  const below = relative(pkg.folder, real).split(sep).map(encodeURIComponent).join("/");
+  try {
+    const { code } = await transform(read.text, {
+      loader: "js",
+      define: { "import.meta.url": metaUrl },
+      sourcefile: path,
+    });
+    const declared = `var ${metaUrl} = new URL(${JSON.stringify(`${pkg.base}/${below}`)}, import.meta.url).href;\n`;
+    return { contents: `${declared}${code}`, loader: "js", resolveDir: dirname(path) };
+  } catch {
+    return undefined; // a file only the whole build parses (a CommonJS file's top-level return)
+  }
+}
+
+/** A package's source file, read here: far above any module's. */
+const maxSourceBytes = 64 * 1024 * 1024;
+
 type Cancelled = { readonly errors: { text: string }[] };
 
 /** `callback`, answering an error at once when `signal` aborted: a cancelled build reads and resolves nothing more. */
@@ -246,13 +294,18 @@ export function packagePlugin(resolver: Resolver, pkg: Bundling, seen: Seen, mod
           until(signal, onRelative(builder, pkg, seen, resolver)),
         );
       }
-      if (!mode.linked) return; // a registry package's version says whether its files changed
+      if (mode.linked) {
+        builder.onLoad(
+          { filter: /.*/, namespace: "file" },
+          until(signal, async (args) => {
+            seen.identities.set(args.path, await identityOf(args.path));
+            return undefined; // esbuild reads it as usual, after the identity was taken
+          }),
+        );
+      }
       builder.onLoad(
-        { filter: /.*/, namespace: "file" },
-        until(signal, async (args) => {
-          seen.identities.set(args.path, await identityOf(args.path));
-          return undefined; // esbuild reads it as usual, after the identity was taken
-        }),
+        { filter: /\.[cm]?js$/, namespace: "file" },
+        until(signal, (args) => withOwnUrl(pkg, args.path)),
       );
     },
   };
