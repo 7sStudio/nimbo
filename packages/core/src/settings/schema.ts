@@ -1,12 +1,12 @@
-// The settings schema: every v1 key with its default, title and status.
-// Each key's title, description and status are in meta.ts.
+// The settings schema: every v1 key with its default.
+// Each key's title and description are in meta.ts.
 import { z } from "zod";
 
 import type { SettingsKey } from "./keys.js";
 import { settingsKeys } from "./keys.js";
 import { settingsMeta } from "./meta.js";
 
-export type { SettingMeta, SettingStatus, SettingsKey } from "./keys.js";
+export type { SettingMeta, SettingsKey } from "./keys.js";
 export { settingsKeys, settingsMeta };
 
 const describe = <T extends z.ZodType>(key: SettingsKey, schema: T): T =>
@@ -62,7 +62,6 @@ export const settingsShape = {
   "editor.fontSize": int("editor.fontSize", 13),
   "editor.tabSize": int("editor.tabSize", 2),
   "editor.wordWrap": flag("editor.wordWrap", true),
-  "editor.keymap": describe("editor.keymap", z.enum(["default", "vim"]).default("default")),
   "editor.intellisense": flag("editor.intellisense", true),
   "editor.quickSuggestions": flag("editor.quickSuggestions", true),
   "editor.suggestOnTriggerCharacters": flag("editor.suggestOnTriggerCharacters", true),
@@ -95,7 +94,6 @@ export const settingsShape = {
   ),
   "notebookDiff.showMetadata": flag("notebookDiff.showMetadata", false),
   "notebookDiff.hideOutputs": flag("notebookDiff.hideOutputs", false),
-  "secrets.allowLiveKeys": flag("secrets.allowLiveKeys", false),
 };
 
 /** One Zod object with every key; parsing `{}` gives the defaults. */

@@ -1,7 +1,7 @@
 // The Settings panel's fields, generated from settings.schema: one field per key,
 // grouped by the key's prefix in the schema's order, its control read from the JSON Schema (an enum is a select, a
-// boolean a switch, an integer a number field, a string a text field, null when it may be and is left empty). A
-// `planned` key is left out until it ships. Nothing here knows a key by name.
+// boolean a switch, an integer a number field, a string a text field, null when it may be and is left empty).
+// Nothing here knows a key by name.
 import type { SettingsKey } from "@jsnb/core";
 import { isSettingsKey } from "@jsnb/core";
 
@@ -52,10 +52,8 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
 const groupName = (prefix: string): string =>
   prefix === "ui" ? "Interface" : `${prefix.charAt(0).toUpperCase()}${prefix.slice(1)}`;
 
-/** Whether a key gets a field: a record has no control here (Settings (JSON) edits it), and a planned key is not
- * offered until it ships. */
-const offered = (property: Property): boolean =>
-  !types(property).includes("object") && property.status !== "planned";
+/** Whether a key gets a field: a record has no control here (Settings (JSON) edits it). */
+const offered = (property: Property): boolean => !types(property).includes("object");
 
 /** The schema's entry for `key` as a plain record, or undefined when it is not an object. */
 function propertyOf(properties: object, key: string): Property | undefined {

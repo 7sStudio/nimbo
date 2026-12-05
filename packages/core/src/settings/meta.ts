@@ -1,19 +1,10 @@
-// Each settings key's title, description and status: for the Settings page, the CLI and the JSON
-// Schema, beside the schema of schema.ts.
+// Each settings key's title and description: for the Settings page, the CLI and the JSON Schema, beside
+// the schema of schema.ts.
 import type { SettingMeta, SettingsKey } from "./keys.js";
 
-const stable = (title: string, description: string): SettingMeta => ({
-  title,
-  description,
-  status: "stable",
-});
-const planned = (title: string, description: string): SettingMeta => ({
-  title,
-  description,
-  status: "planned",
-});
+const stable = (title: string, description: string): SettingMeta => ({ title, description });
 
-/** Title, description and status per key, for the settings panel, the CLI and the JSON Schema. */
+/** Title and description per key, for the settings panel, the CLI and the JSON Schema. */
 export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   "bridge.rpcTimeoutMs": stable(
     "Bridge call timeout",
@@ -130,10 +121,6 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Word wrap",
     "Long lines wrap in the editor instead of scrolling sideways.",
   ),
-  "editor.keymap": planned(
-    "Keymap",
-    "default or vim. vim is planned; the key is accepted and shown disabled.",
-  ),
   "editor.intellisense": stable(
     "IntelliSense",
     "Completions, hover, signature help, go to definition and rename from the TypeScript service.",
@@ -190,9 +177,5 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   "notebookDiff.hideOutputs": stable(
     "Hide outputs",
     "A notebook diff leaves out the changes to the cells' saved runs (the file's outputs).",
-  ),
-  "secrets.allowLiveKeys": planned(
-    "Allow live keys",
-    "Lets an sk_live_ key reach the kernel. Planned (the Stripe test-mode guard).",
   ),
 };

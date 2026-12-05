@@ -57,7 +57,6 @@ Tags:
 | `internal` | not surfaced on the CLI or MCP |
 | `streaming` | emits progress events while running |
 | `idempotent` | repeating it changes nothing more: `notebook.open`, `cell.update`, `cell.revert`, `cell.markReviewed`, `cell.move`, `feedback.update`; drives MCP `idempotentHint` and client retries (§7.6) |
-| `planned` | a v1.x contract registered before it is built; answered `NOT_AVAILABLE` (no command has it now) |
 
 ## 4. Commands
 
@@ -206,12 +205,12 @@ type DebugScope = { name: string; ref: number; expensive: boolean; variables?: D
 ```
 
 ### 4.10 settings
-VS Code's model: defaults in code, then the user file, then the workspace file. One Zod schema in `packages/core/src/settings/` (keys, defaults, titles, `status: "stable" | "planned"`) generates the Settings page, CLI and MCP.
+VS Code's model: defaults in code, then the user file, then the workspace file. One Zod schema in `packages/core/src/settings/` (keys, defaults, titles) generates the Settings page, CLI and MCP.
 
 | Command | Input | Output | Notes |
 |---|---|---|---|
 | `settings.get` | `{ key? }` | `{ values: Record<key, { value, source: "default" \| "user" \| "workspace", user?, workspace? }> }` | Effective values, their source, and what each file sets. |
-| `settings.set` | `{ key, value?, scope: "user" \| "workspace" = "workspace", reset? }` | `{ value? }` | mutating. Validates, writes, applies at once; `reset` removes the key from that file; `planned` keys are refused. |
+| `settings.set` | `{ key, value?, scope: "user" \| "workspace" = "workspace", reset? }` | `{ value? }` | mutating. Validates, writes, applies at once; `reset` removes the key from that file. |
 | `settings.file` / `settings.writeFile` | `{ scope }` / `{ scope, text }` | `{ path, text }` / `{}` | internal, Settings (JSON): read the file as text; replace it once it parses and its known keys are valid. |
 | `settings.schema` | `{}` | `{ schema: JsonSchema }` | |
 
@@ -249,7 +248,6 @@ Files: user `$XDG_CONFIG_HOME/nimbo/settings.json` (default `~/.config/nimbo/`, 
 | `editor.intellisense` / `editor.diagnostics` | `true` / `true` | language-service features and diagnostics |
 | `editor.quickSuggestions` / `editor.suggestOnTriggerCharacters` | `true` / `true` | the completion list opens while typing a name / after `.`, a quote or `/`; Trigger Suggest opens it either way |
 | `editor.lineValues` | `true` | after a server cell runs, each top-level declaration or assignment shows the value its names hold now at the line's end, only in the cell that last set each name (elsewhere the value now is not what that line produced); a click opens the name in Variables |
-| `editor.keymap` | `"default"` | **planned** (`default`, `vim`) |
 | `editor.syntaxTheme` | `"vscode"` | `vscode`, `github`, `cursor`, `jetbrains`, `one`, `catppuccin`, `tokyo-night`, `nimbo` |
 | `ui.theme` | `"system"` | `system` / `light` / `dark` |
 | `tutorial.showOnHome` | `true` | the tutorial on Home: the lessons on an empty workspace, the row that continues it and the activity bar's icon; Help > Tutorial turns it on again (§4.11) |
@@ -257,7 +255,6 @@ Files: user `$XDG_CONFIG_HOME/nimbo/settings.json` (default `~/.config/nimbo/`, 
 | `diffEditor.renderSideBySide` | `true` | diffs side by side; off, inline |
 | `notebookDiff.hideOutputs` / `notebookDiff.showEntireNotebook` / `notebookDiff.rawMarkdown` / `notebookDiff.showMetadata` | `false` | the notebook diff's gear |
 | `notebookDiff.contextCells` | `1` | unchanged cells shown around each change; 0 for the changed cells alone |
-| `secrets.allowLiveKeys` | `false` | **planned** |
 
 CLI: `nimbo config get [key]`, `set <key> <value>`, `unset <key>` (each `[--user|--workspace]`, writes default to the workspace file), `path`, `schema` (07-file-format §6). MCP: `settings_get`, `settings_set`, `settings_schema`.
 
@@ -532,7 +529,7 @@ The UI store is a pure reducer over these events plus `notebook.get`.
 | 1006 | `UNAUTHORIZED` | |
 | 1007 | `NOTEBOOK_CONFLICT` | `{ path }` |
 | 1008 | `CONFLICT` | `{ id }` |
-| 1009 | `NOT_AVAILABLE` | `{ feature, reason? }`: a `planned` command or key, the debugger without js-debug, a snapshot image while a tab holds the realm (`reason` names the fix) |
+| 1009 | `NOT_AVAILABLE` | `{ feature, reason? }`: the debugger without js-debug, a snapshot image while a tab holds the realm (`reason` names the fix) |
 | 1010 | `INTERRUPT_REFUSED` | `{ context: "Immediate" \| "Timeout" \| "TickObject" \| "AsyncResource" \| "Promise", cell? }` (04-kernel §6) |
 | 1011 | `REALM_ATTACHED` | `{ notebook }` |
 | 1012 | `NOTEBOOK_OPEN` | `{ path }` |
@@ -578,7 +575,7 @@ Used by the CLI, the MCP server and the UI.
 - `source`: `--source '<text>'`, `--file <path>`, `--source -` (stdin). Secret values come from stdin or a no-echo prompt, never a flag.
 - `--notebook / -n`: path from the workspace root (absolute inside it works). Default: `NIMBO_NOTEBOOK`, the only open notebook, the only `.jsnb`, else `NotebookNotChosen`.
 - `--json` prints the output verbatim; failures are one stderr line `{ code, name, message, data }` (`code` null for local errors).
-- Workspace: nearest ancestor with `.jsnb/`, else the cwd. No daemon: mutating commands start one and open their notebook; read-only and destructive ones exit 3 (stop: exit 0); `planned` ones answer `NOT_AVAILABLE` without a daemon.
+- Workspace: nearest ancestor with `.jsnb/`, else the cwd. No daemon: mutating commands start one and open their notebook; read-only and destructive ones exit 3 (stop: exit 0).
 - Destructive commands confirm on a TTY (`--yes` skips); anything but yes prints `Cancelled.`, exit 0.
 - Daemon messages naming an API command get its CLI form added.
 - Help: `nimbo --help` says what nimbo is, the first commands to type, the shortcuts by purpose with one plain line each (no API name), and the domains as areas; `nimbo <domain> --help` what the area is for and each verb with the first sentence of its description; `nimbo <domain> <verb> --help` the first sentence as the summary, the usage, the rest of the description, the flags, the tags and the API name; a shortcut's `--help` its summary, usage, details, examples, flags (with the `--json` shape) and the API commands behind it. Every page is wrapped to the terminal's width (at most 120 columns, 80 when not a terminal).
@@ -672,7 +669,7 @@ The install commands ask only when stdin and stdout are terminals and neither `-
 ## 9. MCP mapping
 
 - **Server**: `nimbo mcp` on stdio, in the project folder (`claude mcp add nimbo -- nimbo mcp`; elsewhere `sh -c 'cd <project> && exec nimbo mcp'`). `nimbo mcp install` registers it with the agents chosen: Claude Code (`claude mcp add --scope user nimbo -- <launcher> mcp`, `--scope` to change), VS Code (`code --add-mcp`), Cursor (`~/.cursor/mcp.json`) and Claude Desktop (its `claude_desktop_config.json`), and prints the `mcpServers` entry for any other client (`--print` only prints); a configuration file is edited in place, through a symlink to its target, with its mode, comments, indentation and other entries kept, and one that cannot be parsed is left untouched with the entry to add (or the one to remove, at uninstall) printed instead; an entry with another command is replaced only on a yes or `--replace`; what it registered is recorded in `<data>/mcp.json` for `uninstall`. The command is the launcher's absolute path, which upgrades keep. The server's `serverInfo` is `nimbo`, the product version, and the MCP Registry listing's title, description and website (`packages/mcp/src/server/listing.ts`); the MCP bundle (02 §10) runs this server through the installed `nimbo`. Finds the daemon per call as the CLI does: `mutating` tools start it, others answer `DaemonNotRunning` (`workspace_stop`: `{}`, or `DaemonUnresponsive` for a live daemon that does not answer).
-- **Tools**: one per non-internal command, `.` → `_`. `tools/list` omits `planned` ones, which answer `NOT_AVAILABLE` by name without a daemon. Unknown names: -32602 `Unknown tool: <name>`. Schemas are core's `commandJsonSchema`; arguments are checked first; `notebook` is required (no defaulting); a closed notebook is opened and the call retried.
+- **Tools**: one per non-internal command, `.` → `_`. Unknown names: -32602 `Unknown tool: <name>`. Schemas are core's `commandJsonSchema`; arguments are checked first; `notebook` is required (no defaulting); a closed notebook is opened and the call retried.
 - **Results**: success is `structuredContent` plus the same JSON as text; failure is `isError: true` with text `{ code, name, message, data }` and no `structuredContent`.
 - **Size cap**: 128 KiB per result frame (`structuredContent` and text counted). Past it: `ResultTooLarge { tool, bytes, limit }`, whose message names the call that reads the same data in parts (a smaller `limit` or deeper `path`, a narrower query, the cell resources, per-cell `cell_outputs`, or the CLI with `--json`); for a mutating tool it says the change was made. Resource reads get the same error.
 - **Annotations**: `readOnlyHint` when neither `mutating` nor `destructive`; `destructiveHint` when `destructive` or the input takes `confirm` (it can lose work once confirmed: `git_pull`, `git_sync`, `git_commit`, `git_branchDelete`); `idempotentHint` from `idempotent`; always given.

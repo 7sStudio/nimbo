@@ -1,14 +1,12 @@
 // One tools/call: the arguments checked with the command's schema before any daemon is found, so a bad call
 // starts none (as the CLI's flags); the daemon found, or started for a mutating tool, and the notebook the call
 // addresses opened first when this call started it (a fresh daemon has none open); the call over
-// HTTP; every failure the tool's error result. workspace_stop with no daemon has nothing to stop, as `nimbo stop`; a
-// planned tool, its arguments checked, is NOT_AVAILABLE from the registry, before any daemon.
+// HTTP; every failure the tool's error result. workspace_stop with no daemon has nothing to stop, as `nimbo stop`.
 import type { AnyCommand, ApiIssue } from "@jsnb/core";
 import {
   cellSnapshot,
   packagesSearch,
   InvalidParams,
-  NotAvailable,
   isJsnbError,
   notebookOpen,
   workspaceStop,
@@ -116,8 +114,6 @@ function snapshotResult(output: Readonly<Record<string, unknown>>): CallToolResu
 
 async function invoke(command: AnyCommand, input: Input, context: RequestContext) {
   const parsed = checked(command, input);
-  // A planned tool (v1.x) is answered from the registry: no daemon is sought, started or asked.
-  if (command.tags.planned) throw new NotAvailable({ feature: command.name });
   const link = await linkDaemon(context.world, {
     start: startsDaemon(command),
     command: toolName(command),

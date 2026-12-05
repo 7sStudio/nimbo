@@ -19,8 +19,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { testEnv } from "./fixtures/mcp.js";
 import { StdioTransport } from "./server/stdio.js";
 
-/** One tool per public command the registry does not mark planned. */
-// Every public command that is not planned, pinned as a number so a tool that silently goes missing fails here.
+// One tool per public command, pinned as a number so a tool that silently goes missing fails here.
 const toolCount = 111;
 
 const entry = fileURLToPath(new URL("../dist/main.js", import.meta.url));

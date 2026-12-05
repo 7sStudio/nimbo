@@ -1,9 +1,8 @@
 // One generated subcommand end to end: its flags read and checked, its help, the daemon found (or started,
 // for a mutating command), the y/N of a destructive command on a terminal, the call over HTTP, its output printed and
-// the exit code of its runs. `nimbo workspace stop` with no daemon has nothing to stop, as `nimbo stop`; a planned
-// command is NOT_AVAILABLE from the registry, before any daemon.
+// the exit code of its runs. `nimbo workspace stop` with no daemon has nothing to stop, as `nimbo stop`.
 import type { AnyCommand } from "@jsnb/core";
-import { GitFailed, NotAvailable, workspaceStop } from "@jsnb/core";
+import { GitFailed, workspaceStop } from "@jsnb/core";
 
 import { openSession, startsDaemon } from "../daemon/session.js";
 import { silentDaemon } from "../daemon/frozen.js";
@@ -80,8 +79,6 @@ export async function runGenerated(
     await writeHelp(io, "stdout", commandHelp(command));
     return exitCodes.ok;
   }
-  // A planned command (v1.x) is answered from the registry: no daemon is sought, started or asked.
-  if (command.tags.planned) throw new NotAvailable({ feature: command.name });
   try {
     return await call(command, line, io);
   } catch (error) {

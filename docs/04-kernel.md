@@ -343,7 +343,6 @@ The kernel also reports `ProcessHookReplaced { name }` as an `error` output, thr
 - Not redacted: a route handler's answer (status, headers, body are the user's choice; bytes are not text). The kernel's own 500 text for a throwing handler is redacted, as is its `error` output.
 - **Kernel log**: redacted on the daemon's side of the pipes (`logRedactor.ts`), the one place every line passes. It re-parses `.env` when its identity (type, inode, mtime, size) changes, checked whenever an `execute` leaves and otherwise at most every 250 ms of kernel output. The read is synchronous (the triggering output is redacted with what it read) and cannot block (non-blocking open, regular file only). An unreadable file is one notice per change and keeps the last secrets. The kernel writes its log unredacted, so each line is redacted once.
 - The server applies the same redaction at its own boundary with `createRedactor`, `secretValues`, `parseDotenv`.
-- Not yet implemented: a guard refusing to pass an `sk_live_` key to the kernel without `NIMBO_ALLOW_LIVE=1`.
 
 ## 11. The `Kernel` interface (core)
 

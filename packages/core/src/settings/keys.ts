@@ -1,9 +1,7 @@
-// Every v1 settings key, and the shape of its title, description and status.
-export type SettingStatus = "stable" | "planned";
+// Every v1 settings key, and the shape of its title and description.
 export type SettingMeta = {
   readonly title: string;
   readonly description: string;
-  readonly status: SettingStatus;
 };
 
 export const settingsKeys = [
@@ -38,7 +36,6 @@ export const settingsKeys = [
   "editor.fontSize",
   "editor.tabSize",
   "editor.wordWrap",
-  "editor.keymap",
   "editor.intellisense",
   "editor.quickSuggestions",
   "editor.suggestOnTriggerCharacters",
@@ -54,6 +51,5 @@ export const settingsKeys = [
   "notebookDiff.contextCells",
   "notebookDiff.showMetadata",
   "notebookDiff.hideOutputs",
-  "secrets.allowLiveKeys",
 ] as const;
 export type SettingsKey = (typeof settingsKeys)[number];

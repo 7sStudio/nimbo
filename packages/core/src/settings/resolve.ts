@@ -1,10 +1,10 @@
-// resolveSettings: defaults < user file < workspace file, plus per-key validation and writability.
+// resolveSettings: defaults < user file < workspace file, plus per-key validation.
 import { z } from "zod";
 
-import { InvalidParams, NotAvailable } from "../errors/api.js";
+import { InvalidParams } from "../errors/api.js";
 import { resolvedValueSchema } from "../model/settings.js";
 import type { SettingsKey } from "./schema.js";
-import { isSettingsKey, settingsKeys, settingsMeta, settingsShape } from "./schema.js";
+import { isSettingsKey, settingsKeys, settingsShape } from "./schema.js";
 
 /** The folder of a workspace that holds its settings file, as `.vscode/` holds VS Code's: `<workspace>/.jsnb/settings.json`.
  * One name for the daemon and the CLI. */
@@ -99,14 +99,4 @@ export function validateSetting(key: SettingsKey, value: unknown): ValidatedSett
     message: issue.message,
   }));
   return { ok: false, error: new InvalidParams({ issues }) };
-}
-
-export type WritableSetting =
-  { readonly ok: true } | { readonly ok: false; readonly error: NotAvailable };
-
-/** A planned key is accepted in files but refused by `settings.set`. */
-export function assertWritable(key: SettingsKey): WritableSetting {
-  return settingsMeta[key].status === "planned"
-    ? { ok: false, error: new NotAvailable({ feature: key, planned: true }) }
-    : { ok: true };
 }

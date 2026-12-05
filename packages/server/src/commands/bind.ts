@@ -1,7 +1,7 @@
 // registry.bind: a handler per command, its input parsed with the command's Zod schema (INVALID_PARAMS with
 // the issues) and its result checked against the output schema before it is sent (a wrong shape is a daemon bug).
 import type { AnyCommand, CommandDescriptor } from "@jsnb/core";
-import { InvalidParams, JsnbError, NotAvailable } from "@jsnb/core";
+import { InvalidParams, JsnbError } from "@jsnb/core";
 import type { z } from "zod";
 
 import type { CallContext } from "./context.js";
@@ -52,13 +52,5 @@ export function bind<I extends z.ZodObject, O extends z.ZodObject>(
       }
       return result.data;
     },
-  };
-}
-
-/** A v1.x command registered as the contract: NOT_AVAILABLE naming it. */
-export function planned(command: AnyCommand): Bound {
-  return {
-    command,
-    run: () => Promise.reject(new NotAvailable({ feature: command.name })),
   };
 }

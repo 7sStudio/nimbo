@@ -7,8 +7,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -132,8 +131,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -155,8 +153,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -238,8 +235,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -287,8 +283,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -325,8 +320,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -882,8 +876,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1439,8 +1432,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1996,8 +1988,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2034,8 +2025,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2591,8 +2581,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3234,8 +3223,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3263,8 +3251,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3292,8 +3279,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3325,8 +3311,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3558,8 +3543,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4015,8 +3999,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4060,8 +4043,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4165,8 +4147,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4238,8 +4219,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4291,8 +4271,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4421,8 +4400,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4485,8 +4463,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4625,8 +4602,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5240,8 +5216,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5503,8 +5478,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5882,8 +5856,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6142,8 +6115,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6402,8 +6374,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6455,8 +6426,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6488,8 +6458,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7265,8 +7234,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7639,8 +7607,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8552,8 +8519,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8621,8 +8587,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8700,8 +8665,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8847,8 +8811,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8943,8 +8906,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9015,8 +8977,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9057,8 +9018,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9090,8 +9050,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9154,8 +9113,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9203,8 +9161,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9269,8 +9226,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9317,8 +9273,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9346,8 +9301,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9396,8 +9350,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9424,8 +9377,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9679,8 +9631,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9720,8 +9671,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9774,8 +9724,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9815,8 +9764,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9855,8 +9803,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9970,8 +9917,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10110,8 +10056,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10167,8 +10112,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10203,8 +10147,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10255,8 +10198,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10296,8 +10238,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10324,8 +10265,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10355,8 +10295,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10387,8 +10326,7 @@
       "destructive": false,
       "internal": true,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10422,8 +10360,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10596,8 +10533,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10679,8 +10615,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10730,8 +10665,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10763,8 +10697,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10796,8 +10729,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10829,8 +10761,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10862,8 +10793,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10895,8 +10825,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10971,8 +10900,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11061,8 +10989,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11130,8 +11057,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11187,8 +11113,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11228,7 +11153,6 @@
             "editor.fontSize",
             "editor.tabSize",
             "editor.wordWrap",
-            "editor.keymap",
             "editor.intellisense",
             "editor.quickSuggestions",
             "editor.suggestOnTriggerCharacters",
@@ -11243,8 +11167,7 @@
             "notebookDiff.rawMarkdown",
             "notebookDiff.contextCells",
             "notebookDiff.showMetadata",
-            "notebookDiff.hideOutputs",
-            "secrets.allowLiveKeys"
+            "notebookDiff.hideOutputs"
           ]
         }
       }
@@ -11286,8 +11209,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11327,7 +11249,6 @@
             "editor.fontSize",
             "editor.tabSize",
             "editor.wordWrap",
-            "editor.keymap",
             "editor.intellisense",
             "editor.quickSuggestions",
             "editor.suggestOnTriggerCharacters",
@@ -11342,8 +11263,7 @@
             "notebookDiff.rawMarkdown",
             "notebookDiff.contextCells",
             "notebookDiff.showMetadata",
-            "notebookDiff.hideOutputs",
-            "secrets.allowLiveKeys"
+            "notebookDiff.hideOutputs"
           ]
         },
         "value": {},
@@ -11375,8 +11295,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11407,8 +11326,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11444,8 +11362,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11476,8 +11393,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11574,8 +11490,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11691,8 +11606,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11801,8 +11715,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11882,8 +11795,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11919,8 +11831,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11951,8 +11862,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12043,8 +11953,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12084,8 +11993,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12218,8 +12126,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12349,8 +12256,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12564,8 +12470,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13223,8 +13128,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13257,8 +13161,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13291,8 +13194,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13329,8 +13231,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13379,8 +13280,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13415,8 +13315,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13463,8 +13362,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13494,8 +13392,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13530,8 +13427,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13588,8 +13484,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13616,8 +13511,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13650,8 +13544,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13690,8 +13583,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13819,8 +13711,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13861,8 +13752,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13902,8 +13792,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13940,8 +13829,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13985,8 +13873,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14021,8 +13908,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14072,8 +13958,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14119,8 +14004,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14166,8 +14050,7 @@
       "destructive": true,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14209,8 +14092,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14294,8 +14176,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14403,8 +14284,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14434,8 +14314,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14469,8 +14348,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14507,8 +14385,7 @@
       "destructive": false,
       "internal": false,
       "streaming": true,
-      "idempotent": true,
-      "planned": false
+      "idempotent": true
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14545,8 +14422,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14582,8 +14458,7 @@
       "destructive": false,
       "internal": false,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14650,8 +14525,7 @@
       "destructive": false,
       "internal": true,
       "streaming": false,
-      "idempotent": false,
-      "planned": false
+      "idempotent": false
     },
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

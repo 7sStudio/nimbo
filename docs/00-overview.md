@@ -167,7 +167,7 @@ Client code runs inline in the notebook page; each cell's output is a container 
 ### 4.11 Settings
 
 - User file `$XDG_CONFIG_HOME/nimbo/settings.json` (else `~/.config/nimbo/settings.json`, `%APPDATA%\nimbo` on Windows) and workspace file `<workspace>/.jsnb/settings.json`; JSONC; precedence default, then user, then workspace, as VS Code's; hand edits apply live.
-- One Zod schema in `core` gives each key its type, default, title, description, scope and status (`stable` or `planned`; planned keys show disabled). The Settings page, `nimbo config` (`--user`, `--workspace`) and the MCP settings tools all come from it. Keys and commands in 03 §4.10, files in 07 §6.
+- One Zod schema in `core` gives each key its type, default, title, description and scope. The Settings page, `nimbo config` (`--user`, `--workspace`) and the MCP settings tools all come from it. Keys and commands in 03 §4.10, files in 07 §6.
 
 ### 4.12 Visual direction
 

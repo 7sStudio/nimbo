@@ -36,7 +36,7 @@ How tests are written is in 08-code-standards §9; this doc says what is tested,
 
 | Package | What is tested | Level |
 |---|---|---|
-| `core` | `format`: round trip, determinism, validation, ids, unknown keys, migrations, newer version refused (07-file-format §10). `analysis`: defines, uses, exports, the graph, staleness, cross-realm edges. `commands`: descriptor shape, `domain.verb`, JSON Schema round trip. `settings`: defaults validate, scopes, `planned` keys refuse writes | unit, property |
+| `core` | `format`: round trip, determinism, validation, ids, unknown keys, migrations, newer version refused (07-file-format §10). `analysis`: defines, uses, exports, the graph, staleness, cross-realm edges. `commands`: descriptor shape, `domain.verb`, JSON Schema round trip. `settings`: defaults validate, scopes | unit, property |
 | `transform` | corpus cases 1–17 of 04-kernel §12 (run in Node here and in the page by `runtime-web`); property: output parses, every free identifier rewritten or shadowed, never both. Cases 18–20 need a kernel and live in `kernel-node` | unit, property |
 | `language` | the virtual project per realm, diagnostics, completions and hovers, rename, built-in declarations | unit |
 | `kernel-node` | execute, streams, value serialization (`undefined`, `NaN`, `BigInt`, `Date`, `Map`, `Set`, cycles, class instances, bytes, limits), mapped frames, late errors attributed by `AsyncLocalStorage`, `MissingPackage` pre-flight, `env` re-read per run, redaction, interrupt (`while (true)`, pending `await`), restart, disposers, `route()` raw body, exports | integration, real child process |
@@ -62,7 +62,7 @@ The Playwright journeys in `packages/ui/e2e/`: `home-empty`, `load`, `cells-run`
 6. **Restart semantics**: `kernel.restart` clears the bridge layer only; client definitions survive; dependents go stale; a stale stub fails with `KernelRestarted`; `kernel.restart { all }` resets the realm (05-bridge §11).
 7. **Edit provenance**: `cell.add` and `cell.update` from `ui`, `cli` with and without an agent's name, `mcp` and an undeclared connection stamp the expected `lastEdit`, and their runs the same requester (the CLI without a name is the user, with no review); the agent's name is sanitised; a client-sent `meta.lastEdit` is rejected.
 8. **Files**: autosave coalescing, atomic write under a simulated crash, conflict and reload, `.jsnb/.gitignore`, `server.json` cleanup, log rotation (07-file-format §10).
-9. **Settings**: user and workspace scopes and their precedence, live hand edit, invalid value falls back with a warning, comments preserved, `planned` keys refuse writes.
+9. **Settings**: user and workspace scopes and their precedence, live hand edit, invalid value falls back with a warning, comments preserved.
 
 ## 5. Security suite
 

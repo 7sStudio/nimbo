@@ -60,10 +60,10 @@ function flagBlocks(command: AnyCommand): Block[] {
   return [flagRows.length === 0 ? text("(none)", 2) : rows(flagRows), ...lists, ...secrets];
 }
 
-/** `mutating, destructive, idempotent, streaming, planned`, or `read-only`. */
+/** `mutating, destructive, idempotent, streaming`, or `read-only`. */
 function tagsOf(command: AnyCommand): string {
-  const { mutating, destructive, idempotent, streaming, planned } = command.tags;
-  const named = Object.entries({ mutating, destructive, idempotent, streaming, planned })
+  const { mutating, destructive, idempotent, streaming } = command.tags;
+  const named = Object.entries({ mutating, destructive, idempotent, streaming })
     .filter(([, on]) => on)
     .map(([name]) => name);
   return mutating || destructive ? named.join(", ") : ["read-only", ...named].join(", ");

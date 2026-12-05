@@ -1,7 +1,7 @@
-// Tests resolveSettings precedence and warnings, validateSetting and assertWritable.
+// Tests resolveSettings precedence and warnings, and validateSetting.
 import { describe, expect, it } from "vitest";
 
-import { assertWritable, resolveSettings, validateSetting } from "./resolve.js";
+import { resolveSettings, validateSetting } from "./resolve.js";
 
 describe("resolveSettings", () => {
   it("applies defaults, then the user file, then the workspace file, and says where each value came from", () => {
@@ -63,14 +63,5 @@ describe("validateSetting", () => {
     const result = validateSetting("ui.theme", "sepia");
     expect(!result.ok && result.error.name).toBe("InvalidParams");
     expect(!result.ok && result.error.data.issues[0]?.path).toEqual(["ui.theme"]);
-  });
-});
-
-describe("assertWritable", () => {
-  it("refuses planned keys with NotAvailable and accepts stable ones", () => {
-    expect(assertWritable("ui.theme")).toEqual({ ok: true });
-    const result = assertWritable("editor.keymap");
-    expect(!result.ok && result.error.message).toBe("editor.keymap is not implemented yet.");
-    expect(!result.ok && result.error.code).toBe(1009);
   });
 });

@@ -63,7 +63,6 @@ const exit = z.looseObject({
 });
 const feature = z.looseObject({
   feature: z.string(),
-  planned: z.boolean().exactOptional(),
   reason: z.string().exactOptional(),
 });
 const refusal = z.looseObject({ context: InterruptContext, cell: z.string().exactOptional() });

@@ -22,7 +22,7 @@ export type Command = {
    * and the UI commands that send one): the dispatcher refuses it unless the socket is live and this tab holds the
    * page, so a view-only tab's keys and buttons change nothing. */
   readonly writes?: boolean;
-  /** False when the command cannot run now (nothing selected, a planned command, arguments only a panel can give). */
+  /** False when the command cannot run now (nothing selected, arguments only a panel can give). */
   readonly when?: (args?: Args) => boolean;
   /** Runs it; failures are shown as toasts by the stores, never thrown at the caller. */
   readonly run: (args?: Args) => unknown;

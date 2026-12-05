@@ -3,7 +3,6 @@
 // change of an effective value (a set or a hand edit) emits settings.changed on the workspace stream.
 import type { Settings, SettingsKey } from "@jsnb/core";
 import {
-  assertWritable,
   InvalidParams,
   isSettingsKey,
   resolveSettings,
@@ -84,10 +83,8 @@ function emitChanges(bus: EventBus, before: ResolvedSettings, after: ResolvedSet
   }
 }
 
-/** Validates `value` for `key`; NotAvailable for a planned key, InvalidParams for a value the schema refuses. */
+/** Validates `value` for `key`; InvalidParams for a value the schema refuses. */
 function checked(key: SettingsKey, value: unknown): unknown {
-  const writable = assertWritable(key);
-  if (!writable.ok) throw writable.error;
   const valid = validateSetting(key, value);
   if (!valid.ok) throw valid.error;
   return valid.value;

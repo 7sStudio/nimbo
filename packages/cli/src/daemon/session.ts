@@ -36,12 +36,8 @@ export type Session = {
   readonly close: () => void;
 };
 
-/**
- * Whether finding no daemon starts one: mutating commands; a destructive one has nothing to act on, and a
- * planned one (v1.x) is answered NOT_AVAILABLE before any daemon is sought.
- */
-export const startsDaemon = (command: AnyCommand): boolean =>
-  command.tags.mutating && !command.tags.planned;
+/** Whether finding no daemon starts one: mutating commands; a destructive one has nothing to act on. */
+export const startsDaemon = (command: AnyCommand): boolean => command.tags.mutating;
 
 const optionsOf = (file: ServerFile, agent?: string): DaemonOptions => ({
   url: `http://127.0.0.1:${String(file.port)}`,
