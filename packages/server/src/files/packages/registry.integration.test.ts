@@ -6,10 +6,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { bypassesProxy } from "@jsnb/install";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { npmConfig, parseNpmrc } from "./npmrc.js";
-import { bypassesProxy, registryAccess } from "./registry.js";
+import { registryAccess } from "./registry.js";
 
 async function folder(): Promise<string> {
   const path = await mkdtemp(join(tmpdir(), "nimbo-npmrc-"));
