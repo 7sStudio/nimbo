@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { ExecStatus, ExecutionSummary } from "./execution.js";
 import { CellId } from "./ids.js";
+import { ClientKind } from "./requester.js";
 
 export const CellType = z.enum(["server", "client", "markdown"]);
 export type CellType = z.infer<typeof CellType>;
@@ -25,7 +26,7 @@ export type EditReview = z.infer<typeof EditReview>;
 
 const editInfoShape = {
   by: z.enum(["user", "agent", "external"]),
-  client: z.enum(["ui", "cli", "mcp", "file"]),
+  client: ClientKind,
   agent: z.string().optional(),
   at: z.string(),
 };

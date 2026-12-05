@@ -549,6 +549,21 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "requestedBy": {
+                            "readOnly": true,
+                            "type": "object",
+                            "properties": {
+                              "client": {
+                                "type": "string",
+                                "enum": ["ui", "cli", "mcp", "file"]
+                              },
+                              "agent": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["client"],
+                            "additionalProperties": false
                           }
                         },
                         "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -1091,6 +1106,21 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "requestedBy": {
+                            "readOnly": true,
+                            "type": "object",
+                            "properties": {
+                              "client": {
+                                "type": "string",
+                                "enum": ["ui", "cli", "mcp", "file"]
+                              },
+                              "agent": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["client"],
+                            "additionalProperties": false
                           }
                         },
                         "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -1633,6 +1663,21 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "requestedBy": {
+                            "readOnly": true,
+                            "type": "object",
+                            "properties": {
+                              "client": {
+                                "type": "string",
+                                "enum": ["ui", "cli", "mcp", "file"]
+                              },
+                              "agent": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["client"],
+                            "additionalProperties": false
                           }
                         },
                         "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -2213,6 +2258,21 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "requestedBy": {
+                            "readOnly": true,
+                            "type": "object",
+                            "properties": {
+                              "client": {
+                                "type": "string",
+                                "enum": ["ui", "cli", "mcp", "file"]
+                              },
+                              "agent": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["client"],
+                            "additionalProperties": false
                           }
                         },
                         "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -4806,6 +4866,21 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "requestedBy": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string",
+                          "enum": ["ui", "cli", "mcp", "file"]
+                        },
+                        "agent": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client"],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -5383,6 +5458,21 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "requestedBy": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string",
+                          "enum": ["ui", "cli", "mcp", "file"]
+                        },
+                        "agent": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client"],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -5747,6 +5837,21 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "requestedBy": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string",
+                          "enum": ["ui", "cli", "mcp", "file"]
+                        },
+                        "agent": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client"],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -5995,6 +6100,21 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "requestedBy": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string",
+                          "enum": ["ui", "cli", "mcp", "file"]
+                        },
+                        "agent": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client"],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["id", "status", "startedAt", "hasError", "defines"],
@@ -6240,6 +6360,21 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "requestedBy": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string",
+                          "enum": ["ui", "cli", "mcp", "file"]
+                        },
+                        "agent": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client"],
+                      "additionalProperties": false
                     }
                   },
                   "required": ["id", "status", "startedAt", "hasError", "defines"],
