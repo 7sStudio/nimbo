@@ -31,6 +31,6 @@
   "devDependencies": {
     "@jsnb/test-daemon": "workspace:*",
     "@jsnb/test-tools": "workspace:*",
-    "typescript": "~5.9.3"
+    "typescript": "~6.0.3"
   }
 }

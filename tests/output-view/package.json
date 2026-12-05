@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@codemirror/view": "^6.44.2",
-    "typescript": "~5.9.3",
+    "typescript": "~6.0.3",
     "vue": "^3.5.47"
   }
 }

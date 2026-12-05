@@ -39,7 +39,8 @@ function applied(text: string, edits: readonly Edit[]): string {
 /** The TypeScript of an expression as JavaScript: types stripped, comments dropped. */
 function strippedTypes(expression: string): string {
   const { outputText } = ts.transpileModule(`(\n${expression}\n);`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2024, removeComments: true },
+    // no "use strict" prologue: the expression becomes an arrow's body, already in the frame's strict code
+    compilerOptions: { target: ts.ScriptTarget.ES2024, removeComments: true, alwaysStrict: false },
     reportDiagnostics: false,
   });
   return outputText.trim().replace(/;$/, "");

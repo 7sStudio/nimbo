@@ -4,7 +4,6 @@
   "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },
