@@ -57,7 +57,8 @@ describe("realm.reset { bridge }", () => {
     const stub = await world.run("await pay()");
     expect(stub.status.error).toMatchObject({
       name: "KernelRestarted",
-      message: "createIntent was defined before the kernel restarted. Re-run server cell 2.",
+      message:
+        "createIntent was defined in a kernel that has since restarted or stopped. Re-run server cell 2.",
     });
     expect((await world.run("list()")).status.error).toMatchObject({ name: "KernelRestarted" });
     expect(valueOf(await world.run("keep"))).toBe("client");

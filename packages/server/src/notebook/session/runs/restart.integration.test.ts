@@ -1,6 +1,6 @@
 // A kernel's life through the daemon: kernel.restart (a running run interrupted, server
 // cells idle and not stale, the scope gone), a kernel killed from outside (dead with its signal, the run in flight
-// failed, the next run on a fresh kernel), and the paused state while DevTools holds the kernel at `debugger;`.
+// failed, the other server cells idle, the next run on a fresh kernel), and the paused state while DevTools holds the kernel at `debugger;`.
 import { withDaemon } from "../../../fixtures/daemon.js";
 import { describe, expect, it } from "vitest";
 
@@ -78,9 +78,15 @@ describe("kernel.restart", () => {
 });
 
 describe("a kernel killed from outside", () => {
-  it("is dead with its signal, fails the run in flight, and the next run starts a fresh kernel", async () => {
+  it("is dead with its signal, fails the run in flight, leaves the other server cells idle, and the next run starts a fresh kernel", async () => {
     await withDaemon(async (daemon) => {
       await daemon.client.notebook.create({ path: notebook });
+      const before = await daemon.client.cell.add({
+        notebook,
+        type: "server",
+        source: "const y = 5",
+        run: true,
+      });
       const { cell } = await daemon.client.cell.add({
         notebook,
         type: "server",
@@ -101,6 +107,9 @@ describe("a kernel killed from outside", () => {
       );
       expect(ended.data.cell).toBe(cell.id);
       expect((await daemon.client.kernel.status({ notebook })).state).toBe("dead");
+      const cells = (await daemon.client.notebook.get({ notebook })).notebook.cells;
+      expect(cells.map((each) => each.status)).toEqual(["idle", "error"]);
+      expect(cells[0]?.id).toBe(before.cell.id);
       const next = await daemon.client.cell.add({
         notebook,
         type: "server",

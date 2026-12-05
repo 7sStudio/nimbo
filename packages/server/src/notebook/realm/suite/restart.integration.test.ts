@@ -11,7 +11,7 @@ import { valueOf } from "../../../fixtures/notebook.js";
 const { withBridge } = bridgeSuite();
 
 const restarted = (name: string) =>
-  `${name} was defined before the kernel restarted. Re-run server cell 1.`;
+  `${name} was defined in a kernel that has since restarted or stopped. Re-run server cell 1.`;
 
 describe("kernel.restart with client cells that used the bridge", () => {
   it("keeps client definitions, marks the dependents stale, and fails a kept stub and a read snapshot", async () => {

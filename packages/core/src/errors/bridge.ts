@@ -155,7 +155,7 @@ export class ExportNotRun extends JsnbError {
 }
 
 const kernelRestartedMessage = ({ name, index }: Named): string =>
-  `${name} was defined before the kernel restarted. Re-run server cell ${String(index)}.`;
+  `${name} was defined in a kernel that has since restarted or stopped. Re-run server cell ${String(index)}.`;
 
 export class KernelRestarted extends JsnbError {
   declare readonly data: Named;
