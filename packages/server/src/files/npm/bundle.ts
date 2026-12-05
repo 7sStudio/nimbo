@@ -6,13 +6,17 @@
 // external when the path rule (spec.ts) allows the file it resolves to, else refuses the module, so no JSON, text,
 // style or asset file is ever read into a build. A bare import points where a package's does (bareImport.ts), as Node
 // resolves it from the module's real folder (a monorepo package's own dependency). A workspace
-// CommonJS file's literal requires get the prelude of requires.ts and its named exports those Node gives.
+// CommonJS file's literal requires get the prelude of requires.ts and its named exports those Node gives. A `.vue`
+// file is compiled first (vueFile.ts). A relative import's URL carries a stand-in for its version (`?v=`), which the
+// caller fills in once it knows what the imported file and everything it imports in turn are now (freshness.ts).
 // A package's bundle is packageBundle.ts. A refusal is a result (`Built`), which the caller answers
 // with a bare 404; a build that fails throws.
+import { realpath } from "node:fs/promises";
 import { dirname, relative, sep } from "node:path";
 
 import type { BuildOptions, Metafile, Plugin } from "esbuild";
 import { context } from "esbuild";
+import { z } from "zod";
 
 import type { Resolver } from "./bareImport.js";
 import { bareUrlOf } from "./bareImport.js";
@@ -20,6 +24,7 @@ import { commonJsNames, withNamedExports } from "./commonJsExports.js";
 import { resolveRelative } from "./relativeImport.js";
 import type { Required } from "./requires.js";
 import { commonJsMark, requirePrelude } from "./requires.js";
+import { loadVueFile } from "./vueFile.js";
 
 /** A module the path rule allows, or its refusal (one of its imports or of its bundle's files breaks the rule). */
 export type Built = { readonly ok: true; readonly text: string } | { readonly ok: false };
@@ -35,8 +40,32 @@ const belowOf = (root: string, path: string): string =>
 const fileUrl = (root: string, path: string): string =>
   `/npm/${encodeURIComponent(belowOf(root, path))}`;
 
-/** What one transform saw: whether the rule refused an import, and its literal requires. */
-type Seen = { refused: boolean; readonly requires: Required[] };
+/** What one transform saw: whether the rule refused an import, its literal requires, the files it imports. */
+type Seen = {
+  refused: boolean;
+  readonly requires: Required[];
+  /** The workspace files its relative imports resolve to, in the order of their version stand-ins. */
+  readonly links: string[];
+};
+
+/** A workspace module as transformed: its text with a stand-in for each relative import's version. */
+export type Transformed =
+  | {
+      readonly ok: true;
+      readonly text: string;
+      /** The real paths of the files it imports; the n-th one's version replaces `versionMark(n)`. */
+      readonly links: readonly string[];
+      /** The files its compile read besides (the types a component's `<script setup>` imports). */
+      readonly reads: readonly string[];
+      /** Whether it has a default export. */
+      readonly hasDefault: boolean;
+    }
+  | { readonly ok: false };
+
+/** The stand-in for the version of a transform's `at`-th relative import, unique to this daemon. */
+export const versionMark = (at: number): string => `__nimbo_${markNonce}_${String(at)}__`;
+
+const markNonce = Math.random().toString(36).slice(2, 10);
 
 /**
  * Where an import of a workspace module from its real folder `from` points: a relative one at the /npm/ URL of the
@@ -48,6 +77,7 @@ async function targetOf(
   resolver: Resolver,
   spec: string,
   from: string,
+  links: string[],
 ): Promise<{ readonly url: string; readonly found: boolean } | undefined> {
   if (!/^\.\.?(?:\/|$)/.test(spec)) {
     const url = await bareUrlOf(resolver, spec, from);
@@ -55,7 +85,13 @@ async function targetOf(
   }
   const resolved = await resolveRelative(resolver.root, from, spec);
   if (resolved.kind === "refused") return undefined;
-  return { url: fileUrl(resolver.root, resolved.path), found: resolved.kind === "file" };
+  const url = fileUrl(resolver.root, resolved.path);
+  if (resolved.kind === "missing") return { url, found: false };
+  const real = await realpath(resolved.path).catch(() => undefined); // gone meanwhile: no version to give
+  if (real === undefined) return { url, found: true };
+  const at = links.indexOf(real);
+  const mark = versionMark(at < 0 ? links.push(real) - 1 : at);
+  return { url: `${url}?v=${mark}`, found: true };
 }
 
 /**
@@ -71,7 +107,7 @@ function externals(resolver: Resolver, seen: Seen): Plugin {
         const spec = args.path;
         if (spec.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(spec))
           return { path: spec, external: true };
-        const target = await targetOf(resolver, spec, args.resolveDir);
+        const target = await targetOf(resolver, spec, args.resolveDir, seen.links);
         if (target === undefined) {
           seen.refused = true;
           return { errors: [{ text: `${spec} is no module of the workspace` }] };
@@ -134,6 +170,25 @@ export async function buildUnder(options: BuildOptions, signal: AbortSignal): Pr
   }
 }
 
+/** Compiles the workspace's `.vue` files, which read types only from the workspace's own modules. */
+function workspaceVue(root: string, reads: Set<string>): Plugin {
+  return {
+    name: "nimbo-vue",
+    setup(builder) {
+      builder.onLoad({ filter: /\.vue$/, namespace: "file" }, async (args) => {
+        const name = belowOf(root, args.path).slice("./".length);
+        const loaded = await loadVueFile({
+          path: args.path,
+          name,
+          types: { root, modulesOnly: true },
+        });
+        for (const file of loaded.watchFiles ?? []) reads.add(file);
+        return loaded;
+      });
+    },
+  };
+}
+
 /**
  * The workspace module `path` (a real path the rule allows) as a browser module of its own; refused when one of its
  * imports breaks the path rule.
@@ -142,18 +197,50 @@ export async function transformFile(
   resolver: Resolver,
   path: string,
   signal: AbortSignal,
-): Promise<Built> {
-  const seen: Seen = { refused: false, requires: [] };
-  const plugins = [externals(resolver, seen)];
+): Promise<Transformed> {
+  const seen: Seen = { refused: false, requires: [], links: [] };
+  const reads = new Set<string>();
+  const plugins = [externals(resolver, seen), workspaceVue(resolver.root, reads)];
   try {
     const options = { entryPoints: [path], absWorkingDir: dirname(path), plugins };
     const made = await buildUnder(options, signal);
     const commonJs = fromCommonJs(made);
     const text = commonJs ? withNamedExports(made.text, await commonJsNames(path)) : made.text;
     const prelude = requirePrelude(seen.requires, belowOf(resolver.root, path), text);
-    return { ok: true, text: `${prelude}${commonJs ? commonJsMark : ""}${text}` };
+    const exported = Object.values(made.metafile.outputs)[0]?.exports ?? [];
+    return {
+      ok: true,
+      text: `${prelude}${commonJs ? commonJsMark : ""}${text}`,
+      links: seen.links,
+      reads: [...reads],
+      hasDefault: commonJs || exported.includes("default"),
+    };
   } catch (error) {
     if (seen.refused) return refusal;
     throw error;
   }
+}
+
+const BuildErrors = z
+  .array(
+    z.object({
+      text: z.string(),
+      location: z.object({ file: z.string(), line: z.number(), column: z.number() }).nullish(),
+    }),
+  )
+  .min(1);
+
+/** esbuild's errors as `file:line:column: text` lines (1-based columns, as an editor counts them), else the message. */
+export function buildFailure(error: unknown): string {
+  const errors = BuildErrors.safeParse(
+    error instanceof Error ? Reflect.get(error, "errors") : undefined,
+  ).data;
+  if (errors === undefined) return error instanceof Error ? error.message : String(error);
+  return errors
+    .map(({ text, location }) =>
+      location == null
+        ? text
+        : `${location.file}:${String(location.line)}:${String(location.column + 1)}: ${text}`,
+    )
+    .join("\n");
 }

@@ -27,8 +27,15 @@ type NpmModule =
   | { readonly ok: true; readonly asset: Asset }
   | { readonly ok: false; readonly status: number; readonly error?: Error };
 
-/** The module a path below /npm/ names (still URL-encoded); `signal` aborts once the client went away. */
-export type NpmModules = (rest: string, signal: AbortSignal) => Promise<NpmModule>;
+/**
+ * The module a path below /npm/ names (still URL-encoded); `signal` aborts once the client went away; `latest` when
+ * the query asks for a workspace module's latest version.
+ */
+export type NpmModules = (
+  rest: string,
+  signal: AbortSignal,
+  options?: { readonly latest?: boolean },
+) => Promise<NpmModule>;
 
 export type NpmRequest = {
   readonly request: IncomingMessage;
@@ -62,7 +69,8 @@ export async function answerNpm({
   response.once("close", () => {
     if (!response.writableFinished) gone.abort(new Error("the client went away"));
   });
-  const found = await npm(url.pathname.slice(npmPrefix.length), gone.signal);
+  const latest = url.searchParams.has("latest");
+  const found = await npm(url.pathname.slice(npmPrefix.length), gone.signal, { latest });
   if (!found.ok) {
     if (found.error === undefined) sendStatus(response, found.status);
     else sendError(response, found.status, toWireError(found.error, `GET ${url.pathname}`, log));

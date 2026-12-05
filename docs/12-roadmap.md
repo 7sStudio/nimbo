@@ -11,7 +11,8 @@ These settings exist in the registry with their schemas as the contract and answ
 ## 2. Kernel, realms and execution
 
 - **`cell.snapshot` HTML in other browsers** (S): the allowlist serialiser and its hostile-shape tests run in Chromium only; run them in Firefox and WebKit too.
-- **Vue single-file components** (M or L): today client cells use Vue's full build with template strings or `h()`; `.vue` imports compiled on the daemon, and JSX later.
+- **JSX and TSX** (M): client cells and `.vue` files (`<script lang="tsx">`) have no JSX; Vue's JSX through its Babel plugin, or React's through esbuild's automatic runtime, in cells and workspace modules.
+- **Server-side rendering of `.vue` files** (M): a server cell's import of a `.vue` file fails with `ClientOnlyModule`; the kernel would compile it through a module hook, for `vue/server-renderer`.
 
 ## 3. Debugging
 

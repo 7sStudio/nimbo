@@ -8,7 +8,11 @@ import { pathToFileURL } from "node:url";
 
 import type { NpmModule } from "../files/npm/npmModules.js";
 
-type Npm = (rest: string, signal: AbortSignal) => Promise<NpmModule>;
+type Npm = (
+  rest: string,
+  signal: AbortSignal,
+  options?: { readonly latest?: boolean },
+) => Promise<NpmModule>;
 
 /** A page over `npm`, its module files in `dir`: `load(url)` imports a /npm/ URL with everything it imports. */
 export function npmPage(npm: Npm, dir: string) {
@@ -16,7 +20,9 @@ export function npmPage(npm: Npm, dir: string) {
   const fileOf = (url: string): string =>
     join(dir, `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.mjs`);
   const write = async (url: string): Promise<void> => {
-    const answer = await npm(url.slice("/npm/".length), new AbortController().signal);
+    const [path = "", query = ""] = url.slice("/npm/".length).split("?");
+    const latest = new URLSearchParams(query).has("latest");
+    const answer = await npm(path, new AbortController().signal, { latest });
     if (!answer.ok) throw answer.error ?? new Error(`${url}: ${String(answer.status)}`);
     if (!("body" in answer)) throw new Error(`${url}: a file, not a module`);
     // Only where a module is imported: a require's URL is a key of the bundle's own maps, left as it is.

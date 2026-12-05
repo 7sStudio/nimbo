@@ -9,7 +9,7 @@
         "",
         "Build a Vue 3 interface in client cells: state in one cell, components in others, and a server function called from a component.",
         "",
-        "What you will learn: how a cell imports Vue, which Vue features work here (templates, props and emits, `ref`, `reactive`, `computed`, `watch`, lifecycle hooks, composables), how state outlives a component's cell, and how a component calls the server. It takes about 10 minutes.",
+        "What you will learn: how a cell imports Vue, which Vue features work here (templates, props and emits, `ref`, `reactive`, `computed`, `watch`, lifecycle hooks, composables), how state outlives a component's cell, how a component calls the server, and how a cell imports a `.vue` file. It takes about 10 minutes.",
         "",
         "It needs the `vue` package. Run all (Cmd Shift Enter; Ctrl instead of Cmd off a Mac): without it, the first client cell stops on `MissingPackage`; press **Install** there, then Run all again."
       ]
@@ -20,7 +20,7 @@
       "source": [
         "## Step 1: state in a cell of its own",
         "",
-        "`import` from `\"vue\"` works as in any Vue project, with its types and completions. The page gets Vue's full build, so components can use `template` strings; there is no build step, so no `.vue` files and no JSX.",
+        "`import` from `\"vue\"` works as in any Vue project, with its types and completions. The page gets Vue's full build, so components can use `template` strings; a `.vue` file is compiled by nimbo when a cell imports it (step 7). JSX is not supported.",
         "",
         "`store` is reactive state. It lives in this cell, not in a component, so the components below can be run again without losing it, as Vue's hot reload keeps state."
       ]
@@ -239,6 +239,54 @@
         "  `,",
         "}).mount(display.div());",
         "\"press the button\""
+      ]
+    },
+    {
+      "id": "c_vu0016",
+      "type": "markdown",
+      "source": [
+        "## Step 7: a single-file component",
+        "",
+        "A client cell imports a `.vue` file beside the notebook as a Vue project does: `<script setup lang=\"ts\">`, the template and a scoped style. This server cell writes `vue-example/TaskCount.vue` once; edit that file, then run the next cell again to see the change."
+      ]
+    },
+    {
+      "id": "c_vu0017",
+      "type": "server",
+      "source": [
+        "import { existsSync } from \"node:fs\";",
+        "import { mkdir, writeFile } from \"node:fs/promises\";",
+        "",
+        "const component = \"vue-example/TaskCount.vue\";",
+        "if (!existsSync(component)) {",
+        "  await mkdir(\"vue-example\", { recursive: true });",
+        "  await writeFile(",
+        "    component,",
+        "    `<script setup lang=\"ts\">",
+        "defineProps<{ remaining: number }>();",
+        "</script>",
+        "",
+        "<template>",
+        "  <p class=\"count\">{{ remaining }} left to do</p>",
+        "</template>",
+        "",
+        "<style scoped>",
+        ".count { margin: 0; font: 600 1rem/1.5 system-ui, sans-serif; color: rebeccapurple; }",
+        "</style>",
+        "`,",
+        "  );",
+        "}",
+        "component"
+      ]
+    },
+    {
+      "id": "c_vu0018",
+      "type": "client",
+      "source": [
+        "import { createApp, h } from \"vue\";",
+        "import TaskCount from \"./vue-example/TaskCount.vue\";",
+        "",
+        "createApp({ render: () => h(TaskCount, { remaining: remaining.value }) }).mount(display.div());"
       ]
     },
     {

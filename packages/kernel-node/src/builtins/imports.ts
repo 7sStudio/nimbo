@@ -1,12 +1,13 @@
 // `__import` and `require`: a relative or absolute path resolves from the workspace folder
 // and is cache-busted by its mtime so an edited file reloads; a file: URL imports as it is; every other specifier
-// goes through the workspace loader, so packages resolve from the workspace's node_modules and load once.
+// goes through the workspace loader, so packages resolve from the workspace's node_modules and load once. A `.vue`
+// file is the page's alone (the daemon compiles it for client cells): its import fails with ClientOnlyModule.
 import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { LoaderInvalid } from "./errors.js";
+import { ClientOnlyModule, LoaderInvalid } from "./errors.js";
 
 export type ImportOptions = {
   /** The workspace folder (the kernel's cwd). */
@@ -51,6 +52,7 @@ export function createImport(options: ImportOptions): (specifier: string) => Pro
     return load;
   };
   return async (specifier) => {
+    if (/\.vue(?:[?#]|$)/i.test(specifier)) throw new ClientOnlyModule({ spec: specifier });
     if (isPath(specifier)) return options.load(pathUrl(options.workspace, specifier));
     if (specifier.startsWith("file:")) return options.load(specifier);
     // Kept once loaded; until then every import asks again (Node caches the module), so a load that failed, or that an
