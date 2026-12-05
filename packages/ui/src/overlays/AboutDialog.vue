@@ -1,4 +1,4 @@
-<!-- AboutDialog: Help > About, as VS Code's: the product and version, the commit and release date when the build stamps them, the API version, the Nodes of the daemon and of the kernels, the platform, the install and its folder, the update's state with the same button as the gear's item, the licence files the release ships, and Copy, which copies those details as text. -->
+<!-- AboutDialog: Help > About, as VS Code's: the product and version, the commit and release date when the build stamps them, the API version, the Nodes of the daemon and of the kernels, the platform, the install and its folder, the signing keys the build trusts (or that it verifies nothing), the update's state with the key that signed it and the same button as the gear's item, the licence files the release ships, and Copy, which copies those details as text. -->
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 
@@ -27,22 +27,28 @@ const installWords = {
 const updateWords = computed(() => {
   const state = update.status?.update;
   if (state === undefined) return "";
+  const signed =
+    "signedBy" in state && typeof state.signedBy === "string"
+      ? `, signed by key ${state.signedBy}`
+      : "";
   switch (state.state) {
     case "idle":
       return "Up to date";
     case "checking":
       return "Checking…";
     case "available":
-      return `${state.version} available`;
+      return `${state.version} available${signed}`;
     case "downloading":
-      return `Downloading ${state.version}`;
+      return `Downloading ${state.version}${signed}`;
     case "installing":
-      return `Installing ${state.version}`;
+      return `Installing ${state.version}${signed}`;
     case "ready":
-      return `${state.version} ready to restart`;
+      return `${state.version} ready to restart${signed}`;
     case "restarting":
       return `Restarting on ${state.version}`;
     case "failed":
+      return state.refused === true ? `Refused: ${state.reason}` : state.reason;
+    case "disabled":
       return state.reason;
     case "notApplicable":
       return `${state.reason} ${state.command}`;
@@ -64,6 +70,15 @@ const rows = computed((): readonly (readonly [string, string])[] => {
     ["Platform", `${about.platform} (${about.os})`],
     ["Install", installWords[about.install.kind]],
     ["Location", about.install.location],
+    [
+      "Signatures",
+      about.signing.keys.length === 0
+        ? "Verifies nothing: this build trusts no signing key"
+        : `Key ${about.signing.keys.join(" or ")}`,
+    ],
+    ...(update.status?.updatedFrom === undefined
+      ? []
+      : [["Updated from", update.status.updatedFrom] as const]),
     ...(updateWords.value === "" ? [] : [["Update", updateWords.value] as const]),
   ];
 });

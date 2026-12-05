@@ -1,6 +1,6 @@
 // The app's update as the page shows it, as VS Code's: the daemon's update.status, followed through the update.state
 // events (the same in every tab, and back after a reload or a lost socket); one toast when a new version is found or
-// is ready, never again for that version once dismissed (Later); the actions of the gear's item and of About; and the
+// is ready, never again for that version once dismissed (Later), and one when a release is refused; the actions of the gear's item and of About; and the
 // page's own build checked against the daemon's version once the socket is back, so a page left on an older UI after
 // Restart to Update loads the new one.
 import type { About, EventEnvelope, UpdateStatus } from "@jsnb/core";
@@ -21,7 +21,7 @@ const reloadedKey = "nimbo.update.reloadedFor";
 /** The versions whose notice was dismissed, by notice: a later version notices again. */
 const dismissedKey = "nimbo.update.dismissed";
 
-type Notice = "available" | "ready" | "updated" | "restartFailed";
+type Notice = "available" | "ready" | "updated" | "restartFailed" | "refused";
 
 const dismissed = (storage: Storage | undefined): Record<string, string> => {
   try {
@@ -49,6 +49,7 @@ export function updateAction(
   const update = status.update;
   switch (update.state) {
     case "notApplicable":
+    case "disabled":
       return null;
     case "checking":
       return { label: "Checking for Updates…", command: null };
@@ -69,6 +70,7 @@ export function updateAction(
     case "restarting":
       return { label: "Restarting…", command: null };
     case "failed":
+      if (update.refused === true) return { label: "Update Refused", command: "update.check" };
       return update.retry === "install"
         ? { label: "Download Update", command: "update.install" }
         : update.retry === "restart"
@@ -135,7 +137,17 @@ export const useUpdateStore = defineStore("update", () => {
           sticky: true,
         });
       });
-    // a failure the person did not ask for stays in the gear's item; a restart's is said once
+    // a refused release may mean the release host is compromised: said once, wherever the refusal was found
+    if (update.state === "failed" && update.refused === true && was !== "failed")
+      notice("refused", update.reason, () => {
+        ui.toast({
+          kind: "error",
+          title: "An update was refused",
+          text: update.reason,
+          sticky: true,
+        });
+      });
+    // any other failure the person did not ask for stays in the gear's item; a restart's is said once
     if (update.state === "failed" && update.retry === "restart" && was !== "failed")
       notice("restartFailed", update.version ?? "", () => {
         ui.toast({ kind: "error", title: "Could not restart to update", text: update.reason });

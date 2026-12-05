@@ -1,4 +1,4 @@
-<!-- GearMenu: the gear at the foot of the activity bar, as VS Code's Manage menu: the command palette, Settings, Keyboard Shortcuts, the theme, and last the update's item, whose words follow its state (Check for Updates…, Download Update, Downloading… 42%, Installing…, Restart to Update). A dot marks the gear while an update is found, under way or ready. Every item dispatches a command id. -->
+<!-- GearMenu: the gear at the foot of the activity bar, as VS Code's Manage menu: the command palette, Settings, Keyboard Shortcuts, the theme, and last the update's item, whose words follow its state (Check for Updates…, Download Update, Downloading… 42%, Installing…, Restart to Update, Update Refused). A dot marks the gear while an update is found, under way, ready or refused. Every item dispatches a command id. -->
 <script setup lang="ts">
 import { Settings } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
@@ -23,9 +23,11 @@ const dispatcher = useDispatcher();
 const update = useUpdateStore();
 const action = computed(() => updateAction(update.status));
 /** Something to see in the update's item: found, under way or ready. */
-const marked = computed(() =>
-  ["available", "downloading", "installing", "ready"].includes(update.status?.update.state ?? ""),
-);
+const marked = computed(() => {
+  const state = update.status?.update;
+  if (state?.state === "failed") return state.refused === true;
+  return ["available", "downloading", "installing", "ready"].includes(state?.state ?? "");
+});
 
 type Item = Extract<MenuItem, { kind: "item" }>;
 const entry = (label: string, command: string, args?: Record<string, unknown>): Item => {
