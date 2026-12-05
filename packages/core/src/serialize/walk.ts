@@ -130,8 +130,9 @@ function visit(value: unknown, at: Cursor, state: State): unknown {
     case "primitive":
       return typeof value === "string" ? text(value, state) : value;
     case "undefined":
-    case "symbol":
       return undefinedMarker;
+    case "symbol":
+      return state.options.strict ? fail(state, at.path, "Symbol") : undefinedMarker;
     case "specialNumber":
       return typeof value === "number" ? numberMarker(value) : undefinedMarker;
     case "bigint":
@@ -166,7 +167,9 @@ function bytes(value: object, at: Cursor, state: State): unknown {
   }
   const base64 = toBase64(view.subarray(0, state.options.bytesLimit));
   state.bytes += base64.length;
-  return bytesMarker(view.length, base64);
+  const name = className(value);
+  const kept = state.options.strict && name !== "Uint8Array" && name !== "Buffer";
+  return bytesMarker(view.length, base64, kept ? name : undefined);
 }
 
 /** Containers: a repeated object becomes a ref, a too-deep one a truncated marker, the rest is walked. */
@@ -194,7 +197,7 @@ function reference(value: object, kind: Kind, at: Cursor, state: State): unknown
 function fields(value: object, out: Record<string, unknown>, at: Cursor, state: State): unknown {
   for (const key of Object.keys(value)) {
     const field: unknown = Reflect.get(value, key);
-    if (typeof field === "symbol") continue;
+    if (typeof field === "symbol" && !state.options.strict) continue;
     const written = escapeKey(text(key, state));
     out[written] = visit(field, { ...at, path: [...at.path, written] }, state);
     if (state.exhausted) break;

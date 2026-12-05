@@ -16,7 +16,7 @@ A client cell may use any name a server cell **`export`s**. A **function** expor
 | a class instance, handle, stream, timer (`new Stripe(…)`) | `NotTransferable`: "export a function that uses it" |
 | `env.*` | not an export; client `env` holds only `PUBLIC_*` and `*_PUBLISHABLE_KEY` (04-kernel §8) |
 
-**Plain data**: `null`, `undefined`, booleans, numbers, `BigInt`, strings, arrays, plain objects (prototype `Object.prototype` or `null`), `Date`, `Map`, `Set`, `RegExp`, `Uint8Array`/`Buffer` whole up to `bridge.maxBytesPerValue` (default 5 MB; 04-kernel §5.4's 64 KB is for previews only); cycles allowed. Everything else is refused, never flattened (a copy would lose its methods and fail later, far from the cause); `{ ...obj }` or `structuredClone(obj)` is the explicit copy.
+**Plain data**: `null`, `undefined`, booleans, numbers, `BigInt`, strings, arrays, plain objects (prototype `Object.prototype` or `null`), `Date`, `Map`, `Set`, `RegExp`, binary data (`Uint8Array`, `Buffer`, every other typed array, `ArrayBuffer`, `DataView`) whole up to `bridge.maxBytesPerValue`, arriving as the same class (a `Buffer` as a `Uint8Array` in the page, which has no `Buffer`) (default 5 MB; 04-kernel §5.4's 64 KB is for previews only); cycles allowed. Everything else (a symbol included, as a value or a property's value) is refused, never flattened (a copy would lose its methods and fail later, far from the cause); `{ ...obj }` or `structuredClone(obj)` is the explicit copy.
 
 ## 3. Resolution: what happens when a client cell runs
 
