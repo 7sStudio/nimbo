@@ -88,7 +88,10 @@ it("is installed by the daemon, so git diff and log -p show a notebook's change 
       const real = await realpath(bin);
       await expect.poll(() => driver(ws.dir), { timeout: 10_000, interval: 50 }).not.toBe("");
       expect(
-        [bin, real].map((path) => `${quote(process.execPath)} ${quote(path)} textconv`),
+        [bin, real].map(
+          (path) =>
+            `sh -c '${quote(process.execPath)} ${quote(path)} textconv "$1" 2>/dev/null || cat "$1"' nimbo`,
+        ),
       ).toContain(driver(ws.dir));
       expect(git(ws.dir, "status", "--porcelain")).toBe("");
 

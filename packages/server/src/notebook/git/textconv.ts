@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 
-import { textconvDriver, textconvFuncname } from "@jsnb/core";
+import { productName, textconvDriver, textconvFuncname } from "@jsnb/core";
 
 import type { GitContext } from "./context.js";
 import { required } from "./context.js";
@@ -57,7 +57,10 @@ export async function textconvCommand(launcher: TextconvLauncher): Promise<strin
       },
     );
   });
-  return runs ? `${shellWord(node)} ${shellWord(entry)} textconv` : undefined;
+  if (!runs) return undefined;
+  // once this nimbo's folder is gone (an upgrade, an uninstall) git still diffs the notebook, as the file itself
+  const script = `${shellWord(node)} ${shellWord(entry)} textconv "$1" 2>/dev/null || cat "$1"`;
+  return `sh -c ${shellWord(script)} ${productName}`;
 }
 
 /** The repository's info/attributes: shared by its linked worktrees, wherever its git dir is. */

@@ -2,7 +2,7 @@
 // in the repository's own config and info/attributes and never in its tree; taken back exactly when it turns off; a
 // stale command rewritten at start; nothing done outside a repository or with a command that does not run. The CLI's
 // tests run the built nimbo as the command; here a script stands in for it.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { withWorkspace } from "@jsnb/test-tools/workspace";
@@ -28,7 +28,8 @@ async function entryAt(path: string, fails = false): Promise<string> {
   return path;
 }
 
-const commandOf = (entry: string) => `${process.execPath} ${entry} textconv`;
+const commandOf = (entry: string) =>
+  `sh -c '${process.execPath} ${entry} textconv "$1" 2>/dev/null || cat "$1"' nimbo`;
 
 it("installs the driver when the daemon starts, in the repository's own files only, and removes it when turned off", async () => {
   await withWorkspace(async (ws) => {
@@ -72,11 +73,16 @@ it("installs the driver when the daemon starts, in the repository's own files on
 
 it("rewrites a command left by a nimbo that moved, and installs nothing when no command runs", async () => {
   await withWorkspace(async (ws) => {
-    await makeRepo(ws.dir);
+    await makeRepo(ws.dir, { "n.jsnb": '{ "a": 1 }\n' });
     const old = await entryAt(ws.path(".tools/old/nimbo.mjs"));
     const first = await startDaemon(ws, { cliEntry: old });
     expect((await first.client.git.textconvStatus({})).command).toBe(commandOf(old));
     await first.stop();
+
+    // the nimbo that wrote the command is gone: git still diffs the notebook, as the file itself
+    await rm(ws.path(".tools/old"), { recursive: true });
+    await writeFile(ws.path("n.jsnb"), '{ "a": 2 }\n');
+    expect(sh(ws.dir, "diff", "--", "n.jsnb")).toContain('+{ "a": 2 }');
 
     const moved = await entryAt(ws.path(".tools/new/nimbo.mjs"));
     const second = await startDaemon(ws, { cliEntry: moved });
