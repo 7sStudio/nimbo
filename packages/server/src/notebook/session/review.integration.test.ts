@@ -41,11 +41,12 @@ describe("an agent's edits in a row", () => {
       const added = await user.cell.add({ notebook, type: "server", source: "a\nb\nc" });
       const ref = { notebook, cell: added.cell.id };
       await agent.cell.update({ ...ref, source: "a\nB\nc" });
-      const cli = daemon.http({ client: "cli" });
+      const cli = daemon.http({ client: "cli", agent: "codex" });
       const second = await cli.cell.update({ ...ref, source: "a\nB\nc\nd" });
       expect(second.cell.meta.lastEdit).toMatchObject({
         by: "agent",
         client: "cli",
+        agent: "codex",
         review: {
           previousSource: "a\nb\nc",
           previousType: "server",
@@ -120,7 +121,7 @@ describe("cell.revert by an agent", () => {
   it("leaves nothing to review, and a cell with nothing to review is left as it is", async () => {
     await withDaemon(async (daemon) => {
       await daemon.client.notebook.create({ path: notebook });
-      const cli = daemon.http({ client: "cli" });
+      const cli = daemon.http({ client: "cli", agent: "codex" });
       const { cell } = await cli.cell.add({ notebook, type: "server", source: "1" });
       const ref = { notebook, cell: cell.id };
       await cli.cell.update({ ...ref, source: "2" });

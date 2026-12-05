@@ -151,7 +151,8 @@ describe("an edit whose base another editor replaced since", () => {
       try {
         const base = textHash("a - b");
         await page.client.cell.update({ notebook, cell: third, source: "a - b // typed", base });
-        const agent = await daemon.client.cell.update({
+        const codex = daemon.http({ client: "cli", agent: "codex" });
+        const agent = await codex.cell.update({
           notebook,
           cell: third,
           source: "a * b",
@@ -160,7 +161,7 @@ describe("an edit whose base another editor replaced since", () => {
         expect(agent.cell.source).toBe("a * b");
         const conflict = await daemon.events.until("notebook.conflict");
         expect(conflict.data.cells).toEqual([third]);
-        const reverted = await daemon.client.cell.revert({ notebook, cell: third });
+        const reverted = await codex.cell.revert({ notebook, cell: third });
         expect(reverted.cell.source).toBe("a - b // typed");
       } finally {
         page.client.close();
