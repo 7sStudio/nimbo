@@ -160,7 +160,7 @@ async function intro(
 }
 
 /** Says each step of the engine's install as it happens: the download's bar, then one line per step. */
-function stepsOn(screen: Screen) {
+function stepsOn(screen: Screen, version: string) {
   let bar: Progress | undefined;
   return {
     onProgress: (received: number) => {
@@ -176,8 +176,13 @@ function stepsOn(screen: Screen) {
       else if (step.kind === "unpacked")
         await screen.step("ok", "Unpacked", screen.path(step.path));
       else if (step.kind === "inUse" || step.kind === "reused")
-        await screen.step("ok", "Installed already and in use; kept as it is");
-      else if (step.kind === "linked") await screen.step("ok", "Linked", step.bin);
+        await screen.step("ok", `${version} is installed already and in use; kept as it is`);
+      else if (step.kind === "linked")
+        await screen.step(
+          "ok",
+          "Linked",
+          `${screen.path(step.bin)} ${screen.mark("arrow")} ${version}`,
+        );
       else await screen.step("ok", "Removed", step.version);
     },
     /** A download that failed ends its bar first. */
@@ -208,7 +213,7 @@ async function install(
     await screen.line("Nothing was changed.");
     return undefined;
   }
-  const steps = stepsOn(screen);
+  const steps = stepsOn(screen, found.manifest.version);
   try {
     return await installRelease(installer, found, {
       signal: screen.signal,
