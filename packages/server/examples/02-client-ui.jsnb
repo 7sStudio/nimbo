@@ -151,7 +151,7 @@
       "source": [
         "## Step 4: what the Inspector shows",
         "",
-        "Open the **Inspector** with Cmd I (or Variables in the notebook's toolbar), then its Variables group, and switch it to **Client**. It lists the names the page's cells define (`todos`, `render`, `summary` and the rest), each with the number of the cell that defines it. Their values live in this tab, not on the server, so each one says \"(defined in the page)\" instead of a copy of its value: to look inside one, make it a cell's last line.",
+        "Open the **Inspector** with Cmd Alt B (Ctrl Alt B off a Mac), then its Variables group, and switch it to **Client**. It lists the names the page's cells define (`todos`, `render`, `summary` and the rest), each with the number of the cell that defines it. Their values live in this tab, not on the server, so each one says \"(defined in the page)\" instead of a copy of its value: to look inside one, make it a cell's last line.",
         "",
         "The bottom panel's Activity tab (Cmd J) lists each run with where it ran (\"page\" for these), and its Console tab every line a cell printed with `console.log`."
       ]
