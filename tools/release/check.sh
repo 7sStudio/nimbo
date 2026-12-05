@@ -10,6 +10,7 @@
 #                                                                 a wrong checksum, a second installer at once), the
 #                                                                 signature's refusals (a tampered tarball or
 #                                                                 manifest, no signature, an untrusted key; with <v2>,
+#                                                                 the daemon's update.install and update.restart and
 #                                                                 an older release replayed as the latest), the MCP
 #                                                                 bundle without and with nimbo, uninstall
 #   tools/release/check.sh full <release root> <v1> <v2>         the whole flow: idempotent installs, a notebook
@@ -356,11 +357,24 @@ wait "$holder" 2>/dev/null || true
 echo "reused pid taken over; a live holder named with rm -r of the lock"
 
 if [ "$mode" = smoke ] && [ -n "$v2" ]; then
-  say "upgrade to $v2, then $v1 replayed as the latest: refused, unless asked for by name"
+  say "the daemon's update to $v2 (update.install, update.restart), then $v1 replayed as the latest: refused, unless asked for by name"
   curl -fsS -X POST --data "$v2" "$base/latest" >/dev/null
   n stop >/dev/null 2>&1 || true
-  n upgrade --yes >"$work/upgrade" 2>&1 || { cat "$work/upgrade"; fail "the upgrade to $v2 failed"; }
+  n open --no-browser --background >/dev/null || fail "the $v1 daemon did not start"
+  n update install --json >"$work/update" 2>&1 || { cat "$work/update"; fail "update.install of $v2 failed"; }
+  grep -q "\"state\":\"ready\",\"version\":\"$v2\"" "$work/update" || { cat "$work/update"; fail "update.install did not leave $v2 ready"; }
+  if [ -n "$trusted" ]; then
+    grep -q '"signedBy":"[0-9a-f]\{16\}"' "$work/update" || fail "update.install does not name the key that signed $v2"
+  fi
+  n update restart --json >/dev/null || fail "update.restart failed"
+  for _ in $(seq 1 60); do
+    n update status --json 2>/dev/null | grep -q "\"current\":\"$v2\"" && break
+    sleep 0.5
+  done
+  n update status --json | grep -q "\"updatedFrom\":\"$v1\"" || fail "the daemon did not restart on $v2"
   n --version | grep -q "nimbo $v2 (" || fail "the launcher does not run $v2"
+  n stop >/dev/null
+  echo "$v2 installed by the daemon and restarted onto, signed by the key it trusts"
   curl -fsS -X POST --data "$v1" "$base/latest" >/dev/null
   expect_fail "it is nimbo $v1, older than the installed $v2" n upgrade --yes
   expect_fail "it is nimbo $v1, older than the installed $v2" n upgrade --check
