@@ -24,9 +24,10 @@ import { useUndoStore } from "./undo.js";
 export type Connection = ConnectionStatus | "viewOnly";
 
 /** How this tab's realm.attach went: not settled yet, attached, refused as a second tab, or refused otherwise (the
- * error's message). A page without a realm (the output tab) stays `pending`. */
+ * error's message). A page without a realm (the output tab) stays `pending`; a debug window's notebook view, which never
+ * attaches, is `watching`. */
 export type PageAttach =
-  | { readonly state: "pending" | "attached" }
+  | { readonly state: "pending" | "attached" | "watching" }
   /** `takenOver`: this tab held the notebook until another tab took it over. */
   | { readonly state: "viewOnly"; readonly takenOver?: boolean }
   | { readonly state: "failed"; readonly message: string };

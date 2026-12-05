@@ -17,7 +17,7 @@ type Stores = {
   readonly notebook: ReturnType<typeof useNotebookStore>;
 };
 
-const writing = (command: Command): Command => ({ ...command, writes: true });
+const writing = (command: Command): Command => ({ ...command, writes: true, debugs: true });
 
 /** "paused" while the kernel is paused in the debugger, "running" while a run goes with the debugger attached. */
 export type DebugSession = "paused" | "running";

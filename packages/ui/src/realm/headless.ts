@@ -1,5 +1,5 @@
 // The headless realm's page: runtime-web's Realm with no editor around it, loaded by
-// the daemon's headless browser when no tab holds a notebook. The daemon calls __nimboHeadless over the browser's pipe
+// the daemon's headless browser when no tab holds a notebook, and by a debug window's headed one. The daemon calls __nimboHeadless over the browser's pipe
 // with the token, the notebook and the one-time key its attach must carry, so none is ever in a URL; the realm attaches as kind "headless" and answers the
 // daemon's requests. It follows the notebook's debugger, so a bridge call's timeout does not count the time the server
 // kernel is paused in it. A page that loses its socket is done: the daemon closes it and opens another when needed.
@@ -53,6 +53,8 @@ function serverPauses(client: SocketClient, notebook: string): PauseClock {
 
 async function start(token: string, notebook: string, key: string): Promise<string> {
   Reflect.deleteProperty(globalThis, "__nimboHeadless");
+  // what a debug window's title bar shows
+  document.title = `${notebook} · client cells`;
   const client = connectSocket({ url: location.origin, token, client: "ui" });
   const transport = {
     call: (method: string, params: unknown) => {

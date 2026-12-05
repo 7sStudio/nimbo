@@ -44,7 +44,14 @@ export type ClusterModel = {
   /** What .nvmrc or .node-version asks for when no installed Node matches it ("22", "lts/jod"); null otherwise. */
   readonly nodeMissing: { readonly file: string; readonly spec: string } | null;
   readonly page:
-    "attached" | "none" | "viewOnly" | "connecting" | "reconnecting" | "closed" | "waiting";
+    | "attached"
+    | "none"
+    | "viewOnly"
+    | "window"
+    | "connecting"
+    | "reconnecting"
+    | "closed"
+    | "waiting";
 };
 
 export type BannerTone = "error" | "warn" | "neutral" | "accent";
@@ -156,14 +163,18 @@ export const progressLine = (lines: readonly string[]): string | null =>
 
 /** The page dot: while this tab's own attach has not settled it reads "connecting", whoever holds the page, so a
  * second tab never reads attached on the strength of another tab's page; a notebook another client
- * closed has no page to hold, and the tab waits for it to open again. */
+ * closed has no page to hold, and the tab waits for it to open again; a debug window holding the page is named. */
 export function pageOf(facts: {
   readonly connection: "connecting" | "live" | "reconnecting" | "closed" | "viewOnly";
   readonly closed: boolean;
-  readonly attach: "pending" | "attached" | "viewOnly" | "failed";
+  readonly attach: "pending" | "attached" | "viewOnly" | "watching" | "failed";
   /** Some tab holds the notebook's page (the mirror's realm.attached). */
   readonly attached: boolean;
+  /** A debug window holds it (the mirror's realm.kind). */
+  readonly window?: boolean;
 }): ClusterModel["page"] {
+  const elsewhere = facts.connection === "viewOnly" || facts.attach === "watching";
+  if (facts.window === true && elsewhere && !facts.closed) return "window";
   if (facts.connection !== "live") return facts.connection;
   if (facts.closed) return "waiting";
   if (facts.attach === "pending") return "connecting";

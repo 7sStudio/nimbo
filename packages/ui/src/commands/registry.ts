@@ -116,6 +116,7 @@ export function registryCommands(): readonly Command[] {
     title: registryTitles[command.name] ?? titleOf(command.name),
     source: "registry",
     writes: command.tags.mutating || command.tags.destructive,
+    debugs: command.name.startsWith("debug."),
     when: (args) => session.current !== null && parse(command, args).success,
     run: async (args) => {
       const parsed = parse(command, args);

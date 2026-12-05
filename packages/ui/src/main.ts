@@ -17,8 +17,10 @@ import { outputHostKey } from "./cells/outputHost";
 import { createDispatcher, dispatcherKey } from "./commands/dispatch";
 import OutputTab from "./overlays/OutputTab.vue";
 import { mountRealm } from "./realm/mount";
+import type { PageAddress } from "./store/address";
 import { pageAddress } from "./store/address";
 import { fullValueFetcher, fullValuePath } from "./store/fullValue";
+import { useNotebookStore } from "./store/notebook";
 import { useSettingsStore } from "./store/settings";
 import { startPage, startSession } from "./store/start";
 import { moveLegacyStorageKeys } from "./store/storageKeys";
@@ -67,10 +69,20 @@ if (address === undefined) {
   void startSession(address).then(async (started) => {
     if (started) await useSettingsStore().start();
   });
+} else if (address.watch === true) {
+  void watchToken().then((token) => {
+    mountNotebook({ ...address, token });
+  });
 } else {
+  mountNotebook(address);
+}
+
+/** The notebook page; a debug window's view (`watch`) mounts no realm: the window beside it holds the notebook's, and
+ * this one follows it read-only, its debugger controls live, from Run and Debug. */
+function mountNotebook(page: PageAddress): void {
   const host = {
     engines: createPageEngines(),
-    fetchFullValue: fullValueFetcher(address),
+    fetchFullValue: fullValueFetcher(page),
     // the output's own tab carries the token like the page's address, for its socket's upgrade
     tabUrl: (execution: string, index: number) =>
       `${location.pathname.replace(/\/$/u, "")}/out/${encodeURIComponent(execution)}/${String(index)}${location.search}`,
@@ -80,10 +92,26 @@ if (address === undefined) {
     .provide(dispatcherKey, createDispatcher())
     .provide(outputHostKey, host)
     .mount("#app");
-  void startPage(address).then((started) => {
+  void startPage(page).then((started) => {
     if (!started) return;
-    mountRealm(document);
+    if (page.watch === true) {
+      useNotebookStore().setAttach({ state: "watching" });
+      useUiStore().openPlace({ region: "side", view: "debug" });
+    } else mountRealm(document);
     selectLinkedCell();
+  });
+}
+
+/** The token a debug window's view is given by the daemon over the browser's pipe, never in its address. */
+function watchToken(): Promise<string> {
+  return new Promise((resolve) => {
+    Object.defineProperty(globalThis, "__nimboWatch", {
+      configurable: true,
+      value: (token: string) => {
+        Reflect.deleteProperty(globalThis, "__nimboWatch");
+        resolve(token);
+      },
+    });
   });
 }
 

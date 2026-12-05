@@ -1,10 +1,11 @@
-<!-- DebugView: Run and Debug, as VS Code's view: Variables of the chosen frame (its scopes, the cells' names under Notebook), Watch expressions evaluated there on each pause, a Debug Console line, the Call Stack (a click chooses the frame and shows its line), and the Breakpoints (BreakpointsSection.vue). A chunk of its own, loaded when the view first opens. -->
+<!-- DebugView: Run and Debug, as VS Code's view: Variables of the chosen frame (its scopes, the cells' names under Notebook), Watch expressions evaluated there on each pause, a Debug Console line, the Call Stack (a click chooses the frame and shows its line), and the Breakpoints (BreakpointsSection.vue). The tab holding the page offers the debug window once a client cell may stop. A chunk of its own, loaded when the view first opens. -->
 <script setup lang="ts">
 import type { DebugScope, DebugVariable } from "@jsnb/core";
-import { ChevronDown, ChevronRight, Plus, X } from "@lucide/vue";
+import { AppWindow, ChevronDown, ChevronRight, Plus, X } from "@lucide/vue";
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from "vue";
 
 import { useCellNames } from "../cells/names";
+import { useDispatcher } from "../commands/dispatch";
 import Section from "./Section.vue";
 import ViewHead from "./ViewHead.vue";
 import { note, rowAction, rowButton } from "./rows";
@@ -22,6 +23,17 @@ const ui = useUiStore();
 const names = useCellNames();
 /** This tab may change breakpoints and evaluate (connected, not view only). */
 const writes = computed(() => notebook.connection === "live");
+const dispatcher = useDispatcher();
+const inWindow = computed(() => notebook.mirror.notebook?.realm.kind === "window");
+/** Client cells may stop: one has a breakpoint, or the debugger holds the client realm. */
+const clientDebug = computed(
+  () =>
+    debug.state.realms.client !== "off" ||
+    debug.state.breakpoints.some((each) => each.realm === "client"),
+);
+const offersWindow = computed(
+  () => notebook.attach.state === "attached" && !inWindow.value && clientDebug.value,
+);
 
 const numbers = computed(() => new Map(notebook.cellsInOrder.map((cell, at) => [cell.id, at + 1])));
 const cellLabel = (cell: string | undefined): string => {
@@ -140,7 +152,16 @@ function choose(frameId: string): void {
 </script>
 
 <template>
-  <ViewHead id="side-title" title="Run and Debug" region="side" />
+  <ViewHead id="side-title" title="Run and Debug" region="side">
+    <IconButton
+      v-if="offersWindow"
+      label="Open Debug Window"
+      class="ui:ms-auto ui:block-6 ui:inline-6"
+      @click="dispatcher.dispatch('debug.watch')"
+    >
+      <AppWindow class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+    </IconButton>
+  </ViewHead>
   <div
     class="ui:flex ui:flex-1 ui:flex-col ui:gap-1 ui:overflow-y-auto ui:min-block-0"
     data-testid="debug-view"
@@ -256,7 +277,9 @@ function choose(frameId: string): void {
         <p v-if="debug.paused.description" class="ui:m-0 ui:px-1 ui:text-tiny ui:text-warn-text">
           {{ debug.paused.description
           }}<template v-if="debug.paused.text">: {{ debug.paused.text }}</template
-          ><template v-if="debug.paused.realm === 'client'"> · headless page</template
+          ><template v-if="debug.paused.realm === 'client'">{{
+            inWindow ? " · debug window" : " · headless page"
+          }}</template
           ><template v-if="debug.paused.stale"> · code from before its last edit</template>
         </p>
         <ul class="ui:m-0 ui:list-none ui:p-0" aria-label="Call Stack">

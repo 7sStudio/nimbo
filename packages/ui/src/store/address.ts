@@ -15,6 +15,8 @@ export type PageAddress = {
   readonly home?: true;
   /** Set on the output tab. */
   readonly output?: { readonly execution: string; readonly index: number };
+  /** Set on a debug window's notebook view (`?watch`), which gets its token from the daemon, not from the address. */
+  readonly watch?: true;
 };
 
 type Where = Pick<Location, "origin" | "pathname" | "search">;
@@ -47,7 +49,8 @@ export function pageAddress(where: Where): PageAddress | undefined {
   const notebook = refOf(output === undefined ? parts : parts.slice(0, -3));
   if (notebook === undefined || notebook === ".jsnb") return undefined;
   const base = { ...page, notebook };
-  return output === undefined ? base : { ...base, output };
+  if (output !== undefined) return { ...base, output };
+  return new URLSearchParams(where.search).has("watch") ? { ...base, watch: true } : base;
 }
 
 /** The address of `notebook`'s page from the page at `where`, its token carried in the same query. */
