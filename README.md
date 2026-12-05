@@ -10,7 +10,7 @@
 <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-blue"></a>
 <img alt="Platforms: macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey">
 <img alt="Node 26 bundled" src="https://img.shields.io/badge/Node%2026-bundled-339933?logo=nodedotjs&amp;logoColor=white">
-<img alt="Status: early, version 0.2" src="https://img.shields.io/badge/status-early%20(0.2)-orange">
+<img alt="Status: early, version 0.3" src="https://img.shields.io/badge/status-early%20(0.3)-orange">
 </p>
 
 <p>
@@ -534,7 +534,7 @@ The specification lives in [docs/](docs/00-overview.md): [architecture](docs/02-
 
 ## Status and roadmap
 
-nimbo is early (version 0.2). The kernel, the bridge, routes, the output viewer and its query
+nimbo is early (version 0.3). The kernel, the bridge, routes, the output viewer and its query
 engines, the CLI, the MCP server, the debugger and source control are built and tested against the real
 components (the built kernel, jq, DuckDB in Node and in Chromium). Expect rough edges in the UI and changes before
 1.0.
