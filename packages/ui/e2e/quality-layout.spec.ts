@@ -78,11 +78,12 @@ async function environment(page: Page): Promise<void> {
   const packages = page.locator('[data-section="packages"]');
   await expect(packages.locator('[data-part="count"]')).toHaveText("0");
   const row = page.getByRole("list", { name: "Secrets" }).getByRole("listitem").first();
-  const edit = row.getByRole("button", { name: /^Edit /u });
+  // Copy, Edit and Accept show and hide together, over the row's end
+  const actions = row.getByRole("button", { name: /^Edit /u }).locator("..");
   await page.mouse.move(0, 0);
-  await expect(edit).toHaveCSS("opacity", "0");
+  await expect(actions).toHaveCSS("opacity", "0");
   await row.hover();
-  await expect(edit).toHaveCSS("opacity", "1");
+  await expect(actions).toHaveCSS("opacity", "1");
   await page.getByRole("button", { name: "Add secret" }).click();
   await page
     .getByRole("textbox", { name: "Name" })
