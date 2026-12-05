@@ -370,8 +370,9 @@ watch`) opens your Chrome, Chromium or Edge with the cells' page beside a read-o
 - A **Source Control** view (status, stage, unstage, discard, commit and amend, of whole files or of one hunk or one
   cell) and a rendered notebook diff, cell by cell; fetch, pull, push, publish and sync with your own git credentials and pull strategy, branches, stash, and the
   history of the branch or of one notebook with its diff at any commit. What can lose work asks first.
-- `nimbo diff` prints the same diff in the terminal; `nimbo git textconv-install` makes plain `git diff`, `git log -p`
-  and `git show` print notebooks as readable cells too; `nimbo export page.html` writes the notebook as one HTML page.
+- `nimbo diff` prints the same diff in the terminal, and plain `git diff`, `git log -p` and `git show` print notebooks
+  as readable cells too (nimbo sets this up in the repository's local config, nothing committed; the `git.textconv`
+  setting turns it off); `nimbo export page.html` writes the notebook as one HTML page.
 
 ### Keyboard and workspace
 
