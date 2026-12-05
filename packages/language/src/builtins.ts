@@ -74,7 +74,7 @@ ${serverDisplay}
 `;
 }
 
-/** The declaration file of the client realm's built-ins and of the bridge's types. */
+/** The declaration file of the client realm's built-ins, of the bridge's types and of `.vue` imports. */
 export function clientBuiltins(env: readonly string[]): string {
   return `declare module "nimbo:client" {
   /** The public env: PUBLIC_* and *_PUBLISHABLE_KEY names only. */
@@ -97,6 +97,12 @@ export function clientBuiltins(env: readonly string[]): string {
     callback: (data: T) => void,
     options?: { readonly latest?: boolean },
   ): () => void;
+}
+declare module "*.vue" {
+  import type { DefineComponent } from "vue";
+  /** A Vue single-file component, compiled by the daemon; its props and emits are not typed here. */
+  const component: DefineComponent<{}, {}, any>;
+  export default component;
 }
 declare module "nimbo:bridge" {
   /** A server export as a client cell receives it: a function answers through a promise, data crosses as it is. */

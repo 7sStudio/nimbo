@@ -146,3 +146,13 @@ test("a fetched JSON body is untyped in a server cell, as in a client cell", asy
     expect(p.diagnostics().flatMap((c) => c.diagnostics)).toEqual([]);
   });
 });
+
+test("a .vue import is a component in a client cell, and unknown in a server cell", async () => {
+  const source = 'import Counter from "./Counter.vue";\nCounter;';
+  await withProject([client("c_000001", source), server("c_000002", source)], (p) => {
+    expect(messages(p, "c_000001")).toEqual([]);
+    expect(messages(p, "c_000002")).toEqual([
+      "Cannot find module './Counter.vue' or its corresponding type declarations.",
+    ]);
+  });
+});
