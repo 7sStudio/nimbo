@@ -120,7 +120,7 @@ export async function logs(page: Page, world: World, n: number): Promise<void> {
   await consoleTab.getByTestId("console-filter").fill("");
   await lines
     .first()
-    .getByRole("button", { name: /^Go to cell/u })
+    .getByRole("button", { name: /^Go to cell/iu })
     .click();
   await expect(cell(page, cellOfLine)).toHaveAttribute("data-selected", "");
   const activity = await tab(page, "Activity");

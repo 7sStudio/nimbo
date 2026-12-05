@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
 import Button from "../primitives/button/Button.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import { useHomeStore } from "../store/home";
 import { useSettingsStore } from "../store/settings";
@@ -106,38 +107,44 @@ const icon = "ui:block-3.5 ui:inline-3.5";
               v-else-if="!props.page || primary.command === 'ui.home.tutorial'"
               class="ui:mbs-3 ui:flex ui:flex-wrap ui:items-center ui:gap-2"
             >
-              <Button
-                ref="primaryButton"
-                variant="go"
-                data-testid="learn-primary"
-                :title="
-                  primary.command === 'ui.notebook.new'
-                    ? keysShown('ui.notebook.new', props.mac)
-                    : undefined
-                "
-                @click="command(primary.command)"
+              <Tip
+                :label="primary.label"
+                :keys="keysShown('ui.notebook.new', props.mac)"
+                :disabled="primary.command !== 'ui.notebook.new'"
+                side="bottom"
               >
-                <Play
-                  v-if="primary.command === 'ui.home.tutorial'"
-                  :class="icon"
-                  aria-hidden="true"
-                />
-                <FilePlus v-else :class="icon" aria-hidden="true" />
-                {{ primary.label }}
-                <span
-                  v-if="!props.page"
-                  aria-hidden="true"
-                  class="ui:ms-1 ui:text-tiny ui:opacity-80"
-                  >↵</span
-                >
-              </Button>
-              <template v-if="!props.page">
                 <Button
-                  v-if="primary.command !== 'ui.notebook.new'"
-                  :title="keysShown('ui.notebook.new', props.mac)"
-                  @click="command('ui.notebook.new')"
-                  ><FilePlus :class="icon" aria-hidden="true" />New Notebook</Button
+                  ref="primaryButton"
+                  variant="go"
+                  data-testid="learn-primary"
+                  @click="command(primary.command)"
                 >
+                  <Play
+                    v-if="primary.command === 'ui.home.tutorial'"
+                    :class="icon"
+                    aria-hidden="true"
+                  />
+                  <FilePlus v-else :class="icon" aria-hidden="true" />
+                  {{ primary.label }}
+                  <span
+                    v-if="!props.page"
+                    aria-hidden="true"
+                    class="ui:ms-1 ui:text-tiny ui:opacity-80"
+                    >↵</span
+                  >
+                </Button>
+              </Tip>
+              <template v-if="!props.page">
+                <Tip
+                  v-if="primary.command !== 'ui.notebook.new'"
+                  label="New Notebook"
+                  :keys="keysShown('ui.notebook.new', props.mac)"
+                  side="bottom"
+                >
+                  <Button @click="command('ui.notebook.new')"
+                    ><FilePlus :class="icon" aria-hidden="true" />New Notebook</Button
+                  >
+                </Tip>
                 <Button @click="command('ui.home.openFolder')"
                   ><FolderOpen :class="icon" aria-hidden="true" />Open Folder…</Button
                 >

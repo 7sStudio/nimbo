@@ -5,6 +5,7 @@ import { computed } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
 import IconButton from "../primitives/icon-button/IconButton.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useFeedbackStore } from "../store/feedback";
 import AppMenu from "./AppMenu.vue";
 import type { AppMenuSpec } from "./appMenus";
@@ -32,42 +33,48 @@ const feedback = useFeedbackStore();
     class="ui:grid ui:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] ui:items-center ui:gap-4 ui:ps-3 ui:pe-2 ui:block-full ui:min-inline-0"
   >
     <div class="ui:flex ui:items-center ui:gap-2 ui:min-inline-0">
-      <button
-        type="button"
-        data-testid="wordmark"
-        title="Go to Home"
-        class="ui:-ms-1 ui:me-1 ui:shrink-0 ui:cursor-pointer ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:font-inherit ui:text-[0.9375rem] ui:font-semibold ui:tracking-[-0.02em] ui:text-fg ui:hover:bg-well"
-        @click="emit('command', 'ui.home.open')"
-      >
-        nimbo
-      </button>
+      <Tip label="Go to Home" :keys="keysShown('ui.home.open', props.mac)" side="bottom">
+        <button
+          type="button"
+          data-testid="wordmark"
+          class="ui:-ms-1 ui:me-1 ui:shrink-0 ui:cursor-pointer ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:font-inherit ui:text-[0.9375rem] ui:font-semibold ui:tracking-[-0.02em] ui:text-fg ui:hover:bg-well"
+          @click="emit('command', 'ui.home.open')"
+        >
+          nimbo
+        </button>
+      </Tip>
       <AppMenu
         :menus="props.menus"
         :mac="props.mac"
         @command="(id, args) => emit('command', id, args)"
       />
     </div>
-    <button
-      type="button"
-      data-testid="command-input"
-      aria-haspopup="dialog"
-      :aria-expanded="props.paletteOpen"
-      :aria-label="`${props.place}, open the command palette`"
-      :title="paletteKeys === undefined ? props.placeTitle : `${props.placeTitle} (${paletteKeys})`"
-      class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:gap-2 ui:rounded-control ui:border ui:border-border ui:bg-side ui:px-2.5 ui:text-fg-2 ui:block-6.5 ui:inline-[clamp(16rem,30vw,32rem)] ui:hover:bg-sheet ui:hover:text-fg"
-      @click="emit('command', 'ui.palette.open')"
+    <Tip
+      label="Command Palette"
+      :keys="paletteKeys"
+      :detail="props.dirty ? `${props.placeTitle} · Unsaved Changes` : props.placeTitle"
+      side="bottom"
     >
-      <Search class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-      <span class="ui:ellipsis" data-testid="place">{{ props.place }}</span>
-      <span
-        v-if="props.dirty"
-        role="img"
-        aria-label="Unsaved changes"
-        title="Unsaved changes"
-        data-testid="dirty"
-        class="ui:absolute ui:inset-e-2.5 ui:rounded-[1em] ui:bg-fg-2 ui:block-1.5 ui:inline-1.5"
-      />
-    </button>
+      <button
+        type="button"
+        data-testid="command-input"
+        aria-haspopup="dialog"
+        :aria-expanded="props.paletteOpen"
+        :aria-label="`${props.place}${props.dirty ? ', Unsaved Changes' : ''}, Command Palette`"
+        class="ui:relative ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:gap-2 ui:rounded-control ui:border ui:border-border ui:bg-side ui:px-2.5 ui:text-fg-2 ui:block-6.5 ui:inline-[clamp(16rem,30vw,32rem)] ui:hover:bg-sheet ui:hover:text-fg"
+        @click="emit('command', 'ui.palette.open')"
+      >
+        <Search class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        <span class="ui:ellipsis" data-testid="place">{{ props.place }}</span>
+        <span
+          v-if="props.dirty"
+          role="img"
+          aria-label="Unsaved Changes"
+          data-testid="dirty"
+          class="ui:absolute ui:inset-e-2.5 ui:rounded-[1em] ui:bg-fg-2 ui:block-1.5 ui:inline-1.5"
+        />
+      </button>
+    </Tip>
     <div class="ui:flex ui:items-center ui:justify-end ui:gap-1.5 ui:min-inline-0">
       <IconButton
         label="Feedback Mode"

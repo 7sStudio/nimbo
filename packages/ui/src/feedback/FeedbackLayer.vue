@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
 import { isMac } from "../keyboard/modes";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useFeedbackStore } from "../store/feedback";
 import { useUiStore } from "../store/ui";
 import type { FeedbackEntry, Rect } from "../store/feedbackApi";
@@ -151,19 +152,23 @@ const list = () => {
       class="ui:absolute ui:rounded-small ui:border-[0.125rem] ui:border-accent"
       :style="box(frame.note)"
     />
-    <button
+    <Tip
       v-for="pin in frame.pins"
       :key="pin.entry.id"
-      type="button"
-      :aria-label="`Feedback ${String(pin.number)}: ${pin.entry.text}`"
-      :title="pin.entry.text + pinState(pin.entry).label"
-      :class="pinState(pin.entry).tone"
-      class="ui:pointer-events-auto ui:absolute ui:flex ui:-translate-y-full ui:items-center ui:justify-center ui:rounded-[50%] ui:rounded-es-none ui:border-0 ui:p-0 ui:text-tiny ui:font-medium ui:text-accent-fg ui:shadow-pop ui:block-5 ui:inline-5"
-      :style="pinAt(pin.rect)"
-      @click="onPin(pin.entry)"
+      :label="`Feedback ${String(pin.number)}`"
+      :detail="pin.entry.text + pinState(pin.entry).label"
     >
-      {{ pin.number }}
-    </button>
+      <button
+        type="button"
+        :aria-label="`Feedback ${String(pin.number)}: ${pin.entry.text}`"
+        :class="pinState(pin.entry).tone"
+        class="ui:pointer-events-auto ui:absolute ui:flex ui:-translate-y-full ui:items-center ui:justify-center ui:rounded-[50%] ui:rounded-es-none ui:border-0 ui:p-0 ui:text-tiny ui:font-medium ui:text-accent-fg ui:shadow-pop ui:block-5 ui:inline-5"
+        :style="pinAt(pin.rect)"
+        @click="onPin(pin.entry)"
+      >
+        {{ pin.number }}
+      </button>
+    </Tip>
     <FeedbackNote
       v-if="feedback.note && frame.note"
       :key="feedback.note.entry?.id ?? 'new'"
@@ -187,7 +192,9 @@ const list = () => {
         >
           {{ feedback.open.length }} open
         </button>
-        <span class="ui:text-tiny ui:text-muted" :title="toggleKeys">{{ exitKeys }}</span>
+        <Tip label="Toggle Feedback Mode" :keys="toggleKeys">
+          <span class="ui:text-tiny ui:text-muted">{{ exitKeys }}</span>
+        </Tip>
       </div>
     </div>
   </div>

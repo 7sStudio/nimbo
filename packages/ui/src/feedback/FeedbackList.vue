@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vu
 
 import OverlayDialog from "../overlays/OverlayDialog.vue";
 import Button from "../primitives/button/Button.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import Segmented from "../primitives/segmented/Segmented.vue";
 import SegmentedItem from "../primitives/segmented/SegmentedItem.vue";
 import { copyText } from "../store/clipboard";
@@ -157,20 +158,22 @@ const close = () => {
         :key="entry.id"
         class="ui:group ui:flex ui:items-start ui:gap-3 ui:rounded-control ui:p-1.5 ui:hover:bg-surface-2"
       >
-        <button
-          type="button"
-          class="ui:flex ui:shrink-0 ui:items-center ui:justify-center ui:overflow-clip ui:rounded-small ui:border ui:border-solid ui:border-border ui:bg-sheet ui:p-0 ui:block-16 ui:inline-28 ui:disabled:cursor-default"
-          :disabled="!onThisPage(entry)"
-          :title="onThisPage(entry) ? 'Show on Page' : undefined"
-          @click="reveal(entry)"
-        >
-          <img
-            v-if="shots[entry.id]"
-            :src="shots[entry.id]"
-            alt=""
-            class="ui:object-cover ui:object-left ui:block-full ui:inline-full"
-          />
-        </button>
+        <Tip label="Show on Page" side="right">
+          <button
+            type="button"
+            aria-label="Show on Page"
+            class="ui:flex ui:shrink-0 ui:items-center ui:justify-center ui:overflow-clip ui:rounded-small ui:border ui:border-solid ui:border-border ui:bg-sheet ui:p-0 ui:block-16 ui:inline-28 ui:disabled:cursor-default"
+            :disabled="!onThisPage(entry)"
+            @click="reveal(entry)"
+          >
+            <img
+              v-if="shots[entry.id]"
+              :src="shots[entry.id]"
+              alt=""
+              class="ui:object-cover ui:object-left ui:block-full ui:inline-full"
+            />
+          </button>
+        </Tip>
         <div class="ui:flex ui:flex-1 ui:flex-col ui:gap-0.5 ui:min-inline-0">
           <p
             class="ui:m-0 ui:overflow-clip ui:text-ui ui:whitespace-pre-wrap ui:text-fg ui:max-block-[4.5em]"
@@ -201,63 +204,55 @@ const close = () => {
           </p>
         </div>
         <div v-if="unsaved(entry)" class="ui:flex ui:shrink-0 ui:gap-0.5">
-          <Button
-            v-if="unsaved(entry)?.state === 'failed'"
-            size="sm"
-            variant="ghost"
-            aria-label="Retry"
-            title="Retry"
-            @click="retry(entry)"
-          >
-            <RefreshCw class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            v-if="unsaved(entry)?.state === 'failed'"
-            size="sm"
-            variant="ghost"
-            aria-label="Delete"
-            title="Delete"
-            class="ui:hover:text-err"
-            @click="remove(entry)"
-          >
-            <Trash2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          </Button>
+          <Tip v-if="unsaved(entry)?.state === 'failed'" label="Retry">
+            <Button size="sm" variant="ghost" aria-label="Retry" @click="retry(entry)">
+              <RefreshCw class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </Button>
+          </Tip>
+          <Tip v-if="unsaved(entry)?.state === 'failed'" label="Delete">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Delete"
+              class="ui:hover:text-err"
+              @click="remove(entry)"
+            >
+              <Trash2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </Button>
+          </Tip>
         </div>
         <div v-else class="ui:flex ui:shrink-0 ui:gap-0.5">
-          <Button
-            v-if="entry.shots.viewport ?? entry.shots.element"
-            size="sm"
-            variant="ghost"
-            aria-label="Open Screenshot"
-            title="Open Screenshot"
-            @click="openShot(entry)"
-          >
-            <Image class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            :aria-label="entry.status === 'done' ? 'Reopen' : 'Mark Done'"
-            :title="entry.status === 'done' ? 'Reopen' : 'Mark Done'"
-            @click="flip(entry)"
-          >
-            <RotateCcw
-              v-if="entry.status === 'done'"
-              class="ui:block-3.5 ui:inline-3.5"
-              aria-hidden="true"
-            />
-            <Check v-else class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Delete"
-            title="Delete"
-            class="ui:hover:text-err"
-            @click="remove(entry)"
-          >
-            <Trash2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          </Button>
+          <Tip v-if="entry.shots.viewport ?? entry.shots.element" label="Open Screenshot">
+            <Button size="sm" variant="ghost" aria-label="Open Screenshot" @click="openShot(entry)">
+              <Image class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </Button>
+          </Tip>
+          <Tip :label="entry.status === 'done' ? 'Reopen' : 'Mark Done'">
+            <Button
+              size="sm"
+              variant="ghost"
+              :aria-label="entry.status === 'done' ? 'Reopen' : 'Mark Done'"
+              @click="flip(entry)"
+            >
+              <RotateCcw
+                v-if="entry.status === 'done'"
+                class="ui:block-3.5 ui:inline-3.5"
+                aria-hidden="true"
+              />
+              <Check v-else class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </Button>
+          </Tip>
+          <Tip label="Delete">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Delete"
+              class="ui:hover:text-err"
+              @click="remove(entry)"
+            >
+              <Trash2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </Button>
+          </Tip>
         </div>
       </li>
       <li v-if="feedback.loaded && shown.length === 0" class="ui:p-3 ui:text-ui ui:text-muted">
@@ -265,15 +260,15 @@ const close = () => {
       </li>
     </ul>
     <template #footer>
-      <button
-        v-if="feedback.dir"
-        type="button"
-        class="ui:me-auto ui:flex-1 ui:overflow-clip ui:rounded-small ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:font-mono ui:text-tiny ui:text-ellipsis ui:whitespace-nowrap ui:text-muted ui:min-inline-0 ui:hover:text-fg"
-        :title="`Copy Path: ${feedback.dir}`"
-        @click="copyText(ui, feedback.dir, 'path')"
-      >
-        {{ feedback.dir }}
-      </button>
+      <Tip v-if="feedback.dir" label="Copy Path" :detail="feedback.dir">
+        <button
+          type="button"
+          class="ui:me-auto ui:flex-1 ui:overflow-clip ui:rounded-small ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:font-mono ui:text-tiny ui:text-ellipsis ui:whitespace-nowrap ui:text-muted ui:min-inline-0 ui:hover:text-fg"
+          @click="copyText(ui, feedback.dir, 'path')"
+        >
+          {{ feedback.dir }}
+        </button>
+      </Tip>
       <Button @click="close">Close</Button>
     </template>
   </OverlayDialog>

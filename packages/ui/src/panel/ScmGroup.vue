@@ -13,6 +13,7 @@ import { computed, ref } from "vue";
 
 import { menuPanel, menuRow } from "../app/appMenus";
 import IconButton from "../primitives/icon-button/IconButton.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { overlayHost } from "../primitives/overlay";
 import type { ScmGroupKind } from "./scmRows";
 import { rowOf } from "./scmRows";
@@ -156,14 +157,17 @@ const menu = computed(() => {
                 />
               </IconButton>
             </span>
-            <span
-              :title="row.title"
-              :class="[
-                'ui:shrink-0 ui:text-center ui:font-mono ui:text-tiny ui:font-semibold ui:inline-4',
-                row.tone,
-              ]"
-              >{{ row.letter }}</span
-            >
+            <Tip :label="row.title">
+              <span
+                role="img"
+                :aria-label="row.title"
+                :class="[
+                  'ui:shrink-0 ui:text-center ui:font-mono ui:text-tiny ui:font-semibold ui:inline-4',
+                  row.tone,
+                ]"
+                >{{ row.letter }}</span
+              >
+            </Tip>
           </li>
         </ul>
       </ContextMenuTrigger>

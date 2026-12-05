@@ -9,6 +9,7 @@ import GearMenu from "../app/GearMenu.vue";
 
 import { keysShown } from "../keyboard/keymap";
 import IconButton from "../primitives/icon-button/IconButton.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import type { SideView } from "../store/layout";
 
 const props = defineProps<{
@@ -29,29 +30,32 @@ const props = defineProps<{
 const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
 
 const views = [
-  { id: "explorer", title: "Explorer", hint: "outline and files", icon: List },
-  { id: "search", title: "Search", hint: "across the cells and file names", icon: Search },
-  { id: "sourceControl", title: "Source Control", hint: "changed files", icon: GitBranch },
-  { id: "environment", title: "Environment", hint: "packages and secrets", icon: Package },
-  { id: "agent", title: "Agent", hint: "cells an agent edited", icon: Bot },
-  {
-    id: "debug",
-    title: "Run and Debug",
-    hint: "breakpoints, call stack, variables",
-    icon: BugPlay,
-  },
+  { id: "explorer", title: "Explorer", icon: List },
+  { id: "search", title: "Search", icon: Search },
+  { id: "sourceControl", title: "Source Control", icon: GitBranch },
+  { id: "environment", title: "Environment", hint: "Packages and Secrets", icon: Package },
+  { id: "agent", title: "Agent", hint: "Agent Edits", icon: Bot },
+  { id: "debug", title: "Run and Debug", icon: BugPlay },
 ] as const;
 const icon = "ui:block-4.5 ui:inline-4.5";
 /** The number on a view's icon: the edits to review, the changed files; 0 shows none. */
 const countOf = (id: string): number =>
   id === "agent" ? props.agentEdits : id === "sourceControl" ? (props.changes ?? 0) : 0;
+/** The view's name, and what its number counts. */
 const label = (view: (typeof views)[number]) => {
   const count = countOf(view.id);
-  if (count === 0) return `${view.title}, ${view.hint}`;
+  if (count === 0) return view.title;
   return view.id === "agent"
     ? `${view.title}, ${String(count)} to review`
     : `${view.title}, ${String(count)} changed`;
 };
+/** Its dim line, for a view whose name does not say what it holds. */
+const detail = (view: (typeof views)[number]) => ("hint" in view ? view.hint : undefined);
+/** The key that opens the view, or hides it while it shows. */
+const keysOf = (view: (typeof views)[number]) =>
+  props.open === view.id
+    ? keysShown("ui.panel.toggle", props.mac)
+    : keysShown("ui.panel.open", props.mac, { which: view.id });
 const shown = computed(() =>
   views.filter((view) => view.id !== "sourceControl" || props.changes !== null),
 );
@@ -69,7 +73,8 @@ const shown = computed(() =>
         side="right"
         :label="label(view)"
         :data-switch="view.id === props.last ? 'side' : undefined"
-        :keys="props.open === view.id ? keysShown('ui.panel.toggle', props.mac) : undefined"
+        :detail="detail(view)"
+        :keys="keysOf(view)"
         :pressed="props.open === view.id"
         @click="emit('command', 'ui.panel.toggle', { which: view.id })"
       >
@@ -93,15 +98,17 @@ const shown = computed(() =>
         class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:items-center ui:gap-0.5 ui:overflow-y-auto ui:p-0 ui:min-block-0"
       >
         <li v-for="cell in props.cells" :key="cell.id">
-          <button
-            type="button"
-            :aria-label="`Go to cell ${String(cell.number)}`"
-            :aria-current="cell.selected ? 'true' : undefined"
-            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:font-mono ui:text-tiny ui:font-medium ui:text-fg-2 ui:block-5.5 ui:inline-5.5 ui:hover:bg-well ui:aria-[current]:bg-chip ui:aria-[current]:text-chip-fg ui:aria-[current]:focus-on-fill"
-            @click="emit('command', 'ui.select', { cell: cell.id })"
-          >
-            {{ cell.number }}
-          </button>
+          <Tip :label="`Go to Cell ${String(cell.number)}`" side="right">
+            <button
+              type="button"
+              :aria-label="`Go to Cell ${String(cell.number)}`"
+              :aria-current="cell.selected ? 'true' : undefined"
+              class="ui:cursor-pointer ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:font-mono ui:text-tiny ui:font-medium ui:text-fg-2 ui:block-5.5 ui:inline-5.5 ui:hover:bg-well ui:aria-[current]:bg-chip ui:aria-[current]:text-chip-fg ui:aria-[current]:focus-on-fill"
+              @click="emit('command', 'ui.select', { cell: cell.id })"
+            >
+              {{ cell.number }}
+            </button>
+          </Tip>
         </li>
       </ol>
     </template>

@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { Settings2 } from "@lucide/vue";
 import { DropdownMenuRadioGroup, DropdownMenuTrigger } from "reka-ui";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { computed } from "vue";
 
 import DropdownMenu from "../primitives/dropdown-menu/DropdownMenu.vue";
@@ -35,13 +36,17 @@ const context = computed({
 
 <template>
   <DropdownMenu>
-    <DropdownMenuTrigger
-      aria-label="Diff Settings"
-      title="Diff Settings"
-      data-testid="diff-gear"
-      class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
-    >
-      <Settings2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+    <DropdownMenuTrigger as-child>
+      <Tip label="Diff Settings" side="bottom">
+        <button
+          type="button"
+          aria-label="Diff Settings"
+          data-testid="diff-gear"
+          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg ui:aria-expanded:bg-well ui:aria-expanded:text-fg"
+        >
+          <Settings2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </button>
+      </Tip>
     </DropdownMenuTrigger>
     <DropdownMenuContent data-overlay="menu" align="end" class="ui:min-inline-[15rem]">
       <DropdownMenuCheckboxItem

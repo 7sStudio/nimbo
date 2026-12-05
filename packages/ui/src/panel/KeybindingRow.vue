@@ -116,18 +116,22 @@ const field =
       </span>
       <template v-else>
         <KeyCaps v-for="keys in props.row.keys" :key="keys" :keys="keys" :mac="props.mac" />
-        <button
+        <Tip
           v-if="props.row.conflicts.length > 0"
-          type="button"
-          tabindex="-1"
-          data-testid="keybinding-conflict"
-          :title="`Also bound: ${props.row.conflicts.join(', ')}`"
-          :aria-label="`Conflicts with ${props.row.conflicts.join(', ')}`"
-          class="ui:inline-flex ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:text-warn"
-          @click.stop="emit('same')"
+          label="Key Conflict"
+          :detail="props.row.conflicts.join(', ')"
         >
-          <TriangleAlert class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            tabindex="-1"
+            data-testid="keybinding-conflict"
+            :aria-label="`Key Conflict: ${props.row.conflicts.join(', ')}`"
+            class="ui:inline-flex ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:text-warn"
+            @click.stop="emit('same')"
+          >
+            <TriangleAlert class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+          </button>
+        </Tip>
       </template>
     </span>
     <span role="gridcell" class="ui:min-inline-0">

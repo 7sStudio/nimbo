@@ -6,6 +6,9 @@ import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import Tooltip from "../primitives/tooltip/Tooltip.vue";
 import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
+import { keysShown } from "../keyboard/keymap";
+import { isMac } from "../keyboard/modes";
 import type { ClusterModel, StatusModel } from "./models";
 import StatusBranch from "./StatusBranch.vue";
 import { plural } from "./models";
@@ -38,26 +41,28 @@ const pageWords: Record<ClusterModel["page"], string> = {
   closed: "disconnected",
   waiting: "waiting",
 };
-/** What the page's state means, in its tooltip. */
+/** What the page's state means, its tooltip's second line: where client cells run. */
 const pageMeaning: Record<ClusterModel["page"], string> = {
   attached: "Client cells run in this tab",
-  none: "No tab holds the page: client cells wait for one",
-  viewOnly: "Another tab holds the page: runs and edits are off here",
-  connecting: "Waiting for the daemon to take this tab as the page",
-  reconnecting: "The connection to the daemon dropped; reconnecting",
-  closed: "The connection to the daemon is closed",
-  waiting: "The notebook was closed; waiting for it to open again",
+  none: "No tab runs client cells",
+  viewOnly: "Another tab runs client cells",
+  connecting: "Joining the daemon",
+  reconnecting: "Connection lost",
+  closed: "No daemon connection",
+  waiting: "Notebook closed",
 };
 /** A kernel to speak of: its Node is shown beside it, not for a closed notebook's or an unknown one. */
 const hasKernel = computed(
   () => props.cluster.kernel !== "unknown" && props.cluster.kernel !== "stopped",
 );
 const pid = computed(() =>
-  props.cluster.pid === null ? "" : `, pid ${String(props.cluster.pid)}`,
+  props.cluster.pid === null ? undefined : `pid ${String(props.cluster.pid)}`,
 );
+const title = (words: string) => words.replace(/(^|\s)\p{Ll}/gu, (start) => start.toUpperCase());
 const item =
   "ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.25 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:block-5.5 ui:hover:bg-well ui:hover:text-fg";
 const word = "ui:font-medium ui:text-fg-2";
+const nodeKeys = keysShown("ui.nodePicker.open", isMac(navigator.userAgent));
 </script>
 
 <template>
@@ -104,19 +109,27 @@ const word = "ui:font-medium ui:text-fg-2";
           </button>
         </TooltipTrigger>
         <TooltipContent side="top">
-          Server kernel {{ kernelWords[props.cluster.kernel] }}{{ pid }}
+          <span :class="pid ? 'ui:font-medium' : ''"
+            >Kernel {{ title(kernelWords[props.cluster.kernel]) }}</span
+          >
+          <span v-if="pid" class="ui:block ui:text-pop-muted">{{ pid }}</span>
         </TooltipContent>
       </Tooltip>
-      <button
+      <Tip
         v-if="props.cluster.node !== null && hasKernel"
-        type="button"
-        :class="item"
-        data-testid="kernel-node"
-        :title="`Node ${props.model.node}`"
-        @click="emit('command', 'ui.nodePicker.open')"
+        label="Select Kernel Node"
+        :keys="nodeKeys"
+        :detail="`Node ${props.model.node}`"
       >
-        Node {{ props.cluster.node }}
-      </button>
+        <button
+          type="button"
+          :class="item"
+          data-testid="kernel-node"
+          @click="emit('command', 'ui.nodePicker.open')"
+        >
+          Node {{ props.cluster.node }}
+        </button>
+      </Tip>
       <Tooltip>
         <TooltipTrigger as-child>
           <button
@@ -135,7 +148,10 @@ const word = "ui:font-medium ui:text-fg-2";
             }}</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top">{{ pageMeaning[props.cluster.page] }}</TooltipContent>
+        <TooltipContent side="top">
+          <span class="ui:font-medium">Page {{ title(pageWords[props.cluster.page]) }}</span>
+          <span class="ui:block ui:text-pop-muted">{{ pageMeaning[props.cluster.page] }}</span>
+        </TooltipContent>
       </Tooltip>
     </div>
     <StatusProblems
@@ -154,22 +170,36 @@ const word = "ui:font-medium ui:text-fg-2";
     >
       {{ plural(props.model.routes, "route") }}
     </button>
-    <button
+    <Tip
       v-if="props.model.autoRun > 0"
-      type="button"
-      :class="item"
-      data-testid="status-auto-run"
-      :disabled="props.model.runsOff"
-      :title="props.model.runsOff ? 'Auto-run' : 'Stop auto-run: interrupt'"
-      @click="emit('command', 'kernel.interrupt')"
+      :label="`${plural(props.model.autoRun, 'cell')} to Auto-Run`"
+      :detail="props.model.runsOff ? undefined : 'Interrupt'"
     >
-      Auto-run <span :class="[word, 'ui:text-hot']">{{ props.model.autoRun }}</span>
-      <StopIcon v-if="!props.model.runsOff" class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-    </button>
+      <button
+        type="button"
+        :class="item"
+        data-testid="status-auto-run"
+        :disabled="props.model.runsOff"
+        @click="emit('command', 'kernel.interrupt')"
+      >
+        Auto-run <span :class="[word, 'ui:text-hot']">{{ props.model.autoRun }}</span>
+        <StopIcon
+          v-if="!props.model.runsOff"
+          class="ui:block-2.5 ui:inline-2.5"
+          aria-hidden="true"
+        />
+      </button>
+    </Tip>
     <span class="ui:flex-1" />
-    <span data-testid="mode" :data-mode="props.model.mode" class="ui:font-medium ui:text-fg-2">{{
-      props.model.mode === "edit" ? "Edit" : "Command"
-    }}</span>
+    <Tip :label="props.model.mode === 'edit' ? 'Edit Mode' : 'Command Mode'" detail="Keyboard Mode">
+      <span
+        data-testid="mode"
+        :data-mode="props.model.mode"
+        tabindex="0"
+        class="ui:rounded-control ui:font-medium ui:text-fg-2"
+        >{{ props.model.mode === "edit" ? "Edit" : "Command" }}</span
+      >
+    </Tip>
     <template v-if="props.model.cell !== null">
       <span data-testid="where">Cell {{ props.model.cell.number }}/{{ props.model.cell.of }}</span>
       <span v-if="props.model.folded" data-testid="folded">Folded</span>

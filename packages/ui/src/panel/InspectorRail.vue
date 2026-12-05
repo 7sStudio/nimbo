@@ -29,7 +29,7 @@ const some = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ?
     <IconButton
       size="rail"
       side="left"
-      label="Show the inspector"
+      label="Show Inspector"
       :keys="keysShown('ui.inspector.toggle', props.mac)"
       data-switch="inspector"
       @click="emit('command', 'ui.inspector.toggle')"
@@ -40,7 +40,8 @@ const some = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ?
       v-if="props.pinned !== null"
       size="rail"
       side="left"
-      :label="`Pinned result, from ${props.pinned}`"
+      label="Pinned Result"
+      :detail="props.pinned"
       data-testid="rail-pinned"
       @click="emit('command', 'ui.panel.open', { which: 'pinned' })"
     >
@@ -58,7 +59,10 @@ const some = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ?
       <IconButton
         size="rail"
         side="left"
-        :label="`Bridge, ${some(props.exports, 'export', 'exports')} the page can call`"
+        :label="
+          props.exports > 0 ? `Bridge, ${some(props.exports, 'export', 'exports')}` : 'Bridge'
+        "
+        detail="Server Functions"
         @click="emit('command', 'ui.panel.open', { which: 'bridge' })"
       >
         <ArrowRightLeft :class="icon" aria-hidden="true" />
@@ -69,7 +73,7 @@ const some = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ?
       <IconButton
         size="rail"
         side="left"
-        :label="`Routes, ${String(props.routes)} listening`"
+        :label="props.routes > 0 ? `Routes, ${String(props.routes)} listening` : 'Routes'"
         @click="emit('command', 'ui.panel.open', { which: 'routes' })"
       >
         <Waypoints :class="icon" aria-hidden="true" />

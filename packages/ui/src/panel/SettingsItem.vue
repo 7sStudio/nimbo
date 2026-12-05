@@ -9,6 +9,7 @@ import DropdownMenuContent from "../primitives/dropdown-menu/DropdownMenuContent
 import DropdownMenuItem from "../primitives/dropdown-menu/DropdownMenuItem.vue";
 import DropdownMenuSeparator from "../primitives/dropdown-menu/DropdownMenuSeparator.vue";
 import TextInput from "../primitives/text-input/TextInput.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { copyText } from "../store/clipboard";
 import { useUiStore } from "../store/ui";
 import type { Scope } from "../store/settings";
@@ -107,14 +108,16 @@ const control =
       >
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <button
-            type="button"
-            :aria-label="`More actions for ${props.field.key}`"
-            data-testid="setting-gear"
-            class="ui:absolute ui:inset-s-[-1.75rem] ui:inset-bs-2.5 ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:opacity-0 ui:block-6 ui:inline-6 ui:group-hover/item:opacity-100 ui:group-has-[:focus-visible]/item:opacity-100 ui:hover:bg-well ui:hover:text-fg ui:data-[state=open]:opacity-100"
-          >
-            <Settings2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          </button>
+          <Tip label="More Actions" side="left">
+            <button
+              type="button"
+              :aria-label="`More Actions for ${props.field.key}`"
+              data-testid="setting-gear"
+              class="ui:absolute ui:inset-s-[-1.75rem] ui:inset-bs-2.5 ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-small ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:opacity-0 ui:block-6 ui:inline-6 ui:group-hover/item:opacity-100 ui:group-has-[:focus-visible]/item:opacity-100 ui:hover:bg-well ui:hover:text-fg ui:aria-expanded:opacity-100"
+            >
+              <Settings2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </button>
+          </Tip>
         </DropdownMenuTrigger>
         <DropdownMenuContent data-overlay="menu" align="start" class="ui:min-inline-[12rem]">
           <DropdownMenuItem

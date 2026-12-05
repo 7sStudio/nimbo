@@ -3,6 +3,7 @@
 import { CloudUpload, GitBranch, RefreshCw } from "@lucide/vue";
 import { computed } from "vue";
 
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useGitStore } from "../store/git";
 
 const props = defineProps<{ branch: string; command: string; args: Record<string, unknown> }>();
@@ -22,43 +23,53 @@ const item =
 </script>
 
 <template>
-  <button
-    type="button"
-    data-testid="status-branch"
-    :title="`${props.branch.replace(/\*$/u, '')} (Git), Checkout Branch/Tag…`"
-    :class="item"
-    @click="emit('command', props.command, props.args)"
-  >
-    <GitBranch class="ui:block-3 ui:inline-3" aria-hidden="true" />
-    {{ props.branch }}
-  </button>
-  <span
+  <Tip label="Checkout Branch or Tag" :detail="`${props.branch.replace(/\*$/u, '')} (Git)`">
+    <button
+      type="button"
+      data-testid="status-branch"
+      :class="item"
+      @click="emit('command', props.command, props.args)"
+    >
+      <GitBranch class="ui:block-3 ui:inline-3" aria-hidden="true" />
+      {{ props.branch }}
+    </button>
+  </Tip>
+  <Tip
     v-if="git.running !== null"
-    data-testid="status-sync"
-    :title="git.progress === '' ? `${git.running}…` : git.progress"
-    :class="item"
+    :label="`${git.running}…`"
+    :detail="git.progress === '' ? undefined : git.progress"
   >
-    <RefreshCw class="ui:block-3 ui:inline-3 ui:motion-safe:animate-spin" aria-hidden="true" />
-  </span>
-  <button
-    v-else-if="publish"
-    type="button"
-    data-testid="status-sync"
-    title="Publish Branch"
-    :class="item"
-    @click="emit('command', 'ui.git.publish')"
-  >
-    <CloudUpload class="ui:block-3 ui:inline-3" aria-hidden="true" />
-  </button>
-  <button
-    v-else-if="counts !== ''"
-    type="button"
-    data-testid="status-sync"
-    :title="`${at?.upstream ?? ''}: Synchronize Changes`"
-    :class="item"
-    @click="emit('command', 'ui.git.sync')"
-  >
-    <RefreshCw class="ui:block-3 ui:inline-3" aria-hidden="true" />
-    <span class="ui:tabular-nums">{{ counts }}</span>
-  </button>
+    <span
+      data-testid="status-sync"
+      role="img"
+      tabindex="0"
+      :aria-label="`${git.running}…`"
+      :class="item"
+    >
+      <RefreshCw class="ui:block-3 ui:inline-3 ui:motion-safe:animate-spin" aria-hidden="true" />
+    </span>
+  </Tip>
+  <Tip v-else-if="publish" label="Publish Branch">
+    <button
+      type="button"
+      data-testid="status-sync"
+      aria-label="Publish Branch"
+      :class="item"
+      @click="emit('command', 'ui.git.publish')"
+    >
+      <CloudUpload class="ui:block-3 ui:inline-3" aria-hidden="true" />
+    </button>
+  </Tip>
+  <Tip v-else-if="counts !== ''" label="Synchronize Changes" :detail="at?.upstream || undefined">
+    <button
+      type="button"
+      data-testid="status-sync"
+      :aria-label="`Synchronize Changes, ${counts}`"
+      :class="item"
+      @click="emit('command', 'ui.git.sync')"
+    >
+      <RefreshCw class="ui:block-3 ui:inline-3" aria-hidden="true" />
+      <span class="ui:tabular-nums">{{ counts }}</span>
+    </button>
+  </Tip>
 </template>

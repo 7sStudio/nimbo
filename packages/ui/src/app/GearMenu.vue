@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { Settings } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { computed } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
@@ -43,13 +44,17 @@ const available = (item: Item) => dispatcher.available(item.command, item.args);
 
 <template>
   <DropdownMenu>
-    <DropdownMenuTrigger
-      data-rail="settings"
-      aria-label="Manage"
-      title="Manage"
-      class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-9 ui:inline-9 ui:hover:bg-well ui:hover:text-fg ui:aria-pressed:text-fg ui:data-[state=open]:bg-well ui:data-[state=open]:text-fg"
-    >
-      <Settings class="ui:block-4.5 ui:inline-4.5" aria-hidden="true" />
+    <DropdownMenuTrigger as-child>
+      <Tip label="Manage" side="right">
+        <button
+          type="button"
+          data-rail="settings"
+          aria-label="Manage"
+          class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-9 ui:inline-9 ui:hover:bg-well ui:hover:text-fg ui:aria-expanded:bg-well ui:aria-expanded:text-fg ui:aria-pressed:text-fg"
+        >
+          <Settings class="ui:block-4.5 ui:inline-4.5" aria-hidden="true" />
+        </button>
+      </Tip>
     </DropdownMenuTrigger>
     <DropdownMenuContent data-overlay="menu" side="right" align="end" class="ui:min-inline-[14rem]">
       <MenuItems

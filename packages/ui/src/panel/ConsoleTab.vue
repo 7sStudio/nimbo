@@ -7,6 +7,7 @@ import type { ConsoleLevel } from "../store/consoleLog";
 import { useConsoleStore } from "../store/consoleLog";
 import { useNotebookStore } from "../store/notebook";
 import { timeOf } from "./activityLines";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { note, wordButton } from "./rows";
 
 const log = useConsoleStore();
@@ -18,22 +19,16 @@ const switches: readonly {
   readonly level: ConsoleLevel;
   readonly words: string;
   readonly tip: string;
+  readonly from: string;
 }[] = [
-  {
-    level: "output",
-    words: "Output",
-    tip: "What the cells printed to standard output (console.log)",
-  },
+  { level: "output", words: "Output", tip: "Standard Output", from: "console.log" },
   {
     level: "error output",
     words: "Error output",
-    tip: "What they printed to standard error (console.error, console.warn)",
+    tip: "Standard Error",
+    from: "console.error, console.warn",
   },
-  {
-    level: "uncaught",
-    words: "Uncaught",
-    tip: "Errors thrown after a run ended (a handler, a timer)",
-  },
+  { level: "uncaught", words: "Uncaught", tip: "Thrown After a Run", from: "A handler, a timer" },
 ];
 function toggle(level: ConsoleLevel): void {
   const next = new Set(levels.value);
@@ -91,17 +86,16 @@ const switchClass =
         class="ui:rounded-none ui:border ui:border-transparent ui:bg-sheet ui:px-2 ui:text-tiny ui:text-fg ui:block-5.5 ui:inline-[min(16rem,40%)] ui:placeholder:text-muted"
       />
       <span role="group" aria-label="Levels shown" class="ui:flex ui:items-center ui:gap-0.5">
-        <button
-          v-for="each in switches"
-          :key="each.level"
-          type="button"
-          :title="each.tip"
-          :aria-pressed="levels.has(each.level)"
-          :class="switchClass"
-          @click="toggle(each.level)"
-        >
-          {{ each.words }}
-        </button>
+        <Tip v-for="each in switches" :key="each.level" :label="each.tip" :detail="each.from">
+          <button
+            type="button"
+            :aria-pressed="levels.has(each.level)"
+            :class="switchClass"
+            @click="toggle(each.level)"
+          >
+            {{ each.words }}
+          </button>
+        </Tip>
       </span>
       <span class="ui:ms-auto ui:text-tiny ui:text-muted"
         >{{ shown.length }} of {{ log.lines.length }}</span
@@ -140,9 +134,7 @@ const switchClass =
       >
         <span
           class="ui:font-mono ui:whitespace-nowrap ui:text-fg-2 ui:tabular-nums"
-          :title="
-            line.arrived ? undefined : 'The run\'s start: the line was there when the page loaded'
-          "
+          :title="line.arrived ? undefined : 'Run Start Time'"
           >{{ line.time }}</span
         >
         <span :class="['ui:text-tiny', levelTone[line.level]]">{{ line.level }}</span>

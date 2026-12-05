@@ -107,7 +107,6 @@ onMounted(() => {
       type="button"
       :aria-pressed="matchCase"
       :class="[wordButton, 'ui:aria-pressed:bg-sheet']"
-      title="Match Case"
       @click="matchCase = !matchCase"
     >
       Match case
