@@ -22,7 +22,7 @@ import type { Duplex } from "node:stream";
 
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import { testCertificates } from "../../fixtures/certificates.js";
+import { testCertificates } from "@jsnb/test-tools/certificates";
 import { withDaemon } from "../../fixtures/daemon.js";
 import { registryAccess } from "./registry.js";
 import { PackageSearchFailed, searchPackages, searchUserAgent } from "./search.js";

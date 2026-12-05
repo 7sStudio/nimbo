@@ -52,6 +52,11 @@
       "development": "./releases.ts",
       "types": "./dist/releases.d.ts",
       "import": "./dist/releases.js"
+    },
+    "./certificates": {
+      "development": "./certificates.ts",
+      "types": "./dist/certificates.d.ts",
+      "import": "./dist/certificates.js"
     }
   },
   "scripts": {

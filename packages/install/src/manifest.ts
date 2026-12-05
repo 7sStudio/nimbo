@@ -1,15 +1,22 @@
-// A release's manifest.json and the artefacts it names: fetched from the releases base (an
-// http(s) URL, a file:// URL or an absolute folder, so a release can be tried from disk), each tarball checked against
-// the manifest's size and SHA-256 before anything is unpacked.
+// A release's manifest.json and the artefacts it names: fetched from the releases base (an http(s) URL, a file:// URL or
+// an absolute folder, so a release can be tried from disk), each tarball checked against the manifest's size and
+// SHA-256 before anything is unpacked. An http(s) fetch goes through the proxy the environment names and trusts the
+// system's certificates and NODE_EXTRA_CA_CERTS (network.ts), follows a few redirects to https only, and says what to
+// set when a proxy or a certificate stops it.
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import type { IncomingMessage } from "node:http";
+import { Agent as HttpAgent, request as httpRequest } from "node:http";
+import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { JsnbError } from "@jsnb/core";
+import { JsnbError, productName, productVersion } from "@jsnb/core";
 import { z } from "zod";
 
 import { InstallFailed } from "./errors.js";
+import { connectionFailure, envProxy, trustedIn } from "./network.js";
+import { ReleaseRefused } from "./signature.js";
 import { isReleaseVersion } from "./versions.js";
 
 const Artefact = z.object({
@@ -34,7 +41,7 @@ export const Manifest = z.object({
 export type Manifest = z.infer<typeof Manifest>;
 
 /** A release could not be fetched, read or trusted. */
-class ReleaseUnavailable extends JsnbError {
+export class ReleaseUnavailable extends JsnbError {
   declare readonly data: { readonly url: string; readonly reason: string };
   constructor(
     data: { readonly url: string; readonly reason: string },
@@ -69,98 +76,155 @@ export type FetchOptions = {
   readonly signal?: AbortSignal;
   /** How long the server may stay silent, 30 s by default. */
   readonly idleMs?: number;
+  /** The environment whose proxy and NODE_EXTRA_CA_CERTS apply; the process's by default. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 };
 
-/** The next chunk of `reader`, or undefined at the end; the server may stay silent `idleMs` at most. */
-async function nextChunk(
-  reader: ReadableStreamDefaultReader,
-  url: string,
-  idleMs: number,
-): Promise<Uint8Array | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const idle = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new ReleaseUnavailable({ url, reason: "The release server stopped sending" }));
-    }, idleMs);
-  });
-  try {
-    const next: unknown = await Promise.race([reader.read(), idle]);
-    const value: unknown = Reflect.get(Object(next), "value");
-    if (Reflect.get(Object(next), "done") === true) return undefined;
-    return value instanceof Uint8Array ? value : new Uint8Array();
-  } catch (error) {
-    await reader.cancel().catch(() => undefined);
-    throw error;
-  } finally {
-    clearTimeout(timer);
+/** Why `error` stopped a request to the release server, `proxy` the one it went through: what to set to fix it. */
+function unreachableReason(error: unknown, proxy: URL | undefined): string {
+  const cause = connectionFailure(error, proxy !== undefined);
+  const via = proxy === undefined ? "" : ` through the proxy ${proxy.origin}`;
+  switch (cause.kind) {
+    case "untrusted":
+      return `The release server's certificate is not trusted${via} (${cause.code}): a proxy that inspects TLS signs it with its own authority; trust that authority with NODE_EXTRA_CA_CERTS=<its PEM file> or the system's trust store`;
+    case "invalid":
+      return `The release server's certificate is not valid${via} (${cause.code})`;
+    case "proxyRefused": {
+      const said = cause.status === undefined ? "" : ` with HTTP ${String(cause.status)}`;
+      const login =
+        cause.status === 407
+          ? "; put its credentials in HTTPS_PROXY (http://user:password@host:port)"
+          : "";
+      return `The proxy ${proxy?.origin ?? ""} refused the connection${said} (${cause.code})${login}`;
+    }
+    case "proxyUnreachable":
+      return `The proxy ${proxy?.origin ?? ""} could not be reached (${cause.code}); check HTTPS_PROXY and NO_PROXY`;
+    case "unresolved":
+      return `The release server's address could not be resolved (${cause.code}); check the network, or set HTTPS_PROXY if it is reached through a proxy`;
+    case "refused":
+      return `The release server refused the connection${via} (${cause.code})`;
+    case "other":
+      return `The release server could not be reached${via}${cause.code === undefined ? "" : ` (${cause.code})`}`;
   }
 }
 
-/** The body of `response`, read chunk by chunk. */
-async function readBody(
-  response: Response,
-  url: string,
-  options: FetchOptions,
-): Promise<Uint8Array> {
-  const header = Number(response.headers.get("content-length") ?? "");
+/** The body of `response`, chunk by chunk; the request's idle timer guards each wait. */
+async function readBody(response: IncomingMessage, options: FetchOptions): Promise<Uint8Array> {
+  const header = Number(response.headers["content-length"] ?? "");
   const total = Number.isFinite(header) && header > 0 ? header : undefined;
-  const body = response.body;
-  if (body === null) return new Uint8Array(await response.arrayBuffer());
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
+  const chunks: Buffer[] = [];
   let received = 0;
-  for (;;) {
-    const chunk = await nextChunk(reader, url, options.idleMs ?? 30_000);
-    if (chunk === undefined) break;
-    chunks.push(chunk);
-    received += chunk.byteLength;
+  for await (const chunk of response) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    chunks.push(bytes);
+    received += bytes.byteLength;
     options.onProgress?.(received, total);
   }
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-/** The server's answer to `url`, which must start within `idleMs`; the body is read (and timed) apart. */
-async function answer(url: string, options: FetchOptions): Promise<Response> {
-  const waiting = new AbortController();
-  const timer = setTimeout(() => {
-    waiting.abort(new DOMException("The release server did not answer", "TimeoutError"));
-  }, options.idleMs ?? 30_000);
-  const signal =
-    options.signal === undefined
-      ? waiting.signal
-      : AbortSignal.any([waiting.signal, options.signal]);
-  try {
-    return await fetch(url, { redirect: "follow", signal });
-  } finally {
-    clearTimeout(timer);
-  }
+const redirects = new Set([301, 302, 303, 307, 308]);
+
+type Exchange = {
+  readonly response: IncomingMessage;
+  readonly done: () => void;
+};
+
+/** One GET of `url` through the proxy the environment names for it, trusting what the environment trusts. */
+function get(url: URL, proxy: URL | undefined, options: FetchOptions, timedOut: () => void) {
+  const secure = url.protocol === "https:";
+  const proxyEnv =
+    proxy === undefined ? undefined : { [secure ? "HTTPS_PROXY" : "HTTP_PROXY"]: proxy.href };
+  const agent = secure
+    ? new HttpsAgent({
+        keepAlive: false,
+        ca: [...trustedIn(options.env ?? process.env)],
+        ...(proxyEnv === undefined ? {} : { proxyEnv }),
+      })
+    : new HttpAgent({ keepAlive: false, ...(proxyEnv === undefined ? {} : { proxyEnv }) });
+  return new Promise<Exchange>((resolve, reject) => {
+    const request = (secure ? httpsRequest : httpRequest)(url, {
+      method: "GET",
+      agent,
+      headers: { "user-agent": `${productName}/${productVersion}` },
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    });
+    request.setTimeout(options.idleMs ?? 30_000, () => {
+      timedOut();
+      request.destroy(new DOMException("The release server stopped sending", "TimeoutError"));
+    });
+    request.on("response", (response) => {
+      resolve({
+        response,
+        done: () => {
+          agent.destroy();
+        },
+      });
+    });
+    request.on("error", (error) => {
+      agent.destroy();
+      reject(error);
+    });
+    request.end();
+  });
 }
 
 async function download(url: string, options: FetchOptions): Promise<Uint8Array> {
-  let response: Response;
-  try {
-    response = await answer(url, options);
-  } catch (error) {
-    if (options.signal?.aborted === true) throw error;
-    const timedOut = error instanceof Error && error.name === "TimeoutError";
-    throw new ReleaseUnavailable(
-      {
-        url,
-        reason: timedOut
-          ? "The release server did not answer in time"
-          : "The release server could not be reached",
-      },
-      { cause: error },
-    );
+  const env = options.env ?? process.env;
+  let target = new URL(url);
+  for (let hops = 0; ; hops += 1) {
+    const proxy = envProxy(target, env);
+    let answered = false;
+    const quiet = { silent: false };
+    try {
+      const { response, done } = await get(target, proxy, options, () => {
+        quiet.silent = true;
+      });
+      answered = true;
+      try {
+        const status = response.statusCode ?? 0;
+        const location = response.headers.location;
+        if (redirects.has(status) && location !== undefined && hops < 5) {
+          response.resume();
+          const next = new URL(location, target);
+          if (
+            next.protocol !== "https:" &&
+            !(next.protocol === "http:" && target.protocol === "http:")
+          )
+            throw new ReleaseUnavailable({
+              url,
+              reason: `The release server sent it to ${next.protocol} address`,
+            });
+          target = next;
+          continue;
+        }
+        if (status === 404) {
+          response.resume();
+          throw new ReleaseMissing({ url });
+        }
+        if (status < 200 || status > 299) {
+          response.resume();
+          const reason =
+            status === 407
+              ? `The proxy ${proxy?.origin ?? ""} asks for credentials (HTTP 407); put them in HTTP_PROXY or HTTPS_PROXY (http://user:password@host:port)`
+              : `The release server answered ${String(status)}`;
+          throw new ReleaseUnavailable({ url, reason });
+        }
+        return await readBody(response, options);
+      } finally {
+        done();
+      }
+    } catch (error) {
+      if (options.signal?.aborted === true) throw error;
+      if (error instanceof ReleaseMissing || error instanceof ReleaseUnavailable) throw error;
+      const reason = quiet.silent
+        ? answered
+          ? "The release server stopped sending"
+          : "The release server did not answer in time"
+        : unreachableReason(error, proxy);
+      throw new ReleaseUnavailable({ url, reason }, { cause: error });
+    }
   }
-  if (response.status === 404) throw new ReleaseMissing({ url });
-  if (!response.ok) {
-    throw new ReleaseUnavailable({
-      url,
-      reason: `The release server answered ${String(response.status)}`,
-    });
-  }
-  return readBody(response, url, options);
 }
 
 /** The bytes at `url`: an http(s) download, a file:// URL or an absolute path. */
@@ -234,7 +298,7 @@ export function verifyArtefact(bytes: Uint8Array, artefact: Artefact, url: strin
   }
   const found = sha256Of(bytes);
   if (found !== artefact.sha256) {
-    throw new InstallFailed({
+    throw new ReleaseRefused("bad-download", {
       what: `The download of ${artefact.file} does not match its checksum.`,
       todo,
       details: [`expected  ${artefact.sha256}`, `received  ${found}`, `from      ${url}`],
