@@ -1,21 +1,36 @@
-// A release folder's index: manifest.json (version, commit, and per target its tarball's name,
-// size and SHA-256), SHA256SUMS for every file published (the MCP bundle and server.json too, which mcpb.mjs wrote),
-// install.sh, and the Homebrew formula. build.mjs calls it for
-// the targets it built; the release workflow calls it once more over the tarballs every runner built.
+// A release folder's index. manifest.json is the root of trust: the version, the commit, when it was written, per
+// target its tarball's name, size and SHA-256, and the size and SHA-256 of every other file published (the installer,
+// the Homebrew formula, the MCP bundle and its server.json, which mcpb.mjs wrote, and SHA256SUMS), so that one
+// signature over it (sign.mjs) covers the whole release. SHA256SUMS lists every file but manifest.json and its
+// signature, for `sha256sum -c`. install.sh gets the public keys the build trusts written into it. build.mjs calls it
+// for the targets it built; the release workflow calls it once more over the tarballs every runner built.
 //
 //   node tools/release/manifest.mjs <release folder>
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { formula } from "./homebrew/formula.mjs";
 import { bundleName } from "./mcpb.mjs";
+import { keysOfBuild } from "./sign.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
-/** Writes manifest.json, install.sh, the formula and SHA256SUMS into `dir`, from the `<tarball>.json` entries there. */
+/** install.sh with `keys` in place of its empty key list: what that installer trusts. */
+function installerWith(keys) {
+  const source = readFileSync(join(root, "tools/release/install.sh"), "utf8");
+  const empty = '  trusted_keys=""\n';
+  if (source.split(empty).length !== 2)
+    throw new Error("install.sh has no single empty trusted_keys line");
+  return source.replace(
+    empty,
+    `  trusted_keys="${keys.map(({ id, key }) => `${id}:${key}`).join(" ")}"\n`,
+  );
+}
+
+/** Writes install.sh, the formula, SHA256SUMS and manifest.json into `dir`, from the `<tarball>.json` entries there. */
 export function writeManifest(dir, meta) {
   const config = JSON.parse(readFileSync(join(root, "tools/release/config.json"), "utf8"));
   const prefix = `${meta.name}-${meta.version}-`;
@@ -34,14 +49,12 @@ export function writeManifest(dir, meta) {
         ];
       }),
   );
-  const manifest = { name: meta.name, version: meta.version, commit: meta.commit, targets };
-  writeFileSync(join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  const installer = readFileSync(join(root, "tools/release/install.sh"), "utf8");
+  const installer = installerWith(keysOfBuild(dir));
   if (!installer.includes(`"${config.releases}"`)) {
     throw new Error(`install.sh's default releases URL is not config.json's ${config.releases}`);
   }
-  copyFileSync(join(root, "tools/release/install.sh"), join(dir, "install.sh"));
-  writeFileSync(join(dir, `${meta.name}.rb`), formula(manifest, config));
+  writeFileSync(join(dir, "install.sh"), installer);
+  writeFileSync(join(dir, `${meta.name}.rb`), formula({ ...meta, targets }, config));
   const mcp = [bundleName(meta.version), "server.json"];
   const absent = mcp.filter((name) => !existsSync(join(dir, name)));
   if (absent.length > 0)
@@ -53,15 +66,29 @@ export function writeManifest(dir, meta) {
   ) {
     throw new Error(`server.json does not describe ${mcp[0]}`);
   }
-  const published = [
-    "manifest.json",
-    "install.sh",
-    `${meta.name}.rb`,
-    ...mcp,
-    ...Object.values(targets).map((t) => t.file),
-  ];
-  const sums = published.sort().map((name) => `${sha256(join(dir, name))}  ${name}`);
+  const others = ["install.sh", `${meta.name}.rb`, ...mcp];
+  const sums = [...others, ...Object.values(targets).map((t) => t.file)]
+    .sort()
+    .map((name) => `${sha256(join(dir, name))}  ${name}`);
   writeFileSync(join(dir, "SHA256SUMS"), `${sums.join("\n")}\n`);
+  const files = Object.fromEntries(
+    [...others, "SHA256SUMS"]
+      .sort()
+      .map((name) => [
+        name,
+        { size: statSync(join(dir, name)).size, sha256: sha256(join(dir, name)) },
+      ]),
+  );
+  const manifest = {
+    name: meta.name,
+    version: meta.version,
+    commit: meta.commit,
+    published: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
+    targets,
+    files,
+  };
+  writeFileSync(join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  rmSync(join(dir, "manifest.json.sig"), { force: true });
   return manifest;
 }
 
