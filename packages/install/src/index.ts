@@ -7,4 +7,5 @@ export * from "./local.js";
 export * from "./lock.js";
 export * from "./manifest.js";
 export * from "./release.js";
+export * from "./signature.js";
 export * from "./versions.js";

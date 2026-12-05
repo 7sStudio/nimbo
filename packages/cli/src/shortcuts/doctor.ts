@@ -8,7 +8,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { productCommit, productName, productVersion } from "@jsnb/core";
+import { productCommit, productName, productSigningKeys, productVersion } from "@jsnb/core";
 import { z } from "zod";
 import { launcherTarget, leftovers, recentDaemons } from "@jsnb/install";
 
@@ -217,6 +217,21 @@ async function leftoverChecks(dataDir: string | undefined, home: string): Promis
   }));
 }
 
+/** Whether this build checks a release's signature before it installs one, and against which keys. */
+function signingCheck(method: string): Check {
+  const ids = productSigningKeys.map((key) => key.id);
+  if (ids.length > 0) {
+    const detail = `releases must be signed by key ${ids.join(" or ")}`;
+    return { group: "Install", name: "signatures", level: "ok", detail };
+  }
+  return {
+    group: "Install",
+    name: "signatures",
+    level: method === "source" ? "ok" : "warn",
+    detail: "verifies nothing: this build trusts no signing key",
+  };
+}
+
 async function cliSide(io: Io): Promise<Check[]> {
   const installation = await findOwnInstallation();
   const nodeMajor = Number.parseInt(process.versions.node, 10);
@@ -228,6 +243,7 @@ async function cliSide(io: Io): Promise<Check[]> {
     { group: "Install", name: "method", level: "ok", detail: installation.method },
     { group: "Install", name: "location", level: "ok", detail: versionDir ?? installation.appDir },
     { group: "Install", name: "version", level: "ok", detail: `${productVersion}${commit}` },
+    signingCheck(installation.method),
     ...(record !== undefined && versionDir !== undefined
       ? await launcherChecks(record.bin, versionDir, found)
       : [

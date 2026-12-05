@@ -3,11 +3,15 @@
 // of the CLI package with a flat node_modules of real package folders (pnpm deploy, hoisted, with only that target's
 // platform packages), the UI built for the release, the server's vendor/ folder when there is one, LICENSE, NOTICE,
 // THIRD-PARTY-NOTICES.txt, and bin/nimbo. Beside the tarballs: the MCP bundle and its registry entry server.json
-// (tools/release/mcpb.mjs), manifest.json and SHA256SUMS (tools/release/manifest.mjs).
+// (tools/release/mcpb.mjs), manifest.json, SHA256SUMS and install.sh (tools/release/manifest.mjs), and the manifest's
+// signature (tools/release/sign.mjs, with the secret key in NIMBO_SIGNING_KEY).
 //
 //   node tools/release/build.mjs [--target host|all|darwin-arm64,...] [--out .release] [--version <v>] [--skip-build]
+//                                [--keys <file>|none] [--unsigned]
 //
-// --version stamps another version than core's (to try an upgrade locally); a release uses core's.
+// --version stamps another version than core's (to try an upgrade locally); a release uses core's. --keys replaces the
+// trusted keys of config.json with a JSON list (a test build's throwaway key) or none (a build that verifies nothing).
+// --unsigned leaves the manifest unsigned for the release workflow, which signs the manifest of every target at once.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -30,10 +34,12 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { productName, productVersion } from "../../packages/core/src/product.ts";
+import { buildKeys } from "./keys.mjs";
 import { writeManifest } from "./manifest.mjs";
 import { writeBundle } from "./mcpb.mjs";
 import { thirdPartyNotices } from "./notices.mjs";
 import { checkPrivacy } from "./privacy.mjs";
+import { signRelease } from "./sign.mjs";
 import { packageOf, packagesIn, resolveFrom, walk, walkDirs } from "./tree.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -46,8 +52,16 @@ const { values } = parseArgs({
     out: { type: "string", default: join(root, ".release") },
     version: { type: "string" },
     "skip-build": { type: "boolean", default: false },
+    keys: { type: "string" },
+    unsigned: { type: "boolean", default: false },
   },
 });
+const keys = buildKeys(values.keys);
+if (keys.length > 0 && !values.unsigned && (process.env.NIMBO_SIGNING_KEY ?? "") === "") {
+  throw new Error(
+    `this build trusts ${keys.map((key) => key.id).join(", ")}: set NIMBO_SIGNING_KEY to sign its release, or build with --keys none or --unsigned`,
+  );
+}
 
 const hostTarget = `${process.platform}-${process.arch}`;
 const targets =
@@ -341,6 +355,7 @@ async function buildTarget(target, ui) {
   stamp(product, `version: "${productVersion}"`, `version: ${JSON.stringify(version)}`);
   stamp(product, 'commit: ""', `commit: ${JSON.stringify(commit)}`);
   stamp(product, 'date: ""', `date: ${JSON.stringify(releaseDate)}`);
+  stamp(product, "keys: []", `keys: ${JSON.stringify(keys)}`);
   const release = {
     name: productName,
     version,
@@ -399,6 +414,7 @@ async function buildTarget(target, ui) {
     size: statSync(tarball).size,
     unpacked: treeSize(versionRoot),
     sha256: sha256(tarball),
+    keys,
   };
   writeFileSync(join(releaseDir, `${name}.json`), `${JSON.stringify(entry, null, 2)}\n`);
   log(`${target}: ${entry.file}, ${(entry.size / 1048576).toFixed(1)} MiB`);
@@ -421,4 +437,5 @@ for (const target of targets) await buildTarget(target, ui);
 log("the MCP bundle and its registry entry");
 writeBundle(releaseDir, version);
 writeManifest(releaseDir, { name: productName, version, commit, date: releaseDate });
+if (!values.unsigned) signRelease(releaseDir);
 log(`release in ${releaseDir}`);

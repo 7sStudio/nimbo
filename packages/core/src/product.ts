@@ -1,17 +1,26 @@
 // The product's name and version, the one source of truth for both. A release build stamps the
-// version it builds and its commit into the built copy of this module, so the CLI, the daemon and the page all report
-// what was shipped; a checkout reports the version below and no commit. Kept free of imports: the release tools read
-// this file directly.
+// version it builds, its commit and the public keys its releases are signed with into the built copy of this module,
+// so the CLI, the daemon and the page all report what was shipped; a checkout reports the version below, no commit and
+// no key. Kept free of imports: the release tools read this file directly.
 
 /** The command and the product: what the launcher, the help and the installer call it. */
 export const productName = "nimbo";
 
+/** An Ed25519 public key a release may be signed with: its short id and its SubjectPublicKeyInfo DER in base64. */
+export type SigningKey = { readonly id: string; readonly key: string };
+
 /** What a release build stamps: the version, the release's short commit and its commit's time (both "" when this is
- * not one). */
-const stamped: { readonly version: string; readonly commit: string; readonly date: string } = {
+ * not one), and the signing keys. */
+const stamped: {
+  readonly version: string;
+  readonly commit: string;
+  readonly date: string;
+  readonly keys: readonly SigningKey[];
+} = {
   version: "0.2.0",
   commit: "",
   date: "",
+  keys: [],
 };
 
 export const productVersion = stamped.version;
@@ -21,6 +30,12 @@ export const productCommit = stamped.commit;
 
 /** When the release's commit was made (ISO 8601), "" when this is not a release build. */
 export const productDate = stamped.date;
+
+/**
+ * The keys a release must be signed with to be installed by this build, any one of them; none in a checkout or a build
+ * made without keys, which then verifies nothing.
+ */
+export const productSigningKeys: readonly SigningKey[] = stamped.keys;
 
 type Env = Readonly<Record<string, string | undefined>>;
 

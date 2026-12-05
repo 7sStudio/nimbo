@@ -179,7 +179,7 @@ export function createUpdates(options: UpdateOptions): UpdateService {
   async function readLatest(): Promise<FoundRelease | undefined> {
     if (installer === undefined) return undefined;
     const base = releasesBase(options.env, own.installation);
-    const latest = await readRelease(base, undefined, installer.release.target);
+    const latest = await readRelease(base, undefined, installer.release.target, own.version);
     checkedAt = options.now().toISOString();
     return planUpgrade(own.version, latest.manifest.version, false).kind === "install"
       ? latest

@@ -698,14 +698,18 @@ nimbo config get|set|unset|path|schema    settings (§4.10)
 nimbo mcp                          the MCP server on stdio (§9)
 nimbo upgrade [--check] [--version <v>] [--yes]
                                   installer installs only (02 §10), with the engine the daemon's updates use (§4.18):
-                                  the release's manifest (NIMBO_INSTALL_BASE, else release.json's releases URL), the
-                                  installed and available versions, a confirm, the build downloaded with progress
-                                  beside the running one, size and SHA-256 checked, the launcher switched; old versions
+                                  the release's manifest (NIMBO_INSTALL_BASE, else release.json's releases URL), its
+                                  signature verified against the keys the build trusts (02 §10.1; a build with none
+                                  verifies nothing and says so), the installed and available versions and the signing
+                                  key, a confirm, the build downloaded with progress beside the running one, size and
+                                  SHA-256 checked against the signed manifest, the launcher switched; old versions
                                   removed unless a process runs from them, whose workspaces are named with the command
                                   to restart each (and restarted on a yes); --check only reports; --version must be a
-                                  release version and the manifest must be that version; another install method gets
-                                  the command that updates it (UpgradeElsewhere); --json: { installed, latest, action,
-                                  removed, kept }. A running daemon also checks by itself under update.mode
+                                  release version and the manifest must be that version; a latest release older than
+                                  the installed one is refused unless --version names it; a refusal is InstallFailed
+                                  naming the release and why; another install method gets the command that updates it
+                                  (UpgradeElsewhere); --json: { installed, latest, signedBy, action, removed, kept },
+                                  signedBy the key id or null. A running daemon also checks by itself under update.mode
 nimbo uninstall [--purge] [--keep-mcp] [--yes]
                                   installer installs only: lists what goes (versions with sizes, DuckDB, the launcher,
                                   each profile's PATH line, the MCP registrations it made) and what stays (settings
@@ -715,8 +719,9 @@ nimbo uninstall [--purge] [--keep-mcp] [--yes]
                                   a terminal it needs --yes; --json: { removed: [{ label, path? }], notes, purge,
                                   reinstall }
 nimbo doctor [--json]             grouped checks (Install, Runtime, Components, Daemons, PATH, This folder) with the fix
-                                  under each problem and a summary line: install method, place, version, launcher,
-                                  leftover unpack folders; Node, the bundled npm, the UI build; esbuild, TypeScript,
+                                  under each problem and a summary line: install method, place, version, the signing
+                                  keys the build trusts (or that it verifies nothing), launcher, leftover unpack
+                                  folders; Node, the bundled npm, the UI build; esbuild, TypeScript,
                                   DuckDB, js-debug (@jsnb/server/doctor); the recent workspaces' daemons and versions;
                                   PATH; this folder's package manager (a warning); exit 1 when a check fails;
                                   --json: { ok, checks: [{ name, level, detail }] }

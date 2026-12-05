@@ -48,10 +48,11 @@ const run = promisify(execFile);
 
 const help = `${productName} upgrade: upgrade to the latest release
 
-Shows the installed and the available version, asks, then downloads the release for this machine, checks its
-SHA-256, unpacks it beside the installed version and points the command at it. A version a daemon still runs
-from is kept until that daemon stops (the workspaces to restart are named, and you can restart them now); every
-other old version is removed.
+Shows the installed and the available version, asks, then downloads the release for this machine, checks it
+against the release's manifest, whose signature must verify, unpacks it beside the installed version and points
+the command at it. A release whose signature does not verify, or older than the installed version when not asked
+for by name, is refused and nothing changes. A version a daemon still runs from is kept until that daemon stops
+(the workspaces to restart are named, and you can restart them now); every other old version is removed.
 
 The app does the same from its page: with the update.mode setting at auto (the default) a running daemon checks
 the releases after it starts and about once a day, downloads a newer release in the background and offers
@@ -75,6 +76,8 @@ type Outcome = {
   readonly action: "current" | "available" | "installed";
   readonly removed: readonly string[];
   readonly kept: readonly Kept[];
+  /** The key that signed the release's manifest; null when this build trusts no key and verified nothing. */
+  readonly signedBy: string | null;
 };
 
 /** The versions kept because something runs from them, with the recent workspaces whose daemon that is. */
@@ -142,13 +145,19 @@ type Options = {
 async function intro(
   screen: Screen,
   installer: Installer,
-  release: Pick<FoundRelease, "manifest" | "artefact">,
+  release: FoundRelease,
   base: string,
 ): Promise<void> {
-  const { manifest, artefact } = release;
+  const { manifest, artefact, signedBy } = release;
   await screen.rows([
     ["Installed", installer.release.version],
     ["Available", `${screen.strong(manifest.version)}  ${screen.dim(`from ${base}`)}`],
+    [
+      "Signed",
+      signedBy === null
+        ? screen.dim("not verified: this build trusts no signing key")
+        : `by key ${signedBy}`,
+    ],
   ]);
   await screen.line();
   await screen.line(`This downloads ${artefact.file} (${megabytes(artefact.size)}),`);
@@ -235,9 +244,13 @@ async function upgrade(
   const installer = installerOf(installation);
   const { release, dataDir } = installer;
   const base = releasesBase(io.env, installation);
-  const found = await readRelease(base, options.version, release.target);
+  const found = await readRelease(base, options.version, release.target, release.version);
   const plan = planUpgrade(release.version, found.manifest.version, options.version !== undefined);
-  const facts = { installed: release.version, latest: found.manifest.version };
+  const facts = {
+    installed: release.version,
+    latest: found.manifest.version,
+    signedBy: found.signedBy,
+  };
   const nothing = { removed: [], kept: [] };
   if (options.check) {
     return { ...facts, action: plan.kind === "current" ? "current" : "available", ...nothing };

@@ -1,8 +1,11 @@
-# Release: on a tag v<version>, build the tarball of every target on its own runner, with the MCP bundle validated by the
-# official MCPB CLI, smoke-test each (install with curl | sh from a local server, nimbo doctor, a notebook run headless,
-# the MCP bundle without and with nimbo, uninstall), then attach the tarballs with the MCP bundle and its server.json
-# (the linux-x64 runner's), manifest.json, SHA256SUMS, install.sh and the Homebrew formula to a draft GitHub release,
-# which the owner publishes; publishing it lists it in the MCP Registry (mcp-registry.yml).
+# Release: on a tag v<version>, build the tarball of every target on its own runner (each trusting the signing keys of
+# tools/release/config.json), with the MCP bundle validated by the official MCPB CLI; then, in the protected `release`
+# environment and on no other runner, sign the MCP bundle when a certificate is given and write and sign manifest.json,
+# which pins every file; then smoke-test the signed release on every runner (install with curl | sh from a local
+# server, the signature's refusals, nimbo doctor, a notebook run headless, the MCP bundle without and with nimbo,
+# uninstall); then attest the build provenance of every file and attach them to a draft GitHub release, which the
+# owner publishes; publishing it lists it in the MCP Registry (mcp-registry.yml) and updates the tap (homebrew-tap.yml).
+# Run by hand, it builds without keys (a release that verifies nothing) and stops before the release.
 name: release
 
 on:
@@ -45,10 +48,9 @@ jobs:
             exit 1
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+      # Unsigned here: the manifest of every target is signed once, in the sign job.
       - name: Build
-        run: node tools/release/build.mjs --target ${{ matrix.target }}
-      - name: Smoke test
-        run: bash tools/release/check.sh smoke .release ${{ steps.version.outputs.version }}
+        run: node tools/release/build.mjs --target ${{ matrix.target }} --unsigned ${{ github.ref_type != 'tag' && '--keys none' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nimbo-${{ matrix.target }}
@@ -66,12 +68,12 @@ jobs:
             .release/download/v${{ steps.version.outputs.version }}/server.json
           if-no-files-found: error
 
-  release:
+  # The only job that sees the signing secrets: no dependency is installed here, only the release tools of this commit
+  # run (and the pinned MCPB CLI, when a certificate is given).
+  sign:
     needs: build
-    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,8 +87,77 @@ jobs:
         with:
           path: assets
           merge-multiple: true
+      - name: Sign the MCP bundle, when a certificate is given
+        env:
+          NIMBO_MCPB_CERT: ${{ secrets.NIMBO_MCPB_CERT }}
+          NIMBO_MCPB_KEY: ${{ secrets.NIMBO_MCPB_KEY }}
+          NIMBO_MCPB_INTERMEDIATES: ${{ secrets.NIMBO_MCPB_INTERMEDIATES }}
+        run: node tools/release/mcpb.mjs assets --sign
       - name: Manifest, checksums, installer and formula
         run: node tools/release/manifest.mjs assets
+      - name: Sign the manifest
+        env:
+          NIMBO_SIGNING_KEY: ${{ secrets.NIMBO_SIGNING_KEY }}
+        run: node tools/release/sign.mjs sign assets ${{ github.ref_type == 'tag' && '--release' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: assets/
+          if-no-files-found: error
+
+  smoke:
+    needs: sign
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Version
+        id: version
+        run: echo "version=$(node -e 'import("./packages/core/src/product.ts").then((m) => console.log(m.productVersion))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: .release/download/v${{ steps.version.outputs.version }}
+      - name: Smoke test
+        run: bash tools/release/check.sh smoke .release ${{ steps.version.outputs.version }}
+
+  release:
+    needs: smoke
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: assets
+      # Keyless: the workflow's own identity signs where and from what each file was built; gh attestation verify checks it.
+      - name: Build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            assets/nimbo-*.tar.gz
+            assets/nimbo-mcp-*.mcpb
+            assets/server.json
+            assets/manifest.json
+            assets/manifest.json.sig
+            assets/SHA256SUMS
+            assets/install.sh
+            assets/nimbo.rb
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,4 +166,4 @@ jobs:
           cd assets
           gh release create "${GITHUB_REF_NAME}" --draft --title "nimbo ${GITHUB_REF_NAME#v}" \
             --notes "Install: curl -fsSL https://github.com/7sStudio/nimbo/releases/latest/download/install.sh | sh" \
-            nimbo-*.tar.gz nimbo-mcp-*.mcpb server.json manifest.json SHA256SUMS install.sh nimbo.rb
+            nimbo-*.tar.gz nimbo-mcp-*.mcpb server.json manifest.json manifest.json.sig SHA256SUMS install.sh nimbo.rb

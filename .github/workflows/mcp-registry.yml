@@ -1,7 +1,8 @@
 # MCP Registry: once a release is published (never while it is a draft, since the registry fetches the bundle's URL),
 # list its server.json in the official MCP Registry with mcp-publisher, signed in through GitHub OIDC. The server.json
-# and the MCP bundle are the release's own assets, checked against each other first. A version the registry already
-# lists is left as it is, so a re-run is safe; workflow_dispatch re-runs it for a tag.
+# and the MCP bundle are the release's own assets, checked against each other and against the release's signed
+# manifest.json first. A version the registry already lists is left as it is, so a re-run is safe; workflow_dispatch
+# re-runs it for a tag.
 name: mcp-registry
 
 on:
@@ -34,11 +35,19 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          package-manager-cache: false
       - name: The release's server.json and bundle
         run: |
           case "$TAG" in v[0-9]*) ;; *) echo "::error::$TAG is not a release tag v<version>"; exit 1 ;; esac
           mkdir assets && cd assets
-          gh release download "$TAG" --pattern server.json --pattern 'nimbo-mcp-*.mcpb'
+          gh release download "$TAG" --pattern server.json --pattern 'nimbo-mcp-*.mcpb' --pattern manifest.json --pattern manifest.json.sig
+          node ../tools/release/sign.mjs verify .
           version=${TAG#v}
           jq -e --arg v "$version" '.version == $v and all(.packages[]; .version == $v)' server.json >/dev/null ||
             { echo "::error::server.json does not list version $version"; exit 1; }

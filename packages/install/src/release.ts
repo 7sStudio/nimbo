@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { JsnbError, productName } from "@jsnb/core";
+import { JsnbError, productName, productSigningKeys } from "@jsnb/core";
 
 import { InstallFailed } from "./errors.js";
 import type { InstallRecord, Installation, Method, Release } from "./installation.js";
@@ -29,6 +29,7 @@ import {
   ReleaseMissing,
   verifyArtefact,
 } from "./manifest.js";
+import { releaseRefused, signatureName, verifyRelease } from "./signature.js";
 
 /** An install the installer made: the parts an update needs. */
 export type Installer = {
@@ -42,6 +43,8 @@ export type FoundRelease = {
   readonly folder: string;
   readonly manifest: Manifest;
   readonly artefact: Artefact;
+  /** The key id that signed the manifest; null when this build trusts no key and verified nothing. */
+  readonly signedBy: string | null;
 };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -118,18 +121,46 @@ function artefactOf(manifest: Manifest, target: string): Artefact {
   return artefact;
 }
 
-/** The manifest of the release asked for (or the latest), checked against what was asked. */
+/** The signature file beside a manifest, or undefined when there is none. */
+async function signatureAt(
+  url: string,
+  signal: AbortSignal | undefined,
+): Promise<Uint8Array | undefined> {
+  try {
+    return await fetchBytes(url, signal === undefined ? {} : { signal });
+  } catch (error) {
+    if (error instanceof ReleaseMissing) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * The manifest of the release asked for (or the latest), its signature verified against the keys this build trusts
+ * before it is parsed, then checked against what was asked: `installed` is the version running now, which the latest
+ * may not be older than.
+ */
 export async function readRelease(
   base: string,
   version: string | undefined,
   target: string,
+  installed: string,
   options: { readonly signal?: AbortSignal } = {},
 ): Promise<FoundRelease> {
   const folder = releaseFolder(base, version);
   const url = `${folder}/manifest.json`;
   let manifest: Manifest;
+  let signedBy: string | null;
   try {
-    manifest = parseManifest(await fetchBytes(url, options), url);
+    const document = await fetchBytes(url, options);
+    const verdict = verifyRelease({
+      document,
+      signature: await signatureAt(`${folder}/${signatureName}`, options.signal),
+      keys: productSigningKeys,
+      expected: { name: productName, version, installed },
+    });
+    if (verdict.kind === "refused") throw releaseRefused(verdict, url);
+    signedBy = verdict.kind === "verified" ? verdict.key : null;
+    manifest = parseManifest(document, url);
   } catch (error) {
     if (!(error instanceof ReleaseMissing)) throw error;
     throw version === undefined
@@ -148,7 +179,7 @@ export async function readRelease(
       todo: "The release looks wrong; report it.",
     });
   }
-  return { folder, manifest, artefact: artefactOf(manifest, target) };
+  return { folder, manifest, artefact: artefactOf(manifest, target), signedBy };
 }
 
 /** Whether `version` is unpacked whole in the data folder (its command is there). */

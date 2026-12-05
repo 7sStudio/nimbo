@@ -101,6 +101,7 @@ export async function releasesFolder(): Promise<ReleasesFolder> {
         name: "nimbo",
         version: release.version,
         commit: "abc1234",
+        published: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
         ...(release.date === undefined ? {} : { date: release.date }),
         ...(release.notes === undefined ? {} : { notes: release.notes }),
         targets: {
