@@ -21,10 +21,10 @@
   },
   "devDependencies": {
     "@jridgewell/trace-mapping": "^0.3.31",
-    "fast-check": "^4.10.2"
+    "fast-check": "^4.11.0"
   },
   "dependencies": {
     "@jsnb/core": "workspace:*",
-    "typescript": "~5.9.3"
+    "typescript": "~6.0.3"
   }
 }

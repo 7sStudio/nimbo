@@ -26,11 +26,11 @@
     "@jsnb/server": "workspace:*",
     "@jsnb/ui": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@jsnb/test-daemon": "workspace:*",
     "@jsnb/test-tools": "workspace:*",
-    "typescript": "~5.9.3"
+    "typescript": "~6.0.3"
   }
 }

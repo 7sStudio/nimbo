@@ -10,7 +10,7 @@ import { Requester } from "../model/requester.js";
 export const currentVersion = 1;
 
 const sourceLine = z.string().refine((line) => !line.includes("\n"), {
-  message: "a source line must not contain a newline",
+  error: "a source line must not contain a newline",
 });
 
 /** Cell meta as stored: the keys (lastEdit's review without its derived lines), unknown keys kept. */

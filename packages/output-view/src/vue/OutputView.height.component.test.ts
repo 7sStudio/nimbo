@@ -11,13 +11,18 @@ beforeAll(warmUp);
 /** Lays the views out as `scrollHeight` over `clientHeight` (happy-dom measures 0 for both) while `run` runs. */
 async function laidOut(scrollHeight: number, run: () => Promise<void>): Promise<void> {
   const proto = HTMLElement.prototype;
+  const before = ["scrollHeight", "clientHeight"].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(proto, name)] as const,
+  );
   Object.defineProperty(proto, "scrollHeight", { configurable: true, get: () => scrollHeight });
   Object.defineProperty(proto, "clientHeight", { configurable: true, get: () => 400 });
   try {
     await run();
   } finally {
-    Reflect.deleteProperty(proto, "scrollHeight");
-    Reflect.deleteProperty(proto, "clientHeight");
+    for (const [name, descriptor] of before) {
+      if (descriptor) Object.defineProperty(proto, name, descriptor);
+      else Reflect.deleteProperty(proto, name);
+    }
   }
 }
 

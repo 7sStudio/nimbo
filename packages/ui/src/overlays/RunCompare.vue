@@ -151,8 +151,7 @@ const tone = {
               :class="tone[line.kind]"
               class="ui:px-2 ui:break-all ui:whitespace-pre-wrap"
             >
-              <span aria-hidden="true">{{ `${sign[line.kind]} ` }}</span
-              >{{ line.text }}
+              <span aria-hidden="true">{{ `${sign[line.kind]} ` }}</span>{{ line.text }}
             </div>
           </div>
         </section>

@@ -4,7 +4,7 @@ Guidance for contributors and coding agents. nimbo is a local notebook for JavaS
 
 ## Build, run and test
 
-- Node 26 (`.nvmrc`) and pnpm 12.10.1 (`packageManager`): `pnpm install`, then `pnpm hooks` once for the git hooks.
+- Node 26 (`.nvmrc`) and pnpm 12.26.0 (`packageManager`): `pnpm install`, then `pnpm hooks` once for the git hooks.
 - `pnpm build` builds every package and the UI. `node packages/cli/dist/main.js open <file>.jsnb` runs the built CLI from the repository; the release tarball's launcher is `nimbo` (`tools/release/`).
 - While iterating, run only what a change touches:
   - `pnpm exec tsc -b packages/<pkg>` (and `pnpm exec vue-tsc --noEmit -p packages/ui/tsconfig.json` for the UI);

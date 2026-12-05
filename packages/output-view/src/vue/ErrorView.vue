@@ -33,8 +33,8 @@ const go = (frame: Frame): void => {
     class="ov:grid ov:grid-cols-[minmax(0,1fr)] ov:gap-1 ov:px-2 ov:py-1 ov:font-mono ov:text-value ov:leading-code ov:wrap-anywhere"
   >
     <p data-part="error-head" class="ov:m-0 ov:text-err">
-      <strong data-part="error-name" class="ov:font-semibold">{{ model.name }}</strong
-      >: {{ model.message }}
+      <strong data-part="error-name" class="ov:font-semibold">{{ model.name }}</strong>:
+      {{ model.message }}
     </p>
     <pre
       v-if="model.excerpt !== undefined"
@@ -91,8 +91,8 @@ const go = (frame: Frame): void => {
       data-part="cause"
       class="ov:m-0 ov:text-err"
     >
-      caused by <strong data-part="error-name" class="ov:font-semibold">{{ cause.name }}</strong
-      >: {{ cause.message }}
+      caused by <strong data-part="error-name" class="ov:font-semibold">{{ cause.name }}</strong>:
+      {{ cause.message }}
     </p>
     <ValueTree v-if="model.data" :json="model.data" label="error data" :expand-depth="1" />
   </div>

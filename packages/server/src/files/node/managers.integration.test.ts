@@ -61,12 +61,12 @@ describe("findInstaller", () => {
 
 describe("installRun", () => {
   const env = {
-    HOME: "/home/someone",
+    HOME: "/home/user",
     PATH: "/usr/bin:/bin",
     HTTPS_PROXY: "http://proxy.example.test:3128",
     SECRET_TOKEN: "never",
     npm_config_prefix: "/elsewhere",
-    BASH_ENV: "/home/someone/.evil",
+    BASH_ENV: "/home/user/.evil",
   };
 
   it("runs nvm's script with the version as its own argument, in a minimal environment", () => {
@@ -82,7 +82,7 @@ describe("installRun", () => {
     expect(run.env).toEqual({
       TERM: "dumb",
       NO_COLOR: "1",
-      HOME: "/home/someone",
+      HOME: "/home/user",
       PATH: "/usr/bin:/bin",
       HTTPS_PROXY: "http://proxy.example.test:3128",
       NVM_DIR: "/n",

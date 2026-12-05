@@ -28,11 +28,11 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "fast-check": "^4.10.2",
-    "typescript": "~5.9.3"
+    "fast-check": "^4.11.0",
+    "typescript": "~6.0.3"
   },
   "dependencies": {
-    "@swaggerexpert/jsonpath": "^4.0.5",
+    "@swaggerexpert/jsonpath": "~4.0.5",
     "jq-wasm": "3.0.0-jq-1.8.2"
   }
 }

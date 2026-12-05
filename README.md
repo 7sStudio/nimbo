@@ -10,7 +10,7 @@
 <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-blue"></a>
 <img alt="Platforms: macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey">
 <img alt="Node 26 bundled" src="https://img.shields.io/badge/Node%2026-bundled-339933?logo=nodedotjs&amp;logoColor=white">
-<img alt="Status: early, version 0.1" src="https://img.shields.io/badge/status-early%20(0.1)-orange">
+<img alt="Status: early, version 0.2" src="https://img.shields.io/badge/status-early%20(0.2)-orange">
 </p>
 
 <p>
@@ -24,6 +24,12 @@
 </p>
 
 </div>
+
+```sh
+curl -fsSL https://github.com/7sStudio/nimbo/releases/latest/download/install.sh | sh   # macOS and Linux
+nimbo open hello.jsnb   # a notebook in your browser, in this folder
+nimbo mcp install       # let your coding agent work in it too
+```
 
 <img alt="nimbo at a glance, a Jupyter-style notebook for JavaScript and TypeScript, in fourteen cards. Server and browser, one notebook: client cells in the page call what server cells in Node export, with their types. Ask your data: tree, grid or raw, and a query bar for JSONPath, jq and SQL on DuckDB. A cell is an endpoint: route() answers real HTTP. Typed across cells: hover, completion, rename. Step through server cells: breakpoints, conditions, logpoints, variables and watch, from the page, the CLI or MCP. Dark and light themes. Secrets stay secret: from .env, shown as ***. One line to install: brings its own Node 26, with upgrade, doctor and uninstall. Built for agents: every action is a CLI command and an MCP tool, and their edits wait for your review. Keyboard first: VS Code and Jupyter keys, and a shortcuts editor. Stale, never re-run: Run Stale catches up. Any npm package: a missing import offers to install it. Diffs cell by cell: .jsnb is plain text, export to HTML. Local, no telemetry: a token per workspace, no account, Apache-2.0." src="docs/assets/readme/bento-dark.png">
 
@@ -265,16 +271,22 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   container that is emptied when it runs again.
 - **Markdown cells** for the prose, with a heading outline and sections that fold.
 - **TypeScript everywhere**, with a language service: completion, hover, signature help, go to definition,
-  diagnostics and rename across cells and across the bridge (`nimbo check`, `nimbo language rename`).
+  diagnostics and rename across cells and across the bridge (`nimbo check`, `nimbo language rename`), holding while a
+  line is still half typed. The list opens as you type, or with Ctrl+Space or Cmd+I (`editor.quickSuggestions` and
+  `editor.suggestOnTriggerCharacters` turn the automatic list off).
 - **npm packages** in both kinds of cells: a missing import offers Install, or `nimbo add <pkg>` (a local folder or
   `.tgz` too); the page gets client packages bundled from your workspace's `node_modules`.
 - **Search npm** from the Packages panel (results as you type, each with Add), `nimbo search <query>` or MCP; only the
-  query is sent, to the registry installs use (`.npmrc`, its proxy, certificates and token) or the one the
-  `packages.searchRegistry` setting names.
-- **The kernels' Node**: the kernel button lists the Nodes of the machine (nvm, fnm, volta, asdf, mise, Homebrew,
-  PATH) to pick from, follows the workspace's `.nvmrc`, and installs a version through nvm (`nimbo node install 26`).
-- **Secrets** in the workspace's `.env`: `env.STRIPE_SECRET_KEY` in a server cell, redacted from every output, log and
-  bridge result. Client cells see only `PUBLIC_*` and `*_PUBLISHABLE_KEY` names.
+  query is sent, to the registry installs use, reached as your package manager reaches it (see
+  [behind a company proxy](#requirements)), or to the one the `packages.searchRegistry` setting names. A registry
+  without search is asked for the package of that exact name.
+- **The kernels' Node**: the kernel button lists the Nodes of the machine (nvm, fnm, volta, asdf, mise, n, Homebrew,
+  PATH) to pick from, follows the workspace's `.nvmrc` or `.node-version`, and installs a version through nvm, fnm,
+  mise or asdf (`nimbo node list`, `nimbo node install 26`, `nimbo node pin`).
+- **Secrets** in the workspace's `.env`, or `nimbo secrets set --name STRIPE_SECRET_KEY` (it asks for the value): a server
+  cell reads `env.STRIPE_SECRET_KEY`, redacted from every output, log and bridge result. Client cells see only
+  `PUBLIC_*` and `*_PUBLISHABLE_KEY` names. The Secrets, Packages, Routes and Bridge sections show the line of code that
+  uses each one, ready to copy.
 
 ### Run
 
@@ -330,6 +342,8 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 - Each cell records who edited it last: you (the page, or the CLI with no agent named) or an agent (MCP, or the CLI
   naming one). An agent's edit that you have not reviewed keeps the code it replaced, marks
   the changed lines and offers **Mark reviewed**, **Revert** and **Full diff**; the Agent view lists them all.
+- Each run keeps who asked for it, saved with the outputs: an agent's bot or a terminal beside the execution count,
+  "run by claude-code over MCP" in `nimbo outputs` and the HTML export.
 - You watch the agent's cells appear and run live in the page.
 - An agent reads what a client cell renders: `nimbo cell snapshot <cell>` (MCP `cell_snapshot`) answers its visible
   text, its sanitised HTML with `--html`, and a PNG of it with `--image` from the headless realm.
@@ -350,9 +364,13 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 
 ### Keyboard and workspace
 
-- VS Code's keys (Cmd+Shift+P, Cmd+Enter, Shift+Enter, F9, and F5 while paused) and Jupyter's command-mode keys (A, B, D D, Shift+S
-  for a server cell, Shift+C for a client cell), with a Keyboard Shortcuts editor (Cmd+K Cmd+S).
-- Drag cells to reorder them, give them titles, fold them, and collapse a heading's whole section.
+- VS Code's keys (Cmd+Shift+P, Cmd+Enter, Shift+Enter, Cmd+/ and Shift+Alt+A to comment, F9, and F5 while paused)
+  and Jupyter's command-mode keys (A, B, D D, Shift+S for a server cell, Shift+C for a client cell), every one
+  rebindable in a Keyboard Shortcuts editor (Cmd+K Cmd+S) or `keybindings.json`. The palette opened from a cell's
+  editor offers the editor's commands too.
+- Drag cells to reorder them, give them titles, fold them (Fold All Cells, Unfold All Cells, Fold All Other Cells), and
+  collapse a heading's whole section.
+- Find in a cell's editor and in any output, with the match count in the field; every icon names itself in a tooltip.
 - Light and dark themes, several code colour themes, and settings at user and workspace scope, as in VS Code (a
   Settings page, or `nimbo config`).
 - **Home** lists the workspace's notebooks with search and a preview, and opens the tutorial and the examples.
@@ -496,7 +514,7 @@ The specification lives in [docs/](docs/00-overview.md): [architecture](docs/02-
 
 ## Status and roadmap
 
-nimbo is early: 0.1 is its first public release. The kernel, the bridge, routes, the output viewer and its query
+nimbo is early (version 0.2). The kernel, the bridge, routes, the output viewer and its query
 engines, the CLI, the MCP server, the debugger and source control are built and tested against the real
 components (the built kernel, jq, DuckDB in Node and in Chromium). Expect rough edges in the UI and changes before
 1.0.
@@ -530,9 +548,14 @@ updated and removed with `brew`.
 - A current Chromium-based browser, Firefox or Safari, on a laptop or desktop screen.
 - Git, for the Source Control view and `nimbo diff`.
 
+**Behind a company proxy.** nimbo reaches the npm registry as your package manager does: the registry, proxy,
+certificates (`cafile`, `ca`, `NODE_EXTRA_CA_CERTS`, the system's trust store) and credentials of `.npmrc` and the
+`npm_config_*` variables, or of `.yarnrc.yml` in a yarn workspace; `HTTPS_PROXY` and `NO_PROXY` work too. A Node
+install goes through your version manager with the same proxy and certificate variables.
+
 ## Building from source
 
-For contributors. You need Node 26 (`.nvmrc`) and pnpm 12.10.1.
+For contributors. You need Node 26 (`.nvmrc`) and pnpm 12.26.0.
 
 ```sh
 pnpm install

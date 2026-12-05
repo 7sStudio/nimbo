@@ -80,8 +80,8 @@ describe("holdsValue", () => {
 describe("the kernel's descriptors", () => {
   it("have no prototype, so a polluted Object.prototype.get cannot make a data descriptor invalid", () => {
     const target = {};
-    let defined = false;
-    let prototype: unknown = Object.prototype;
+    let defined: boolean;
+    let prototype: unknown;
     // Nothing but the kernel's calls runs while Object.prototype has a `get`: the test runner's own calls would fail.
     Reflect.defineProperty(Object.prototype, "get", bare({ value: touch, configurable: true }));
     try {

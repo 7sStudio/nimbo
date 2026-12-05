@@ -86,6 +86,8 @@ function replaced(context: DiagnosticContext, code: number, text: string): strin
   const realm = context.cell.realm;
   if (cannotFindName.has(code) && context.otherRealm.has(text)) return crossRealm(realm, text);
   if (code === cannotFindModule) return missingModule(realm, text);
+  // a `node:` import with no Node types comes as a missing Node name, its specifier still quoted
+  if (missingNodeGlobal.has(code) && /^["'`]/u.test(text)) return missingModule(realm, text);
   return wrongRealmGlobal(realm, code, text);
 }
 

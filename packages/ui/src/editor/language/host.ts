@@ -51,7 +51,11 @@ export function setLanguageHost(next: LanguageHost | null): void {
  * every cell on the service and dropping the completion or signature request in flight. */
 export function loadLanguage(): void {
   if (loaded || chunk || !host?.intellisense()) return;
-  chunk = import("./client.js").then((module): Chunk => module);
+  chunk = import("./client.js").then(({ cellExtensions, completionSource, reconnect }): Chunk => ({
+    cellExtensions,
+    completionSource,
+    reconnect,
+  }));
   void chunk.then(
     (module) => {
       loaded = module;

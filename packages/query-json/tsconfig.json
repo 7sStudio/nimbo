@@ -4,6 +4,7 @@
   "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
     "noEmit": true,
+    "types": ["node"],
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true
   },

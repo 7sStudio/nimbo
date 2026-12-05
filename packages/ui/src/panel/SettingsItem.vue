@@ -103,8 +103,7 @@ const control =
           class="ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:font-inherit ui:text-accent-text ui:hover:underline"
           @click="emit('scope', elsewhere)"
         >
-          {{ elsewhere === "user" ? "User" : "Workspace" }}</button
-        >)</span
+          {{ elsewhere === "user" ? "User" : "Workspace" }}</button>)</span
       >
       <DropdownMenu>
         <DropdownMenuTrigger as-child>

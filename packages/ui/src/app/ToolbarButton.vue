@@ -22,8 +22,9 @@ const props = defineProps<{ tool: Tool; form: "label" | "icon" }>();
       :class="each.class"
       aria-hidden="true"
     />
-    <span :class="props.form === 'icon' ? 'ui:visually-hidden' : ''">{{ props.tool.label }}</span
-    >{{ " " }}<span v-if="props.tool.short">{{ props.tool.short }}</span
+    <span :class="props.form === 'icon' ? 'ui:visually-hidden' : ''">{{ props.tool.label }}</span>{{
+      " "
+    }}<span v-if="props.tool.short">{{ props.tool.short }}</span
     ><span
       v-if="props.tool.chip"
       class="ui:rounded-small ui:bg-well ui:px-1 ui:text-[0.6875rem] ui:leading-4"

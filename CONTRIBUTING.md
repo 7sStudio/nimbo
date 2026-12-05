@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-Node 26 through nvm (`nvm use` reads `.nvmrc`) and pnpm 12.10.1, the version pinned in `packageManager`. Node 26 does not bundle corepack, so install pnpm yourself: `npm i -g pnpm@12.10.1`. Then `pnpm install` once, `pnpm hooks` once to install the git hooks (there is no lifecycle script), and `pnpm run ci` to run the full pipeline locally before a pull request; `STAGES=lint,typecheck pnpm run ci` runs a subset, and every stage is also a root script (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:integration`, `pnpm test:browser`, `pnpm test:contract`, `pnpm size`, `pnpm test:security`, `pnpm test:acceptance`).
+Node 26 through nvm (`nvm use` reads `.nvmrc`) and pnpm 12.26.0, the version pinned in `packageManager`. Node 26 does not bundle corepack, so install pnpm yourself: `npm i -g pnpm@12.26.0`. Then `pnpm install` once, `pnpm hooks` once to install the git hooks (there is no lifecycle script), and `pnpm run ci` to run the full pipeline locally before a pull request; `STAGES=lint,typecheck pnpm run ci` runs a subset, and every stage is also a root script (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:integration`, `pnpm test:browser`, `pnpm test:contract`, `pnpm size`, `pnpm test:security`, `pnpm test:acceptance`).
 
 ## Branches
 
@@ -19,7 +19,7 @@ Conventional Commits with the package as scope (08-code-standards §10). The sco
 ```
 feat(kernel-node): interrupt through the inspector
 fix(output-view): keep the grid header sticky while scrolling
-chore(repo): pin pnpm 12.10.1
+chore(repo): pin pnpm 12.26.0
 ```
 
 One unit of work per commit: a feature with its tests and docs. A user-visible change ships with a changeset (`pnpm changeset`); `output-view`, `query-json` and `query-sql` are versioned on their own, the rest moves together.
