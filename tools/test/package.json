@@ -47,6 +47,11 @@
       "development": "./registry.ts",
       "types": "./dist/registry.d.ts",
       "import": "./dist/registry.js"
+    },
+    "./releases": {
+      "development": "./releases.ts",
+      "types": "./dist/releases.d.ts",
+      "import": "./dist/releases.js"
     }
   },
   "scripts": {

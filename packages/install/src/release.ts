@@ -259,3 +259,25 @@ export async function pointBack(installer: Installer, version: string): Promise<
     pointLauncher(record.bin, join(versionsDirOf(dataDir), version, "bin", productName)),
   );
 }
+
+/** The files of an installed version a daemon is started from, as the release build lays them out. */
+export type VersionPaths = {
+  readonly dir: string;
+  readonly node: string;
+  /** The CLI's entry, `nimbo` itself. */
+  readonly cli: string;
+  readonly daemon: string;
+  readonly ui: string;
+};
+
+export function versionPaths(dataDir: string, version: string): VersionPaths {
+  const dir = join(versionsDirOf(dataDir), version);
+  const app = join(dir, "app");
+  return {
+    dir,
+    node: join(dir, "node", "bin", "node"),
+    cli: join(app, "dist", "main.js"),
+    daemon: join(app, "node_modules", "@jsnb", "server", "dist", "main.js"),
+    ui: join(app, "node_modules", "@jsnb", "ui", "dist"),
+  };
+}

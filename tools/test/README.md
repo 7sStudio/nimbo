@@ -35,3 +35,8 @@ The shared test helpers of 09-testing §8, imported as `@jsnb/test-tools/<name>`
 - Every source file under `packages/*/src`, `tools/test` and `tools/eslint-rules` counts, tested or not (`coverage.include` in `vitest.config.ts`); an untested file is 0 %. The floor is 90 % lines per package, read from `coverage/coverage-summary.json`.
 - `kernel-node` runs as a forked child process in production, which the v8 provider cannot see. Its modules (`scope/`, `outputs/`, `builtins/`, `ipc/` and the root flows) are therefore written to be importable and unit-tested in-process in the `kernel-node` Vitest project; only `main.ts`, the child's entry, is excluded from coverage (the global `**/main.ts` exclusion) and runs in the package's integration tests through `kernelEntry`.
 - `runtime-web` runs in Chromium through Vitest browser mode (the `runtime-web` project uses `@vitest/browser-playwright`, headless); its coverage comes from the same v8 provider and lands in the same summary. Playwright end-to-end runs never count toward a floor.
+- `releases.ts`: small releases for the update tests in the release build's layout: `releasesFolder()` is a local
+  releases folder in GitHub's layout (`base` for NIMBO_INSTALL_BASE) whose `publish(release, forged?)` builds a
+  version's tarball and manifest (a forged SHA-256 when asked) and makes it the latest; `installFake(home, release)`
+  leaves an installer's install (the version, the launcher link, install.json). With `links`, a version's app links
+  the real built server and UI so its daemon runs; `brokenDaemon` gives one whose daemon fails at once.
