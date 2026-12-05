@@ -523,8 +523,9 @@ The specification lives in [docs/](docs/00-overview.md): [architecture](docs/02-
   you turn that off too, and live keys (by prefix, or flagged Live) stay out of the kernel until you allow them. A
   `.jsnb/secrets.json` that comes with a repository can only add protection until you accept what it relaxes.
 - No telemetry and no account: nimbo sends nothing about you or your notebooks anywhere. It uses the network where
-  a feature needs it (installing and finding packages, the SQL engine's parts, `nimbo upgrade`), and your cells do
-  whatever their code does.
+  a feature needs it (installing and finding packages, the SQL engine's parts, `nimbo upgrade`, and the check for a
+  new release, which reads the release's manifest after the app starts and once a day unless `update.mode` is `off`),
+  and your cells do whatever their code does.
 - A notebook runs code with your permissions. Open only notebooks you trust, and review what an agent changed.
 
 ## Status and roadmap
@@ -554,6 +555,12 @@ The full list is in [docs/12-roadmap.md](docs/12-roadmap.md).
 nimbo upgrade      # the latest release, installed beside this one; --check only reports
 nimbo uninstall    # nimbo, its Node and its DuckDB; --purge also your settings
 ```
+
+The app updates itself as VS Code does: it checks for a new release after it starts and once a day, downloads and
+installs it in the background, and the gear (bottom left) offers Restart to Update; your notebooks are saved and the
+page reloads on the new version. The `update.mode` setting (your own settings only) picks `auto` (the default),
+`notify` (only the notice; Download Update is yours to click) or `off` (never checks). Help > About shows the version
+and where it runs from.
 
 Neither touches your notebooks. Both apply to installs made with the installer script; a Homebrew install will be
 updated and removed with `brew`.

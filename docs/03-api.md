@@ -223,7 +223,7 @@ VS Code's model: defaults in code, then the user file, then the workspace file. 
 | `settings.file` / `settings.writeFile` | `{ scope }` / `{ scope, text }` | `{ path, text }` / `{}` | internal, Settings (JSON): read the file as text; replace it once it parses and its known keys are valid. |
 | `settings.schema` | `{}` | `{ schema: JsonSchema }` | |
 
-Files: user `$XDG_CONFIG_HOME/nimbo/settings.json` (default `~/.config/nimbo/`, `%APPDATA%\nimbo\` on Windows), workspace `<workspace>/.jsnb/settings.json`; JSONC, watched (hand edits emit `settings.changed`); unknown keys kept as warnings. The `secrets.*` keys are user-only, as VS Code's machine and application settings are: a workspace file, which a cloned repository can carry, cannot weaken them; a value it holds is ignored with a warning, `settings.writeFile` refuses one, and the Settings page's Workspace tab shows them read-only, marked User only.
+Files: user `$XDG_CONFIG_HOME/nimbo/settings.json` (default `~/.config/nimbo/`, `%APPDATA%\nimbo\` on Windows), workspace `<workspace>/.jsnb/settings.json`; JSONC, watched (hand edits emit `settings.changed`); unknown keys kept as warnings. The `secrets.*` keys and `update.mode` are user-only, as VS Code's machine and application settings are: a workspace file, which a cloned repository can carry, cannot weaken them or switch installs on; a value it holds is ignored with a warning, `settings.writeFile` refuses one, and the Settings page's Workspace tab shows them read-only, marked User only.
 
 | Key | Default | Notes |
 |---|---|---|
@@ -274,6 +274,7 @@ Files: user `$XDG_CONFIG_HOME/nimbo/settings.json` (default `~/.config/nimbo/`, 
 | `secrets.matchKeyPrefixes` | `true` | user-only. Mask `sk_live_`, `sk_test_`, `rk_`, `whsec_` tokens anywhere, and keep public values holding one from client cells |
 | `secrets.minLength` | `8` | user-only. The shortest `.env` value treated as a secret (4 to 1024) |
 | `secrets.publicNames` | `["PUBLIC_*", "*_PUBLISHABLE_KEY"]` | user-only. `.env` names client cells read and redaction leaves alone; `*` any run of letters, digits, `_`, `.`, `-` |
+| `update.mode` | `"auto"` | user-only. `auto` checks for a new release 10 s after the daemon starts and once a day, downloads and installs it in the background and offers Restart to Update; `notify` checks and shows the notice; `off` never checks (§4.18) |
 | `secrets.patterns` | `[]` | user-only. Regular expressions (JavaScript, flag `g`) whose matches are masked too; at most 32, each at most 200 characters; one that does not compile, matches the empty string or `***`, or repeats a group that repeats itself (`(a+)+`) is refused with the reason |
 
 CLI: `nimbo config get [key]`, `set <key> <value>`, `unset <key>` (each `[--user|--workspace]`, writes default to the workspace file, a user-only key's to the user file; `get --workspace` marks the user-only keys and the values the workspace file holds for them in vain), `path`, `schema` (07-file-format §6). MCP: `settings_get`, `settings_set`, `settings_schema`.
@@ -404,6 +405,33 @@ The Node the kernels run on (04-kernel §2): the `kernel.nodePath` setting when 
 
 CLI: `nimbo node <verb>`, and the `nimbo node install <version>` shortcut with the manager's lines on stderr (§8). MCP: `node_list`, `node_use`, `node_pin`, `node_versions`, `node_install`, `node_cancel`. The page: the kernel button of the notebook's toolbar (and the status bar's Node) opens the picker: the Nodes newest first, the current one checked, tagged by source and by the file that asks for it, too old ones dimmed with the reason; a version the file asks for and nothing matches on top with Install; then Install Node… (the versions on offer and a typed one; nvm's install page when no manager is found), Use .nvmrc (with a setting and a file) and Write .nvmrc. The toolbar shows a missing version beside the Node; an install's progress and Cancel are the installing banner's.
 
+### 4.18 app and update
+What runs, and the app's own update, as VS Code's Help > About, Check for Updates, Download Update and Restart to Update. The engine is `packages/install` (the one `nimbo upgrade` runs, §8): the releases' `manifest.json` from the build's releases URL or `NIMBO_INSTALL_BASE` in the daemon's own environment (never a setting), the tarball checked against the manifest's size and SHA-256 before anything is unpacked, unpacked only into `<data>/versions/<version>`, the launcher pointed at it, under the data folder's lock, which an update does not wait for (`InstallBusy`). Only the installer's installs update in place; a checkout, Homebrew's and a tarball unpacked by hand are not applicable, with the command that updates them.
+
+The daemon checks once 10 s after it starts (never delaying the start) and then once a day while it runs, under `update.mode`: `off` never checks, `notify` checks and says what it found, `auto` (the default, as VS Code's) also downloads and installs it in the background, then waits for a restart. A check reads `manifest.json` and nothing else, carrying nothing about the user, the workspace or a notebook. A background check or install that fails (offline) is logged and leaves the state as it was; one asked for fails with its reason. The state is the daemon's, the same in every tab and across reloads; each change is one `update.state` event. A newer version found already installed (another daemon installed it, or `nimbo upgrade`) is `ready` at once.
+
+| State | Fields | |
+|---|---|---|
+| `idle` | | nothing newer known |
+| `checking` | | |
+| `available` | `version, date?, notes?` | `notes`: the release's notes page, when the manifest names one |
+| `downloading` | `version, date?, notes?, received, total` | bytes; events at most five a second |
+| `installing` | `version, …` | checked, being unpacked and linked |
+| `ready` | `version, …` | installed beside the running version, the launcher on it; waits for `update.restart` |
+| `restarting` | `version, …` | the daemon is stopping to start again on `version` |
+| `failed` | `reason, retry: check \| install \| restart, version?` | what trying again does |
+| `notApplicable` | `install: source \| homebrew \| tarball \| installer, reason, command` | `command` updates it (`git pull && pnpm install && pnpm run build`, `brew upgrade nimbo`, the installer's line) |
+
+| Command | Input | Output | Notes |
+|---|---|---|---|
+| `app.about` | `{}` | `{ product, version, commit, date, apiVersion, node: { daemon, kernels }, platform, os, install: { kind, location }, notices: { name, path }[] }` | `commit` and `date` are the release's ("" from a checkout); `location` the version's folder (a checkout's root); `notices` the `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES.txt` there, which the page opens at `path` (`/ui/notices/<name>`, page credentials). |
+| `update.status` | `{}` | `UpdateStatus { current, mode, update: UpdateState, checkedAt, behind: { root, version }[], updatedFrom? }` | `behind`: once a newer version is installed, the other recent workspaces whose daemon still runs an older one (until they restart, as `nimbo upgrade` names them); `updatedFrom`: this daemon was started by Restart to Update from that version. |
+| `update.check` | `{}` | as `update.status` | idempotent. A check now, whatever the mode; `notApplicable` answers without fetching. Its failure is thrown (`InstallFailed`, `ReleaseUnavailable`) after the state says it. |
+| `update.install` | `{}` | as `update.status` | mutating, streaming, idempotent. Checks first when nothing is known; downloads, checks, unpacks and links the newer release (`ready`), or answers the status when there is none. Failures: `InstallFailed { what, todo, details }` (a wrong checksum, an incomplete download, a full disk), `InstallBusy`, `UpdateUnavailable` (not applicable). |
+| `update.restart` | `{ force = false }` | `{ version }` | destructive. Needs a `ready` (or a failed restart's) version whose files are there and whose CLI answers `--version`; `RunsInProgress { running: { notebook, cell }[] }` while cells run or wait unless `force`; `UpdateUnavailable` otherwise. Answers, then stops as `workspace.stop` does (notebooks saved, kernels, js-debug and the headless and debug browsers stopped, the listener closed, `server.json` removed) and starts the new version's daemon (`<data>/versions/<v>/node/bin/node` on its `app/node_modules/@jsnb/server/dist/main.js`, its UI, `NIMBO_CLI_ENTRY` its `app/dist/main.js`) on the same port with the same token, given in its environment (`NIMBO_DAEMON_TOKEN`, taken out of it before anything starts) and never on a command line, so open pages reconnect by themselves. If it does not listen, the launcher points back, and this version's daemon starts again on the same port (any port when that one is taken) with `update.status` `failed { retry: "restart", reason }`; the daemon exits 5 once either took the workspace over, 1 with an `UpdateRestartFailed` line when neither did. |
+
+CLI: `nimbo app about`, `nimbo update status|check|install|restart [--force]` (restart asks y/N on a terminal), and `nimbo upgrade` (§8), which runs without a daemon. MCP: `app_about`, `update_status`, `update_check`, `update_install`, `update_restart`; the server's instructions say to install or restart only when the user asks. The page: a dot on the activity bar's gear while an update is found, under way or ready, and the gear's last item following the state (Check for Updates…, Download Update, Downloading… 42%, Installing…, Restart to Update); one toast when a version is found (Download, Later) or ready (Restart to Update, Later), never again for that version; Help > Check for Updates… and About, a dialog with the details above, the same button and Copy; Restart to Update while cells run asks first. A page whose daemon came back on another version than the page's build reloads, once per version.
+
 ## 5. Types
 
 ```ts
@@ -526,6 +554,7 @@ Envelope: `{ notebook, seq, ts, type, data }`; workspace-level events carry `not
 | `git.changed` | `{ branch, counts }` | the repository's status may have changed: a git command of the daemon's, a notebook save, or the git directory's `index`, `HEAD`, `ORIG_HEAD` or `MERGE_HEAD` changing (workspace-level) |
 | `git.progress` | `{ operation, line }` | a line of git's progress during a fetch, pull, push, publish or sync, redacted, at most ten a second (workspace-level) |
 | `git.running` | `{ operation }` | a git write has run for a moment (`operation` its name), or ended (`null`); whoever started it (workspace-level) |
+| `update.state` | `UpdateStatus` (as `update.status`) | the app's update moved: a check, the download's progress, the install, a restart, a failure (workspace-level, §4.18) |
 | `notebooks.changed` | `{ notebooks }` (as `workspace.info`) | a create, first open, close, delete, rename, followed move or `examples.copy` changed the list, before the command answers; or a notebook file created, deleted, renamed or changed outside nimbo (the workspace watch, 07-file-format §5) (workspace-level) |
 
 The UI store is a pure reducer over these events plus `notebook.get`.
@@ -668,14 +697,15 @@ nimbo events [--follow]            events as JSON lines; without --follow the po
 nimbo config get|set|unset|path|schema    settings (§4.10)
 nimbo mcp                          the MCP server on stdio (§9)
 nimbo upgrade [--check] [--version <v>] [--yes]
-                                  installer installs only (02 §10): the release's manifest (NIMBO_INSTALL_BASE, else
-                                  release.json's releases URL), the installed and available versions, a confirm, the
-                                  build downloaded with progress beside the running one, size and SHA-256 checked, the
-                                  launcher switched; old versions removed unless a process runs from them, whose
-                                  workspaces are named with the command to restart each (and restarted on a yes);
-                                  --check only reports; --version must be a release version and the manifest must be
-                                  that version; another install method gets the command that updates it
-                                  (UpgradeElsewhere); --json: { installed, latest, action, removed, kept }
+                                  installer installs only (02 §10), with the engine the daemon's updates use (§4.18):
+                                  the release's manifest (NIMBO_INSTALL_BASE, else release.json's releases URL), the
+                                  installed and available versions, a confirm, the build downloaded with progress
+                                  beside the running one, size and SHA-256 checked, the launcher switched; old versions
+                                  removed unless a process runs from them, whose workspaces are named with the command
+                                  to restart each (and restarted on a yes); --check only reports; --version must be a
+                                  release version and the manifest must be that version; another install method gets
+                                  the command that updates it (UpgradeElsewhere); --json: { installed, latest, action,
+                                  removed, kept }. A running daemon also checks by itself under update.mode
 nimbo uninstall [--purge] [--keep-mcp] [--yes]
                                   installer installs only: lists what goes (versions with sizes, DuckDB, the launcher,
                                   each profile's PATH line, the MCP registrations it made) and what stays (settings
