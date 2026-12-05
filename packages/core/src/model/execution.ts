@@ -4,6 +4,7 @@ import { z } from "zod";
 import { DebugPause } from "./debug.js";
 import { CellId, ExecutionId } from "./ids.js";
 import { ErrorInfo, Output } from "./output.js";
+import { Requester } from "./requester.js";
 
 export const ExecStatus = z.enum(["idle", "queued", "running", "ok", "error", "interrupted"]);
 export type ExecStatus = z.infer<typeof ExecStatus>;
@@ -27,11 +28,9 @@ export const Execution = z
     error: ErrorInfo.optional(),
     /** A run notebook.run's stopOnError ended `interrupted` before it started: the cell whose run failed. */
     stoppedBy: CellId.optional(),
-    /** Who asked for the run: the connection's declaration, as `meta.lastEdit` names an editor. */
-    requestedBy: z
-      .object({ client: z.enum(["ui", "cli", "mcp", "file"]), agent: z.string().optional() })
-      .readonly()
-      .optional(),
+    /** Who asked for the run: the connection's declaration, as `meta.lastEdit` names an editor; an auto-run
+     * dependent's is the one of the run that started it. Saved with the run. */
+    requestedBy: Requester.optional(),
     /** Started by execution.autoRunDependents after that run of that cell ended well. */
     autoRun: z.object({ cell: CellId, execution: ExecutionId }).readonly().optional(),
     /** Read from the notebook file's saved outputs: a run of an earlier session, not this kernel's. */
@@ -76,6 +75,7 @@ export const ExecutionSummary = z
     durationMs: z.number().optional(),
     hasError: z.boolean(),
     defines: z.array(z.string()).readonly(),
+    requestedBy: Requester.optional(),
   })
   .readonly();
 export type ExecutionSummary = z.infer<typeof ExecutionSummary>;

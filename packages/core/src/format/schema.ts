@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CellType, fileCellMetaShape } from "../model/cell.js";
 import { CellId } from "../model/ids.js";
 import { ErrorInfo, Output } from "../model/output.js";
+import { Requester } from "../model/requester.js";
 
 /** The format version this build writes and the newest it reads. */
 export const currentVersion = 1;
@@ -24,14 +25,15 @@ export const FileCell = z.looseObject({
 });
 export type FileCell = z.infer<typeof FileCell>;
 
-/** A cell's last finished run as the file saves it (`outputs`): no execution id, no requester,
- * nothing of the kernel that ran it; its outputs redacted as everything the daemon hands out. */
+/** A cell's last finished run as the file saves it (`outputs`): who asked for it, but no execution id and nothing of
+ * the kernel that ran it; its outputs redacted as everything the daemon hands out. */
 export const SavedRun = z
   .object({
     status: z.enum(["ok", "error", "interrupted"]),
     startedAt: z.string(),
     endedAt: z.string().optional(),
     durationMs: z.number().optional(),
+    requestedBy: Requester.optional(),
     outputs: z.array(Output).readonly(),
     error: ErrorInfo.optional(),
   })

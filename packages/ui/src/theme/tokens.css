@@ -82,8 +82,8 @@
     --bottom-height: clamp(8rem, 24vh, 18rem);
 
     /* the cell header's columns, shared by the one column header above the notebook: run control, cell number, runs
-       in, name, state, time, actions */
-    --cell-columns: 1.5rem 1.75rem 6.75rem minmax(0, 1fr) 8.5rem 5.5rem;
+       in, name, state, time, actions; the state grows past its width rather than clip, taking it from the name */
+    --cell-columns: 1.5rem 1.75rem 6.75rem minmax(0, 1fr) minmax(8.5rem, max-content) 5.5rem;
     --cell-gap: 0.6875rem; /* between two cell blocks */
     --cell-gutter: 3.25rem; /* run control and number: the editor's line numbers end under the cell number */
     --cell-inset: 4.25rem; /* where a cell's text starts: its code, its result and its prose share the edge */

@@ -3,6 +3,7 @@
 // with its tone, and Duration. From and To say who called whom: "you" or "claude-code over MCP" to "server, cell 2",
 // "page" to "server, cell 3", "curl 127.0.0.1" to "server, cell 4".
 import type { CellId, Execution } from "@jsnb/core";
+import { requesterWords } from "@jsnb/core";
 
 import { durationText } from "../cells/runWords.js";
 import type { ActivityRow } from "../store/activity.js";
@@ -40,14 +41,9 @@ export function timeOf(iso: string): string {
   return `${pad(at.getHours())}:${pad(at.getMinutes())}:${seconds}`;
 }
 
-const clients = { ui: "you", cli: "the CLI", mcp: "MCP", file: "the file" } as const;
-
-/** "you", "the CLI", "claude-code over MCP"; "" for a run that does not say. */
-function requester(by: Execution["requestedBy"] | null): string {
-  if (by === null || by === undefined) return "";
-  if (by.client === "ui") return "you";
-  return by.agent === undefined ? clients[by.client] : `${by.agent} over ${clients[by.client]}`;
-}
+/** "you", "the CLI", "claude-code over MCP" (the cell header's words); "" for a run that does not say. */
+const requester = (by: Execution["requestedBy"] | null): string =>
+  by === null || by === undefined ? "" : requesterWords(by);
 
 const runResults = {
   ok: ["ok", "ok"],

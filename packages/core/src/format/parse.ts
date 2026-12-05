@@ -5,6 +5,7 @@ import { DuplicateCellId, InvalidNotebook, NewerVersion } from "../errors/format
 import type { JsnbError } from "../errors/jsnbError.js";
 import { cellMetaKeys } from "../model/cell.js";
 import type { IdGenerator } from "../model/ids.js";
+import { Requester } from "../model/requester.js";
 import { fromLines } from "./lines.js";
 import type { RawNotebook } from "./migrate.js";
 import { migrate } from "./migrate.js";
@@ -163,7 +164,8 @@ function toDocument(file: NotebookFile, ids: IdGenerator): Built {
   return { doc, warnings, assignedIds };
 }
 
-/** The saved runs of cells the file has; a run of no cell or one the schema refuses is dropped with a warning. */
+/** The saved runs of cells the file has; a run of no cell or one the schema refuses is dropped with a warning, and so
+ * is a requester it refuses, the run kept. */
 function savedRuns(
   raw: Readonly<Record<string, unknown>>,
   cells: ReadonlySet<string>,
@@ -171,13 +173,29 @@ function savedRuns(
 ): Record<string, SavedRun> {
   const runs: Record<string, SavedRun> = {};
   for (const [id, value] of Object.entries(raw)) {
-    const checked = SavedRun.safeParse(value);
+    const requester = badRequester(value);
+    const checked = SavedRun.safeParse(requester ? withoutRequester(value) : value);
     if (!cells.has(id)) warnings.push(`outputs.${id} names no cell: dropped`);
     else if (!checked.success) warnings.push(`outputs.${id} is not a saved run: dropped`);
-    else runs[id] = checked.data;
+    else {
+      if (requester) warnings.push(`outputs.${id}.requestedBy is not a requester: dropped`);
+      runs[id] = checked.data;
+    }
   }
   return runs;
 }
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Whether `run` has a `requestedBy` the schema refuses. */
+const badRequester = (run: unknown): boolean =>
+  isRecord(run) && run.requestedBy !== undefined && !Requester.safeParse(run.requestedBy).success;
+
+const withoutRequester = (run: unknown): unknown =>
+  isRecord(run)
+    ? Object.fromEntries(Object.entries(run).filter(([key]) => key !== "requestedBy"))
+    : run;
 
 function freshId(ids: IdGenerator, used: Set<string>): string {
   let id = ids.cell();

@@ -74,7 +74,9 @@ async function listing(
 ): Promise<ExitCode> {
   const output = await session.call(cellOutputs, { notebook, cell });
   const text =
-    output.execution === null ? `${cell} has not run yet.\n` : executionText(output.execution);
+    output.execution === null
+      ? `${cell} has not run yet.\n`
+      : executionText(output.execution, undefined, { requester: true });
   await write(io.stdout, args.json ? `${JSON.stringify(output)}\n` : text);
   return exitCodes.ok;
 }

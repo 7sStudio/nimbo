@@ -1,11 +1,14 @@
-<!-- CellHead: the row every cell block starts with, as Jupyter's and VS Code's notebooks have it: the run control (play; stop while running; a clock while queued), the cell number (in a blue square on a selected cell), where it runs (server, client or markdown with its icon; a click changes the type), its name with a few words about it (CellName: a double click on it edits the title), a spinner with the running time while it runs and nothing otherwise, a clock while it is stale (its tooltip says why) ("auto" before it while execution.autoRunDependents runs it or is to, or started its last run), and its actions (move up, move down, more, and the arrow that folds the cell to this row; a markdown cell has Edit or Render there too). After the name, "Enter switches it to client" on a server cell that failed for a name a client cell defines. A selected cell's name is bold. A right click opens the cell menu. While the page scrolls through an expanded result the row sticks to the top, saying which lines of the result are in view, with Fold result (O) and Next cell (J). -->
+<!-- CellHead: the row every cell block starts with, as Jupyter's and VS Code's notebooks have it: the run control (play; stop while running; a clock while queued), the cell number (in a blue square on a selected cell), where it runs (server, client or markdown with its icon; a click changes the type), its name with a few words about it (CellName: a double click on it edits the title), a spinner with the running time while it runs and nothing otherwise, a clock while it is stale (its tooltip says why) ("auto" before it while execution.autoRunDependents runs it or is to, or started its last run), the agent's violet bot before the execution count when an agent asked for the last run (its tooltip, and the count's, say who and over what), and its actions (move up, move down, more, and the arrow that folds the cell to this row; a markdown cell has Edit or Render there too). After the name, "Enter switches it to client" on a server cell that failed for a name a client cell defines. A selected cell's name is bold. A right click opens the cell menu. While the page scrolls through an expanded result the row sticks to the top, saying which lines of the result are in view, with Fold result (O) and Next cell (J). -->
 <script setup lang="ts">
-import { Ban, Check, Clock, History, LoaderCircle, Play, X } from "@lucide/vue";
+import { Ban, Bot, Check, Clock, History, LoaderCircle, Play, X } from "@lucide/vue";
 import { computed } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import StopIcon from "../primitives/stop-icon/StopIcon.vue";
+import Tooltip from "../primitives/tooltip/Tooltip.vue";
+import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
+import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
 import CellActions from "./CellActions.vue";
 import CellName from "./CellName.vue";
 import { durationText } from "./runWords";
@@ -280,8 +283,33 @@ function fold(event: MouseEvent): void {
         <Ban v-else class="ui:shrink-0 ui:block-3 ui:inline-3" :aria-label="outcome.words" />
         <span v-if="outcome.time !== ''">{{ outcome.time }}</span>
       </span>
+      <Tooltip v-if="prompt !== null && props.cell.runBy !== null">
+        <TooltipTrigger as-child>
+          <span
+            data-testid="run-by"
+            tabindex="0"
+            role="img"
+            :aria-label="`${runs}. ${props.cell.runBy}`"
+            class="ui:flex ui:shrink-0 ui:items-center ui:gap-1"
+          >
+            <Bot
+              class="ui:shrink-0 ui:text-agent ui:block-3.25 ui:inline-3.25"
+              aria-hidden="true"
+            />
+            <span
+              data-testid="exec-prompt"
+              :class="[
+                'ui:text-end ui:text-muted ui:min-inline-[3.5ch]',
+                prompt === '*' ? 'ui:text-hot' : '',
+              ]"
+              >[{{ prompt }}]</span
+            >
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{{ props.cell.runBy }}</TooltipContent>
+      </Tooltip>
       <span
-        v-if="prompt !== null"
+        v-else-if="prompt !== null"
         data-testid="exec-prompt"
         :title="runs"
         :class="[

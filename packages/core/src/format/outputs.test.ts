@@ -1,5 +1,6 @@
 // Tests the saved outputs: a run per cell id written after the cells in cell order, read back
-// whole, and a run of no cell or of the wrong shape dropped with a warning while the notebook still opens.
+// whole with who asked for it, and a run of no cell or of the wrong shape dropped with a warning while the notebook
+// still opens; a requester of the wrong shape is dropped alone.
 import { describe, expect, it } from "vitest";
 
 import { createIdGenerator } from "../model/ids.js";
@@ -21,6 +22,7 @@ const doc: NotebookDocument = {
       status: "ok",
       startedAt: "2026-11-15T10:00:00Z",
       durationMs: 3,
+      requestedBy: { client: "mcp", agent: "claude-code" },
       outputs: [{ kind: "stream", stream: "stdout", text: "hi\n" }],
     },
     c_aaaaaa: {
@@ -60,6 +62,31 @@ describe("saved outputs", () => {
       "outputs.c_aaaaaa is not a saved run: dropped",
       "outputs.c_zzzzzz names no cell: dropped",
     ]);
+  });
+
+  it("reads a run saved without a requester as it is", () => {
+    const raw = JSON.parse(serialize(doc)) as { outputs: Record<string, Record<string, unknown>> };
+    delete raw.outputs.c_bbbbbb?.requestedBy;
+    const read = parse(JSON.stringify(raw), { ids });
+    expect(read.ok && read.value.warnings).toEqual([]);
+    expect(read.ok && read.value.doc.outputs?.c_bbbbbb).not.toHaveProperty("requestedBy");
+  });
+
+  it("drops a malformed requester with a warning and keeps its run", () => {
+    const raw = JSON.parse(serialize(doc)) as { outputs: Record<string, Record<string, unknown>> };
+    raw.outputs.c_bbbbbb = { ...raw.outputs.c_bbbbbb, requestedBy: { client: "robot" } };
+    const read = parse(JSON.stringify(raw), { ids });
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.value.warnings).toEqual([
+      "outputs.c_bbbbbb.requestedBy is not a requester: dropped",
+    ]);
+    expect(read.value.doc.outputs?.c_bbbbbb).toStrictEqual({
+      status: "ok",
+      startedAt: "2026-11-15T10:00:00Z",
+      durationMs: 3,
+      outputs: [{ kind: "stream", stream: "stdout", text: "hi\n" }],
+    });
   });
 
   it("writes no outputs key for a document without one, and an empty one for an empty record", () => {

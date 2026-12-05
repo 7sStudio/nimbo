@@ -2,6 +2,7 @@
 // as plain values a component renders and a component test builds by hand. cells/useCells.ts derives them from the
 // stores; the pure helpers below are what it derives them with.
 import type { Cell, CellMeta, CellType, ExecStatus, Execution, Route } from "@jsnb/core";
+import { runByWords } from "@jsnb/core";
 
 import type { SyntaxPlace } from "../editor/lint.js";
 import { syntaxPlace } from "../editor/lint.js";
@@ -72,6 +73,8 @@ export type CellModel = {
     readonly state: "pending" | "running" | "ran";
     readonly after: number;
   } | null;
+  /** Who asked for its last run when not the user at the page ("Run by claude-code over MCP"); null otherwise. */
+  readonly runBy: string | null;
 };
 
 /** The cell's part in an auto-run cascade, from the cascade's state and the cell's last run. */
@@ -84,6 +87,16 @@ export function autoRunOf(
   if (cascade.running === cell) return { state: "running", after: 0 };
   if (cascade.pending.includes(cell)) return { state: "pending", after: 0 };
   return last?.autoRun === undefined ? null : { state: "ran", after: numberOf(last.autoRun.cell) };
+}
+
+/** The header's words for who asked for the last run (the full execution's, else the summary's): an auto-run
+ * dependent's is that of the run that started it, a restored run's the one saved with it. */
+export function runByOf(
+  cell: Pick<Cell, "lastExecution">,
+  last: Execution | undefined,
+): string | null {
+  const words = runByWords(last?.requestedBy ?? cell.lastExecution?.requestedBy);
+  return words === null ? null : `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
 /** "Cell 3, server, ok": the list item's label. */

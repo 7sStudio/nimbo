@@ -17,7 +17,7 @@ import type { useUiStore } from "../store/ui.js";
 import type { CardPage } from "./card.js";
 import { useStates } from "./cardStates.js";
 import type { CellModel } from "./models.js";
-import { autoRunOf, editedSince, routesOf, runFact } from "./models.js";
+import { autoRunOf, editedSince, routesOf, runByOf, runFact } from "./models.js";
 import { aboutOf, nameOf, nameOptionsOf } from "./names.js";
 import type { OutputHost } from "./outputHost.js";
 import { capRem } from "./resultLines.js";
@@ -110,6 +110,7 @@ function useModels(stores: Stores, { numberOf, off }: Numbers) {
         routes: routesOf(cell.id, store.mirror.routes),
         run: runFact(cell, last, { ...clock(cell), numberOf }),
         autoRun: autoRunOf(cell.id, store.mirror.autoRun, last, numberOf),
+        runBy: runByOf(cell, last),
         meta: cell.meta,
         folded: isFolded(cell, ui.foldAll, ui.opened),
         inside: insideOf({

@@ -1,7 +1,8 @@
 // The notebook's HTML export (notebook.export): one self-contained page with every cell in order,
 // markdown rendered by the host's renderer, code as text, and each cell's last outputs drawn as the output export draws
 // one (html.ts). The same strict Content-Security-Policy: no script runs, user HTML stays in sandboxed frames.
-import type { ErrorInfo, Output } from "@jsnb/core";
+import type { ErrorInfo, Output, Requester } from "@jsnb/core";
+import { runByWords } from "@jsnb/core";
 
 import type { HtmlOptions } from "./html.js";
 import { bodyHtml, csp } from "./html.js";
@@ -21,6 +22,8 @@ export type NotebookHtmlCell = {
   readonly error?: ErrorInfo;
   readonly status?: string;
   readonly durationMs?: number;
+  /** Who asked for the run: said in the header when it was not the page. */
+  readonly requestedBy?: Requester;
 };
 
 export type NotebookHtmlOptions = Omit<HtmlOptions, "title"> & {
@@ -59,6 +62,7 @@ function headerOf(cell: NotebookHtmlCell): string {
     cell.name,
     cell.status === undefined || cell.status === "ok" ? undefined : cell.status,
     cell.durationMs === undefined ? undefined : `${String(Math.round(cell.durationMs))} ms`,
+    runByWords(cell.requestedBy) ?? undefined,
   ].filter((fact) => fact !== undefined && fact !== "");
   return `<header>${escapeHtml(facts.join(" · "))}</header>`;
 }
