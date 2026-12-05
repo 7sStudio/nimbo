@@ -8,9 +8,16 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { productCommit, productName, productSigningKeys, productVersion } from "@jsnb/core";
+import { productCommit, productName, productVersion } from "@jsnb/core";
 import { z } from "zod";
-import { launcherTarget, leftovers, recentDaemons } from "@jsnb/install";
+import {
+  buildSigning,
+  launcherTarget,
+  leftovers,
+  readPolicy,
+  recentDaemons,
+  turnedOffText,
+} from "@jsnb/install";
 
 import { findOwnInstallation } from "../install/own.js";
 import { agentOf, declarationText } from "../daemon/agent.js";
@@ -219,17 +226,24 @@ async function leftoverChecks(dataDir: string | undefined, home: string): Promis
 
 /** Whether this build checks a release's signature before it installs one, and against which keys. */
 function signingCheck(method: string): Check {
-  const ids = productSigningKeys.map((key) => key.id);
-  if (ids.length > 0) {
-    const detail = `releases must be signed by key ${ids.join(" or ")}`;
-    return { group: "Install", name: "signatures", level: "ok", detail };
-  }
-  return {
-    group: "Install",
-    name: "signatures",
-    level: method === "source" ? "ok" : "warn",
-    detail: "verifies nothing: this build trusts no signing key",
-  };
+  const { keys, summary } = buildSigning();
+  const level = keys.length > 0 || method === "source" ? "ok" : "warn";
+  return { group: "Install", name: "signatures", level, detail: summary };
+}
+
+/** Whether the administrator turned updates off, or fixed the releases address. */
+function updatesCheck(io: Io): Check {
+  const policy = readPolicy(io.env);
+  if (policy.off !== undefined)
+    return {
+      group: "Install",
+      name: "updates",
+      level: policy.off.detail === undefined ? "ok" : "warn",
+      detail: turnedOffText(policy.off),
+    };
+  const mirror =
+    policy.releases === undefined ? "" : `, from ${policy.releases.url} (${policy.releases.by})`;
+  return { group: "Install", name: "updates", level: "ok", detail: `allowed${mirror}` };
 }
 
 async function cliSide(io: Io): Promise<Check[]> {
@@ -244,6 +258,7 @@ async function cliSide(io: Io): Promise<Check[]> {
     { group: "Install", name: "location", level: "ok", detail: versionDir ?? installation.appDir },
     { group: "Install", name: "version", level: "ok", detail: `${productVersion}${commit}` },
     signingCheck(installation.method),
+    updatesCheck(io),
     ...(record !== undefined && versionDir !== undefined
       ? await launcherChecks(record.bin, versionDir, found)
       : [

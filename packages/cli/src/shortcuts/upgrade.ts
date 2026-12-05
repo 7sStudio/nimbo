@@ -24,11 +24,13 @@ import {
   lockDirOf,
   lockHolder,
   planUpgrade,
+  readPolicy,
   readRelease,
   recentDaemons,
   releasesBase,
   sweepLeftovers,
   sweepVersions,
+  UpdatesTurnedOff,
   withLock,
 } from "@jsnb/install";
 
@@ -57,7 +59,14 @@ for by name, is refused and nothing changes. A version a daemon still runs from 
 The app does the same from its page: with the update.mode setting at auto (the default) a running daemon checks
 the releases after it starts and about once a day, downloads a newer release in the background and offers
 Restart to Update; notify only checks and shows the notice; off never checks. A check fetches the release's
-manifest.json and nothing else, and sends nothing about you, the workspace or a notebook.
+manifest.json and its signature and nothing else, and sends nothing about you, the workspace or a notebook; a
+release refused there is said in the page and by ${productName} update status. ${productName} doctor says which
+keys this build trusts; a build that trusts none verifies nothing.
+
+Behind a proxy, the releases are fetched through HTTPS_PROXY (or HTTP_PROXY) unless NO_PROXY names the host, in
+either case, trusting the system's certificates and NODE_EXTRA_CA_CERTS. An administrator turns updates off for
+every user with { "updates": false } in /etc/${productName}/policy.json (/Library/Application Support/${productName}/
+policy.json on macOS), which may also name a mirror ("releases"); NIMBO_UPDATES=off turns them off too.
 
 Flags:
   --check           only say whether a newer release exists
@@ -65,7 +74,8 @@ Flags:
   -y, --yes         do not ask
   --json            print the outcome as JSON
 
-NIMBO_INSTALL_BASE overrides the releases URL (an https URL, a file:// URL or a folder).
+NIMBO_INSTALL_BASE overrides the releases URL (an https URL, a file:// URL or a folder); it changes where the
+files come from, never whether their signature must verify.
 `;
 
 type Kept = { readonly version: string; readonly workspaces: readonly string[] };
@@ -208,6 +218,7 @@ function stepsOn(screen: Screen, version: string) {
 /** Installs the release found, after a yes, under the lock: download, check, unpack, link, sweep. */
 async function install(
   screen: Screen,
+  io: Io,
   installer: Installer,
   found: FoundRelease,
   base: string,
@@ -226,6 +237,7 @@ async function install(
   try {
     return await installRelease(installer, found, {
       signal: screen.signal,
+      env: io.env,
       onProgress: steps.onProgress,
       onStep: steps.onStep,
     });
@@ -243,8 +255,12 @@ async function upgrade(
 ): Promise<Outcome> {
   const installer = installerOf(installation);
   const { release, dataDir } = installer;
-  const base = releasesBase(io.env, installation);
-  const found = await readRelease(base, options.version, release.target, release.version);
+  const policy = readPolicy(io.env);
+  if (policy.off !== undefined) throw new UpdatesTurnedOff(policy.off);
+  const base = releasesBase(io.env, installation, policy);
+  const found = await readRelease(base, options.version, release.target, release.version, {
+    env: io.env,
+  });
   const plan = planUpgrade(release.version, found.manifest.version, options.version !== undefined);
   const facts = {
     installed: release.version,
@@ -261,7 +277,7 @@ async function upgrade(
           await sweepLeftovers(dataDir);
           return sweepVersions(dataDir, release.version);
         })
-      : await install(screen, installer, found, base);
+      : await install(screen, io, installer, found, base);
   if (sweep === undefined) return { ...facts, action: "available", ...nothing };
   const action = plan.kind === "current" ? "current" : "installed";
   return { ...facts, action, removed: sweep.removed, kept: await keptFor(io, sweep.kept) };

@@ -188,7 +188,10 @@ async function followSuccessors(
         // it ended meanwhile
       }
     };
-    await write(io.stderr, `Restarted on nimbo ${next.version} (pid ${String(next.pid)}).\n`);
+    await write(
+      io.stderr,
+      `Restarted on nimbo ${next.version} (pid ${String(next.pid)}) at http://127.0.0.1:${String(next.port)}/.\n`,
+    );
     await followDaemon(workspace, next.pid, async (line) => {
       try {
         await write(io.stderr, lineText(line, how.asJson, how.relayed, how.style));

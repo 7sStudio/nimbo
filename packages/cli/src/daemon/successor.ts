@@ -20,11 +20,11 @@ const sleep = (ms: number): Promise<void> =>
 export async function successorOf(
   workspace: string,
   pid: number,
-): Promise<{ readonly pid: number; readonly version: string } | undefined> {
-  for (let tries = 0; tries < 20; tries += 1) {
+): Promise<{ readonly pid: number; readonly version: string; readonly port: number } | undefined> {
+  for (let tries = 0; tries < 40; tries += 1) {
     const file = await readServerFile(workspace).catch(() => undefined);
     if (file !== undefined && file.pid !== pid && isAlive(file.pid))
-      return { pid: file.pid, version: file.version };
+      return { pid: file.pid, version: file.version, port: file.port };
     await sleep(250);
   }
   return undefined;
