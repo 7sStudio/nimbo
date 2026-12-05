@@ -405,6 +405,8 @@ suite(`a paused page's end${skipped}`, { timeout: 90_000 }, () => {
         expect((await interrupted.ended).status).toBe("interrupted");
         expect((await daemon.client.debug.state({ notebook })).realms.client).not.toBe("paused");
 
+        // the tab would run the cell again as it attaches, and its run would be the one read below
+        await daemon.client.settings.set({ key: "realm.rerunOnReload", value: false });
         const taken = await runToPause(daemon, book, cell, { line: 2 });
         const tab = await pages.open(daemon, notebook);
         expect(tab.attached).toMatchObject({ ok: true });
