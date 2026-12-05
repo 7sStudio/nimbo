@@ -4,27 +4,43 @@
 // restart onto it, which the server carries out once its answer is sent. Every change is one update.state event on
 // the workspace stream; the status is the daemon's, so it is the same in every tab and survives a reload.
 //
-// A background check or install that fails is logged and leaves the state as it was (offline is normal); one the person
-// asked for fails with its reason. The releases' address is the build's or NIMBO_INSTALL_BASE in the daemon's own
-// environment, never a setting; a check fetches manifest.json and nothing else, and carries nothing about the user.
+// A background check or install that fails on the network is logged and leaves the state as it was (offline is
+// normal); one the person asked for fails with its reason. A release refused (its signature does not verify, it is older
+// than the running version, its download is not the one its manifest pins) is never quiet: the state is failed with the
+// refusal, wherever it was found, since it means the release host may be compromised. The releases' address is the
+// administrator's policy's, else NIMBO_INSTALL_BASE in the daemon's own environment, else the build's, never a setting;
+// a check fetches manifest.json and its signature and nothing else, and carries nothing about the user. Where the
+// administrator turned updates off, the state says so and nothing is fetched. After a restart onto an update, the
+// versions nothing runs from any more are removed once the old daemon has gone.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 import type { UpdateMode, UpdateState, UpdateStatus } from "@jsnb/core";
 import { JsnbError, productName } from "@jsnb/core";
-import type { FoundRelease, Installer, VersionPaths } from "@jsnb/install";
+import type { FoundRelease, Installer, UpdatePolicy, VersionPaths } from "@jsnb/install";
 import {
+  buildSigning,
   explained,
   installerOf,
   installRelease,
   isInstalled,
+  launcherTarget,
   planUpgrade,
+  readPolicy,
   readRelease,
   recentDaemons,
+  ReleaseRefused,
   releasesBase,
+  sweepLeftovers,
+  sweepVersions,
+  turnedOffText,
   updateCommand,
+  UpdatesTurnedOff,
   versionPaths,
+  versionsRunning,
+  withLock,
 } from "@jsnb/install";
 
 import type { EventBus } from "../../events/bus.js";
@@ -95,6 +111,10 @@ export type UpdateOptions = {
     readonly from?: string;
     readonly failed?: { readonly version: string; readonly reason: string };
   };
+  /** The administrator's policy file; the system's own place but in tests. */
+  readonly policyFile?: string;
+  /** How often a daemon started by an update looks whether the old version's daemon has gone; default 1 s. */
+  readonly sweepPollMs?: number;
 };
 
 const day = 24 * 60 * 60 * 1000;
@@ -104,7 +124,10 @@ const offered = (found: FoundRelease) => ({
   version: found.manifest.version,
   ...(found.manifest.date === undefined ? {} : { date: found.manifest.date }),
   ...(found.manifest.notes === undefined ? {} : { notes: found.manifest.notes }),
+  signedBy: found.signedBy,
 });
+
+const signing = buildSigning();
 
 /** A failure's words for the state: our install errors say what failed and what to do. */
 const reasonOf = (error: unknown): string => explained(error, "The update").message;
@@ -153,13 +176,28 @@ export function createUpdates(options: UpdateOptions): UpdateService {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastProgress = 0;
 
+  const policy = (): UpdatePolicy => readPolicy(options.env, options.policyFile);
+  /** The administrator's switch, when it is off: it stands above every other state but notApplicable. */
+  const turnedOff = (): UpdateState | undefined => {
+    if (elsewhere !== undefined) return undefined;
+    const off = policy().off;
+    return off === undefined
+      ? undefined
+      : { state: "disabled", reason: turnedOffText(off), by: off.by };
+  };
+  const refuseWhenOff = (): void => {
+    const off = elsewhere === undefined ? policy().off : undefined;
+    if (off !== undefined) throw new UpdatesTurnedOff(off);
+  };
+
   const status = (): UpdateStatus => ({
     current: own.version,
     mode: options.mode(),
-    update: state,
+    update: turnedOff() ?? state,
     checkedAt,
     behind,
     ...(options.startedBy?.from === undefined ? {} : { updatedFrom: options.startedBy.from }),
+    signing,
   });
   const announce = (): void => {
     bus.emit(workspaceStream, "update.state", status());
@@ -178,8 +216,10 @@ export function createUpdates(options: UpdateOptions): UpdateService {
   /** Reads the latest release and says what it means here; undefined when this nimbo is current. */
   async function readLatest(): Promise<FoundRelease | undefined> {
     if (installer === undefined) return undefined;
-    const base = releasesBase(options.env, own.installation);
-    const latest = await readRelease(base, undefined, installer.release.target, own.version);
+    const base = releasesBase(options.env, own.installation, policy());
+    const latest = await readRelease(base, undefined, installer.release.target, own.version, {
+      env: options.env,
+    });
     checkedAt = options.now().toISOString();
     return planUpgrade(own.version, latest.manifest.version, false).kind === "install"
       ? latest
@@ -201,13 +241,27 @@ export function createUpdates(options: UpdateOptions): UpdateService {
     set({ state: "available", ...offered(latest) });
   }
 
-  /** One check at a time; `asked` says whether a failure is the person's to see. */
+  /** The state of a release refused, wherever it was found: never quiet, and logged. */
+  function refusedState(error: ReleaseRefused, retry: "check" | "install", version?: string): void {
+    log.warn({ err: error, refusal: error.refusal }, "an update was refused");
+    set({
+      state: "failed",
+      retry,
+      reason: reasonOf(error),
+      refused: true,
+      ...(version === undefined ? {} : { version }),
+    });
+  }
+
+  /** One check at a time; `asked` says whether a failure is the person's to see. A ready update stays ready while a
+   * check runs, and only a newer release replaces it. */
   async function check(asked: boolean): Promise<void> {
-    if (installer === undefined) return;
+    if (installer === undefined || turnedOff() !== undefined) return;
     if (installing !== undefined || state.state === "restarting") return;
     const before = state;
+    const ready = before.state === "ready" ? before : undefined;
     if (checking === undefined) {
-      set({ state: "checking" });
+      if (ready === undefined) set({ state: "checking" });
       checking = readLatest().finally(() => {
         checking = undefined;
       });
@@ -216,13 +270,26 @@ export function createUpdates(options: UpdateOptions): UpdateService {
     try {
       latest = await checking;
     } catch (error) {
-      if (!asked) {
-        log.info({ err: error }, "the background check for an update failed");
+      if (error instanceof ReleaseRefused) {
+        refusedState(error, "check");
+        if (asked) throw error;
+        return;
+      }
+      if (!asked) log.info({ err: error }, "the background check for an update failed");
+      if (!asked || ready !== undefined) {
         set(before.state === "checking" ? { state: "idle" } : before);
+        if (asked) throw explained(error, "The check for an update");
         return;
       }
       set({ state: "failed", retry: "check", reason: reasonOf(error) });
       throw explained(error, "The check for an update");
+    }
+    if (
+      ready !== undefined &&
+      (latest === undefined || latest.manifest.version === ready.version)
+    ) {
+      if (state !== ready) set(ready);
+      return;
     }
     await settleOn(latest);
     if (options.mode() === "auto" && state.state === "available") void installInBackground();
@@ -236,6 +303,7 @@ export function createUpdates(options: UpdateOptions): UpdateService {
     set({ state: "downloading", ...fields, received: 0, total: release.artefact.size });
     await installRelease(installer, release, {
       ...(signal === undefined ? {} : { signal }),
+      env: options.env,
       keep: [own.version],
       reuse: true,
       command: `${productName} daemon update (${options.root})`,
@@ -270,6 +338,10 @@ export function createUpdates(options: UpdateOptions): UpdateService {
     try {
       await startInstall(release, background.signal);
     } catch (error) {
+      if (error instanceof ReleaseRefused) {
+        refusedState(error, "install", release.manifest.version);
+        return;
+      }
       log.info({ err: error }, "the background install of an update failed");
       // the notice stays: the person may start the download, which reports a failure
       set({ state: "available", ...offered(release) });
@@ -301,7 +373,40 @@ export function createUpdates(options: UpdateOptions): UpdateService {
   });
   schedule(options.firstCheckMs ?? 10_000);
 
+  /** After a restart onto this version from `from`: once no process runs from `from` (its daemon has handed over and
+   * ended; a minute at most), the versions nothing runs from go. Skipped when the launcher points elsewhere or another
+   * install holds the lock. */
+  let closed = false;
+  async function sweepOld(from: string): Promise<void> {
+    if (installer === undefined) return;
+    const { dataDir, record } = installer;
+    const current = join(versionPaths(dataDir, own.version).dir, "bin", productName);
+    if ((await launcherTarget(record.bin)) !== current) return;
+    for (let waited = 0; waited < 60_000 && !closed; waited += pollMs) {
+      const running = await versionsRunning(dataDir);
+      if (running !== undefined && !running.has(from)) break;
+      await new Promise((resolve) => setTimeout(resolve, pollMs).unref());
+    }
+    if (closed) return;
+    const swept = await withLock(
+      dataDir,
+      async () => {
+        await sweepLeftovers(dataDir);
+        return sweepVersions(dataDir, own.version, [own.version]);
+      },
+      { waitMs: 0, command: `${productName} daemon update (${options.root})` },
+    );
+    if (swept.removed.length > 0) log.info({ removed: swept.removed }, "old versions were removed");
+  }
+  const pollMs = options.sweepPollMs ?? 1_000;
+  const from = options.startedBy?.from;
+  if (from !== undefined)
+    void sweepOld(from).catch((error: unknown) => {
+      log.info({ err: error }, "the old versions were not removed");
+    });
+
   async function install(): Promise<UpdateStatus> {
+    refuseWhenOff();
     if (installer === undefined || elsewhere !== undefined)
       throw new UpdateUnavailable(
         "notApplicable",
@@ -320,6 +425,10 @@ export function createUpdates(options: UpdateOptions): UpdateService {
     try {
       await startInstall(release);
     } catch (error) {
+      if (error instanceof ReleaseRefused) {
+        refusedState(error, "install", release.manifest.version);
+        throw error;
+      }
       set({
         state: "failed",
         retry: "install",
@@ -333,6 +442,7 @@ export function createUpdates(options: UpdateOptions): UpdateService {
 
   /** The cells that would stop: running or waiting in an open notebook. */
   async function planRestart(force: boolean): Promise<RestartPlan> {
+    refuseWhenOff();
     if (installer === undefined || state.state === "notApplicable")
       throw new UpdateUnavailable("notApplicable", `This ${productName} is not updated in place.`);
     const version =
@@ -379,7 +489,8 @@ export function createUpdates(options: UpdateOptions): UpdateService {
     status,
     check: async () => {
       if (elsewhere !== undefined) return status();
-      if (state.state === "ready" || state.state === "restarting") return status();
+      refuseWhenOff();
+      if (state.state === "restarting") return status();
       await check(true);
       return status();
     },
@@ -390,6 +501,7 @@ export function createUpdates(options: UpdateOptions): UpdateService {
     },
     close: () => {
       clearTimeout(timer);
+      closed = true;
       offModeChange();
       background?.abort(new DOMException("the daemon stops", "AbortError"));
     },
