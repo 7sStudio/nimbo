@@ -4,7 +4,7 @@
 //
 //   node tools/release/keygen.mjs <path for the secret key> [--note <text>]
 import { generateKeyPairSync } from "node:crypto";
-import { closeSync, openSync, realpathSync, writeSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, realpathSync, writeSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -23,11 +23,15 @@ if (positionals.length !== 1) {
 }
 const repo = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), "../.."));
 const path = resolve(positionals[0]);
-const inside = relative(repo, resolve(realpathSync(dirname(path)), "x"));
+// the folder may not exist yet: its nearest existing ancestor says where the key would land
+let existing = dirname(path);
+while (!existsSync(existing)) existing = dirname(existing);
+const inside = relative(repo, resolve(realpathSync(existing), "x"));
 if (!inside.startsWith("..")) {
   process.stderr.write(`${path} is inside the repository: keep the secret key outside it.\n`);
   process.exit(1);
 }
+mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
 
 const { privateKey } = generateKeyPairSync("ed25519");
 let fd;
