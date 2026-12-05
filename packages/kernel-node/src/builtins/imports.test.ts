@@ -1,6 +1,6 @@
 // Tests __import and require with Node's own import() over real workspaces: workspace paths busted
 // by mtime (the module sees the busted URL), file: URLs as they are, bare specifiers through the workspace loader
-// (imported once), a loader without `load` refused, a loader that failed to import asked for again, require from the
+// (imported once), a `.vue` file refused, a loader without `load` refused, a loader that failed to import asked for again, require from the
 // workspace's package.json. One stub, named as one: a load whose continuation an interrupt cleared, which only a real
 // termination produces (it would end the test's own code).
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -11,7 +11,7 @@ import { constants, runInThisContext } from "node:vm";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LoaderInvalid } from "./errors.js";
+import { ClientOnlyModule, LoaderInvalid } from "./errors.js";
 import { createImport, createWorkspaceRequire, pathUrl } from "./imports.js";
 
 type Load = (url: string) => Promise<unknown>;
@@ -87,6 +87,18 @@ describe("pathUrl and path specifiers", () => {
     const workspace = workspaceWith(whereModule);
     const url = pathToFileURL(join(workspace, "lib", "where.mjs")).href;
     expect(await createImport({ workspace, load: realLoad().load })(url)).toMatchObject({ url });
+  });
+});
+
+describe("a Vue single-file component", () => {
+  it("is refused with ClientOnlyModule, a file and a package's alike, before anything loads", async () => {
+    const workspace = workspaceWith({ "Counter.vue": "<template><p/></template>\n" });
+    const { urls, load } = realLoad();
+    const importer = createImport({ workspace, load });
+    for (const spec of ["./Counter.vue", "kit/Button.vue"]) {
+      await expect(importer(spec)).rejects.toThrow(ClientOnlyModule);
+    }
+    expect(urls).toEqual([]);
   });
 });
 

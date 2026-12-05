@@ -83,6 +83,15 @@ export class LoaderInvalid extends JsnbError {
   }
 }
 
+/** A server cell's import of a Vue single-file component, which only the page compiles and loads. */
+export class ClientOnlyModule extends JsnbError {
+  declare readonly data: Spec;
+  constructor(data: Spec, options: Cause = {}) {
+    const message = `${data.spec} is a Vue single-file component, which only client cells import. Import it in a client cell.`;
+    super({ name: "ClientOnlyModule", message, data, ...options });
+  }
+}
+
 type Unreadable = Path & { readonly reason: string };
 const envUnreadableMessage = ({ path, reason }: Unreadable): string =>
   `${path} could not be read (${reason}), so the run did not start. Make it a regular file the kernel may read, of at most 1 MiB, then run the cell again.`;
