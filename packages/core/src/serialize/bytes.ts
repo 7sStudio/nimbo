@@ -19,7 +19,7 @@ export function toBase64(bytes: Uint8Array): string {
 }
 
 /** Decodes standard base64; characters outside the alphabet (and padding) are ignored. */
-export function fromBase64(text: string): Uint8Array {
+export function fromBase64(text: string): Uint8Array<ArrayBuffer> {
   const digits: number[] = [];
   for (const char of text) {
     const digit = reverse.get(char);

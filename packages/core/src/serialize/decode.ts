@@ -51,11 +51,40 @@ const markers: Readonly<Record<string, (node: Json, state: State) => unknown>> =
       typeof node.source === "string" ? node.source : "",
       typeof node.flags === "string" ? node.flags : "",
     ),
-  bytes: (node) => fromBase64(typeof node.base64 === "string" ? node.base64 : ""),
+  bytes: (node) =>
+    bytesAs(fromBase64(typeof node.base64 === "string" ? node.base64 : ""), node.view),
   map,
   set,
   ref,
 };
+
+/** The classes a strict-mode `view` may name, read from the realm doing the decoding (a missing one stays bytes). */
+const viewNames: ReadonlySet<string> = new Set([
+  "Int8Array",
+  "Uint8ClampedArray",
+  "Int16Array",
+  "Uint16Array",
+  "Int32Array",
+  "Uint32Array",
+  "Float16Array",
+  "Float32Array",
+  "Float64Array",
+  "BigInt64Array",
+  "BigUint64Array",
+  "DataView",
+]);
+
+function bytesAs(bytes: Uint8Array<ArrayBuffer>, view: unknown): unknown {
+  if (view === "ArrayBuffer") return bytes.buffer;
+  if (typeof view !== "string" || !viewNames.has(view)) return bytes;
+  const make: unknown = Reflect.get(globalThis, view);
+  if (typeof make !== "function") return bytes;
+  try {
+    return Reflect.construct(make, [bytes.buffer]);
+  } catch {
+    return bytes; // a length that is not a multiple of the element size
+  }
+}
 
 function marker(node: Json, type: string, state: State): unknown {
   const rebuild = Object.hasOwn(markers, type) ? markers[type] : undefined;

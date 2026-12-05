@@ -63,10 +63,13 @@ export const errorMarker = (name: string, message: string) => ({
 
 export const functionMarker = (name: string) => ({ $type: "function" as const, name });
 
-export const bytesMarker = (length: number, base64: string) => ({
+/** `view` names a class other than Uint8Array or Buffer (Float64Array, ArrayBuffer, DataView): strict mode writes it so
+ * the bytes come back as that class. */
+export const bytesMarker = (length: number, base64: string, view?: string) => ({
   $type: "bytes" as const,
   length,
   base64,
+  ...(view === undefined ? {} : { view }),
 });
 
 export const refMarker = (path: Path) => ({ $type: "ref" as const, path: [...path] });

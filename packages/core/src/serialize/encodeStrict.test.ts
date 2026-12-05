@@ -1,6 +1,7 @@
 // Tests encodeStrict: plain data passes, the first non-plain value fails with its path and type.
 import { describe, expect, it } from "vitest";
 
+import { decode } from "./decode.js";
 import { encodeStrict } from "./encode.js";
 
 class Stripe {
@@ -62,6 +63,31 @@ describe("encodeStrict on edge cases", () => {
     expect(encodeStrict({ b: new Uint8Array(5) }, { maxBytesPerValue: 4 })).toEqual({
       ok: false,
       error: { path: ["b"], type: "Uint8Array", bytes: 5 },
+    });
+  });
+
+  it("refuses a symbol value instead of sending undefined", () => {
+    expect(encodeStrict({ tag: Symbol("t") })).toEqual({
+      ok: false,
+      error: { path: ["tag"], type: "Symbol" },
+    });
+  });
+
+  it("brings typed arrays, ArrayBuffers and DataViews back as their own class", () => {
+    const strict = (value: unknown): unknown => {
+      const result = encodeStrict(value);
+      return result.ok ? decode(result.json) : result.error;
+    };
+    expect(strict(new Float64Array([1.5, -2]))).toEqual(new Float64Array([1.5, -2]));
+    expect(strict(new BigInt64Array([3n]))).toEqual(new BigInt64Array([3n]));
+    expect(strict(new Uint16Array(new ArrayBuffer(8), 2, 2))).toEqual(new Uint16Array(2));
+    expect(strict(new Uint8Array([1, 2]).buffer)).toBeInstanceOf(ArrayBuffer);
+    const view = strict(new DataView(new Uint8Array([7, 8]).buffer));
+    expect(view instanceof DataView && view.getUint8(1)).toBe(8);
+    expect(strict(new Uint8Array([4]))).toEqual(new Uint8Array([4]));
+    expect(encodeStrict(new Uint8Array([4]))).toEqual({
+      ok: true,
+      json: { $type: "bytes", length: 1, base64: "BA==" },
     });
   });
 
