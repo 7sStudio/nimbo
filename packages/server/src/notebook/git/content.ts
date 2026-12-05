@@ -54,3 +54,36 @@ export const isBinary = (side: Side): boolean =>
 
 export const textOfSide = (side: Side): string | null =>
   side.kind === "bytes" ? side.bytes.toString("utf8") : null;
+
+/** Whether git turns this file's CRLF line ends into LF when it is added: a `text` or `eol` attribute, or `text=auto`
+ * or core.autocrlf with an index version that holds no CR (git's own rule for auto). */
+async function convertsEol(top: string, at: string, indexed: Side): Promise<boolean> {
+  const read = { read: true, allowFailure: true } as const;
+  const [attributes, config] = await Promise.all([
+    git(top, ["check-attr", "text", "eol", "--", at], read),
+    git(top, ["config", "--get", "core.autocrlf"], read),
+  ]);
+  const value = (name: string): string =>
+    new RegExp(`: ${name}: (.*)$`, "mu").exec(attributes.stdout.toString("utf8"))?.[1] ?? "";
+  const text = value("text");
+  if (text === "unset") return false;
+  if (text === "set" || ["lf", "crlf"].includes(value("eol"))) return true;
+  const autocrlf = config.stdout.toString("utf8").trim().toLowerCase();
+  const auto = text === "auto" || (text === "unspecified" && ["true", "input"].includes(autocrlf));
+  return auto && !(indexed.kind === "bytes" && indexed.bytes.includes(13));
+}
+
+/** The working side as git would add it: CRLF made LF where git converts line ends, so a diff against the index
+ * shows what a stage would change. `converted` says it was. */
+export async function asAdded(
+  top: string,
+  at: string,
+  side: Side,
+  indexed: Side,
+): Promise<{ readonly side: Side; readonly converted: boolean }> {
+  if (side.kind !== "bytes" || isBinary(side) || !side.bytes.includes("\r\n"))
+    return { side, converted: false };
+  if (!(await convertsEol(top, at, indexed))) return { side, converted: false };
+  const text = side.bytes.toString("utf8").replaceAll("\r\n", "\n");
+  return { side: { kind: "bytes", bytes: Buffer.from(text) }, converted: true };
+}

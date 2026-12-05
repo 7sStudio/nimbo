@@ -1,5 +1,5 @@
 // The git service behind the Source Control commands: the status and a file's diff (diff.ts); the
-// writes (writes.ts), remotes (remote.ts), branches (branches.ts), stash (stash.ts) and history (history.ts); each
+// writes (writes.ts, one hunk or cell in changes.ts), the notebook text driver (textconv.ts), remotes (remote.ts), branches (branches.ts), stash (stash.ts) and history (history.ts); each
 // write runs through operations.ts (one at a time, long ones cancellable) and is announced once it ends (announce.ts).
 import { join } from "node:path";
 
@@ -12,6 +12,7 @@ import { workspaceStream } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 import type { Notebooks } from "../workspace/notebooks.js";
 import { createAnnouncer } from "./announce.js";
+import { discardChange, stageChange, unstageChange } from "./changes.js";
 import {
   createBranch,
   deleteBranch,
@@ -41,6 +42,7 @@ import { locate, statusOf } from "./status.js";
 import { stashApply, stashDrop, stashList, stashPop, stashPush } from "./stash.js";
 import { refusal } from "./tree.js";
 import { checkVersion } from "./version.js";
+import { textconvInstall, textconvStatus, textconvUninstall } from "./textconv.js";
 import { commit, discard, init, stage, unstage } from "./writes.js";
 
 export type GitServiceOptions = {
@@ -193,8 +195,18 @@ export function createGitService(options: GitServiceOptions) {
     unstage: (paths: readonly string[]) => short("restore", (c) => unstage(c, paths)),
     discard: (paths: readonly string[], confirm: boolean) =>
       short("restore", (c) => discard(c, paths, confirm)),
+    stageChange: (input: Parameters<typeof stageChange>[1]) =>
+      short("add", (c) => stageChange(c, input)),
+    unstageChange: (input: Parameters<typeof unstageChange>[1]) =>
+      short("restore", (c) => unstageChange(c, input)),
+    discardChange: (input: Parameters<typeof discardChange>[1]) =>
+      short("restore", (c) => discardChange(c, input)),
     commit: (input: Parameters<typeof commit>[1]) => short("commit", (c) => commit(c, input)),
     init: () => short("init", (c) => init(c)),
+    textconvStatus: () => textconvStatus(context),
+    textconvInstall: (input: Parameters<typeof textconvInstall>[1]) =>
+      short("config", (c) => textconvInstall(c, input)),
+    textconvUninstall: () => short("config", (c) => textconvUninstall(c)),
     fetch: (input: Parameters<typeof fetchRemote>[1]) =>
       long("fetch", (run, c) => fetchRemote(c, input, run)),
     pull: (input: Parameters<typeof pull>[1]) => long("pull", (run, c) => pull(c, input, run)),

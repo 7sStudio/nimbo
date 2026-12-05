@@ -10,6 +10,7 @@ import {
   gitContinue,
   gitDiff,
   gitDiscard,
+  gitDiscardChange,
   gitFetch,
   gitInit,
   gitLog,
@@ -18,6 +19,7 @@ import {
   gitPush,
   gitShow,
   gitStage,
+  gitStageChange,
   gitStash,
   gitStashApply,
   gitStashDrop,
@@ -26,7 +28,11 @@ import {
   gitStatus,
   gitSwitch,
   gitSync,
+  gitTextconvInstall,
+  gitTextconvStatus,
+  gitTextconvUninstall,
   gitUnstage,
+  gitUnstageChange,
 } from "@jsnb/core";
 
 import type { Bound } from "../bind.js";
@@ -46,6 +52,9 @@ export function gitHandlers({ workspace }: Services): readonly Bound[] {
     bind(gitStage, ({ paths }) => nothing(git.stage(paths))),
     bind(gitUnstage, ({ paths }) => nothing(git.unstage(paths))),
     bind(gitDiscard, ({ paths, confirm }) => nothing(git.discard(paths, confirm))),
+    bind(gitStageChange, (request) => nothing(git.stageChange(request))),
+    bind(gitUnstageChange, (request) => nothing(git.unstageChange(request))),
+    bind(gitDiscardChange, (request) => nothing(git.discardChange(request))),
     bind(gitCommit, (request) => git.commit(request)),
     bind(gitFetch, (request) => nothing(git.fetch(request))),
     bind(gitPull, (request) => git.pull(request)),
@@ -68,5 +77,8 @@ export function gitHandlers({ workspace }: Services): readonly Bound[] {
     bind(gitLog, (request) => git.log(request)),
     bind(gitShow, (request) => git.show(request)),
     bind(gitInit, () => git.init()),
+    bind(gitTextconvStatus, () => git.textconvStatus()),
+    bind(gitTextconvInstall, (request) => git.textconvInstall(request)),
+    bind(gitTextconvUninstall, () => git.textconvUninstall()),
   ];
 }

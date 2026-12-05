@@ -3,7 +3,7 @@
 import type { z } from "zod";
 
 import type { DiffCellSide, gitDiff, NotebookDiff, NotebookDocument } from "@jsnb/core";
-import { CellNotFound, diffNotebooks, parse, randomIds, textDiff } from "@jsnb/core";
+import { CellNotFound, createIdGenerator, diffNotebooks, parse, textDiff } from "@jsnb/core";
 
 type DiffInput = z.output<typeof gitDiff.input>;
 type DiffOutput = z.input<typeof gitDiff.output>;
@@ -27,10 +27,28 @@ function withoutSources(diff: NotebookDiff): NotebookDiff {
   };
 }
 
-/** A side's notebook: null for no side, undefined when it does not parse. */
-function documentOf(text: string | null, path: string): NotebookDocument | null | undefined {
+/** A repeatable source of numbers in [0, 1) (mulberry32). */
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+/** A side's notebook: null for no side, undefined when it does not parse. A cell the file gives no id gets the same
+ * id at every read of the same side (`side` keeps the two sides' apart), so a cell named from one diff is found
+ * again by a stage of it. */
+export function documentOf(
+  text: string | null,
+  path: string,
+  side: "before" | "after",
+): NotebookDocument | null | undefined {
   if (text === null) return null;
-  const parsed = parse(text, { ids: randomIds(), path });
+  const ids = createIdGenerator(seeded(side === "before" ? 1 : 2));
+  const parsed = parse(text, { ids, path });
   return parsed.ok ? parsed.value.doc : undefined;
 }
 
@@ -55,8 +73,8 @@ export function bodyOf(
   b: string | null,
 ) {
   if (!path.endsWith(".jsnb")) return { kind: "text" as const, text: textDiff(a, b) };
-  const left = documentOf(a, path);
-  const right = documentOf(b, path);
+  const left = documentOf(a, path, "before");
+  const right = documentOf(b, path, "after");
   if (left === undefined || right === undefined)
     return { kind: "text" as const, reason: "notebookUnreadable" as const, text: textDiff(a, b) };
   const whole = diffNotebooks(left, right);

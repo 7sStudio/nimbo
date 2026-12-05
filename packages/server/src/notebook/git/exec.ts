@@ -1,7 +1,8 @@
 // Running git: the `git` binary itself, never a shell, with the user's own config, hooks, identity and
 // credentials, so a commit or a push from the app is the one the terminal makes. Every run here is the one place for
 // the defaults: no pager, no colour, no terminal prompt and no askpass (a credential git cannot get fails at once),
-// its own session so ssh has no terminal to ask on, stdin closed, and URLs' credentials redacted from what it says.
+// its own session so ssh has no terminal to ask on, stdin closed (or a patch for git apply), and URLs' credentials
+// redacted from what it says.
 // A read takes no optional lock (VS Code's rule), runs no fsmonitor, hook, pager, external diff or textconv, and times
 // out; `git status` still runs the repository's clean and process filters (git-lfs needs them), as the terminal does.
 import type { ChildProcess } from "node:child_process";
@@ -31,6 +32,8 @@ export type GitOptions = {
   readonly onHardKill?: () => void;
   /** Each line git writes on stderr as it runs (`--progress`), redacted. */
   readonly onProgress?: (line: string) => void;
+  /** What git reads on stdin (a patch for `git apply -`); stdin is closed without it. */
+  readonly input?: Buffer;
 };
 
 const readTimeoutMs = 30_000;
@@ -257,9 +260,12 @@ export function git(
     }
     const child = spawn("git", full, {
       env: envOf(options),
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       detached: true,
     });
+    // git may exit before reading all of it (a refused patch): its failure is the answer, not EPIPE
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(options.input);
     const kill = killerOf(child, options);
     const state = collect(child, options, kill);
     const timer = options.read === true ? setTimeout(kill, readTimeoutMs) : undefined;
