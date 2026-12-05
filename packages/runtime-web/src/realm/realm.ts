@@ -11,6 +11,7 @@ import {
 } from "@jsnb/core";
 
 import type * as SnapshotCode from "../display/agentSnapshot.js";
+import type * as ImageCode from "../display/containerImage.js";
 import { execute, retire } from "./execute.js";
 import { listenForStrayErrors } from "./fallback.js";
 import { interrupt } from "./interrupt.js";
@@ -38,6 +39,31 @@ function loadSnapshot(): Promise<typeof SnapshotCode> {
     );
   });
   return snapshotModule;
+}
+
+let imageModule: Promise<typeof ImageCode> | undefined;
+
+/** The image code (and the library it draws with), loaded on the first image asked for; a failed load is retried. */
+function loadImage(): Promise<typeof ImageCode> {
+  imageModule ??= import("../display/containerImage.js").catch((error: unknown) => {
+    imageModule = undefined;
+    throw error;
+  });
+  return imageModule;
+}
+
+/** The container's PNG for the answer, or why the page could not draw it. */
+async function imageOf(
+  container: HTMLElement,
+  maxBytes: number,
+): Promise<Pick<RealmSnapshotAnswer, "image" | "imageFailed">> {
+  try {
+    const { containerImage } = await loadImage();
+    const image = await containerImage(container, maxBytes);
+    return image === undefined ? {} : { image };
+  } catch (error) {
+    return { imageFailed: redact(error instanceof Error ? error.message : String(error)) };
+  }
 }
 
 /** The page's realm: runs client cells, owns their containers, and answers the daemon's requests. */
@@ -116,7 +142,7 @@ export class Realm {
     return this.#state.containers.get(cell);
   }
 
-  async #snapshot({ cell, maxBytes, html }: RealmSnapshot): Promise<RealmSnapshotAnswer> {
+  async #snapshot({ cell, maxBytes, html, image }: RealmSnapshot): Promise<RealmSnapshotAnswer> {
     const container = this.#state.containers.get(cell);
     if (container === undefined) return notRendered;
     const { agentSnapshot } = await loadSnapshot();
@@ -126,9 +152,10 @@ export class Realm {
     });
     const text = redact(shot.text);
     const truncated = shot.truncated;
+    const drawn = image === undefined ? {} : await imageOf(container, image);
     return shot.html === undefined
-      ? { text, rendered: true, truncated }
-      : { text, html: redact(shot.html), rendered: true, truncated };
+      ? { text, rendered: true, truncated, ...drawn }
+      : { text, html: redact(shot.html), rendered: true, truncated, ...drawn };
   }
 
   /** A deleted cell: its cleanups run (a throw goes to `onError`, the cell has no run to show it), its run ends

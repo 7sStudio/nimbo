@@ -166,8 +166,8 @@ suite(`the headless realm and a tab${skipped}`, { timeout: 60_000 }, () => {
         await until(() => browsersOf(workspace).length === 0, "the headless browser to close");
         await daemon.client.cell.run({ notebook, cell });
         await tab.untilText(cell, "drawn headless");
-        const image = daemon.client.cell.snapshot({ notebook, cell, image: true });
-        await expect(image).rejects.toMatchObject({ code: 1009 });
+        const drawn = await daemon.client.cell.snapshot({ notebook, cell, image: true });
+        expect(drawn.image).toMatchObject({ mime: "image/png" });
         expect(await kindOf(daemon, notebook)).toBe("tab");
         expect(browsersOf(workspace)).toEqual([]);
         await tab.close();

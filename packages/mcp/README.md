@@ -37,7 +37,7 @@ that stops reading ends it at once, quietly.
 - A planned tool (none now), called by name, is answered `NotAvailable` (1009) from the registry once its arguments
   check, and never seeks, starts or asks a daemon. `cell_snapshot` answers a client cell's visible text (`html: true`
   adds its sanitised HTML) from the page holding the notebook, a tab or, with the setting `realm.headless` on, the
-  daemon's headless Chrome; `image: true` adds the container's PNG from the headless page as an MCP image block after
+  daemon's headless Chrome; `image: true` adds the container's PNG, drawn by the tab or the headless page, as an MCP image block after
   the JSON (its cuts lowered so the result fits); `bridge_events` counts the push events by name. Client cells need a
   page: a tab, or `realm.headless` (`settings_set`), which runs them with no tab. The `debug_*` tools debug server cells in the kernel
   and client cells in that headless page (not in a tab); `debug_state` names the paused realm, and `debug_stack`,

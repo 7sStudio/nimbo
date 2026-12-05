@@ -132,7 +132,7 @@ These messages are the product: each names the thing and says what to do. Each i
 | daemon → kernel | `snapshot` / `call` | 04-kernel §2.1 |
 | daemon → page | `realm.event` | `{ events: { name, data, at, cell? }[] }` → `{ heard: { name, count }[] }`: the events in emit order, and per name how many had a listener (§6) |
 | daemon → page | `realm.dispose` | `{ cell }`: a deleted client cell's cleanups run, its container goes |
-| daemon → page | `realm.snapshot` | `{ cell, maxBytes?, html? }` → `{ text, html?, rendered, truncated }` (03-api `cell.snapshot`) |
+| daemon → page | `realm.snapshot` | `{ cell, maxBytes?, html?, image? }` → `{ text, html?, rendered, truncated, image?, imageFailed? }` (03-api `cell.snapshot`; `image` only to a tab) |
 
 Encoding everywhere: the output serializer's JSON form (`devalue`-style), decoded by `runtime-web` into real `Date`/`Map`/`Set`/`BigInt` values.
 

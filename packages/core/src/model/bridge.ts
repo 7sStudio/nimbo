@@ -79,9 +79,15 @@ export const RealmReset = z
   .readonly();
 export type RealmReset = z.infer<typeof RealmReset>;
 
-/** realm.snapshot: a cell's container as an agent reads it, `text` and, with `html`, the HTML, each cut to `maxBytes`. */
+/** realm.snapshot: a cell's container as an agent reads it, `text` and, with `html`, the HTML, each cut to `maxBytes`;
+ * with `image`, its PNG drawn in the page, scaled down until it fits that many bytes. */
 export const RealmSnapshot = z
-  .object({ cell: CellId, maxBytes: limit.optional(), html: z.boolean().optional() })
+  .object({
+    cell: CellId,
+    maxBytes: limit.optional(),
+    html: z.boolean().optional(),
+    image: limit.optional(),
+  })
   .readonly();
 export type RealmSnapshot = z.infer<typeof RealmSnapshot>;
 
@@ -93,6 +99,24 @@ export const RealmSnapshotAnswer = z
     text: z.string(),
     rendered: z.boolean(),
     truncated: z.boolean(),
+    /** The container's PNG (base64) at `scale`, its first 4096 by 4096 CSS pixels (`cropped` past them); `"tooLarge"`
+     * when even a twentieth does not fit; absent when the container has no box. */
+    image: z
+      .union([
+        z
+          .object({
+            data: z.string(),
+            width: z.number().int().nonnegative(),
+            height: z.number().int().nonnegative(),
+            scale: z.number().positive(),
+            cropped: z.boolean(),
+          })
+          .readonly(),
+        z.literal("tooLarge"),
+      ])
+      .optional(),
+    /** Why the page could not draw the container (a canvas it may not read, an image it could not load). */
+    imageFailed: z.string().optional(),
   })
   .readonly();
 export type RealmSnapshotAnswer = z.infer<typeof RealmSnapshotAnswer>;
