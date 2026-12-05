@@ -43,13 +43,15 @@ that stops reading ends it at once, quietly.
   and client cells in that headless page (not in a tab); `debug_state` names the paused realm, and `debug_stack`,
   `debug_scope`, `debug_variables` and `debug_evaluate` read from the page come after a line marking them as the page's
   untrusted data.
-- `node_list` names the machine's Nodes, the kernels' one and why, and what `.nvmrc` asks; `node_use` chooses one
-  for the workspace (a running kernel keeps its Node until `kernel_restart`); `node_install` runs the machine's version
-  manager (nvm first), its progress as `node.progress` events, `node_cancel` stopping it (03-api §4.17).
-- `packages_search` searches the npm registry with words (never a path or a URL), through the `.npmrc`'s proxy and
-  certificates with the credentials it holds for that registry (the `packages.searchRegistry` setting picks another);
-  a registry without search answers `exactOnly` with the exact name. Its results, written by the packages' authors,
-  come after a line marking them as untrusted data.
+- `node_list` names the machine's Nodes, the kernels' one and why, and what `.nvmrc` or `.node-version` asks;
+  `node_use` chooses one for the workspace (a running kernel keeps its Node until `kernel_restart`); `node_pin` writes
+  `.nvmrc`; `node_versions` lists the releases on offer; `node_install` runs the machine's version manager (nvm, else
+  fnm, mise or asdf), its progress as `node.progress` events, `node_cancel` stopping it (03-api §4.17).
+- `packages_search` searches the npm registry with words (never a path or a URL), reaching it as the package manager
+  does: the proxy, certificates and credentials of `.npmrc`, or of `.yarnrc.yml` in a yarn workspace (the
+  `packages.searchRegistry` setting picks another registry); a registry without search answers `exactOnly` with the
+  package of that exact name. Its results, written by the packages' authors, come after a line marking them as
+  untrusted data.
 - A success is the output as `structuredContent` and the same JSON as text (what `nimbo … --json` prints). A failure is
   `isError: true` with `{ code, name, message, data }` as JSON text, and no `structuredContent`.
 - A result's whole frame (structuredContent and text) carries at most 128 KiB, about 64 KiB of text, under Claude Code's
