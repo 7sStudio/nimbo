@@ -112,7 +112,9 @@ curl -fsSL https://github.com/7sStudio/nimbo/releases/latest/download/install.sh
 
 The installer puts nimbo and its own Node 26 in `~/.local/share/nimbo` and the `nimbo` command in `~/.local/bin`,
 adding that folder to your shell's `PATH` if needed (`--no-modify-path` skips it). It runs on macOS and Linux, arm64
-and x64, as your own user, no `sudo`. Check the result with:
+and x64, as your own user, no `sudo`. It installs only a release signed with the project's key, and `nimbo upgrade`
+checks the same signature; to check the installer script itself before you run it, download it and run
+`gh attestation verify install.sh --repo 7sStudio/nimbo`. Check the result with:
 
 ```sh
 nimbo doctor

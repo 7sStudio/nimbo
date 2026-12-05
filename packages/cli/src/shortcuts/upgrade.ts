@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { JsnbError, productName } from "@jsnb/core";
+import { JsnbError, productName, productSigningKeys } from "@jsnb/core";
 
 import { Interrupted, InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
@@ -33,6 +33,8 @@ import {
   ReleaseMissing,
   verifyArtefact,
 } from "../install/manifest.js";
+import type { ReleaseVerdict } from "../install/signature.js";
+import { releaseRefused, signatureName, verifyRelease } from "../install/signature.js";
 import { isReleaseVersion, planUpgrade } from "../install/versions.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
@@ -46,11 +48,12 @@ const run = promisify(execFile);
 
 const help = `${productName} upgrade: upgrade to the latest release
 
-Shows the installed and the available version, asks, then downloads the release for this machine, checks its
-SHA-256, unpacks it beside the installed version and points the command at it. A version a daemon still runs
-from is kept until that daemon stops (the workspaces to restart are named, and you can restart them now); every
-other old version is removed. Nothing is checked in the background: this command is the only way an update
-happens.
+Shows the installed and the available version, asks, then downloads the release for this machine, checks it
+against the release's manifest, whose signature must verify, unpacks it beside the installed version and points
+the command at it. A release whose signature does not verify, or older than the installed version when not asked
+for by name, is refused and nothing changes. A version a daemon still runs from is kept until that daemon stops
+(the workspaces to restart are named, and you can restart them now); every other old version is removed. Nothing
+is checked in the background: this command is the only way an update happens.
 
 Flags:
   --check           only say whether a newer release exists
@@ -108,6 +111,8 @@ type Outcome = {
   readonly action: "current" | "available" | "installed";
   readonly removed: readonly string[];
   readonly kept: readonly Kept[];
+  /** The key that signed the release's manifest; null when this build trusts no key and verified nothing. */
+  readonly signedBy: string | null;
 };
 
 type Installer = {
@@ -129,17 +134,44 @@ function installerOf(installation: Installation): Installer {
   });
 }
 
-/** The manifest of the release asked for (or the latest), checked against what was asked. */
+type Found = {
+  readonly folder: string;
+  readonly manifest: Manifest;
+  readonly artefact: Artefact;
+  readonly verdict: Extract<ReleaseVerdict, { kind: "verified" | "unverified" }>;
+};
+
+/** The signature file beside a manifest, or undefined when there is none. */
+async function signatureAt(url: string): Promise<Uint8Array | undefined> {
+  try {
+    return await fetchBytes(url);
+  } catch (error) {
+    if (error instanceof ReleaseMissing) return undefined;
+    throw error;
+  }
+}
+
+/** The manifest of the release asked for (or the latest), its signature verified, checked against what was asked. */
 async function readRelease(
   base: string,
   version: string | undefined,
   target: string,
-): Promise<{ folder: string; manifest: Manifest; artefact: Artefact }> {
+  installed: string,
+): Promise<Found> {
   const folder = releaseFolder(base, version);
   const url = `${folder}/manifest.json`;
   let manifest: Manifest;
+  let verdict: ReleaseVerdict;
   try {
-    manifest = parseManifest(await fetchBytes(url), url);
+    const document = await fetchBytes(url);
+    verdict = verifyRelease({
+      document,
+      signature: await signatureAt(`${folder}/${signatureName}`),
+      keys: productSigningKeys,
+      expected: { name: productName, version, installed },
+    });
+    if (verdict.kind === "refused") throw releaseRefused(verdict, url);
+    manifest = parseManifest(document, url);
   } catch (error) {
     if (!(error instanceof ReleaseMissing)) throw error;
     throw version === undefined
@@ -158,7 +190,7 @@ async function readRelease(
       todo: "The release looks wrong; report it.",
     });
   }
-  return { folder, manifest, artefact: artefactOf(manifest, target) };
+  return { folder, manifest, artefact: artefactOf(manifest, target), verdict };
 }
 
 /** This target's tarball in the manifest, named as a release names it. */
@@ -189,11 +221,7 @@ async function keptFor(io: Io, kept: ReadonlyMap<string, readonly number[]>): Pr
 }
 
 /** Downloads, checks and unpacks the release, unless that version is installed and something runs from it. */
-async function installVersion(
-  screen: Screen,
-  installer: Installer,
-  release: { folder: string; manifest: Manifest; artefact: Artefact },
-): Promise<void> {
+async function installVersion(screen: Screen, installer: Installer, release: Found): Promise<void> {
   const { dataDir } = installer;
   const { folder, manifest, artefact } = release;
   const running = await versionsRunning(dataDir);
@@ -283,13 +311,19 @@ type Options = {
 async function intro(
   screen: Screen,
   installer: Installer,
-  release: { manifest: Manifest; artefact: Artefact },
+  release: Found,
   base: string,
 ): Promise<void> {
-  const { manifest, artefact } = release;
+  const { manifest, artefact, verdict } = release;
   await screen.rows([
     ["Installed", installer.release.version],
     ["Available", `${screen.strong(manifest.version)}  ${screen.dim(`from ${base}`)}`],
+    [
+      "Signed",
+      verdict.kind === "verified"
+        ? `by key ${verdict.key}`
+        : screen.dim("not verified: this build trusts no signing key"),
+    ],
   ]);
   await screen.line();
   await screen.line(`This downloads ${artefact.file} (${megabytes(artefact.size)}),`);
@@ -304,7 +338,7 @@ async function intro(
 async function install(
   screen: Screen,
   installer: Installer,
-  found: { folder: string; manifest: Manifest; artefact: Artefact },
+  found: Found,
   base: string,
 ): Promise<Sweep | undefined> {
   const { dataDir, record } = installer;
@@ -345,9 +379,13 @@ async function upgrade(
   const installer = installerOf(installation);
   const { release, dataDir } = installer;
   const base = releasesBase(io, installation);
-  const found = await readRelease(base, options.version, release.target);
+  const found = await readRelease(base, options.version, release.target, release.version);
   const plan = planUpgrade(release.version, found.manifest.version, options.version !== undefined);
-  const facts = { installed: release.version, latest: found.manifest.version };
+  const facts = {
+    installed: release.version,
+    latest: found.manifest.version,
+    signedBy: found.verdict.kind === "verified" ? found.verdict.key : null,
+  };
   const nothing = { removed: [], kept: [] };
   if (options.check) {
     return { ...facts, action: plan.kind === "current" ? "current" : "available", ...nothing };

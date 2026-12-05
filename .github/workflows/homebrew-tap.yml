@@ -1,5 +1,6 @@
-# Homebrew tap: once a release is published, copies its formula (nimbo.rb, checked against the release's SHA256SUMS)
-# to 7sStudio/homebrew-nimbo, with a deploy key that can write to that repository only. Safe to run again.
+# Homebrew tap: once a release is published, copies its formula (nimbo.rb, checked against the release's signed
+# manifest.json) to 7sStudio/homebrew-nimbo, with a deploy key that can write to that repository only. Safe to run
+# again.
 name: homebrew-tap
 
 on:
@@ -22,6 +23,13 @@ jobs:
   update:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          package-manager-cache: false
       - name: Formula of the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,8 +39,8 @@ jobs:
           set -euo pipefail
           case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "unexpected tag: $TAG" >&2; exit 1 ;; esac
           mkdir release
-          gh release download "$TAG" --pattern nimbo.rb --pattern SHA256SUMS --dir release
-          (cd release && grep -E '  nimbo\.rb$' SHA256SUMS | sha256sum --check --strict -)
+          gh release download "$TAG" --pattern nimbo.rb --pattern manifest.json --pattern manifest.json.sig --dir release
+          node tools/release/sign.mjs verify release
           grep -q "releases/download/${TAG}/" release/nimbo.rb
           ruby -c release/nimbo.rb
       - name: Push to the tap

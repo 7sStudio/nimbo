@@ -7,6 +7,10 @@
 # Installs the release into ${XDG_DATA_HOME:-~/.local/share}/nimbo/versions/<version> and links ~/.local/bin/nimbo
 # to it. Running it again installs or repairs. At a terminal it shows what it will do and asks (answers are read
 # from /dev/tty, since stdin is the download); without one it takes the defaults. --help lists the options.
+#
+# Nothing is unpacked unless the release's manifest.json carries an Ed25519 signature by one of the keys below
+# (checked with OpenSSL 1.1.1 or later, else with Perl) and the tarball has the size and SHA-256 that signed manifest
+# names. A copy of this script with no key (the repository's own) verifies nothing and says so.
 
 # Everything runs from main, called on the last line: a download cut short defines no complete function and runs nothing.
 main() {
@@ -14,12 +18,17 @@ main() {
   name=nimbo
   releases_default="https://github.com/7sStudio/nimbo/releases"
   copyright="Copyright 2026 7sStudio. Apache License 2.0."
+  # The public keys a release may be signed with, as <id>:<base64 SubjectPublicKeyInfo> words; the release build
+  # writes them here.
+  trusted_keys=""
   tmp=""
   work=""
   locked=0
   changed=0
   made=""
   current=""
+  installed=""
+  signed_by=""
   style
 
   version=${NIMBO_VERSION:-}
@@ -92,6 +101,11 @@ main() {
   begin "Finding the release"
   read_manifest
   ok "Found $name $release" "$target, $(mb "$size") to download"
+  if [ -n "$signed_by" ]; then
+    ok "Signature verified" "manifest.json signed by key $signed_by"
+  else
+    note "Not verified: this installer carries no signing key."
+  fi
   say ""
 
   dest="$data/versions/$release"
@@ -288,13 +302,169 @@ check_launcher() {
   fi
   points=$(readlink "$launcher")
   case $points in
-    "$data/versions/"* | "$data_shown/versions/"*) return 0 ;;
+    "$data/versions/"* | "$data_shown/versions/"*) installed_of "$points"; return 0 ;;
   esac
   case $(physical "$(dirname "$points")") in
-    "$data/versions/"*) return 0 ;;
+    "$data/versions/"*) installed_of "$points"; return 0 ;;
   esac
   fail "$(show_path "$launcher") is a link to $points, not to this install." "Remove it, or set NIMBO_BIN_DIR to install the link elsewhere."
 }
+
+# The version the launcher runs, when its folder is still there: an update may not go below it unless asked.
+installed_of() {
+  v=${1%/bin/$name}
+  v=${v##*/}
+  if is_version "$v" && [ -d "$data/versions/$v" ]; then installed=$v; fi
+  return 0
+}
+
+# Whether version $1 comes before $2: semantic-version order, a pre-release before its release.
+older() {
+  awk -v a="$1" -v b="$2" '
+    function part(x, y) {
+      if (x ~ /^[0-9]+$/ && y ~ /^[0-9]+$/) return (x + 0 < y + 0) ? -1 : (x + 0 > y + 0)
+      if (x ~ /^[0-9]+$/) return -1
+      if (y ~ /^[0-9]+$/) return 1
+      return (x < y) ? -1 : (x > y)
+    }
+    function cmp(x, y,   xc, yc, xp, yp, n, m, i, c) {
+      xc = x; xp = ""; if (index(x, "-")) { xc = substr(x, 1, index(x, "-") - 1); xp = substr(x, index(x, "-") + 1) }
+      yc = y; yp = ""; if (index(y, "-")) { yc = substr(y, 1, index(y, "-") - 1); yp = substr(y, index(y, "-") + 1) }
+      split(xc, xn, "."); split(yc, yn, ".")
+      for (i = 1; i <= 3; i++) if (xn[i] + 0 != yn[i] + 0) return (xn[i] + 0 < yn[i] + 0) ? -1 : 1
+      if (xp == "" || yp == "") return (xp == yp) ? 0 : (xp == "" ? 1 : -1)
+      n = split(xp, xs, "."); m = split(yp, ys, ".")
+      for (i = 1; i <= n && i <= m; i++) { c = part(xs[i], ys[i]); if (c != 0) return c }
+      return (n < m) ? -1 : (n > m)
+    }
+    BEGIN { exit !(cmp(a, b) < 0) }'
+}
+
+# The manifest's signature: manifest.json.sig holds lines "ed25519 <key id> <base64 signature>"; one naming a key this
+# script carries must verify over the manifest's exact bytes. Sets signed_by; with no key carried, verifies nothing.
+verify_manifest() {
+  signed_by=""
+  [ -n "$trusted_keys" ] || return 0
+  refused="Nothing was installed. The release is not the one its publisher signed: do not install it by other means, and report it."
+  rc=0
+  fetch "$folder/manifest.json.sig" "$tmp/manifest.json.sig" 0 || rc=$?
+  [ "$rc" != 2 ] || fail "The release at $folder was refused: it carries no signature (manifest.json.sig)." "$refused"
+  [ "$rc" = 0 ] || fail "Could not download the release's signature: $why." "Check your network (or NIMBO_INSTALL_BASE), then run the installer again."
+  sig_size=$(wc -c < "$tmp/manifest.json.sig" | tr -d ' ')
+  if [ "$sig_size" -gt 4096 ] || ! grep -q . "$tmp/manifest.json.sig" ||
+    grep -Evq '^(ed25519 [0-9a-f]{16} [A-Za-z0-9+/]{86}==)?$' "$tmp/manifest.json.sig"; then
+    fail "The release at $folder was refused: manifest.json.sig is not a signature." "$refused"
+  fi
+  named="" signers="" trusted_ids=""
+  for pair in $trusted_keys; do trusted_ids="${trusted_ids:+$trusted_ids, }${pair%%:*}"; done
+  while read -r kind id sig; do
+    [ "$kind" = ed25519 ] || continue
+    signers="${signers:+$signers, }$id"
+    for pair in $trusted_keys; do
+      [ "${pair%%:*}" = "$id" ] || continue
+      named="${named:+$named, }$id"
+      vrc=0
+      verify_ed25519 "${pair#*:}" "$sig" "$tmp/manifest.json" || vrc=$?
+      if [ "$vrc" = 0 ]; then signed_by=$id; return 0; fi
+      [ "$vrc" = 1 ] || fail "The release's signature cannot be checked here: neither OpenSSL 1.1.1 or later nor Perl with Digest::SHA and Math::BigInt was found." "Install openssl or perl, then run the installer again."
+    done
+  done < "$tmp/manifest.json.sig"
+  [ -n "$named" ] || fail "The release at $folder was refused: it is signed by $signers, a key this installer does not trust (it trusts $trusted_ids)." "$refused"
+  fail "The release at $folder was refused: its signature by $named does not match its manifest." "$refused"
+}
+
+# verify_ed25519 <public key> <signature> <file>, both in base64: 0 when it verifies, 1 when it does not, 3 when no
+# tool here can tell. OpenSSL first (stock macOS has LibreSSL, without Ed25519), else the Perl below.
+verify_ed25519() {
+  if command -v openssl >/dev/null 2>&1; then
+    printf '%s\n%s\n%s\n' "-----BEGIN PUBLIC KEY-----" "$1" "-----END PUBLIC KEY-----" > "$tmp/key.pem"
+    if printf '%s' "$2" | openssl base64 -d -A > "$tmp/sig.bin" 2>/dev/null; then
+      out=$(openssl pkeyutl -verify -pubin -inkey "$tmp/key.pem" -rawin -in "$3" -sigfile "$tmp/sig.bin" 2>&1) || true
+      case $out in
+        *"Signature Verified Successfully"*) return 0 ;;
+        *"Signature Verification Failure"*) return 1 ;;
+      esac
+    fi
+  fi
+  if command -v perl >/dev/null 2>&1; then
+    prc=0
+    perl -e "$ed25519_pl" "$1" "$2" "$3" 2>/dev/null || prc=$?
+    case $prc in 0 | 1) return "$prc" ;; esac
+  fi
+  return 3
+}
+
+# Ed25519 verification (RFC 8032) in Perl with its core modules, for a machine whose OpenSSL lacks it: the point
+# equation [S]B = R + [k]A in extended coordinates. Exit 0 verified, 1 not, 3 when a module is missing.
+ed25519_pl='
+use strict;
+use warnings;
+BEGIN {
+  eval { require Math::BigInt; require Digest::SHA; require MIME::Base64; 1 } or exit 3;
+  Math::BigInt->import(try => "GMP,FastCalc");
+}
+my ($kb, $sb, $file) = @ARGV;
+my $spki = MIME::Base64::decode_base64($kb);
+my $sig = MIME::Base64::decode_base64($sb);
+exit 1 unless length($spki) == 44 && unpack("H24", $spki) eq "302a300506032b6570032100" && length($sig) == 64;
+my $pk = substr($spki, 12);
+open(my $fh, "<:raw", $file) or exit 3;
+my $msg = do { local $/; <$fh> };
+close($fh);
+my $p = Math::BigInt->new(2)->bpow(255) - 19;
+my $l = Math::BigInt->new(2)->bpow(252) + Math::BigInt->new("27742317777372353535851937790883648493");
+sub inv { return $_[0]->copy->bmodpow($p - 2, $p) }
+my $d = (Math::BigInt->new(-121665) * inv(Math::BigInt->new(121666))) % $p;
+my $i = Math::BigInt->new(2)->bmodpow(($p - 1) / 4, $p);
+sub num { return Math::BigInt->new("0x" . unpack("H*", scalar reverse $_[0])) }
+sub point {
+  my @b = unpack("C*", $_[0]);
+  my $sign = $b[31] >> 7;
+  $b[31] &= 127;
+  my $y = num(pack("C*", @b));
+  return undef if $y >= $p;
+  my $y2 = ($y * $y) % $p;
+  my $x2 = (($y2 - 1) * inv(($d * $y2 + 1) % $p)) % $p;
+  my $x = $x2->copy->bmodpow(($p + 3) / 8, $p);
+  $x = ($x * $i) % $p if ($x * $x - $x2) % $p != 0;
+  return undef if ($x * $x - $x2) % $p != 0;
+  return undef if $x == 0 && $sign == 1;
+  $x = $p - $x if $x % 2 != $sign;
+  return [$x, $y, Math::BigInt->new(1), ($x * $y) % $p];
+}
+sub add {
+  my ($u, $v) = @_;
+  my $m1 = (($u->[1] - $u->[0]) * ($v->[1] - $v->[0])) % $p;
+  my $m2 = (($u->[1] + $u->[0]) * ($v->[1] + $v->[0])) % $p;
+  my $m3 = ($u->[3] * 2 * $d * $v->[3]) % $p;
+  my $m4 = ($u->[2] * 2 * $v->[2]) % $p;
+  my ($e, $f, $g, $h) = ($m2 - $m1, $m4 - $m3, $m4 + $m3, $m2 + $m1);
+  return [($e * $f) % $p, ($g * $h) % $p, ($f * $g) % $p, ($e * $h) % $p];
+}
+sub mul {
+  my ($n, $q) = @_;
+  my $r = [Math::BigInt->new(0), Math::BigInt->new(1), Math::BigInt->new(1), Math::BigInt->new(0)];
+  my $bits = $n->as_bin;
+  $bits =~ s/^0b//;
+  for my $bit (split //, $bits) {
+    $r = add($r, $r);
+    $r = add($r, $q) if $bit eq "1";
+  }
+  return $r;
+}
+my $pt = point($pk);
+my $r = point(substr($sig, 0, 32));
+exit 1 unless defined $pt && defined $r;
+my $s = num(substr($sig, 32));
+exit 1 if $s >= $l;
+my $k = num(Digest::SHA::sha512(substr($sig, 0, 32) . $pk . $msg)) % $l;
+my $bx = Math::BigInt->new("15112221349535400772501151409588531511454012693041857206046113283949847762202");
+my $by = Math::BigInt->new("46316835694926478169428394003475163141307993866256225615783033603165251855960");
+my $left = mul($s, [$bx, $by, Math::BigInt->new(1), ($bx * $by) % $p]);
+my $right = add($r, mul($k, $pt));
+exit((($left->[0] * $right->[2] - $right->[0] * $left->[2]) % $p == 0
+  && ($left->[1] * $right->[2] - $right->[1] * $left->[2]) % $p == 0) ? 0 : 1);
+'
 
 # fetch <url> <file> <progress 0|1>: 0 when fetched, 2 when there is nothing at the URL, 1 otherwise ($why says why).
 fetch() {
@@ -361,12 +531,16 @@ read_manifest() {
     fail "No $name release was found at $base." "Check NIMBO_INSTALL_BASE, or try again later."
   fi
   [ "$rc" = 0 ] || fail "Could not download the release's manifest: $why." "Check your network (or NIMBO_INSTALL_BASE), then run the installer again."
+  verify_manifest
   flat=$(tr -d ' \n\r\t' < "$tmp/manifest.json")
   release=$(printf '%s' "$flat" | sed -n 's/^{"name":"[^"]*","version":"\([^"]*\)".*/\1/p')
   # The version names folders that are later replaced or removed: nothing but a strict version is taken.
   is_version "$release" || fail "The release's manifest names an invalid version: \"$release\"." "The release looks wrong; report it."
   if [ -n "$version" ] && [ "$release" != "$version" ]; then
     fail "The release folder for $version holds $name $release." "The release looks wrong; report it."
+  fi
+  if [ -z "$version" ] && [ -n "$installed" ] && older "$release" "$installed"; then
+    fail "The release at $folder was refused: it is $name $release, older than the installed $installed." "Nothing was changed. To go back to $release on purpose, name it: --version $release."
   fi
   entry=$(printf '%s' "$flat" | sed -n "s/.*\"$target\":{\([^}]*\)}.*/\1/p")
   file=$(printf '%s' "$entry" | sed -n 's/.*"file":"\([^"]*\)".*/\1/p')

@@ -2,19 +2,25 @@
 # The release checks, against built artefacts (tools/release/build.mjs) and in a throwaway HOME, with only that HOME's
 # ~/.local/bin and the system folders on PATH, so nothing of the machine's own Node, pnpm or config is used:
 #
-#   tools/release/check.sh smoke <release root> <version>       install with curl | sh from a local server, doctor,
+#   tools/release/check.sh smoke <release root> <version> [<v2>]  install with curl | sh from a local server, doctor,
 #                                                                 a notebook run headless, the tutorial copied and its
 #                                                                 first lesson run, a client cell in the
 #                                                                 headless realm (where a Chrome is), the installer's
 #                                                                 flags and refusals (bad versions, a forged manifest,
 #                                                                 a wrong checksum, a second installer at once), the
-#                                                                 MCP bundle without and with nimbo, uninstall
+#                                                                 signature's refusals (a tampered tarball or
+#                                                                 manifest, no signature, an untrusted key; with <v2>,
+#                                                                 an older release replayed as the latest), the MCP
+#                                                                 bundle without and with nimbo, uninstall
 #   tools/release/check.sh full <release root> <v1> <v2>         the whole flow: idempotent installs, a notebook
 #                                                                 package, SQL without and with DuckDB (command and page),
 #                                                                 the page with Playwright, upgrade under a running daemon,
 #                                                                 mcp install, uninstall and --purge (needs the npm registry)
 #
 # The release server and Playwright run on the Node found on the caller's PATH; CHECK_WORK keeps the scratch folder.
+# A release whose installer carries keys must verify: the refusals sign with a throwaway key of their own, and with
+# NIMBO_SIGNING_KEY, the secret of a key the release trusts (a test build's), forged releases are signed too so they
+# reach the checks behind the signature.
 set -euo pipefail
 
 mode=${1:?smoke or full}
@@ -32,6 +38,9 @@ mkdir -p "$home" "$ws"
 data="$home/.local/share/nimbo"
 launcher="$home/.local/bin/nimbo"
 server_pid=""
+trusted=$(sed -n 's/^  trusted_keys="\(.*\)"$/\1/p' "$root/download/v$v1/install.sh")
+test_key=${NIMBO_SIGNING_KEY:-}
+unset NIMBO_SIGNING_KEY
 
 say() { printf '\n== %s\n' "$1"; }
 fail() {
@@ -100,6 +109,11 @@ install | tee "$work/install.log"
 [ -L "$launcher" ] || fail "no launcher at $launcher"
 ! grep -q "$esc" "$work/install.log" || fail "the installer wrote escape codes into a pipe"
 grep -q "is installed" "$work/install.log" || fail "the installer did not say it installed"
+if [ -n "$trusted" ]; then
+  grep -q "Signature verified  manifest.json signed by key" "$work/install.log" || fail "the installer did not verify the signature"
+else
+  grep -q "Not verified: this installer carries no signing key" "$work/install.log" || fail "the installer did not say it verified nothing"
+fi
 command_on_path=$("${clean_env[@]/PORT/$port}" sh -c 'command -v node || true')
 [ -z "$command_on_path" ] || fail "a system node is on the clean PATH: $command_on_path"
 
@@ -107,7 +121,12 @@ say "nimbo --version and doctor"
 n --version | tee "$work/version"
 grep -q "nimbo $v1 (" "$work/version" || fail "--version is not $v1"
 grep -q "installer" "$work/version" || fail "--version does not say installer"
-n doctor
+n doctor | tee "$work/doctor"
+if [ -n "$trusted" ]; then
+  grep -q "releases must be signed by key" "$work/doctor" || fail "doctor does not name the trusted keys"
+else
+  grep -q "verifies nothing: this build trusts no signing key" "$work/doctor" || fail "doctor does not say it verifies nothing"
+fi
 
 say "--json: one JSON document on stdout"
 one_json n doctor --json
@@ -177,7 +196,7 @@ expect_fail "must be an absolute path" with NIMBO_BIN_DIR=relative/bin -- sh "$r
 evil="$work/evil"
 mkdir -p "$evil/download/v9.0.0" "$evil/download/v9.0.1" "$evil/download/v9.0.2"
 echo keep >"$data/canary"
-manifest() { printf '{"name":"nimbo","version":"%s","commit":"x","targets":{"%s":{"file":"nimbo-%s-%s.tar.gz","size":%s,"sha256":"%s"}}}' "$@"; }
+manifest() { printf '{"name":"nimbo","version":"%s","commit":"x","published":"2026-01-01T00:00:00Z","targets":{"%s":{"file":"nimbo-%s-%s.tar.gz","size":%s,"sha256":"%s"}}}' "$@"; }
 host=$(sed -n 's/.*"\([a-z]*-[a-z0-9]*\)": *{.*/\1/p' "$root/download/v$v1/manifest.json" | head -1)
 manifest "x/../../canary" "$host" 9.0.0 "$host" 10 "$(printf '0%.0s' $(seq 64))" >"$evil/download/v9.0.0/manifest.json"
 manifest "$v1" "$host" "$v1" "$host" 10 "$(printf '0%.0s' $(seq 64))" >"$evil/download/v9.0.1/manifest.json"
@@ -187,17 +206,76 @@ mkdir -p "$evil/download/v9.0.3"
 printf 'not a tarball' >"$evil/download/v9.0.3/nimbo-9.0.3-$host.tar.gz"
 manifest 9.0.3 "$host" 9.0.3 "$host" 5 "$(printf '0%.0s' $(seq 64))" >"$evil/download/v9.0.3/manifest.json"
 forged() { with NIMBO_INSTALL_BASE="file://$evil" -- "$@"; }
-expect_fail "larger than the release says" forged sh "$root/download/v$v1/install.sh" --version 9.0.3 --yes
-expect_fail "invalid version" forged sh "$root/download/v$v1/install.sh" --version 9.0.0 --yes
-expect_fail "expected shape" forged nimbo upgrade --version 9.0.0 --yes
-expect_fail "holds nimbo $v1" forged sh "$root/download/v$v1/install.sh" --version 9.0.1 --yes
-expect_fail "holds nimbo $v1" forged nimbo upgrade --version 9.0.1 --yes
-expect_fail "does not match its checksum" forged sh "$root/download/v$v1/install.sh" --version 9.0.2 --yes
-expect_fail "does not match its checksum" forged nimbo upgrade --version 9.0.2 --yes
+# sign_with <secret key> <release folder>: an Ed25519 signature of its manifest.json, as sign.mjs writes one.
+sign_with() {
+  KEY="$1" "$outer_node" --input-type=module -e '
+    import { readFileSync, writeFileSync } from "node:fs";
+    import { secretKey, signatureLine } from "'"$repo"'/tools/release/keys.mjs";
+    const dir = process.argv[1];
+    writeFileSync(`${dir}/manifest.json.sig`, signatureLine(readFileSync(`${dir}/manifest.json`), secretKey(process.env.KEY)));
+  ' "$2"
+}
+# Forged releases reach the checks behind the signature only when this check holds the key the release trusts.
+deeper=1
+if [ -n "$trusted" ]; then
+  if [ -n "$test_key" ]; then
+    for forged_dir in "$evil"/download/v*; do sign_with "$test_key" "$forged_dir"; done
+  else
+    deeper=0
+  fi
+fi
+if [ "$deeper" = 1 ]; then
+  expect_fail "larger than the release says" forged sh "$root/download/v$v1/install.sh" --version 9.0.3 --yes
+  expect_fail "invalid version" forged sh "$root/download/v$v1/install.sh" --version 9.0.0 --yes
+  expect_fail "expected shape" forged nimbo upgrade --version 9.0.0 --yes
+  expect_fail "holds nimbo $v1" forged sh "$root/download/v$v1/install.sh" --version 9.0.1 --yes
+  expect_fail "it is nimbo $v1, not the 9.0.1 asked for" forged nimbo upgrade --version 9.0.1 --yes
+  expect_fail "does not match its checksum" forged sh "$root/download/v$v1/install.sh" --version 9.0.2 --yes
+  expect_fail "does not match its checksum" forged nimbo upgrade --version 9.0.2 --yes
+else
+  for forged_version in 9.0.0 9.0.1 9.0.2 9.0.3; do
+    expect_fail "it carries no signature" forged sh "$root/download/v$v1/install.sh" --version "$forged_version" --yes
+    expect_fail "it carries no signature" forged nimbo upgrade --version "$forged_version" --yes
+  done
+fi
 [ "$(cat "$data/canary")" = keep ] || fail "a forged manifest touched $data/canary"
 rm "$data/canary"
 [ "$(readlink "$launcher")" = "$target_link" ] && [ -x "$launcher" ] || fail "a refused install moved the launcher"
 echo "refused: unknown and invalid versions, a relative NIMBO_BIN_DIR, forged manifests, a wrong checksum"
+
+if [ -n "$trusted" ]; then
+  say "the signature's refusals: nothing is changed"
+  # Copies of the genuine release, each with one thing that is not what was signed; the stranger's key is this
+  # check's own, which the release does not trust.
+  node_q() { "$outer_node" -e "$1" "${@:2}"; }
+  "$outer_node" "$repo/tools/release/keygen.mjs" "$work/stranger.pem" >/dev/null 2>&1
+  tampered() { # <name>: a copy of the release under <work>/<name>/download/v<v1>
+    rm -rf "$work/$1"
+    mkdir -p "$work/$1/download"
+    cp -R "$root/download/v$v1" "$work/$1/download/v$v1"
+    printf '%s' "$work/$1/download/v$v1"
+  }
+  # nothing may run from the installed version, or the installer keeps it and downloads nothing
+  n stop >/dev/null 2>&1 || true
+  dir=$(tampered sig-tarball)
+  node_q 'const f = process.argv[1]; const fs = require("node:fs"); const b = fs.readFileSync(f); b[b.length >> 1] ^= 0xff; fs.writeFileSync(f, b)' "$dir/nimbo-$v1-$host.tar.gz"
+  with NIMBO_INSTALL_BASE="file://$work/sig-tarball" -- sh "$root/download/v$v1/install.sh" --version "$v1" --yes >"$work/refused" 2>&1 &&
+    { cat "$work/refused"; fail "a tampered tarball was installed"; }
+  grep -q "does not match its checksum" "$work/refused" || { cat "$work/refused"; fail "a tampered tarball was not refused by its checksum"; }
+  dir=$(tampered sig-manifest)
+  sed -i.bak 's/"commit": "/"commit": "x/' "$dir/manifest.json" && rm "$dir/manifest.json.bak"
+  dir=$(tampered sig-missing)
+  rm "$dir/manifest.json.sig"
+  dir=$(tampered sig-untrusted)
+  sign_with "$(cat "$work/stranger.pem")" "$dir"
+  for case in "sig-manifest:does not match its manifest" "sig-missing:it carries no signature" "sig-untrusted:does not trust"; do
+    name=${case%%:*}
+    expect_fail "${case#*:}" with NIMBO_INSTALL_BASE="file://$work/$name" -- sh "$root/download/v$v1/install.sh" --version "$v1" --yes
+    expect_fail "${case#*:}" with NIMBO_INSTALL_BASE="file://$work/$name" -- nimbo upgrade --version "$v1" --yes
+  done
+  [ "$(readlink "$launcher")" = "$target_link" ] && [ -x "$launcher" ] || fail "a refused release moved the launcher"
+  echo "refused: a tampered tarball, a tampered manifest, no signature, a key not trusted"
+fi
 
 say "two installers at once: one installs, the other says why it stopped, the install stays whole"
 set +e
@@ -271,11 +349,27 @@ mkdir "$data/.lock"
 echo "$holder" >"$data/.lock/pid"
 LC_ALL=C ps -o lstart= -p "$holder" | sed 's/^ *//; s/ *$//' >"$data/.lock/started"
 expect_fail "If none is running, remove the lock: rm -r '.*/nimbo/.lock'" installer --yes
-expect_fail "If none is running, remove the lock: rm -r '.*/nimbo/.lock'" forged nimbo upgrade --version 9.0.2 --yes
+expect_fail "If none is running, remove the lock: rm -r '.*/nimbo/.lock'" n upgrade --version "$v1" --yes
 rm -rf "$data/.lock"
 kill "$holder"
 wait "$holder" 2>/dev/null || true
 echo "reused pid taken over; a live holder named with rm -r of the lock"
+
+if [ "$mode" = smoke ] && [ -n "$v2" ]; then
+  say "upgrade to $v2, then $v1 replayed as the latest: refused, unless asked for by name"
+  curl -fsS -X POST --data "$v2" "$base/latest" >/dev/null
+  n stop >/dev/null 2>&1 || true
+  n upgrade --yes >"$work/upgrade" 2>&1 || { cat "$work/upgrade"; fail "the upgrade to $v2 failed"; }
+  n --version | grep -q "nimbo $v2 (" || fail "the launcher does not run $v2"
+  curl -fsS -X POST --data "$v1" "$base/latest" >/dev/null
+  expect_fail "it is nimbo $v1, older than the installed $v2" n upgrade --yes
+  expect_fail "it is nimbo $v1, older than the installed $v2" n upgrade --check
+  expect_fail "it is nimbo $v1, older than the installed $v2" installer --yes
+  n --version | grep -q "nimbo $v2 (" || fail "a replayed release moved the launcher"
+  n upgrade --version "$v1" --yes >/dev/null || fail "an older version asked for by name was refused"
+  n --version | grep -q "nimbo $v1 (" || fail "the launcher does not run $v1 after asking for it"
+  echo "replayed $v1 refused by upgrade, upgrade --check and the installer; installed when named"
+fi
 
 if [ "$mode" = smoke ]; then
   n stop
