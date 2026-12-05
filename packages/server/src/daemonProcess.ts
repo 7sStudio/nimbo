@@ -32,7 +32,7 @@ type DaemonHost = {
 };
 
 /** The exit code of a daemon whose workspace another daemon took over (an update's restart). */
-export const handedOverCode = 5;
+const handedOverCode = 5;
 
 /** What an update's restart handed this daemon, taken out of `env`. */
 function takeHandOver(env: Record<string, string | undefined>): Partial<ServerOptions> {

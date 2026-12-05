@@ -37,7 +37,7 @@ const run = promisify(execFile);
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** Cells run or wait to run: a restart would end them, so it asks first. */
-export class RunsInProgress extends JsnbError {
+class RunsInProgress extends JsnbError {
   declare readonly data: { readonly running: readonly { notebook: string; cell: string }[] };
   constructor(running: readonly { notebook: string; cell: string }[]) {
     super({
@@ -49,7 +49,7 @@ export class RunsInProgress extends JsnbError {
 }
 
 /** update.install or update.restart where this nimbo is not updated in place, or nothing waits to be installed. */
-export class UpdateUnavailable extends JsnbError {
+class UpdateUnavailable extends JsnbError {
   declare readonly data: { readonly state: string };
   constructor(state: string, message: string) {
     super({ name: "UpdateUnavailable", message, data: { state } });
