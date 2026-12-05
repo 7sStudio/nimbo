@@ -72,15 +72,15 @@
         "Add a cell from the terminal:",
         "",
         "```sh",
-        "nimbo cell add --type server --source 'visits.filter((visit) => visit.seconds > 60).length' --run",
+        "nimbo cell add --agent demo-agent --type server --source 'visits.filter((visit) => visit.seconds > 60).length' --run",
         "```",
         "",
-        "It appears at the end of the notebook and runs. Its line has a purple bar on the left: an edit made through the CLI or MCP counts as an **agent's edit**, and it waits for your review.",
+        "It appears at the end of the notebook and runs. Its line has a purple bar on the left: `--agent demo-agent` says an agent made the edit, so it counts as an **agent's edit** and waits for your review. Edits over MCP always do; over the CLI, only when an agent is named, with `--agent`, `NIMBO_AGENT`, or by the agent's own shell (Claude Code, Codex and others are recognised). Without one, the CLI is you at a terminal, and your edits need no review.",
         "",
         "Now change an existing cell. Use the id of the `visits` cell:",
         "",
         "```sh",
-        "nimbo cell update --cell <id> --source 'export const visits = [{ page: \"/\", seconds: 30, country: \"NL\" }];",
+        "nimbo cell update --agent demo-agent --cell <id> --source 'export const visits = [{ page: \"/\", seconds: 30, country: \"NL\" }];",
         "visits'",
         "```"
       ]

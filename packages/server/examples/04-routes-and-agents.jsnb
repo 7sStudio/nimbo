@@ -142,10 +142,10 @@
       "source": [
         "## Step 6: an agent's edit, for you to review",
         "",
-        "An agent (Claude Code, a script, a CI job) works on the same notebook through the CLI or MCP, and the page shows each change as it happens. Make one yourself, from a terminal in the workspace folder (the folder Home shows at the top):",
+        "An agent (Claude Code, Codex, Cursor) works on the same notebook through MCP or the CLI, and the page shows each change as it happens. Make one yourself, from a terminal in the workspace folder (the folder Home shows at the top), naming a pretend agent with `--agent`; without it the CLI is you, and your edits need no review:",
         "",
         "```bash",
-        "nimbo cell add -n 04-routes-and-agents.jsnb --type server --source 'tasks.filter((task) => !task.done)'",
+        "nimbo cell add --agent demo-agent -n 04-routes-and-agents.jsnb --type server --source 'tasks.filter((task) => !task.done)'",
         "```",
         "",
         "Use this notebook's file name if Home gave the copy another one. The new cell appears at the end with violet line numbers: lines an agent changed that no one has reviewed yet. Hover them to see who changed what and when. The **Agent** view on the left lists every edit to review, with Mark reviewed, Revert and Full diff, and Home's preview says \"1 agent edit to review\" for this notebook until you do.",
