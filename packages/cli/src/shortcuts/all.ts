@@ -21,6 +21,7 @@ import type { Shortcut } from "./shortcut.js";
 import { sqlShortcut } from "./sql.js";
 import { statusShortcut } from "./status.js";
 import { stopShortcut } from "./stop.js";
+import { textconvShortcut } from "./textconv.js";
 import { uninstallShortcut } from "./uninstall.js";
 import { upgradeShortcut } from "./upgrade.js";
 
@@ -39,6 +40,7 @@ export const shortcuts: readonly Shortcut[] = [
   exportShortcut,
   checkShortcut,
   diffShortcut,
+  textconvShortcut,
   eventsShortcut,
   configShortcut,
   mcpShortcut,

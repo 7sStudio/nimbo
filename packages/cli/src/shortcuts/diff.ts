@@ -32,7 +32,8 @@ Flags:
   --base <rev>        a revision against the working tree
   --cell <id>         one cell of a notebook only
   --stat              one line per file: what changed and the line counts
-  --json              print the file's diff as JSON; with no path, an array of one per changed file
+  --json              print the file's diff as JSON; with no path, an array of one per changed file; its digest
+                      and hunk indexes are what nimbo git stage-change --digest and --hunk take
 
 API: git.diff
 `;
