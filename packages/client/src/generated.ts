@@ -43,6 +43,7 @@ import {
   gitContinue,
   gitDiff,
   gitDiscard,
+  gitDiscardChange,
   gitFetch,
   gitInit,
   gitLog,
@@ -51,6 +52,7 @@ import {
   gitPush,
   gitShow,
   gitStage,
+  gitStageChange,
   gitStash,
   gitStashApply,
   gitStashDrop,
@@ -59,7 +61,11 @@ import {
   gitStatus,
   gitSwitch,
   gitSync,
+  gitTextconvInstall,
+  gitTextconvStatus,
+  gitTextconvUninstall,
   gitUnstage,
+  gitUnstageChange,
   kernelInterrupt,
   kernelLog,
   kernelRestart,
@@ -337,7 +343,7 @@ const git = (call: Caller) =>
   ({
     /** Show the repository's branch, state and changed files. The git repository the workspace folder is in: the branch, the state (merging, rebasing) and the changed files under the folder as staged, changes (unstaged and untracked) and conflicts, paths relative to the workspace. repo is null when the folder is in no repository or git is not installed. running names the git write under way (from any page, the CLI or an agent), else null. */
     status: bindOptional(call, gitStatus, {}),
-    /** Show one file's changes, a notebook's cell by cell. The index against the working tree, HEAD against the index with staged, base (a revision) against the working tree, or commit against its first parent (the file as that commit changed it). A .jsnb file is diffed cell by cell (rows matched by cell id, each with its source hunks, a type change, meta changes and its saved run's changes; the changed cells only, stats counting the rest); another text file as line hunks. A staged rename names its old path in renamedFrom. Narrow a notebook to one cell with cell; content adds both sides' full text and every row. Read a notebook's changes with this, not by diffing its JSON. */
+    /** Show one file's changes, a notebook's cell by cell. The index against the working tree, HEAD against the index with staged, base (a revision) against the working tree, or commit against its first parent (the file as that commit changed it). A .jsnb file is diffed cell by cell (rows matched by cell id, each with its source hunks, a type change, meta changes and its saved run's changes; the changed cells only, stats counting the rest); another text file as line hunks. A staged rename names its old path in renamedFrom. Narrow a notebook to one cell with cell; content adds both sides' full text and every row. Read a notebook's changes with this, not by diffing its JSON. digest (the working tree's and the staged diffs) names what both sides held: pass it to a stage, unstage or discard of one hunk or cell, which then refuses if either side changed since. */
     diff: bind(call, gitDiff),
     /** Stage whole files (git add). Changes the index; an open notebook's unsaved edits are saved first, so what is staged is what the page shows. */
     stage: bind(call, gitStage),
@@ -345,6 +351,12 @@ const git = (call: Caller) =>
     unstage: bind(call, gitUnstage),
     /** Discard the changes to files. Changes the working tree: a tracked file going back to the index, an untracked one deleted; an open notebook is saved, then takes the file back by cell. Cannot be undone, so it refuses without confirm: true. */
     discard: bind(call, gitDiscard),
+    /** Stage one hunk of a file, or one cell of a notebook. Changes the index only, through git apply --cached; the working tree is not touched, an open notebook's unsaved state included (what is staged is the change the diff of the working tree showed). Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only. */
+    stageChange: bind(call, gitStageChange),
+    /** Unstage one hunk of a file, or one cell of a notebook. Changes the index only, through git apply --cached --reverse; the working tree keeps the change. The change is named as in the staged diff (HEAD against the index). Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only. */
+    unstageChange: bind(call, gitUnstageChange),
+    /** Discard one hunk of a file, or one cell of a notebook. Changes the working tree: the change goes back to the index's version (git apply --reverse); an open notebook is saved first, then takes the file back by cell. Cannot be undone, so it refuses without confirm: true. A file whose line endings git converts takes a whole-file discard. Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only. */
+    discardChange: bind(call, gitDiscardChange),
     /** Commit the staged changes with a message (git commit). Changes the repository; hooks, signing and identity apply as in git commit. With all, stage every change under the workspace folder first. Open notebooks are saved first. amend replaces the last commit with the index (its message kept when message is left out); amending a commit the upstream already has needs confirm: true. */
     commit: bindOptional(call, gitCommit, {}),
     /** Fetch from a remote (git fetch). Changes remote-tracking refs: from the current branch's remote (else origin), from remote, or from every remote with all; prune removes refs whose remote branch is gone. Progress arrives as git.progress events; git.cancel stops it. A credential or network failure is GitFailed with reason auth or network and git's own line. */
@@ -389,6 +401,12 @@ const git = (call: Caller) =>
     show: bind(call, gitShow),
     /** Create a git repository in the workspace folder (git init). Changes the workspace; the user's init.defaultBranch and templates apply. Refuses when the folder is already in a repository. */
     init: bindOptional(call, gitInit, {}),
+    /** Say whether git shows notebooks through nimbo's readable text driver. Reads the repository's diff.nimbo.textconv config entry and whether a .gitattributes line gives *.jsnb diff=nimbo; installed is both. Writes nothing. */
+    textconvStatus: bindOptional(call, gitTextconvStatus, {}),
+    /** Make git diff, log -p and show print notebooks as readable text. Writes two things: diff.nimbo.textconv (the command git runs on a notebook's blob, which prints its cells and leaves out saved outputs and noise) and diff.nimbo.xfuncname (hunk headers name the cell) in the repository's own config, and the line `*.jsnb diff=nimbo` in the workspace folder's .gitattributes (created when missing). command is the textconv command: by default the nimbo launcher found on the daemon's PATH, else `nimbo`, then ` textconv`. The app's own diffs never use it. Undo with the uninstall. */
+    textconvInstall: bindOptional(call, gitTextconvInstall, {}),
+    /** Stop git printing notebooks through nimbo's text driver. Removes the repository config's diff.nimbo section and the `*.jsnb diff=nimbo` line from the workspace folder's .gitattributes (the file itself when nothing else is left in it). */
+    textconvUninstall: bindOptional(call, gitTextconvUninstall, {}),
   }) as const;
 
 const cache = (call: Caller) =>

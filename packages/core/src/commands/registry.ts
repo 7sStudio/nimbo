@@ -34,7 +34,21 @@ import type { AnyCommand } from "./define.js";
 import { eventsSubscribe } from "./events.js";
 import { examplesCopy, examplesList } from "./examples.js";
 import { feedbackList, feedbackUpdate } from "./feedback.js";
-import { gitCommit, gitDiff, gitDiscard, gitInit, gitStage, gitStatus, gitUnstage } from "./git.js";
+import {
+  gitCommit,
+  gitDiff,
+  gitDiscard,
+  gitDiscardChange,
+  gitInit,
+  gitStage,
+  gitStageChange,
+  gitStatus,
+  gitTextconvInstall,
+  gitTextconvStatus,
+  gitTextconvUninstall,
+  gitUnstage,
+  gitUnstageChange,
+} from "./git.js";
 import {
   gitBranchCreate,
   gitBranchDelete,
@@ -211,6 +225,9 @@ export const commands: readonly AnyCommand[] = [
   gitStage,
   gitUnstage,
   gitDiscard,
+  gitStageChange,
+  gitUnstageChange,
+  gitDiscardChange,
   gitCommit,
   gitFetch,
   gitPull,
@@ -233,6 +250,9 @@ export const commands: readonly AnyCommand[] = [
   gitLog,
   gitShow,
   gitInit,
+  gitTextconvStatus,
+  gitTextconvInstall,
+  gitTextconvUninstall,
   cacheClear,
   sqlStatus,
   sqlInstall,

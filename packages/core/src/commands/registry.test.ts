@@ -70,6 +70,9 @@ const gitMutations = [
   "git.stage",
   "git.unstage",
   "git.discard",
+  "git.stageChange",
+  "git.unstageChange",
+  "git.discardChange",
   "git.commit",
   "git.fetch",
   "git.pull",
@@ -88,9 +91,11 @@ const gitMutations = [
   "git.stashPop",
   "git.stashDrop",
   "git.init",
+  "git.textconvInstall",
+  "git.textconvUninstall",
 ];
 
-const gitDestructive = ["git.discard", "git.abort", "git.stashDrop"];
+const gitDestructive = ["git.discard", "git.discardChange", "git.abort", "git.stashDrop"];
 
 const gitStreaming = ["git.fetch", "git.pull", "git.push", "git.publish", "git.sync"];
 
@@ -173,6 +178,8 @@ it("the tags mark destructive, internal, streaming, idempotent and planned comma
     "feedback.update",
     "git.stage",
     "git.unstage",
+    "git.textconvInstall",
+    "git.textconvUninstall",
     "cache.clear",
     "sql.install",
   ]);
