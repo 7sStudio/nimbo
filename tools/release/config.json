@@ -5,7 +5,18 @@
   "mcpb": "@anthropic-ai/mcpb@2.1.2",
   "// signing": "The Ed25519 public keys a release build trusts, as tools/release/keygen.mjs prints them: build.mjs writes them into the CLI and the daemon (core's product.js) and manifest.mjs into install.sh, which then install only a release whose manifest.json one of them signed (tools/release/sign.mjs, with the secret key in NIMBO_SIGNING_KEY). Any listed key is accepted: list a backup or next key ahead of time so it can sign later releases. With none, a build verifies nothing, and the release workflow refuses to publish.",
   "signing": {
-    "keys": []
+    "keys": [
+      {
+        "id": "25db2f09b3d4f458",
+        "key": "MCowBQYDK2VwAyEANVctPvab/aKHMpLCbzURlhHkmE4LponAqwYEjMuPOM4=",
+        "note": "release signing"
+      },
+      {
+        "id": "c7f0fb8d25ff3d58",
+        "key": "MCowBQYDK2VwAyEAY8KN/JjR5hKlRzGfWl1aoKLbYoSl486w/tRoZcx6rn4=",
+        "note": "backup"
+      }
+    ]
   },
   "copyright": "Copyright 2026 7sStudio",
   "license": "Apache-2.0",
