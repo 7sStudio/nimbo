@@ -168,15 +168,12 @@ describe("Restart to Update", () => {
     expect(await exited).toBe(5);
     const again = await nextDaemon(ws, first.pid);
     expect({ port: again.port, token: again.token }).toEqual({ port, token });
-    expect(await call(port, token, "update.status")).toMatchObject({
+    const status = await call(port, token, "update.status");
+    expect(status).toMatchObject({
       current: "0.1.0",
-      update: {
-        state: "failed",
-        retry: "restart",
-        version: "0.2.0",
-        reason: expect.stringMatching(/this release's daemon does not start/u),
-      },
+      update: { state: "failed", retry: "restart", version: "0.2.0" },
     });
+    expect(JSON.stringify(status.update)).toMatch(/this release's daemon does not start/u);
     expect(readlinkSync(install.bin)).toBe(
       join(install.dataDir, "versions", "0.1.0", "bin", "nimbo"),
     );

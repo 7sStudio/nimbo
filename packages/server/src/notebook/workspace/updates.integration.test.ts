@@ -48,7 +48,14 @@ async function serve(folder: string): Promise<Served> {
     createReadStream(file).pipe(response);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  cleanups.push(
+    () =>
+      new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      }),
+  );
   return { url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`, asked };
 }
 
@@ -171,7 +178,9 @@ describe("update.mode notify", () => {
     const states = h.events.map((event) => event.update.state);
     expect(states).toEqual(expect.arrayContaining(["downloading", "installing", "ready"]));
     const last = h.events.findLast((event) => event.update.state === "downloading");
-    expect(last?.update).toMatchObject({ received: expect.any(Number), total: expect.any(Number) });
+    const progress = last?.update.state === "downloading" ? last.update : undefined;
+    expect(progress?.total).toBeGreaterThan(0);
+    expect(progress?.received).toBeLessThanOrEqual(progress?.total ?? 0);
     expect(existsSync(join(h.install.dataDir, "versions", "0.2.0", "bin", "nimbo"))).toBe(true);
   });
 });
@@ -199,12 +208,9 @@ describe("a download whose checksum is wrong", () => {
     const h = await harness({ mode: "notify" });
     await h.releases.publish({ version: "0.2.0" }, { sha256: "f".repeat(64) });
     await expect(h.updates.install()).rejects.toThrow(/does not match its checksum/u);
-    expect(h.updates.status().update).toMatchObject({
-      state: "failed",
-      retry: "install",
-      version: "0.2.0",
-      reason: expect.stringMatching(/checksum/u),
-    });
+    const failed = h.updates.status().update;
+    expect(failed).toMatchObject({ state: "failed", retry: "install", version: "0.2.0" });
+    expect(failed.state === "failed" ? failed.reason : "").toMatch(/checksum/u);
     expect(existsSync(join(h.install.dataDir, "versions", "0.2.0"))).toBe(false);
   });
 });
