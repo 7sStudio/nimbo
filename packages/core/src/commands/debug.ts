@@ -24,7 +24,7 @@ const fromPage =
 export const debugState = defineCommand({
   name: "debug.state",
   description:
-    "Whether the debugger is attached to the server kernel and to the client cells' headless page (realms), where a paused realm stopped (paused: the one the other debug commands act on; pauses: every paused realm, latest first), and every breakpoint, with reason when nimbo cannot bind it now.",
+    "Show the debugger's attachments, pauses and breakpoints. Whether the debugger is attached to the server kernel and to the client cells' headless page (realms), where a paused realm stopped (paused: the one the other debug commands act on; pauses: every paused realm, latest first), and every breakpoint, with reason when nimbo cannot bind it now.",
   input: notebook,
   output: z.object(debugStateShape),
 });
@@ -32,7 +32,7 @@ export const debugState = defineCommand({
 export const debugSetBreakpoint = defineCommand({
   name: "debug.setBreakpoint",
   description:
-    "Set a breakpoint on a line of a server or client cell, or change the one there; attaches the debugger. A client cell's binds in the daemon's headless page (realm.headless on, no tab holding the client realm); while a tab holds it the breakpoint is kept unverified with a reason. A condition, a hit condition or a log message (a logpoint, which never pauses) are optional; an empty string removes one. A condition or a logpoint's {expression} reads the frame's names and the cells' names; one that does not parse or throws is reported once in the breakpoint's message.",
+    "Set or change a breakpoint on a line of a cell. On a server or client cell; the one there is changed. Attaches the debugger. A client cell's binds in the daemon's headless page (realm.headless on, no tab holding the client realm); while a tab holds it the breakpoint is kept unverified with a reason. A condition, a hit condition or a log message (a logpoint, which never pauses) are optional; an empty string removes one. A condition or a logpoint's {expression} reads the frame's names and the cells' names; one that does not parse or throws is reported once in the breakpoint's message.",
   input: z.object({
     notebook: NotebookRef,
     cell: CellId,
@@ -48,7 +48,7 @@ export const debugSetBreakpoint = defineCommand({
 export const debugRemoveBreakpoint = defineCommand({
   name: "debug.removeBreakpoint",
   description:
-    "Remove a breakpoint by its id, the one on a cell's line, every one of a cell (cell without line), or all of them (all).",
+    "Remove one breakpoint, those of a cell, or all of them. By its id, the one on a cell's line, every one of a cell (cell without line), or all of them (all).",
   input: z.object({
     notebook: NotebookRef,
     breakpointId: z.string().optional(),
@@ -71,49 +71,49 @@ const control = (verb: string, description: string) =>
 
 export const debugPause = control(
   "pause",
-  "Pause a realm at the next statement of the cells' code it runs: the server kernel by default, the headless page with realm client. While it runs none (idle, or awaiting the other realm), it pauses where a cell's code next runs; the answer comes once it paused, or after a second and a half with the pause still asked for.",
+  "Pause the kernel or the page at a cell's next statement. The server kernel by default, the headless page with realm client. While it runs none (idle, or awaiting the other realm), it pauses where a cell's code next runs; the answer comes once it paused, or after a second and a half with the pause still asked for.",
 );
 export const debugResume = control(
   "resume",
-  "Resume the paused realm (the latest to pause, or the one realm names).",
+  "Resume the paused kernel or page. The latest realm to pause, or the one realm names.",
 );
 export const debugStepOver = control(
   "stepOver",
-  "Run the current line of the paused realm and pause on the next.",
+  "Run the current line and pause on the next. On the latest paused realm, or the one realm names.",
 );
 export const debugStepInto = control(
   "stepInto",
-  "Step into the call on the current line of the paused realm.",
+  "Step into the call on the current line. On the latest paused realm, or the one realm names.",
 );
 export const debugStepOut = control(
   "stepOut",
-  "Run to the end of the current function of the paused realm and pause in its caller.",
+  "Step out of the current function, pausing in its caller. It runs to the end of the function, on the latest paused realm or the one realm names.",
 );
 
 export const debugStack = defineCommand({
   name: "debug.stack",
-  description: `The call stack of the paused realm, innermost first: cell frames as cell and line, the kernel's and the page's own frames left out.${fromPage}`,
+  description: `Show the call stack where the debugger paused. Innermost first: cell frames as cell and line, the kernel's and the page's own frames left out.${fromPage}`,
   input: z.object({ notebook: NotebookRef, realm }),
   output: z.object({ realm: DebugRealm, frames: z.array(DebugFrame) }),
 });
 
 export const debugScope = defineCommand({
   name: "debug.scope",
-  description: `The scopes of one frame of the paused realm (the innermost by default) with their variables (Local, Block, Closure, Notebook for the cells' names, Global); an expensive scope's variables need debug.variables.${fromPage}`,
+  description: `Show the scopes and variables of a paused frame. One frame of the paused realm (the innermost by default), with its variables (Local, Block, Closure, Notebook for the cells' names, Global); an expensive scope's variables need debug.variables.${fromPage}`,
   input: z.object({ notebook: NotebookRef, frameId: z.string().optional(), realm }),
   output: z.object({ realm: DebugRealm, scopes: z.array(DebugScope) }),
 });
 
 export const debugVariables = defineCommand({
   name: "debug.variables",
-  description: `The children of a scope, a variable or an evaluation result by its ref, while its realm stays paused.${fromPage}`,
+  description: `Expand a scope, a variable or a result while paused. The children of a scope, a variable or an evaluation result by its ref, while its realm stays paused.${fromPage}`,
   input: z.object({ notebook: NotebookRef, ref: z.number().int().positive(), realm }),
   output: z.object({ realm: DebugRealm, variables: z.array(DebugVariable) }),
 });
 
 export const debugEvaluate = defineCommand({
   name: "debug.evaluate",
-  description: `Evaluate an expression in a frame of the paused realm (the innermost by default), or, nothing paused, in the notebook's scope of the server kernel (realm client: of the headless page). The cells' names read and write as in a cell (x = 5 changes x). In the page it can do what a client cell can, nothing beyond the page.${fromPage}`,
+  description: `Evaluate an expression where paused, or in the notebook. In a frame of the paused realm (the innermost by default), or, nothing paused, in the notebook's scope of the server kernel (realm client: of the headless page). The cells' names read and write as in a cell (x = 5 changes x). In the page it can do what a client cell can, nothing beyond the page.${fromPage}`,
   input: z.object({
     notebook: NotebookRef,
     expression: z.string().min(1),

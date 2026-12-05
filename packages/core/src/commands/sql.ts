@@ -17,7 +17,7 @@ const status = z.object({
 export const sqlStatus = defineCommand({
   name: "sql.status",
   description:
-    "Whether the daemon's DuckDB binding (for SQL output queries from the CLI and agents) is installed, its version and where it loads from.",
+    "Check whether DuckDB is installed for SQL queries. The daemon's DuckDB binding, for SQL output queries from the CLI and agents: whether it is installed, its version and where it loads from.",
   input: z.object({}),
   output: status,
 });
@@ -25,7 +25,7 @@ export const sqlStatus = defineCommand({
 export const sqlInstall = defineCommand({
   name: "sql.install",
   description:
-    "Download and install the daemon's DuckDB binding (about 40 MB, kept across upgrades), each package checked against its pinned integrity; progress arrives as sql.progress events. Does nothing when it is installed already.",
+    "Download and install DuckDB for SQL queries. The daemon's DuckDB binding, for SQL output queries from the CLI and agents (about 40 MB, kept across upgrades), each package checked against its pinned integrity; progress arrives as sql.progress events. Does nothing when it is installed already.",
   input: z.object({}),
   output: status,
   tags: { mutating: true, streaming: true, idempotent: true },

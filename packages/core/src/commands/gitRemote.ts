@@ -13,7 +13,7 @@ const remote = z.string().min(1).optional();
 export const gitFetch = defineCommand({
   name: "git.fetch",
   description:
-    "Changes remote-tracking refs: fetch from the current branch's remote (else origin), from remote, or from every remote with all; prune removes refs whose remote branch is gone. Progress arrives as git.progress events; git.cancel stops it. A credential or network failure is GitFailed with reason auth or network and git's own line.",
+    "Fetch from a remote (git fetch). Changes remote-tracking refs: from the current branch's remote (else origin), from remote, or from every remote with all; prune removes refs whose remote branch is gone. Progress arrives as git.progress events; git.cancel stops it. A credential or network failure is GitFailed with reason auth or network and git's own line.",
   input: z.object({ remote, all: z.boolean().default(false), prune: z.boolean().default(false) }),
   output: z.object({}),
   tags: { mutating: true, streaming: true },
@@ -22,7 +22,7 @@ export const gitFetch = defineCommand({
 export const gitPull = defineCommand({
   name: "git.pull",
   description:
-    "Changes the branch and the working tree: git pull from the upstream with the user's configured strategy (branch.<name>.rebase, else pull.rebase, pull.ff), or rebase: true / false to choose. Open notebooks keep their unsaved edits; each file it rewrites is merged into its open notebook by cell after (a cell both changed is a conflict). With changes in the working tree it needs confirm: true (an abort may not restore them). Answers the strategy used and the result; a pull that stops on conflicts answers result conflicts with the files (resolve and commit or git.continue, or git.abort) and is not an error. Divergent branches without a configured strategy fail with reason diverged.",
+    "Pull from the upstream (git pull). Changes the branch and the working tree: with the user's configured strategy (branch.<name>.rebase, else pull.rebase, pull.ff), or rebase: true / false to choose. Open notebooks keep their unsaved edits; each file it rewrites is merged into its open notebook by cell after (a cell both changed is a conflict). With changes in the working tree it needs confirm: true (an abort may not restore them). Answers the strategy used and the result; a pull that stops on conflicts answers result conflicts with the files (resolve and commit or git.continue, or git.abort) and is not an error. Divergent branches without a configured strategy fail with reason diverged.",
   input: z.object({ rebase: z.boolean().optional(), confirm: gitConfirm }),
   output: GitPullOutcome,
   tags: { mutating: true, streaming: true },
@@ -31,7 +31,7 @@ export const gitPull = defineCommand({
 export const gitPush = defineCommand({
   name: "git.push",
   description:
-    "Changes the remote: push the current branch to its upstream (git push, the user's push.default). No upstream fails with reason noUpstream (git.publish it); a rejected push (the remote has commits this branch lacks) with reason rejected: pull first. Never forces.",
+    "Push the current branch to its upstream (git push). Changes the remote; the user's push.default applies. No upstream fails with reason noUpstream (git.publish it); a rejected push (the remote has commits this branch lacks) with reason rejected: pull first. Never forces.",
   input: z.object({}),
   output: z.object({ branch: z.string(), upstream: z.string() }),
   tags: { mutating: true, streaming: true },
@@ -40,7 +40,7 @@ export const gitPush = defineCommand({
 export const gitPublish = defineCommand({
   name: "git.publish",
   description:
-    "Changes the remote: push the current branch to remote (the only remote, else origin) and set it as the upstream (git push --set-upstream). No remote fails with reason noRemote.",
+    "Push the current branch and set its upstream. Changes the remote: git push --set-upstream to remote (the only remote, else origin). No remote fails with reason noRemote.",
   input: z.object({ remote }),
   output: z.object({ branch: z.string(), upstream: z.string() }),
   tags: { mutating: true, streaming: true },
@@ -49,7 +49,7 @@ export const gitPublish = defineCommand({
 export const gitSync = defineCommand({
   name: "git.sync",
   description:
-    "Changes the branch, the working tree and the remote: git.pull, then git.push when the pull did not stop on conflicts, as VS Code's Sync Changes. Takes git.pull's rebase and confirm.",
+    "Pull, then push the current branch, as VS Code's Sync Changes. Changes the branch, the working tree and the remote: git.pull, then git.push when the pull did not stop on conflicts. Takes git.pull's rebase and confirm.",
   input: z.object({ rebase: z.boolean().optional(), confirm: gitConfirm }),
   output: z.object({ pull: GitPullOutcome, pushed: z.boolean() }),
   tags: { mutating: true, streaming: true },
@@ -58,7 +58,7 @@ export const gitSync = defineCommand({
 export const gitCancel = defineCommand({
   name: "git.cancel",
   description:
-    "Stop the git write under way (a pull or push, or a commit, switch or stash whose hook is slow): its git is stopped, the locks it left removed, and the call fails GitFailed with reason cancelled, naming the state it left (merging, rebasing). Answers its name, or null when none ran.",
+    "Stop the git write under way. A pull or push, or a commit, switch or stash whose hook is slow: its git is stopped, the locks it left removed, and the call fails GitFailed with reason cancelled, naming the state it left (merging, rebasing). Answers its name, or null when none ran.",
   input: z.object({}),
   output: z.object({ cancelled: z.string().nullable() }),
   tags: { mutating: true },
@@ -67,7 +67,7 @@ export const gitCancel = defineCommand({
 export const gitAbort = defineCommand({
   name: "git.abort",
   description:
-    "Changes the working tree: abort the merge, rebase, cherry-pick or revert under way, back to where it started; resolutions made are lost, so it refuses without confirm: true. Open notebooks take their files' changes by cell.",
+    "Abort the merge, rebase, cherry-pick or revert under way. Changes the working tree: back to where it started; resolutions made are lost, so it refuses without confirm: true. Open notebooks take their files' changes by cell.",
   input: z.object({ confirm: gitConfirm }),
   output: z.object({ aborted: z.enum(["merge", "rebase", "cherryPick", "revert"]) }),
   tags: { mutating: true, destructive: true },
@@ -76,7 +76,7 @@ export const gitAbort = defineCommand({
 export const gitContinue = defineCommand({
   name: "git.continue",
   description:
-    "Changes the repository: once every conflict is resolved and staged, continue the merge, rebase, cherry-pick or revert under way (its message as git prepared it). A rebase that stops again answers result conflicts with the files.",
+    "Continue the merge, rebase, cherry-pick or revert under way. Changes the repository: once every conflict is resolved and staged, with its message as git prepared it. A rebase that stops again answers result conflicts with the files.",
   input: z.object({}),
   output: z.object({
     continued: z.enum(["merge", "rebase", "cherryPick", "revert"]),

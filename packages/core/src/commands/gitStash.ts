@@ -20,7 +20,7 @@ const applied = z.object({
 export const gitStash = defineCommand({
   name: "git.stash",
   description:
-    "Changes the working tree: stash the changes (git stash push), with message, and untracked files too with untracked. Open notebooks' unsaved edits are saved first, so the stash takes what the page shows; each file it rewrites is merged into its open notebook by cell after. Answers created: false when there was nothing to stash.",
+    "Stash the changes (git stash push). Changes the working tree; message names it, and untracked takes untracked files too. Open notebooks' unsaved edits are saved first, so the stash takes what the page shows; each file it rewrites is merged into its open notebook by cell after. Answers created: false when there was nothing to stash.",
   input: z.object({
     message: z.string().optional(),
     untracked: z.boolean().default(false),
@@ -31,7 +31,7 @@ export const gitStash = defineCommand({
 
 export const gitStashList = defineCommand({
   name: "git.stashList",
-  description: "The stashes, newest first (index 0 is stash@{0}).",
+  description: "List the stashes, newest first. Index 0 is stash@{0}.",
   input: z.object({}),
   output: z.object({ stashes: z.array(GitStashEntry).readonly() }),
 });
@@ -39,7 +39,7 @@ export const gitStashList = defineCommand({
 export const gitStashApply = defineCommand({
   name: "git.stashApply",
   description:
-    "Changes the working tree: apply a stash and keep it. Changes it would overwrite make git refuse (reason localChanges); a conflict answers result conflicts. Open notebooks take their files' changes by cell.",
+    "Apply a stash and keep it (git stash apply). Changes the working tree; changes it would overwrite make git refuse (reason localChanges); a conflict answers result conflicts. Open notebooks take their files' changes by cell.",
   input: entry,
   output: applied,
   tags: { mutating: true },
@@ -48,7 +48,7 @@ export const gitStashApply = defineCommand({
 export const gitStashPop = defineCommand({
   name: "git.stashPop",
   description:
-    "Changes the working tree: apply a stash and drop it, unless it conflicts (result conflicts, the stash kept). Open notebooks take their files' changes by cell.",
+    "Apply a stash and drop it (git stash pop). Changes the working tree; a conflict keeps the stash (result conflicts). Open notebooks take their files' changes by cell.",
   input: entry,
   output: applied,
   tags: { mutating: true },
@@ -57,7 +57,7 @@ export const gitStashPop = defineCommand({
 export const gitStashDrop = defineCommand({
   name: "git.stashDrop",
   description:
-    "Changes the repository: delete a stash. Cannot be undone, so it refuses without confirm: true.",
+    "Delete a stash (git stash drop). Changes the repository; it cannot be undone, so it refuses without confirm: true.",
   input: entry.extend({ confirm: gitConfirm }),
   output: z.object({ oid: z.string() }),
   tags: { mutating: true, destructive: true },

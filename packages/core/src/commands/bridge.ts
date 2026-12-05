@@ -8,7 +8,7 @@ import { defineCommand } from "./define.js";
 export const bridgeCall = defineCommand({
   name: "bridge.call",
   description:
-    "Call a current server export with plain-data arguments; the result is plain data or BRIDGE_CALL_FAILED.",
+    "Call a server cell's export from the page. A current server export, with plain-data arguments; the result is plain data or BRIDGE_CALL_FAILED.",
   input: z.object({ notebook: NotebookRef, fn: z.string(), args: z.array(z.unknown()) }),
   // `redacted`: the kernel redacted a secret in the result, so the calling cell gets a stderr warning.
   output: z.object({ result: z.unknown(), redacted: z.boolean().optional() }),
@@ -20,7 +20,7 @@ const count = z.number().int().nonnegative();
 export const bridgeEvents = defineCommand({
   name: "bridge.events",
   description:
-    "The events server cells emitted with emit(name, data) since the notebook opened, by name, the most recent first: how many, how many reached a client cell's on(name) listener in the attached page, how many were dropped (no page attached, no listener, or a burst past the queue) and the last time. At most limit names, those starting with prefix; the daemon tracks the 500 most recently emitted names and counts older ones together under other, whose folded says how many rows it took in (a name folded twice counts twice) and unnamed how many events the kernel counted without their names. The events themselves are event outputs on the listening client cells.",
+    "Count the events server cells emitted, by name. Emitted with emit(name, data) since the notebook opened, the most recent first: how many, how many reached a client cell's on(name) listener in the attached page, how many were dropped (no page attached, no listener, or a burst past the queue) and the last time. At most limit names, those starting with prefix; the daemon tracks the 500 most recently emitted names and counts older ones together under other, whose folded says how many rows it took in (a name folded twice counts twice) and unnamed how many events the kernel counted without their names. The events themselves are event outputs on the listening client cells.",
   input: z.object({
     notebook: NotebookRef,
     /** Only the names that start with it. */

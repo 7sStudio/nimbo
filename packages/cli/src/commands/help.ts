@@ -1,6 +1,7 @@
 // The help of the generated surface: a domain's verbs with the first sentence of each description, and a command's
 // whole description (the registry's), its flags with type, default and whether each is required, and its tags.
 import type { AnyCommand } from "@jsnb/core";
+import { descriptionParts } from "@jsnb/core";
 
 import type { Block, Row } from "../io/helpPage.js";
 import { blank, heading, note, rows, text } from "../io/helpPage.js";
@@ -68,19 +69,9 @@ function tagsOf(command: AnyCommand): string {
   return mutating || destructive ? named.join(", ") : ["read-only", ...named].join(", ");
 }
 
-/** A description's first sentence, and the rest after it (empty when it is one sentence). */
-function sentences(description: string): { readonly first: string; readonly rest: string } {
-  const end = /[.!?](?=\s+[A-Z`(])/u.exec(description);
-  if (end === null) return { first: description, rest: "" };
-  return {
-    first: description.slice(0, end.index + 1),
-    rest: description.slice(end.index + 1).trim(),
-  };
-}
-
 /** `nimbo <area> <verb> --help`: the first sentence as the summary, the usage, then the rest of the description. */
 export function commandHelp(command: AnyCommand): Block[] {
-  const { first, rest } = sentences(command.description);
+  const { first, rest } = descriptionParts(command.description);
   return [
     text(first),
     heading("Usage:"),
@@ -133,7 +124,7 @@ export function domainHelp(domain: string): Block[] | undefined {
     heading("Usage:"),
     rows([[`nimbo ${domain} <verb> [flags]`, ""]]),
     heading("Commands:"),
-    rows(commands.map((command) => [verbOf(command), sentences(command.description).first])),
+    rows(commands.map((command) => [verbOf(command), descriptionParts(command.description).first])),
     blank,
     ...(areaUsage[domain] === undefined ? [] : [text(areaUsage[domain]), blank]),
     note(

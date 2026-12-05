@@ -7,7 +7,7 @@ import { defineCommand } from "./define.js";
 export const cacheClear = defineCommand({
   name: "cache.clear",
   description:
-    "Clear the workspace's cache of package bundles (.jsnb/cache/npm/), safe while notebooks run: each package is bundled again at its next import. Answers how many bundle folders and bytes were removed.",
+    "Clear the workspace's cache of package bundles. The cache is .jsnb/cache/npm/; safe while notebooks run: each package is bundled again at its next import. Answers how many bundle folders and bytes were removed.",
   input: z.object({}),
   output: z.object({
     /** The bundle folders removed (one per package version, and per resolved form). */

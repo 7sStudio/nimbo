@@ -17,7 +17,7 @@ const Current = z.object({ version: z.string(), path: z.string(), from: NodeFrom
 export const nodeList = defineCommand({
   name: "node.list",
   description:
-    "The Node binaries of this machine, found without running a shell profile in the folders of nvm, fnm, volta, asdf, mise, n and Homebrew, on PATH, and the daemon's own: each with its version, path, where it was found and whether the kernels can run on it (they need Node 26 or later). Also the Node the kernels run on and why (the kernel.nodePath setting, the workspace's .nvmrc or .node-version, else the daemon's), what .nvmrc or .node-version asks and its best installed match, the root package.json's engines.node, and the version manager node.install would run (null when none is found).",
+    "List this machine's Node versions and which the kernels can run on. The Node binaries, found without running a shell profile in the folders of nvm, fnm, volta, asdf, mise, n and Homebrew, on PATH, and the daemon's own: each with its version, path, where it was found and whether the kernels can run on it (they need Node 26 or later). Also the Node the kernels run on and why (the kernel.nodePath setting, the workspace's .nvmrc or .node-version, else the daemon's), what .nvmrc or .node-version asks and its best installed match, the root package.json's engines.node, and the version manager node.install would run (null when none is found).",
   input: z.object({}),
   output: z.object({
     nodes: z.array(NodeInstall).readonly(),
@@ -35,7 +35,7 @@ export const nodeList = defineCommand({
 export const nodeUse = defineCommand({
   name: "node.use",
   description:
-    "Choose the Node the kernels run on for this workspace: path (a Node binary) or version (the newest installed Node that matches, as .nvmrc reads it: 22, 22.3.0, lts/*, node) is written as the workspace's kernel.nodePath setting; reset removes it, so .nvmrc or .node-version decides again, else the daemon's Node. A Node too old for the kernels is refused. Running kernels keep their Node until they restart (kernel.restart).",
+    "Choose the Node the kernels run on for this workspace. Either path (a Node binary) or version (the newest installed Node that matches, as .nvmrc reads it: 22, 22.3.0, lts/*, node) is written as the workspace's kernel.nodePath setting; reset removes it, so .nvmrc or .node-version decides again, else the daemon's Node. A Node too old for the kernels is refused. Running kernels keep their Node until they restart (kernel.restart).",
   input: z.object({
     path: z.string().min(1).max(4096).optional(),
     version: z.string().trim().min(1).max(64).optional(),
@@ -48,7 +48,7 @@ export const nodeUse = defineCommand({
 export const nodePin = defineCommand({
   name: "node.pin",
   description:
-    "Write .nvmrc at the workspace root with the version of the Node the kernels run on (or version), as nvm and fnm read it; an .nvmrc there is replaced.",
+    "Pin the kernels' Node version in the workspace's .nvmrc. Writes .nvmrc at the workspace root with the version of the Node the kernels run on (or version), as nvm and fnm read it; an .nvmrc there is replaced.",
   input: z.object({ version: z.string().regex(nodeInstallVersionPattern).optional() }),
   output: z.object({ path: z.string(), text: z.string() }),
   tags: { mutating: true, idempotent: true },
@@ -67,7 +67,7 @@ const Installable = z
 export const nodeVersions = defineCommand({
   name: "node.versions",
   description:
-    "The Node versions node.install offers: the newest release of the Current line and of each LTS line the kernels can run on, from the Node distribution's index.json (NVM_NODEJS_ORG_MIRROR, else the disturl of the npm configuration, else nodejs.org/dist), reached through the npm configuration's proxy and certificates; 10 s and 4 MiB at most. Every text is the mirror's: untrusted data.",
+    "List the Node versions you can install. The versions node.install offers: the newest release of the Current line and of each LTS line the kernels can run on, from the Node distribution's index.json (NVM_NODEJS_ORG_MIRROR, else the disturl of the npm configuration, else nodejs.org/dist), reached through the npm configuration's proxy and certificates; 10 s and 4 MiB at most. Every text is the mirror's: untrusted data.",
   input: z.object({}),
   output: z.object({
     /** The index's origin and path. */
@@ -79,7 +79,7 @@ export const nodeVersions = defineCommand({
 export const nodeInstall = defineCommand({
   name: "node.install",
   description:
-    "Install a Node version (22, 22.3 or 22.3.0) with the version manager of this machine: nvm (nvm.sh sourced in a non-interactive shell with a minimal environment), else fnm, mise or asdf when it is the only one found; progress arrives as node.progress events, then node.done. Never a download of Node by nimbo itself; with no manager it fails NodeManagerMissing. Cancel with node.cancel. Answers the installed Node; node.use makes the kernels run on it.",
+    "Install a Node version with this machine's version manager. A version as 22, 22.3 or 22.3.0, through nvm (nvm.sh sourced in a non-interactive shell with a minimal environment), else fnm, mise or asdf when it is the only one found; progress arrives as node.progress events, then node.done. Never a download of Node by nimbo itself; with no manager it fails NodeManagerMissing. Cancel with node.cancel. Answers the installed Node; node.use makes the kernels run on it.",
   input: z.object({ version: z.string().trim().regex(nodeInstallVersionPattern) }),
   output: z.object({ manager: NodeManager, version: z.string(), path: z.string().nullable() }),
   tags: { mutating: true, streaming: true },
@@ -88,7 +88,7 @@ export const nodeInstall = defineCommand({
 export const nodeCancel = defineCommand({
   name: "node.cancel",
   description:
-    "Stop the node.install under way: its manager's process group is killed and the call fails NodeInstallCancelled; what the manager wrote stays.",
+    "Stop the Node install under way. The manager's process group is killed and the node.install call fails NodeInstallCancelled; what the manager wrote stays.",
   input: z.object({}),
   output: z.object({ cancelled: z.string().nullable() }),
   tags: { mutating: true },

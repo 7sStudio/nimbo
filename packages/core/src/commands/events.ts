@@ -7,7 +7,7 @@ import { defineCommand } from "./define.js";
 export const eventsSubscribe = defineCommand({
   name: "events.subscribe",
   description:
-    "Start receiving events for a notebook, or the whole workspace, on this connection; returns the current seq.",
+    "Receive a notebook's or the workspace's events on this connection. Answers the current seq.",
   input: z.object({ notebook: NotebookRef.optional() }),
   output: z.object({ seq: z.number().int().nonnegative() }),
   tags: { internal: true, streaming: true },

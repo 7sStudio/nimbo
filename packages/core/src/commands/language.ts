@@ -8,7 +8,8 @@ import { defineCommand } from "./define.js";
 
 export const notebookDiagnostics = defineCommand({
   name: "notebook.diagnostics",
-  description: "Type errors and unknown names in the notebook's code cells, or in one cell.",
+  description:
+    "List type errors and unknown names in the notebook's code. In its code cells, or in one cell.",
   input: z.object({ notebook: NotebookRef, cell: CellId.optional() }),
   output: z.object({ cells: z.array(CellDiagnostics).readonly() }),
 });
@@ -16,7 +17,7 @@ export const notebookDiagnostics = defineCommand({
 export const notebookBridge = defineCommand({
   name: "notebook.bridge",
   description:
-    "The functions server cells export for client cells to call: each with its cell, its TypeScript signature and documentation, and the client cells that use it.",
+    "List the server functions client cells can call. The functions server cells export for client cells: each with its cell, its TypeScript signature and documentation, and the client cells that use it.",
   input: z.object({ notebook: NotebookRef }),
   output: z.object({ exports: z.array(BridgeExport).readonly() }),
 });
@@ -24,7 +25,7 @@ export const notebookBridge = defineCommand({
 export const languageLsp = defineCommand({
   name: "language.lsp",
   description:
-    "Called by the page over its WebSocket: one LSP JSON-RPC message; the reply answers a request, null a notification.",
+    "Pass one language-server message from the page. Called by the page over its WebSocket: one LSP JSON-RPC message; the reply answers a request, null a notification.",
   input: z.object({ notebook: NotebookRef, message: z.string() }),
   output: z.object({ reply: z.string().nullable() }),
   tags: { internal: true },
@@ -33,7 +34,7 @@ export const languageLsp = defineCommand({
 export const languageRename = defineCommand({
   name: "language.rename",
   description:
-    "Rename a name across the notebook's cells and the bridge, as F2 does in the editor; answers the cells it changed. Name it with `name` (the cell that declares it is found when `cell` is left out) or with `cell` and a 0-based `position` on it. Refused (RenameRefused) for a package's or a built-in's name.",
+    "Rename a name across the notebook's cells and the bridge. As F2 does in the editor; answers the cells it changed. Name it with `name` (the cell that declares it is found when `cell` is left out) or with `cell` and a 0-based `position` on it. Refused (RenameRefused) for a package's or a built-in's name.",
   input: z.object({
     notebook: NotebookRef,
     cell: CellId.optional(),

@@ -15,7 +15,7 @@ export const gitConfirm = z.boolean().default(false);
 export const gitStatus = defineCommand({
   name: "git.status",
   description:
-    "The git repository the workspace folder is in: the branch, the state (merging, rebasing) and the changed files under the folder as staged, changes (unstaged and untracked) and conflicts, paths relative to the workspace. repo is null when the folder is in no repository or git is not installed. running names the git write under way (from any page, the CLI or an agent), else null.",
+    "Show the repository's branch, state and changed files. The git repository the workspace folder is in: the branch, the state (merging, rebasing) and the changed files under the folder as staged, changes (unstaged and untracked) and conflicts, paths relative to the workspace. repo is null when the folder is in no repository or git is not installed. running names the git write under way (from any page, the CLI or an agent), else null.",
   input: z.object({}),
   output: z.object({ repo: GitRepo.nullable(), running: z.string().nullable() }),
 });
@@ -23,7 +23,7 @@ export const gitStatus = defineCommand({
 export const gitDiff = defineCommand({
   name: "git.diff",
   description:
-    "One file's changes: the index against the working tree, HEAD against the index with staged, base (a revision) against the working tree, or commit against its first parent (the file as that commit changed it). A .jsnb file is diffed cell by cell (rows matched by cell id, each with its source hunks, a type change, meta changes and its saved run's changes; the changed cells only, stats counting the rest); another text file as line hunks. A staged rename names its old path in renamedFrom. Narrow a notebook to one cell with cell; content adds both sides' full text and every row. Read a notebook's changes with this, not by diffing its JSON.",
+    "Show one file's changes, a notebook's cell by cell. The index against the working tree, HEAD against the index with staged, base (a revision) against the working tree, or commit against its first parent (the file as that commit changed it). A .jsnb file is diffed cell by cell (rows matched by cell id, each with its source hunks, a type change, meta changes and its saved run's changes; the changed cells only, stats counting the rest); another text file as line hunks. A staged rename names its old path in renamedFrom. Narrow a notebook to one cell with cell; content adds both sides' full text and every row. Read a notebook's changes with this, not by diffing its JSON.",
   input: z.object({
     path: z.string().min(1),
     staged: z.boolean().default(false),
@@ -55,7 +55,7 @@ export const gitDiff = defineCommand({
 export const gitStage = defineCommand({
   name: "git.stage",
   description:
-    "Changes the index: stage whole files (git add); an open notebook's unsaved edits are saved first, so what is staged is what the page shows.",
+    "Stage whole files (git add). Changes the index; an open notebook's unsaved edits are saved first, so what is staged is what the page shows.",
   input: z.object({ paths }),
   output: z.object({}),
   tags: { mutating: true, idempotent: true },
@@ -64,7 +64,7 @@ export const gitStage = defineCommand({
 export const gitUnstage = defineCommand({
   name: "git.unstage",
   description:
-    "Changes the index: unstage whole files (git restore --staged); the working tree keeps its changes.",
+    "Unstage whole files (git restore --staged). Changes the index; the working tree keeps its changes.",
   input: z.object({ paths }),
   output: z.object({}),
   tags: { mutating: true, idempotent: true },
@@ -73,7 +73,7 @@ export const gitUnstage = defineCommand({
 export const gitDiscard = defineCommand({
   name: "git.discard",
   description:
-    "Changes the working tree: discard the changes to files, a tracked file going back to the index, an untracked one deleted; an open notebook is saved, then takes the file back by cell. Cannot be undone, so it refuses without confirm: true.",
+    "Discard the changes to files. Changes the working tree: a tracked file going back to the index, an untracked one deleted; an open notebook is saved, then takes the file back by cell. Cannot be undone, so it refuses without confirm: true.",
   input: z.object({ paths, confirm: gitConfirm }),
   output: z.object({}),
   tags: { mutating: true, destructive: true },
@@ -82,7 +82,7 @@ export const gitDiscard = defineCommand({
 export const gitCommit = defineCommand({
   name: "git.commit",
   description:
-    "Changes the repository: commit the index with a message, as git commit does (hooks, signing and identity apply); with all, stage every change under the workspace folder first. Open notebooks are saved first. amend replaces the last commit with the index (its message kept when message is left out); amending a commit the upstream already has needs confirm: true.",
+    "Commit the staged changes with a message (git commit). Changes the repository; hooks, signing and identity apply as in git commit. With all, stage every change under the workspace folder first. Open notebooks are saved first. amend replaces the last commit with the index (its message kept when message is left out); amending a commit the upstream already has needs confirm: true.",
   input: z.object({
     message: z.string().trim().optional(),
     all: z.boolean().default(false),
@@ -96,7 +96,7 @@ export const gitCommit = defineCommand({
 export const gitInit = defineCommand({
   name: "git.init",
   description:
-    "Changes the workspace: initialize a git repository in the workspace folder (git init, with the user's init.defaultBranch and templates). Refuses when the folder is already in a repository.",
+    "Create a git repository in the workspace folder (git init). Changes the workspace; the user's init.defaultBranch and templates apply. Refuses when the folder is already in a repository.",
   input: z.object({}),
   output: z.object({ root: z.string(), branch: z.string().nullable() }),
   tags: { mutating: true },

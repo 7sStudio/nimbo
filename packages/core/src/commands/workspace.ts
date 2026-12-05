@@ -8,7 +8,7 @@ import { defineCommand } from "./define.js";
 export const workspaceInfo = defineCommand({
   name: "workspace.info",
   description:
-    "The workspace root, the API and server versions, the Node version kernels run on and where it comes from (the kernel.nodePath setting, the workspace's .nvmrc or .node-version, else the daemon's own), what .nvmrc or .node-version asks for, the daemon pid and the known notebooks, each with whether it is open, when its file last changed and its size.",
+    "Show the workspace, its daemon and the kernels' Node. Answers the workspace root, the API and server versions, the Node version kernels run on and where it comes from (the kernel.nodePath setting, the workspace's .nvmrc or .node-version, else the daemon's own), what .nvmrc or .node-version asks for, the daemon pid and the known notebooks, each with whether it is open, when its file last changed and its size.",
   input: z.object({}),
   output: z.object({
     root: z.string(),
@@ -52,7 +52,7 @@ const FolderRow = z
 export const workspaceListFolders = defineCommand({
   name: "workspace.listFolders",
   description:
-    "The folders inside a folder of this computer (the workspace folder when no path is given), for Open folder: each folder's name, path and how many notebooks it holds directly. Lists folders only, never a file's name or content; hidden folders are left out unless the path names one. Read-only.",
+    "List the folders inside a folder of this computer. For Open folder, from the workspace folder when no path is given: each folder's name, path and how many notebooks it holds directly. Lists folders only, never a file's name or content; hidden folders are left out unless the path names one. Read-only.",
   input: z.object({ path: FolderPath.optional() }),
   output: z.object({
     /** The folder listed, its links resolved. */
@@ -75,7 +75,7 @@ export const workspaceListFolders = defineCommand({
 export const workspaceRecentFolders = defineCommand({
   name: "workspace.recentFolders",
   description:
-    "The workspace folders opened lately on this computer, the latest first (at most ten, kept in the user's config folder), each with whether it is still a folder there and whether it is the one open here.",
+    "List the workspace folders opened lately on this computer. The latest first (at most ten, kept in the user's config folder), each with whether it is still a folder there and whether it is the one open here.",
   input: z.object({}),
   output: z.object({
     folders: z
@@ -96,7 +96,7 @@ export const workspaceRecentFolders = defineCommand({
 export const workspaceOpen = defineCommand({
   name: "workspace.open",
   description:
-    "Make another folder the workspace: its own daemon is found or started, then this daemon closes its notebooks (saving each first; one that cannot be saved stops it) and stops, and the answer is the address of the other daemon's Home with its token. Opening a folder writes its .jsnb/ as nimbo open there does.",
+    "Switch to another workspace folder. Its own daemon is found or started, then this daemon closes its notebooks (saving each first; one that cannot be saved stops it) and stops, and the answer is the address of the other daemon's Home with its token. Opening a folder writes its .jsnb/ as nimbo open there does.",
   input: z.object({ path: FolderPath }),
   output: z.object({ root: z.string(), url: z.string() }),
   tags: { destructive: true },

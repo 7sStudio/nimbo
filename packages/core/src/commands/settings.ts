@@ -9,7 +9,7 @@ const key = z.enum(settingsKeys);
 export const settingsGet = defineCommand({
   name: "settings.get",
   description:
-    "The effective values, each with the source it comes from and the value the user and the workspace file each set (absent when that file does not set the key); one key or all of them.",
+    "Read the effective settings, one key or all of them. Each with the source it comes from and the value the user and the workspace file each set (absent when that file does not set the key).",
   input: z.object({ key: key.optional() }),
   output: z.object({ values: z.record(z.string(), resolvedValueSchema) }),
 });
@@ -17,7 +17,7 @@ export const settingsGet = defineCommand({
 export const settingsSet = defineCommand({
   name: "settings.set",
   description:
-    "Validate a value, write it to the user or workspace file (the workspace's outranks the user's, as in VS Code) and apply it at once; with reset, the key leaves that file instead. Planned keys are refused.",
+    "Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. Planned keys are refused.",
   input: z.object({
     key,
     value: z.unknown().optional(),
@@ -33,7 +33,7 @@ const scope = z.enum(["user", "workspace"]);
 export const settingsFile = defineCommand({
   name: "settings.file",
   description:
-    "Called by the page's Settings (JSON): the user or workspace settings file as text, empty when it does not exist.",
+    "Read the user or workspace settings file as text. Called by the page's Settings (JSON); empty when it does not exist.",
   input: z.object({ scope }),
   output: z.object({ path: z.string(), text: z.string() }),
   tags: { internal: true },
@@ -42,7 +42,7 @@ export const settingsFile = defineCommand({
 export const settingsWriteFile = defineCommand({
   name: "settings.writeFile",
   description:
-    "Called by the page's Settings (JSON): the settings file replaced by `text` (JSONC, one object of keys), applied at once.",
+    "Replace the user or workspace settings file and apply it. Called by the page's Settings (JSON): the file replaced by `text` (JSONC, one object of keys), applied at once.",
   input: z.object({ scope, text: z.string() }),
   output: z.object({}),
   tags: { internal: true, mutating: true },
@@ -51,7 +51,7 @@ export const settingsWriteFile = defineCommand({
 export const settingsSchemaCommand = defineCommand({
   name: "settings.schema",
   description:
-    "The JSON Schema of the settings, with titles and status, for the panel and external tools.",
+    "Read the settings' JSON Schema, with titles and status. For the panel and external tools.",
   input: z.object({}),
   output: z.object({ schema: z.record(z.string(), z.unknown()) }),
 });
