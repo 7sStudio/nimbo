@@ -1,10 +1,11 @@
 // Redaction of what leaves the page. The page knows no secret value (the client env has none), so it masks what it can
 // match: the key-prefix tokens, the user's extra patterns, the daemon's token; the daemon masks the .env values on its
-// side. The secrets.* settings come with each run: with `reveal` only the token is masked, and every cut the page makes
-// drops the length of the longest secret before it, so a secret the page received as it is (a bridge result) is never
-// left half shown, where no later redaction could recognise it.
+// side. The secrets.* settings come with each run: with `reveal` only the token is masked; whenever the page may receive
+// a secret as it is (every one revealed, or some flagged `show`), every cut it makes drops the length of the longest
+// secret before it, so a secret it received as it is (a bridge result) is never left half shown, where no later
+// redaction could recognise it.
 import type { ErrorInfo, Frame, Output, RealmSecrets } from "@jsnb/core";
-import { compilePatterns, keyPrefixPattern, secretMask } from "@jsnb/core";
+import { compilePatterns, keyPrefixPattern, publicNameMatcher, secretMask } from "@jsnb/core";
 
 const defaults: RealmSecrets = {
   reveal: false,
@@ -39,6 +40,14 @@ export function configureRedaction(next: RealmSecrets | undefined): void {
 /** The public names of the current settings. */
 export const publicNames = (): readonly string[] => rules.publicNames;
 
+/** Whether a client cell may read `name`: its public flag, else the public names. */
+export const isPublicName = (name: string): boolean => {
+  const flags = rules.publicFlags;
+  return flags !== undefined && Object.hasOwn(flags, name)
+    ? flags[name] === true
+    : publicNameMatcher(rules.publicNames)(name);
+};
+
 const masked = (match: string): string => (match === "" ? "" : secretMask);
 const maxRounds = 16;
 
@@ -56,7 +65,7 @@ export const redact = (text: string): string => {
 /** The largest end, at most `end`, at which `text` can be cut without leaving part of a secret before it. */
 export function safeEnd(text: string, end: number): number {
   if (end >= text.length) return end;
-  let at = rules.reveal ? Math.max(0, end - Math.max(0, (rules.longest ?? 0) - 1)) : end;
+  let at = Math.max(0, end - Math.max(0, (rules.longest ?? 0) - 1));
   const spans = compiled.detect.flatMap((pattern) =>
     [...text.matchAll(pattern)].map(
       (match) => [match.index, match.index + match[0].length] as const,
@@ -69,11 +78,9 @@ export function safeEnd(text: string, end: number): number {
   }
 }
 
-/** Text another module already cut (a snapshot's): with `reveal`, the longest secret's length dropped from its end. */
+/** Text another module already cut (a snapshot's): the longest secret's length dropped from its end, when given. */
 export const clearOfCut = (head: string): string =>
-  rules.reveal
-    ? head.slice(0, Math.max(0, head.length - Math.max(0, (rules.longest ?? 0) - 1)))
-    : head;
+  head.slice(0, Math.max(0, head.length - Math.max(0, (rules.longest ?? 0) - 1)));
 
 /** True when `text` holds something the page masks (the client env drops such a value). */
 export const looksSecret = (text: string): boolean =>

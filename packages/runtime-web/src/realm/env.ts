@@ -1,10 +1,7 @@
 // The client `env`: a Proxy over the public values the daemon sends with realm.execute.
-import { EnvNotPublic, EnvNotSet, publicNameMatcher } from "@jsnb/core";
+import { EnvNotPublic, EnvNotSet } from "@jsnb/core";
 
-import { looksSecret, publicNames } from "./redact.js";
-
-/** Only the names of secrets.publicNames (`PUBLIC_*` and `*_PUBLISHABLE_KEY` by default) reach the browser. */
-const isPublicName = (name: string): boolean => publicNameMatcher(publicNames())(name);
+import { isPublicName, looksSecret, publicNames } from "./redact.js";
 
 export type ClientEnv = {
   /** The one `env` every run's scope shows; its values change, its identity does not. */
