@@ -8,6 +8,7 @@
     { "path": "packages/language/tsconfig.build.json" },
     { "path": "packages/kernel-node/tsconfig.build.json" },
     { "path": "packages/runtime-web/tsconfig.build.json" },
+    { "path": "packages/install/tsconfig.build.json" },
     { "path": "packages/server/tsconfig.build.json" },
     { "path": "packages/client/tsconfig.build.json" },
     { "path": "packages/output-view/tsconfig.build.json" },

@@ -9,14 +9,17 @@ export const productName = "nimbo";
 /** An Ed25519 public key a release may be signed with: its short id and its SubjectPublicKeyInfo DER in base64. */
 export type SigningKey = { readonly id: string; readonly key: string };
 
-/** What a release build stamps: the version, the release's short commit ("" when this is not one), the signing keys. */
+/** What a release build stamps: the version, the release's short commit and its commit's time (both "" when this is
+ * not one), and the signing keys. */
 const stamped: {
   readonly version: string;
   readonly commit: string;
+  readonly date: string;
   readonly keys: readonly SigningKey[];
 } = {
   version: "0.2.0",
   commit: "",
+  date: "",
   keys: [],
 };
 
@@ -24,6 +27,9 @@ export const productVersion = stamped.version;
 
 /** The release's short commit, "" when this is not a release build. */
 export const productCommit = stamped.commit;
+
+/** When the release's commit was made (ISO 8601), "" when this is not a release build. */
+export const productDate = stamped.date;
 
 /**
  * The keys a release must be signed with to be installed by this build, any one of them; none in a checkout or a build

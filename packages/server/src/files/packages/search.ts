@@ -8,6 +8,7 @@
 // reached, answers an error or something else than the search shape is PackageSearchFailed with a reason the page
 // shows as it is: never a credential, nor a proxy's.
 import { JsnbError } from "@jsnb/core";
+import { connectionFailure } from "@jsnb/install";
 import { z } from "zod";
 
 import { serverVersion } from "../version.js";
@@ -139,63 +140,35 @@ function resultOf(object: z.infer<typeof Answer>["objects"][number]): SearchResu
   };
 }
 
-const codeOf = (error: unknown): string | undefined => {
-  const code: unknown = error instanceof Error ? Reflect.get(error, "code") : undefined;
-  return typeof code === "string" ? code : undefined;
-};
-
-/** OpenSSL's codes for a chain that ends at no certificate this process trusts. */
-const untrusted = new Set([
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-  "UNABLE_TO_GET_ISSUER_CERT",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "CERT_UNTRUSTED",
-]);
-const invalid = new Set([
-  "CERT_HAS_EXPIRED",
-  "CERT_NOT_YET_VALID",
-  "CERT_REVOKED",
-  "CERT_SIGNATURE_FAILURE",
-  "ERR_TLS_CERT_ALTNAME_INVALID",
-]);
-const unreachable = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-]);
-
 type Unanswered = Extract<RegistryAnswer, { kind: "failed" }>;
 
 /** Why a request got no answer, in words a person can act on, with Node's code. */
 export function failureReason(failure: Unanswered, timedOutMs: number | undefined): string {
   if (timedOutMs !== undefined)
     return `it did not answer within ${String(timedOutMs / 1000)} s; check the network`;
-  const code = codeOf(failure.error);
-  if (code !== undefined && untrusted.has(code))
-    return `its certificate is not trusted (${code}); trust the CA that signs it with cafile in .npmrc or NODE_EXTRA_CA_CERTS`;
-  if (code !== undefined && invalid.has(code)) return `its certificate is not valid (${code})`;
   const { proxy } = failure;
-  if (proxy !== undefined && code === "ERR_PROXY_TUNNEL") {
-    const status: unknown =
-      failure.error instanceof Error ? Reflect.get(failure.error, "statusCode") : undefined;
-    const said = typeof status === "number" ? ` with HTTP ${String(status)}` : "";
-    const login = status === 407 ? "; check the credentials in the proxy's address" : "";
-    return `the proxy ${proxy} refused the connection${said} (${code})${login}`;
+  const cause = connectionFailure(failure.error, proxy !== undefined);
+  switch (cause.kind) {
+    case "untrusted":
+      return `its certificate is not trusted (${cause.code}); trust the CA that signs it with cafile in .npmrc or NODE_EXTRA_CA_CERTS`;
+    case "invalid":
+      return `its certificate is not valid (${cause.code})`;
+    case "proxyRefused": {
+      const said = cause.status === undefined ? "" : ` with HTTP ${String(cause.status)}`;
+      const login = cause.status === 407 ? "; check the credentials in the proxy's address" : "";
+      return `the proxy ${proxy ?? ""} refused the connection${said} (${cause.code})${login}`;
+    }
+    case "proxyUnreachable":
+      return `the proxy ${proxy ?? ""} could not be reached (${cause.code}); check https-proxy in .npmrc or HTTPS_PROXY`;
+    case "unresolved":
+      return `its address could not be resolved (${cause.code}); check the network, or a proxy it needs (https-proxy in .npmrc, HTTPS_PROXY)`;
+    case "refused":
+      return `it refused the connection (${cause.code})`;
+    case "other":
+      return cause.code === undefined
+        ? "it could not be reached; check the network"
+        : `it could not be reached (${cause.code}); check the network`;
   }
-  if (proxy !== undefined && code !== undefined && unreachable.has(code))
-    return `the proxy ${proxy} could not be reached (${code}); check https-proxy in .npmrc or HTTPS_PROXY`;
-  if (code === "ENOTFOUND" || code === "EAI_AGAIN")
-    return `its address could not be resolved (${code}); check the network, or a proxy it needs (https-proxy in .npmrc, HTTPS_PROXY)`;
-  if (code === "ECONNREFUSED") return `it refused the connection (${code})`;
-  return code === undefined
-    ? "it could not be reached; check the network"
-    : `it could not be reached (${code}); check the network`;
 }
 
 /** Why an answer of `status` is no search, in words a person can act on. */

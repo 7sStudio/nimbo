@@ -61,6 +61,15 @@ export type ServerOptions = {
   /** The CLI entry (`dist/main.js` of the CLI that started this daemon), whose `textconv` git runs with this
    * process's Node as the notebook text driver; default NIMBO_CLI_ENTRY, which the CLI sets for what it starts. */
   readonly cliEntry?: string;
+  /** The bearer token to take instead of a random one: an update's restart keeps the open pages' token. */
+  readonly token?: string;
+  /** The notebooks to open once the daemon listens: those open in the daemon an update's restart replaced. */
+  readonly reopen?: readonly string[];
+  /** The update that started this daemon, or the one whose start failed and started this one again. */
+  readonly startedBy?: {
+    readonly from?: string;
+    readonly failed?: { readonly version: string; readonly reason: string };
+  };
 };
 
 export type ResolvedOptions = {
@@ -83,6 +92,9 @@ export type ResolvedOptions = {
   readonly nodes: WorkspaceOptions["nodes"];
   readonly debugWindowsHeadless: boolean;
   readonly cliEntry: string | undefined;
+  readonly token: string | undefined;
+  readonly reopen: readonly string[];
+  readonly startedBy: ServerOptions["startedBy"];
 };
 
 const Plain = z.object({
@@ -104,6 +116,10 @@ const Plain = z.object({
   daemonEntry: z.string().min(1).optional(),
   debugWindowsHeadless: z.boolean().optional(),
   cliEntry: z.string().min(1).optional(),
+  token: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/u, "a token is 32 bytes in base64url")
+    .optional(),
 });
 
 /** The built entry beside this module (dist/options.js → dist/main.js); none when this module runs from its source. */
@@ -157,5 +173,8 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     nodes: options.nodes,
     debugWindowsHeadless: options.debugWindowsHeadless ?? false,
     cliEntry: options.cliEntry ?? cliEntryOf(process.env),
+    token: options.token,
+    reopen: options.reopen ?? [],
+    startedBy: options.startedBy,
   };
 }

@@ -6,7 +6,7 @@
 // does, `_authToken` before `username` with `_password` before `_auth`. Credentials are looked up per request URL, so
 // a registry .npmrc holds none for gets none, whichever registry the setting names. A yarn workspace with a
 // .yarnrc.yml (its own or the user's) reads that in place of .npmrc, as yarn berry does, under the same rule.
-import { getCACertificates } from "node:tls";
+import { bypassesProxy, proxyUrl } from "@jsnb/install";
 
 import { readRegularFile } from "../regularFile.js";
 import type { NpmConfigWhere } from "./npmrc.js";
@@ -38,44 +38,11 @@ export type RegistryAccess = {
   readonly proxy: (url: URL) => URL | undefined;
 };
 
-let systemCertificates: readonly string[] | undefined;
-
-/** Node's own roots, NODE_EXTRA_CA_CERTS as Node loaded it, and the operating system's trust store, read once. */
-export function trustedByDefault(): readonly string[] {
-  if (systemCertificates === undefined) {
-    let system: readonly string[] = [];
-    try {
-      system = getCACertificates("system");
-    } catch {
-      // a system store that cannot be read leaves Node's own roots
-    }
-    systemCertificates = [...new Set([...getCACertificates("default"), ...system])];
-  }
-  return systemCertificates;
-}
-
 /** The first value set: neither empty, nor null nor false as npm writes them. */
 const firstSet = (...values: readonly (string | undefined)[]): string | undefined =>
   values.find(
     (value) => value !== undefined && value !== "" && value !== "null" && value !== "false",
   );
-
-/** Whether `url`'s host is one `noProxy` lists (`*`, a host, `.domain`, `*.domain`, with an optional port). */
-export function bypassesProxy(url: URL, noProxy: string | undefined): boolean {
-  if (noProxy === undefined) return false;
-  const host = url.hostname.replace(/^\[|\]$/gu, "").toLowerCase();
-  const port = url.port || (url.protocol === "https:" ? "443" : "80");
-  return noProxy
-    .split(/[,\s]+/u)
-    .filter((entry) => entry !== "")
-    .some((entry) => {
-      if (entry === "*") return true;
-      const [, name = "", wanted] = /^(.*?)(?::(\d+))?$/u.exec(entry.toLowerCase()) ?? [];
-      const domain = name.replace(/^\*?\./u, "").replace(/^\[|\]$/gu, "");
-      if (domain === "" || (wanted !== undefined && wanted !== port)) return false;
-      return host === domain || host.endsWith(`.${domain}`);
-    });
-}
 
 /** The credentials of the `//host/path/:` keys nearest to `url`, as an Authorization header. */
 function authorizationOf(get: (key: string) => string | undefined, url: URL): string | undefined {
@@ -118,8 +85,7 @@ function proxyFor(
 ): URL | undefined {
   const proxy = url.protocol === "https:" ? proxies["https:"] : proxies["http:"];
   if (proxy === undefined || bypassesProxy(url, noProxy)) return undefined;
-  const named = /^[a-z][a-z0-9+.-]*:\/\//iu.test(proxy) ? proxy : `http://${proxy}`;
-  return URL.canParse(named) ? new URL(named) : undefined;
+  return proxyUrl(proxy);
 }
 
 /** The Authorization header yarn's configuration gives `url`: the credentials of the registry it lies under, the

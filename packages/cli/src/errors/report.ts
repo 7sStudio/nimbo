@@ -120,6 +120,7 @@ const friendly = new Set([
   "InstallFailed",
   "InstallBusy",
   "UpgradeElsewhere",
+  "UpdatesTurnedOff",
   "ReleaseUnavailable",
   "SqlInstallFailed",
   "SqlPlatformUnsupported",

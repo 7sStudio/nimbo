@@ -113,8 +113,10 @@ curl -fsSL https://github.com/7sStudio/nimbo/releases/latest/download/install.sh
 The installer puts nimbo and its own Node 26 in `~/.local/share/nimbo` and the `nimbo` command in `~/.local/bin`,
 adding that folder to your shell's `PATH` if needed (`--no-modify-path` skips it). It runs on macOS and Linux, arm64
 and x64, as your own user, no `sudo`. It installs only a release signed with the project's key, and `nimbo upgrade`
-checks the same signature; to check the installer script itself before you run it, download it and run
-`gh attestation verify install.sh --repo 7sStudio/nimbo`. Check the result with:
+and the app's own updates check the same signature; to check the installer script itself before you run it, download
+it and run `gh attestation verify install.sh --repo 7sStudio/nimbo`. Behind a company proxy, `curl` and nimbo use
+`HTTPS_PROXY` and `NO_PROXY` and the certificates your system trusts; nimbo also trusts the file
+`NODE_EXTRA_CA_CERTS` names. Check the result with:
 
 ```sh
 nimbo doctor
@@ -525,8 +527,9 @@ The specification lives in [docs/](docs/00-overview.md): [architecture](docs/02-
   you turn that off too, and live keys (by prefix, or flagged Live) stay out of the kernel until you allow them. A
   `.jsnb/secrets.json` that comes with a repository can only add protection until you accept what it relaxes.
 - No telemetry and no account: nimbo sends nothing about you or your notebooks anywhere. It uses the network where
-  a feature needs it (installing and finding packages, the SQL engine's parts, `nimbo upgrade`), and your cells do
-  whatever their code does.
+  a feature needs it (installing and finding packages, the SQL engine's parts, `nimbo upgrade`, and the check for a
+  new release, which reads the release's manifest after the app starts and once a day unless `update.mode` is `off`),
+  and your cells do whatever their code does.
 - A notebook runs code with your permissions. Open only notebooks you trust, and review what an agent changed.
 
 ## Status and roadmap
@@ -556,6 +559,18 @@ The full list is in [docs/12-roadmap.md](docs/12-roadmap.md).
 nimbo upgrade      # the latest release, installed beside this one; --check only reports
 nimbo uninstall    # nimbo, its Node and its DuckDB; --purge also your settings
 ```
+
+The app updates itself as VS Code does: it checks for a new release after it starts and once a day, downloads and
+installs it in the background, and the gear (bottom left) offers Restart to Update; your notebooks are saved and the
+page reloads on the new version. The `update.mode` setting (your own settings only) picks `auto` (the default),
+`notify` (only the notice; Download Update is yours to click) or `off` (never checks). Every update must be signed by
+a key the app trusts: one that is not is refused, said in the gear and About, and nothing changes. Help > About shows
+the version, where it runs from and the signing keys it trusts.
+
+On a managed machine, an administrator turns updates off for every user with `{ "updates": false }` in
+`/etc/nimbo/policy.json` (`/Library/Application Support/nimbo/policy.json` on macOS), which may also name an internal
+mirror (`"releases": "<url>"`, still signature-checked); see
+[docs/02-architecture.md](docs/02-architecture.md#10-build-and-distribution).
 
 Neither touches your notebooks. Both apply to installs made with the installer script; a Homebrew install will be
 updated and removed with `brew`.

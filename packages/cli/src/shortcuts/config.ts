@@ -19,7 +19,7 @@ import {
 import { checkedInput } from "../commands/parse.js";
 import { findWorkspace } from "../daemon/workspace.js";
 import { InvalidArguments } from "../errors/cli.js";
-import { withLegacyConfigMoved } from "../install/legacyConfigDir.js";
+import { withLegacyConfigMoved } from "@jsnb/install";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import { writeHelp } from "../io/helpPage.js";

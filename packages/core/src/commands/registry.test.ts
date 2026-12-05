@@ -131,6 +131,7 @@ it("the tags mark the mutating commands, the debug.* that change state included"
     ...gitMutations,
     "cache.clear",
     "sql.install",
+    "update.install",
     "language.rename",
   ];
   expect(tagged("mutating")).toEqual([...base, ...cells, ...rest]);
@@ -145,6 +146,7 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     ...restarts,
     "secrets.remove",
     ...gitDestructive,
+    "update.restart",
   ]);
   const internal = ["realm.attach", "realm.detach", "realm.report", "events.subscribe"];
   expect(tagged("internal")).toEqual([
@@ -164,6 +166,7 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "events.subscribe",
     ...gitStreaming,
     "sql.install",
+    "update.install",
   ]);
   const reviews = ["cell.revert", "cell.markReviewed"];
   expect(tagged("idempotent")).toEqual([
@@ -183,6 +186,8 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "git.unstage",
     "cache.clear",
     "sql.install",
+    "update.check",
+    "update.install",
   ]);
 });
 

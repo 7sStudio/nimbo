@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import type { SigningKey } from "@jsnb/core";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { verifyRelease } from "./signature.js";
+import { verifyRelease } from "@jsnb/install";
 
 const repo = fileURLToPath(new URL("../../../..", import.meta.url));
 const tools = join(repo, "tools/release");

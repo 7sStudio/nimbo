@@ -11,6 +11,7 @@ import { openSocket, useSessionStore } from "./socket.js";
 import { useGitStore } from "./git.js";
 import { useSettingsStore } from "./settings.js";
 import { useKeybindingsStore } from "./keybindings.js";
+import { useUpdateStore } from "./update.js";
 import { useWorkspaceStore } from "./workspace.js";
 
 const notOpen = (error: unknown): boolean =>
@@ -56,13 +57,15 @@ export async function startSession(address: PageAddress): Promise<boolean> {
   }
 }
 
-/** The notebook page's start: the session, then the settings, keybindings and workspace stores; false when it stopped. */
+/** The notebook page's start: the session, then the settings, keybindings, workspace and update stores; false when it
+ * stopped. */
 export async function startPage(address: PageAddress): Promise<boolean> {
   if (!(await startSession(address))) return false;
   await Promise.all([
     useWorkspaceStore().start(),
     useSettingsStore().start(),
     useKeybindingsStore().start(),
+    useUpdateStore().start(),
   ]);
   void useGitStore().start(); // the Source Control view's status, not waited for: a slow git never holds the page
   return true;

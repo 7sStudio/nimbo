@@ -11,10 +11,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { JsnbError, productDataDir } from "@jsnb/core";
+import { JsnbError, productDataDir, productName } from "@jsnb/core";
+import { withLock } from "@jsnb/install";
 import { findDuckdb, useDuckdbFolder } from "@jsnb/query-sql/node";
 
-import { withDataLock } from "./lock.js";
 import { duckdbPins } from "./pins.js";
 
 const run = promisify(execFile);
@@ -218,22 +218,26 @@ async function install(
   const packages = [...duckdbPins.common, platform];
   // One install at a time across daemons and the installer: under the data folder's lock, what an interrupted one
   // left goes first, and an install another daemon finished meanwhile is taken as it is.
-  await withDataLock(dirname(dirname(folder)), async () => {
-    await mkdir(dirname(folder), { recursive: true });
-    for (const name of await readdir(dirname(folder))) {
-      if (name.includes(".partial-"))
-        await rm(join(dirname(folder), name), { recursive: true, force: true });
-    }
-    if (duckdbStatus(env).installed) return;
-    const work = await mkdtemp(`${folder}.partial-`);
-    try {
-      await fetchAll(work, packages, registryOf(env), onProgress);
-      await rm(folder, { recursive: true, force: true });
-      await rename(work, folder);
-    } finally {
-      await rm(work, { recursive: true, force: true });
-    }
-  });
+  await withLock(
+    dirname(dirname(folder)),
+    async () => {
+      await mkdir(dirname(folder), { recursive: true });
+      for (const name of await readdir(dirname(folder))) {
+        if (name.includes(".partial-"))
+          await rm(join(dirname(folder), name), { recursive: true, force: true });
+      }
+      if (duckdbStatus(env).installed) return;
+      const work = await mkdtemp(`${folder}.partial-`);
+      try {
+        await fetchAll(work, packages, registryOf(env), onProgress);
+        await rm(folder, { recursive: true, force: true });
+        await rename(work, folder);
+      } finally {
+        await rm(work, { recursive: true, force: true });
+      }
+    },
+    { command: `${productName} DuckDB install` },
+  );
   const status = duckdbStatus(env);
   onProgress({ step: "ready", package: "", index: packages.length, count: packages.length });
   return status;

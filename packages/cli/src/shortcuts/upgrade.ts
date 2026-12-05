@@ -1,45 +1,47 @@
-// `upgrade`: asked for, never in the background. It reads the release's manifest,
-// installs the newer version beside the running one, points the launcher at it and removes the versions nothing runs
-// from; a version a daemon still runs from stays until that daemon stops, and the workspaces it serves are named.
-// Only the installer's installs upgrade this way: Homebrew's and a checkout get the command that updates them.
+// `upgrade`: reads the release's manifest, installs the newer version beside the running one, points the launcher at
+// it and removes the versions nothing runs from; a version a daemon still runs from stays until that daemon stops, and
+// the workspaces it serves are named. The engine is @jsnb/install's, which the daemon's own updates use too. Only the
+// installer's installs upgrade this way: Homebrew's and a checkout get the command that updates them.
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { JsnbError, productName, productSigningKeys } from "@jsnb/core";
+import { productName } from "@jsnb/core";
+import type {
+  FoundRelease,
+  InstallRecord,
+  Installation,
+  Installer,
+  InstallStep,
+  Sweep,
+} from "@jsnb/install";
+import {
+  explained,
+  installerOf,
+  installRelease,
+  InstallBusy,
+  isReleaseVersion,
+  lockDirOf,
+  lockHolder,
+  planUpgrade,
+  readPolicy,
+  readRelease,
+  recentDaemons,
+  releasesBase,
+  sweepLeftovers,
+  sweepVersions,
+  UpdatesTurnedOff,
+  withLock,
+} from "@jsnb/install";
 
 import { Interrupted, InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
-import { explained, InstallBusy, InstallFailed } from "../install/errors.js";
-import type { InstallRecord, Installation, Release } from "../install/installation.js";
-import { findInstallation } from "../install/installation.js";
-import type { Sweep } from "../install/local.js";
-import {
-  installedVersions,
-  pointLauncher,
-  recentDaemons,
-  sweepLeftovers,
-  sweepVersions,
-  unpackVersion,
-  versionsRunning,
-} from "../install/local.js";
-import { lockDirOf, lockHolder, withLock } from "../install/lock.js";
-import type { Artefact, Manifest } from "../install/manifest.js";
-import {
-  fetchBytes,
-  parseManifest,
-  releaseFolder,
-  ReleaseMissing,
-  verifyArtefact,
-} from "../install/manifest.js";
-import type { ReleaseVerdict } from "../install/signature.js";
-import { releaseRefused, signatureName, verifyRelease } from "../install/signature.js";
-import { isReleaseVersion, planUpgrade } from "../install/versions.js";
+import { findOwnInstallation } from "../install/own.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
-import type { Screen } from "../io/screen.js";
+import type { Progress, Screen } from "../io/screen.js";
 import { megabytes, shellWord, withScreen } from "../io/screen.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut, stringOf } from "./shortcut.js";
@@ -52,8 +54,19 @@ Shows the installed and the available version, asks, then downloads the release 
 against the release's manifest, whose signature must verify, unpacks it beside the installed version and points
 the command at it. A release whose signature does not verify, or older than the installed version when not asked
 for by name, is refused and nothing changes. A version a daemon still runs from is kept until that daemon stops
-(the workspaces to restart are named, and you can restart them now); every other old version is removed. Nothing
-is checked in the background: this command is the only way an update happens.
+(the workspaces to restart are named, and you can restart them now); every other old version is removed.
+
+The app does the same from its page: with the update.mode setting at auto (the default) a running daemon checks
+the releases after it starts and about once a day, downloads a newer release in the background and offers
+Restart to Update; notify only checks and shows the notice; off never checks. A check fetches the release's
+manifest.json and its signature and nothing else, and sends nothing about you, the workspace or a notebook; a
+release refused there is said in the page and by ${productName} update status. ${productName} doctor says which
+keys this build trusts; a build that trusts none verifies nothing.
+
+Behind a proxy, the releases are fetched through HTTPS_PROXY (or HTTP_PROXY) unless NO_PROXY names the host, in
+either case, trusting the system's certificates and NODE_EXTRA_CA_CERTS. An administrator turns updates off for
+every user with { "updates": false } in /etc/${productName}/policy.json (/Library/Application Support/${productName}/
+policy.json on macOS), which may also name a mirror ("releases"); NIMBO_UPDATES=off turns them off too.
 
 Flags:
   --check           only say whether a newer release exists
@@ -61,47 +74,9 @@ Flags:
   -y, --yes         do not ask
   --json            print the outcome as JSON
 
-NIMBO_INSTALL_BASE overrides the releases URL (an https URL, a file:// URL or a folder).
+NIMBO_INSTALL_BASE overrides the releases URL (an https URL, a file:// URL or a folder); it changes where the
+files come from, never whether their signature must verify.
 `;
-
-/** The install is not the installer's: the command that updates it instead. */
-export class UpgradeElsewhere extends JsnbError {
-  declare readonly data: {
-    readonly method: string;
-    readonly how: string;
-    readonly command: string;
-  };
-  constructor(data: { readonly method: string; readonly how: string; readonly command: string }) {
-    super({
-      name: "UpgradeElsewhere",
-      message:
-        data.command === ""
-          ? `This ${productName} runs from a source checkout: there is nothing to uninstall; delete the checkout when you no longer need it.`
-          : `This ${productName} was installed ${data.how}; use: ${data.command}`,
-      data,
-    });
-  }
-}
-
-/** How an install that is not the installer's is updated. */
-function updateCommand(installation: Installation): string {
-  if (installation.method === "homebrew") return `brew upgrade ${productName}`;
-  if (installation.method === "source") return "git pull && pnpm install && pnpm run build";
-  const releases = installation.release?.releases ?? "";
-  return `curl -fsSL ${releases}/latest/download/install.sh | sh`;
-}
-
-export const howOf = (method: string): string =>
-  method === "homebrew"
-    ? "with Homebrew"
-    : method === "source"
-      ? "from a source checkout"
-      : "from a tarball, not by the installer";
-
-const releasesBase = (io: Io, installation: Installation): string => {
-  const base = io.env.NIMBO_INSTALL_BASE ?? "";
-  return base === "" ? (installation.release?.releases ?? "") : base;
-};
 
 type Kept = { readonly version: string; readonly workspaces: readonly string[] };
 
@@ -115,102 +90,6 @@ type Outcome = {
   readonly signedBy: string | null;
 };
 
-type Installer = {
-  readonly release: Release;
-  readonly dataDir: string;
-  readonly record: InstallRecord;
-};
-
-/** The installer's parts of `installation`, or UpgradeElsewhere naming the command that updates it. */
-function installerOf(installation: Installation): Installer {
-  const { release, dataDir, record } = installation;
-  if (installation.method === "installer" && release && dataDir !== undefined && record) {
-    return { release, dataDir, record };
-  }
-  throw new UpgradeElsewhere({
-    method: installation.method,
-    how: howOf(installation.method),
-    command: updateCommand(installation),
-  });
-}
-
-type Found = {
-  readonly folder: string;
-  readonly manifest: Manifest;
-  readonly artefact: Artefact;
-  readonly verdict: Extract<ReleaseVerdict, { kind: "verified" | "unverified" }>;
-};
-
-/** The signature file beside a manifest, or undefined when there is none. */
-async function signatureAt(url: string): Promise<Uint8Array | undefined> {
-  try {
-    return await fetchBytes(url);
-  } catch (error) {
-    if (error instanceof ReleaseMissing) return undefined;
-    throw error;
-  }
-}
-
-/** The manifest of the release asked for (or the latest), its signature verified, checked against what was asked. */
-async function readRelease(
-  base: string,
-  version: string | undefined,
-  target: string,
-  installed: string,
-): Promise<Found> {
-  const folder = releaseFolder(base, version);
-  const url = `${folder}/manifest.json`;
-  let manifest: Manifest;
-  let verdict: ReleaseVerdict;
-  try {
-    const document = await fetchBytes(url);
-    verdict = verifyRelease({
-      document,
-      signature: await signatureAt(`${folder}/${signatureName}`),
-      keys: productSigningKeys,
-      expected: { name: productName, version, installed },
-    });
-    if (verdict.kind === "refused") throw releaseRefused(verdict, url);
-    manifest = parseManifest(document, url);
-  } catch (error) {
-    if (!(error instanceof ReleaseMissing)) throw error;
-    throw version === undefined
-      ? new InstallFailed({
-          what: `No ${productName} release was found at ${base}.`,
-          todo: "Check NIMBO_INSTALL_BASE, or try again later.",
-        })
-      : new InstallFailed({
-          what: `${productName} ${version} does not exist.`,
-          todo: `See the releases at ${base}, or run ${productName} upgrade without --version for the latest.`,
-        });
-  }
-  if (version !== undefined && manifest.version !== version) {
-    throw new InstallFailed({
-      what: `The release folder for ${version} holds ${productName} ${manifest.version}.`,
-      todo: "The release looks wrong; report it.",
-    });
-  }
-  return { folder, manifest, artefact: artefactOf(manifest, target), verdict };
-}
-
-/** This target's tarball in the manifest, named as a release names it. */
-function artefactOf(manifest: Manifest, target: string): Artefact {
-  const artefact = manifest.targets[target];
-  if (artefact === undefined) {
-    throw new InstallFailed({
-      what: `${productName} ${manifest.version} has no build for ${target}.`,
-      todo: "Pick another release with --version.",
-    });
-  }
-  if (artefact.file !== `${productName}-${manifest.version}-${target}.tar.gz`) {
-    throw new InstallFailed({
-      what: `The manifest names an unexpected file: ${artefact.file}.`,
-      todo: "The release looks wrong; report it.",
-    });
-  }
-  return artefact;
-}
-
 /** The versions kept because something runs from them, with the recent workspaces whose daemon that is. */
 async function keptFor(io: Io, kept: ReadonlyMap<string, readonly number[]>): Promise<Kept[]> {
   const daemons = await recentDaemons(io.env);
@@ -218,41 +97,6 @@ async function keptFor(io: Io, kept: ReadonlyMap<string, readonly number[]>): Pr
     version,
     workspaces: daemons.filter((daemon) => pids.includes(daemon.pid)).map((daemon) => daemon.root),
   }));
-}
-
-/** Downloads, checks and unpacks the release, unless that version is installed and something runs from it. */
-async function installVersion(screen: Screen, installer: Installer, release: Found): Promise<void> {
-  const { dataDir } = installer;
-  const { folder, manifest, artefact } = release;
-  const running = await versionsRunning(dataDir);
-  const already = (await installedVersions(dataDir)).includes(manifest.version);
-  // A version some process runs from (or might: the processes could not be listed) is never unpacked over.
-  if (already && (running === undefined || running.has(manifest.version))) {
-    await screen.step("ok", `${manifest.version} is installed already and in use; kept as it is`);
-    return;
-  }
-  const url = `${folder}/${artefact.file}`;
-  const bar = screen.progress("Downloading", artefact.size);
-  let tarball: Uint8Array;
-  try {
-    tarball = await fetchBytes(url, {
-      signal: screen.signal,
-      onProgress: (received) => {
-        bar.update(received);
-      },
-    });
-  } catch (error) {
-    if (screen.signal.aborted) await bar.end("fail", "Cancelled", "nothing was changed");
-    else await bar.end("fail", "Download failed");
-    throw error;
-  }
-  await bar.end("ok", "Downloaded", `${artefact.file}, ${megabytes(artefact.size)}`);
-  verifyArtefact(tarball, artefact, url);
-  await screen.step("ok", "Checksum verified", "SHA-256 and size match the release");
-  screen.signal.throwIfAborted();
-  const top = artefact.file.replace(/\.tar\.gz$/u, "");
-  const target = await unpackVersion(dataDir, tarball, top, manifest.version);
-  await screen.step("ok", "Unpacked", screen.path(target));
 }
 
 async function showKept(screen: Screen, outcome: Outcome, home: string): Promise<void> {
@@ -311,18 +155,18 @@ type Options = {
 async function intro(
   screen: Screen,
   installer: Installer,
-  release: Found,
+  release: FoundRelease,
   base: string,
 ): Promise<void> {
-  const { manifest, artefact, verdict } = release;
+  const { manifest, artefact, signedBy } = release;
   await screen.rows([
     ["Installed", installer.release.version],
     ["Available", `${screen.strong(manifest.version)}  ${screen.dim(`from ${base}`)}`],
     [
       "Signed",
-      verdict.kind === "verified"
-        ? `by key ${verdict.key}`
-        : screen.dim("not verified: this build trusts no signing key"),
+      signedBy === null
+        ? screen.dim("not verified: this build trusts no signing key")
+        : `by key ${signedBy}`,
     ],
   ]);
   await screen.line();
@@ -334,40 +178,73 @@ async function intro(
   await screen.line();
 }
 
+/** Says each step of the engine's install as it happens: the download's bar, then one line per step. */
+function stepsOn(screen: Screen, version: string) {
+  let bar: Progress | undefined;
+  return {
+    onProgress: (received: number) => {
+      bar?.update(received);
+    },
+    onStep: async (step: InstallStep) => {
+      if (step.kind === "download") bar = screen.progress("Downloading", step.size);
+      else if (step.kind === "downloaded") {
+        await bar?.end("ok", "Downloaded", `${step.file}, ${megabytes(step.size)}`);
+        bar = undefined;
+      } else if (step.kind === "verified")
+        await screen.step("ok", "Checksum verified", "SHA-256 and size match the release");
+      else if (step.kind === "unpacked")
+        await screen.step("ok", "Unpacked", screen.path(step.path));
+      else if (step.kind === "inUse" || step.kind === "reused")
+        await screen.step("ok", `${version} is installed already and in use; kept as it is`);
+      else if (step.kind === "linked")
+        await screen.step(
+          "ok",
+          "Linked",
+          `${screen.path(step.bin)} ${screen.mark("arrow")} ${version}`,
+        );
+      else await screen.step("ok", "Removed", step.version);
+    },
+    /** A download that failed ends its bar first. */
+    failed: async () => {
+      if (bar === undefined) return;
+      await (screen.signal.aborted
+        ? bar.end("fail", "Cancelled", "nothing was changed")
+        : bar.end("fail", "Download failed"));
+      bar = undefined;
+    },
+  };
+}
+
 /** Installs the release found, after a yes, under the lock: download, check, unpack, link, sweep. */
 async function install(
   screen: Screen,
+  io: Io,
   installer: Installer,
-  found: Found,
+  found: FoundRelease,
   base: string,
 ): Promise<Sweep | undefined> {
-  const { dataDir, record } = installer;
-  const { manifest } = found;
+  const { dataDir } = installer;
   const busy = await lockHolder(dataDir);
   if (busy !== undefined) throw new InstallBusy({ ...busy, lock: lockDirOf(dataDir) });
   await intro(screen, installer, found, base);
-  if (!(await screen.confirm(`Install ${productName} ${manifest.version}?`, { default: true }))) {
+  if (
+    !(await screen.confirm(`Install ${productName} ${found.manifest.version}?`, { default: true }))
+  ) {
     await screen.line("Nothing was changed.");
     return undefined;
   }
-  // A second upgrade at once stops at once rather than wait and install the same release again.
-  return withLock(
-    dataDir,
-    async () => {
-      await sweepLeftovers(dataDir);
-      await installVersion(screen, installer, found);
-      await pointLauncher(
-        record.bin,
-        join(dataDir, "versions", manifest.version, "bin", productName),
-      );
-      const linked = `${screen.path(record.bin)} ${screen.mark("arrow")} ${manifest.version}`;
-      await screen.step("ok", "Linked", linked);
-      const swept = await sweepVersions(dataDir, manifest.version);
-      for (const version of swept.removed) await screen.step("ok", "Removed", version);
-      return swept;
-    },
-    { waitMs: 0 },
-  );
+  const steps = stepsOn(screen, found.manifest.version);
+  try {
+    return await installRelease(installer, found, {
+      signal: screen.signal,
+      env: io.env,
+      onProgress: steps.onProgress,
+      onStep: steps.onStep,
+    });
+  } catch (error) {
+    await steps.failed();
+    throw error;
+  }
 }
 
 async function upgrade(
@@ -378,13 +255,17 @@ async function upgrade(
 ): Promise<Outcome> {
   const installer = installerOf(installation);
   const { release, dataDir } = installer;
-  const base = releasesBase(io, installation);
-  const found = await readRelease(base, options.version, release.target, release.version);
+  const policy = readPolicy(io.env);
+  if (policy.off !== undefined) throw new UpdatesTurnedOff(policy.off);
+  const base = releasesBase(io.env, installation, policy);
+  const found = await readRelease(base, options.version, release.target, release.version, {
+    env: io.env,
+  });
   const plan = planUpgrade(release.version, found.manifest.version, options.version !== undefined);
   const facts = {
     installed: release.version,
     latest: found.manifest.version,
-    signedBy: found.verdict.kind === "verified" ? found.verdict.key : null,
+    signedBy: found.signedBy,
   };
   const nothing = { removed: [], kept: [] };
   if (options.check) {
@@ -396,7 +277,7 @@ async function upgrade(
           await sweepLeftovers(dataDir);
           return sweepVersions(dataDir, release.version);
         })
-      : await install(screen, installer, found, base);
+      : await install(screen, io, installer, found, base);
   if (sweep === undefined) return { ...facts, action: "available", ...nothing };
   const action = plan.kind === "current" ? "current" : "installed";
   return { ...facts, action, removed: sweep.removed, kept: await keptFor(io, sweep.kept) };
@@ -453,7 +334,7 @@ async function runUpgrade(argv: readonly string[], io: Io): Promise<ExitCode> {
     json: args.json,
     yes: args.values.yes === true,
   };
-  const installation = await findInstallation();
+  const installation = await findOwnInstallation();
   return withScreen(io, "upgrade", options, async (screen) => {
     let outcome: Outcome;
     try {

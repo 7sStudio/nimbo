@@ -35,3 +35,13 @@ The shared test helpers of 09-testing §8, imported as `@jsnb/test-tools/<name>`
 - Every source file under `packages/*/src`, `tools/test` and `tools/eslint-rules` counts, tested or not (`coverage.include` in `vitest.config.ts`); an untested file is 0 %. The floor is 90 % lines per package, read from `coverage/coverage-summary.json`.
 - `kernel-node` runs as a forked child process in production, which the v8 provider cannot see. Its modules (`scope/`, `outputs/`, `builtins/`, `ipc/` and the root flows) are therefore written to be importable and unit-tested in-process in the `kernel-node` Vitest project; only `main.ts`, the child's entry, is excluded from coverage (the global `**/main.ts` exclusion) and runs in the package's integration tests through `kernelEntry`.
 - `runtime-web` runs in Chromium through Vitest browser mode (the `runtime-web` project uses `@vitest/browser-playwright`, headless); its coverage comes from the same v8 provider and lands in the same summary. Playwright end-to-end runs never count toward a floor.
+- `releases.ts`: small releases for the update tests in the release build's layout: `releasesFolder(signer?)` is a
+  local releases folder in GitHub's layout (`base` for NIMBO_INSTALL_BASE) whose `publish(release, forged?)` builds a
+  version's tarball and manifest, signs the manifest with the folder's throwaway key (`signingPair()`) when it has
+  one, and makes it the latest; `forged` makes it wrong on purpose (another or no signer, a changed manifest or
+  tarball, a forged SHA-256). `installFake(home, release)` leaves an installer's install (the version, the launcher
+  link, install.json). With `links`, a version's app links built server and UI packages so its daemon runs: this
+  repository's, or `trustingBuild(dir, keys)`'s, a copy of the built packages whose core trusts `keys` as a release
+  build's does; `brokenDaemon` gives one whose daemon fails at once.
+- `certificates.ts`: throwaway X.509 certificates made in memory, an authority and a server certificate it signs,
+  for the TLS tests (a registry or a release server that a proxy's authority signs).

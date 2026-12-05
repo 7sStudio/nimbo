@@ -1,4 +1,4 @@
-// The install logic `upgrade` and `uninstall` stand on: which release an upgrade takes, which
+// The install logic `nimbo upgrade`, `nimbo uninstall` and the daemon's updates stand on: which release an upgrade takes, which
 // old versions stay because a real process runs from them (found with the real `ps`), and the manifest and checksum
 // checks over bytes read from disk and from a real local HTTP server.
 import type { ChildProcess } from "node:child_process";
@@ -12,7 +12,6 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { profileMarker, uninstallPlan, withoutProfileLine } from "./uninstallPlan.js";
 import { assertVersionPath, sweepVersions } from "./local.js";
 import { fetchBytes, parseManifest, ReleaseMissing, sha256Of, verifyArtefact } from "./manifest.js";
 import {
@@ -234,14 +233,6 @@ describe("the manifest and the checksums, refused", () => {
   });
 });
 
-describe("the profile line", () => {
-  it("removes the installer's two lines and nothing else", () => {
-    const profile = `export A=1\n\n${profileMarker}\nexport PATH="$HOME/.local/bin:$PATH"\nalias ll='ls -l'\n`;
-    expect(withoutProfileLine(profile)).toBe("export A=1\nalias ll='ls -l'\n");
-    expect(withoutProfileLine("export B=2\n")).toBe("export B=2\n");
-  });
-});
-
 describe("the versions that may name a folder", () => {
   it("takes digits, dots and a pre-release, and nothing a path could be built from", () => {
     for (const good of ["0.1.0", "10.20.30", "1.0.0-rc.1", "1.0.0-beta-2"]) {
@@ -296,64 +287,6 @@ describe("the folders an install may change", () => {
         assertVersionPath("/d", path);
       }).toThrow(/Refused to change/u);
     }
-  });
-});
-
-const facts = {
-  dataDir: "/d",
-  versions: [
-    { version: "0.1.0", size: 100 },
-    { version: "0.2.0", size: 200 },
-  ],
-  duckdb: 0,
-  bin: "/h/.local/bin/nimbo",
-  owned: true,
-  profiles: ["/h/.zshrc"],
-  configDir: "/h/.config/nimbo",
-  purge: false,
-  registrations: [{ agent: "claude-code" as const, scope: "user", command: "/h/.local/bin/nimbo" }],
-  removeMcp: true,
-};
-const paths = (items: readonly { path?: string }[]) => items.map((item) => item.path ?? "");
-
-describe("the uninstall plan", () => {
-  it("removes the versions, the link, the PATH line and the registrations, and keeps settings and workspaces", () => {
-    const plan = uninstallPlan(facts);
-    expect(paths(plan.remove)).toEqual([
-      "/d/versions/0.1.0",
-      "/d/versions/0.2.0",
-      "/h/.local/bin/nimbo",
-      "/h/.zshrc",
-      "",
-    ]);
-    expect(plan.keep.map((item) => item.label)).toEqual([
-      "your settings",
-      "every workspace and its .jsnb/ folder",
-    ]);
-  });
-});
-
-describe("the uninstall plan with other choices", () => {
-  it("moves the settings, a foreign command and kept registrations to the side they belong", () => {
-    const plan = uninstallPlan({
-      ...facts,
-      purge: true,
-      owned: false,
-      removeMcp: false,
-      duckdb: 5,
-    });
-    expect(paths(plan.remove)).toEqual([
-      "/d/versions/0.1.0",
-      "/d/versions/0.2.0",
-      "/d/duckdb",
-      "/h/.zshrc",
-      "/h/.config/nimbo",
-    ]);
-    expect(plan.keep.map((item) => item.label)).toEqual([
-      "a command that is not this install's link",
-      "the MCP registration in Claude Code (user scope)",
-      "every workspace and its .jsnb/ folder",
-    ]);
   });
 });
 

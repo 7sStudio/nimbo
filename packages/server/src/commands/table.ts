@@ -20,6 +20,7 @@ import { secretsHandlers } from "./handlers/secrets.js";
 import { keybindingsHandlers } from "./handlers/keybindings.js";
 import { settingsHandlers } from "./handlers/settings.js";
 import { sqlHandlers } from "./handlers/sql.js";
+import { updateHandlers } from "./handlers/update.js";
 import { workspaceHandlers } from "./handlers/workspace.js";
 import type { Services } from "./services.js";
 
@@ -44,6 +45,7 @@ export function createCommandTable(services: Services): ReadonlyMap<string, Boun
     ...gitHandlers(services),
     ...cacheHandlers(services),
     ...sqlHandlers(services),
+    ...updateHandlers(services),
     ...languageHandlers(services),
     ...debugHandlers(services),
   ];

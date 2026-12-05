@@ -478,6 +478,8 @@ fetch() {
         wget -q -T 30 -O "$2" "$1" || rc=$?
         case $rc in
           0) return 0 ;;
+          4) why="the network failed (behind a proxy, set https_proxy)"; return 1 ;;
+          5) why="the secure connection failed: its certificate is not trusted (a proxy that inspects TLS needs its authority in the system's trust store)"; return 1 ;;
           8) why="the server answered with an error"; return 2 ;;
           *) why="wget failed (exit $rc)"; return 1 ;;
         esac
@@ -506,12 +508,13 @@ fetch_curl() {
   fi
   case $rc in
     0) ;;
-    6) why="the server's name could not be found"; return 1 ;;
-    7) why="the server refused the connection"; return 1 ;;
+    5) why="the proxy's name could not be found (check HTTPS_PROXY)"; return 1 ;;
+    6) why="the server's name could not be found (behind a proxy, set HTTPS_PROXY)"; return 1 ;;
+    7) why="the server or the proxy refused the connection"; return 1 ;;
     23) why="the download could not be written (is the disk full?)"; return 1 ;;
     28) why="the server stopped answering"; return 1 ;;
-    35 | 51 | 60) why="the secure connection failed"; return 1 ;;
-    52 | 56) why="the connection was cut"; return 1 ;;
+    35 | 51 | 60) why="the secure connection failed: its certificate is not trusted (a proxy that inspects TLS needs its authority in the system's trust store, or in CURL_CA_BUNDLE)"; return 1 ;;
+    52 | 56) why="the connection was cut, or a proxy refused it (check HTTPS_PROXY and its credentials)"; return 1 ;;
     *) why="curl failed (exit $rc)"; return 1 ;;
   esac
   case $code in

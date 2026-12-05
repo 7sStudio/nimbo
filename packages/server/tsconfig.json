@@ -9,6 +9,7 @@
   "include": ["src"],
   "references": [
     { "path": "../core/tsconfig.build.json" },
+    { "path": "../install/tsconfig.build.json" },
     { "path": "../transform/tsconfig.build.json" },
     { "path": "../language/tsconfig.build.json" },
     { "path": "../kernel-node/tsconfig.build.json" },

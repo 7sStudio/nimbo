@@ -8,15 +8,22 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { productCommit, productName, productSigningKeys, productVersion } from "@jsnb/core";
+import { productCommit, productName, productVersion } from "@jsnb/core";
 import { z } from "zod";
+import {
+  buildSigning,
+  launcherTarget,
+  leftovers,
+  readPolicy,
+  recentDaemons,
+  turnedOffText,
+} from "@jsnb/install";
 
+import { findOwnInstallation } from "../install/own.js";
 import { agentOf, declarationText } from "../daemon/agent.js";
 import { uiArguments } from "../daemon/ui.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
-import { findInstallation } from "../install/installation.js";
-import { launcherTarget, leftovers, recentDaemons } from "../install/local.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
@@ -219,21 +226,28 @@ async function leftoverChecks(dataDir: string | undefined, home: string): Promis
 
 /** Whether this build checks a release's signature before it installs one, and against which keys. */
 function signingCheck(method: string): Check {
-  const ids = productSigningKeys.map((key) => key.id);
-  if (ids.length > 0) {
-    const detail = `releases must be signed by key ${ids.join(" or ")}`;
-    return { group: "Install", name: "signatures", level: "ok", detail };
-  }
-  return {
-    group: "Install",
-    name: "signatures",
-    level: method === "source" ? "ok" : "warn",
-    detail: "verifies nothing: this build trusts no signing key",
-  };
+  const { keys, summary } = buildSigning();
+  const level = keys.length > 0 || method === "source" ? "ok" : "warn";
+  return { group: "Install", name: "signatures", level, detail: summary };
+}
+
+/** Whether the administrator turned updates off, or fixed the releases address. */
+function updatesCheck(io: Io): Check {
+  const policy = readPolicy(io.env);
+  if (policy.off !== undefined)
+    return {
+      group: "Install",
+      name: "updates",
+      level: policy.off.detail === undefined ? "ok" : "warn",
+      detail: turnedOffText(policy.off),
+    };
+  const mirror =
+    policy.releases === undefined ? "" : `, from ${policy.releases.url} (${policy.releases.by})`;
+  return { group: "Install", name: "updates", level: "ok", detail: `allowed${mirror}` };
 }
 
 async function cliSide(io: Io): Promise<Check[]> {
-  const installation = await findInstallation();
+  const installation = await findOwnInstallation();
   const nodeMajor = Number.parseInt(process.versions.node, 10);
   const ui = await uiArguments(io.env, "doctor").catch(() => []);
   const found = onPath(productName, io.env.PATH ?? "");
@@ -244,6 +258,7 @@ async function cliSide(io: Io): Promise<Check[]> {
     { group: "Install", name: "location", level: "ok", detail: versionDir ?? installation.appDir },
     { group: "Install", name: "version", level: "ok", detail: `${productVersion}${commit}` },
     signingCheck(installation.method),
+    updatesCheck(io),
     ...(record !== undefined && versionDir !== undefined
       ? await launcherChecks(record.bin, versionDir, found)
       : [

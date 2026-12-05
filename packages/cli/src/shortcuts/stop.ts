@@ -3,7 +3,9 @@
 // A daemon that lives but does not answer is DaemonUnresponsive (exit 3), unless --force ends it by its pid.
 import { endSilent } from "@jsnb/client/node";
 import { productVersion, workspaceStop } from "@jsnb/core";
+import { lockHolder, sweepVersions, withLock } from "@jsnb/install";
 
+import { findOwnInstallation } from "../install/own.js";
 import { silentDaemon } from "../daemon/frozen.js";
 import { readServerFile } from "../daemon/serverFile.js";
 import {
@@ -14,9 +16,6 @@ import {
 } from "../errors/daemon.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
-import { findInstallation } from "../install/installation.js";
-import { lockHolder, withLock } from "../install/lock.js";
-import { sweepVersions } from "../install/local.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
@@ -61,7 +60,7 @@ async function sweepAfter(
   io: Io,
 ): Promise<void> {
   if (daemon.version === productVersion) return;
-  const installation = await findInstallation();
+  const installation = await findOwnInstallation();
   if (installation.method !== "installer" || installation.dataDir === undefined) return;
   for (let waited = 0; waited < 10_000 && alive(daemon.pid); waited += 100) {
     await new Promise((resolve) => setTimeout(resolve, 100));

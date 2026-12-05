@@ -4,7 +4,6 @@
 // Homebrew is a formula's, anything else unpacked by hand is a tarball; no release.json is a checkout run from source.
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
@@ -29,7 +28,7 @@ export const InstallRecord = z.object({
 });
 export type InstallRecord = z.infer<typeof InstallRecord>;
 
-type Method = "installer" | "homebrew" | "tarball" | "source";
+export type Method = "installer" | "homebrew" | "tarball" | "source";
 
 export type Installation = {
   readonly method: Method;
@@ -62,11 +61,8 @@ async function readText(path: string): Promise<string | undefined> {
   }
 }
 
-/** The CLI's package folder, two levels above this module (src/install/ and dist/install/ alike). */
-const ownAppDir = (): string => fileURLToPath(new URL("../..", import.meta.url));
-
 /** How the CLI whose package folder is `appDir` was installed. */
-export async function findInstallation(appDir: string = ownAppDir()): Promise<Installation> {
+export async function findInstallation(appDir: string): Promise<Installation> {
   const release = await readJson(join(appDir, "release.json"), Release);
   if (release === undefined) {
     return {

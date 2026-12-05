@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@jsnb/core": "workspace:*",
+    "@jsnb/install": "workspace:*",
     "@jsnb/kernel-node": "workspace:*",
     "@jsnb/language": "workspace:*",
     "@jsnb/output-view": "workspace:*",

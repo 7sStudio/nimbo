@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 
 import { productName } from "@jsnb/core";
 
+import { findOwnInstallation } from "../install/own.js";
 import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
@@ -27,7 +28,6 @@ import {
   sameEntry,
   writeEntry,
 } from "../install/agents.js";
-import { findInstallation } from "../install/installation.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
@@ -62,7 +62,7 @@ const real = (path: string): string => {
 
 /** How an agent starts this install's MCP server: the launcher on PATH or the installer's, else Node on the CLI. */
 async function launch(io: Io): Promise<Launch> {
-  const installation = await findInstallation();
+  const installation = await findOwnInstallation();
   const own =
     installation.versionDir === undefined
       ? undefined
@@ -364,7 +364,7 @@ async function apply(context: Context, chosen: readonly Agent[]): Promise<Regist
       ...(agent.file === undefined || agent.id === "claude-code" ? {} : { file: agent.file }),
     });
   }
-  const installation = await findInstallation();
+  const installation = await findOwnInstallation();
   if (installation.method === "installer" && installation.dataDir !== undefined)
     await recordRegistrations(installation.dataDir, made);
   return results;

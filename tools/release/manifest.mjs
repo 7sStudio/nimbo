@@ -1,7 +1,7 @@
-// A release folder's index. manifest.json is the root of trust: the version, the commit, when it was written, per
-// target its tarball's name, size and SHA-256, and the size and SHA-256 of every other file published (the installer,
-// the Homebrew formula, the MCP bundle and its server.json, which mcpb.mjs wrote, and SHA256SUMS), so that one
-// signature over it (sign.mjs) covers the whole release. SHA256SUMS lists every file but manifest.json and its
+// A release folder's index. manifest.json is the root of trust: the version, the commit, the commit's date, the notes
+// page, when it was written, per target its tarball's name, size and SHA-256, and the size and SHA-256 of every other
+// file published (the installer, the Homebrew formula, the MCP bundle and its server.json, which mcpb.mjs wrote, and
+// SHA256SUMS), so that one signature over it (sign.mjs) covers the whole release. SHA256SUMS lists every file but manifest.json and its
 // signature, for `sha256sum -c`. install.sh gets the public keys the build trusts written into it. build.mjs calls it
 // for the targets it built; the release workflow calls it once more over the tarballs every runner built.
 //
@@ -83,6 +83,8 @@ export function writeManifest(dir, meta) {
     name: meta.name,
     version: meta.version,
     commit: meta.commit,
+    ...(meta.date === undefined ? {} : { date: meta.date }),
+    notes: `${config.releases}/tag/v${meta.version}`,
     published: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
     targets,
     files,
@@ -96,6 +98,6 @@ if (import.meta.main) {
   const dir = resolve(process.argv[2] ?? "");
   const part = readdirSync(dir).find((name) => /-(darwin|linux)-(arm64|x64)\.json$/u.test(name));
   if (part === undefined) throw new Error(`${dir} holds no tarball entry`);
-  const { name, version, commit } = JSON.parse(readFileSync(join(dir, part), "utf8"));
-  writeManifest(dir, { name, version, commit });
+  const { name, version, commit, date } = JSON.parse(readFileSync(join(dir, part), "utf8"));
+  writeManifest(dir, { name, version, commit, date });
 }

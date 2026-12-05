@@ -265,14 +265,19 @@ export type Sweep = {
   readonly kept: ReadonlyMap<string, readonly number[]>;
 };
 
-/** Removes every installed version but `current` that no process runs from. */
-export async function sweepVersions(dataDir: string, current: string): Promise<Sweep> {
+/** Removes every installed version but `current` and `keep` that no process runs from. `keep` names versions the
+ * caller runs from itself (a daemon whose kernels may run on another Node, so no process of that version shows). */
+export async function sweepVersions(
+  dataDir: string,
+  current: string,
+  keep: readonly string[] = [],
+): Promise<Sweep> {
   const running = await versionsRunning(dataDir);
   const installed = (await installedVersions(dataDir)).filter(isReleaseVersion);
   const { remove, kept } = staleVersions(
     installed,
     current,
-    running === undefined ? new Set(installed) : new Set(running.keys()),
+    running === undefined ? new Set(installed) : new Set([...running.keys(), ...keep]),
   );
   for (const version of remove) {
     const path = join(versionsDirOf(dataDir), version);
