@@ -1,4 +1,4 @@
-<!-- Toast: one notice in the stack, a status (its title and text), an optional action (Undo ⌘Z), an optional second answer (Later) and a close; Reka's ToastRoot on our tokens. Reka closes every toast on any Escape in the page (closing a menu too): a sticky one goes only by its own buttons. Reka announces the toast once, its title, text and the action's alt text, through a live region of its own: the status here is aria-live="off", so a screen reader does not hear it twice. -->
+<!-- Toast: one notice in the stack, a status (its title and text), an optional action (Undo ⌘Z), an optional second answer (Later) and a close; Reka's ToastRoot on our tokens. Reka closes every toast on any Escape in the page (closing a menu too): a sticky one goes only by its own buttons or its close. Reka announces the toast once, its title, text and the action's alt text, through a live region of its own: the status here is aria-live="off", so a screen reader does not hear it twice. -->
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import { ToastAction, ToastClose, ToastDescription, ToastRoot, ToastTitle } from "reka-ui";
@@ -14,15 +14,28 @@ const props = defineProps<{
   sticky?: boolean;
 }>();
 const open = defineModel<boolean>("open", { default: true });
+// Reka hears Escape on the whole window: the key is left alone (a menu closing on it still sees it) and a sticky toast
+// ignores the close it causes
+let escaped = false;
+function setOpen(value: boolean): void {
+  const fromEscape = escaped;
+  escaped = false;
+  if (!value && fromEscape && props.sticky) return;
+  open.value = value;
+}
+function heardEscape(): void {
+  escaped = true;
+}
 defineEmits<{ act: []; second: [] }>();
 </script>
 
 <template>
   <ToastRoot
-    v-model:open="open"
+    :open="open"
     data-slot="toast"
     class="ui:flex ui:items-center ui:gap-3 ui:rounded-card ui:border ui:border-border-2 ui:bg-bg ui:py-2.5 ui:ps-3.5 ui:pe-2 ui:text-ui ui:text-fg ui:shadow-pop ui:motion-safe:data-[state=open]:animate-enter"
-    @escape-key-down="(event: KeyboardEvent) => props.sticky && event.preventDefault()"
+    @update:open="setOpen"
+    @escape-key-down="heardEscape"
   >
     <div
       role="status"
