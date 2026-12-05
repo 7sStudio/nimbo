@@ -54,10 +54,12 @@ describe("the workspace store", () => {
         const workspace = useWorkspaceStore();
         await workspace.start();
         expect(workspace.info?.notebooks.map((each) => each.path)).toContain(notebook);
-        expect(await workspace.setSecret("API_KEY", "sk_test_1")).toEqual({});
+        expect((await workspace.setSecret("API_KEY", "sk_test_1"))?.secret.name).toBe("API_KEY");
         await workspace.addPackages(["tiny-pkg"]);
         await whenTrue(() => workspace.installing === null && workspace.packages.length === 1);
-        expect([workspace.secrets, workspace.packages.map((each) => each.name)]).toEqual([
+        const names = workspace.secrets.map((each) => each.name);
+        expect(JSON.stringify(workspace.secrets)).not.toContain("sk_test_1");
+        expect([names, workspace.packages.map((each) => each.name)]).toEqual([
           ["API_KEY"],
           ["tiny-pkg"],
         ]);
@@ -173,7 +175,7 @@ describe("the settings store", () => {
       await daemon.client.secrets.set({ name: "MISSED_KEY", value: "x" });
       socket.release();
       await whenTrue(() => settings.valueOf("ui.theme") === "dark");
-      await whenTrue(() => workspace.secrets.includes("MISSED_KEY"));
+      await whenTrue(() => workspace.secrets.some((secret) => secret.name === "MISSED_KEY"));
     });
   });
 });

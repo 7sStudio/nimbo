@@ -8,6 +8,7 @@ import { notebookExport } from "@jsnb/core";
 import { useSettingsStore } from "../store/settings.js";
 import { useSessionStore } from "../store/socket.js";
 import { useUiStore } from "../store/ui.js";
+import type { SecretFlagChange } from "../store/workspace.js";
 import { useWorkspaceStore } from "../store/workspace.js";
 import type { Args, Command } from "./command.js";
 import { stringArg, uiCommand as ui } from "./command.js";
@@ -48,6 +49,45 @@ function packageCommands(workspace: ReturnType<typeof useWorkspaceStore>): reado
       () => workspace.cancelPackages(),
       () => workspace.installing !== null,
     ),
+  ].map((command) => ({ ...command, writes: true }));
+}
+
+/** The `live`, `public`, `show` and `note` arguments given. */
+function flagsArg(args: Args | undefined): SecretFlagChange {
+  const flag = (key: string) => (typeof args?.[key] === "boolean" ? { [key]: args[key] } : {});
+  const note = stringArg(args, "note");
+  return {
+    ...flag("live"),
+    ...flag("public"),
+    ...flag("show"),
+    ...(note === undefined ? {} : { note }),
+  };
+}
+
+/** Set a secret (its value with flags), change its flags alone, accept its pending flags, remove it. */
+function secretCommands(workspace: ReturnType<typeof useWorkspaceStore>): readonly Command[] {
+  const named = (args: Args | undefined) => stringArg(args, "name") !== undefined;
+  const name = (args: Args | undefined) => stringArg(args, "name") ?? "";
+  return [
+    ui(
+      "ui.secrets.set",
+      "Set a secret",
+      (args) => workspace.setSecret(name(args), stringArg(args, "value") ?? "", flagsArg(args)),
+      (args) => named(args) && stringArg(args, "value") !== undefined,
+    ),
+    ui(
+      "ui.secrets.flag",
+      "Change a secret's flags",
+      (args) => workspace.flagSecret(name(args), flagsArg(args)),
+      named,
+    ),
+    ui(
+      "ui.secrets.accept",
+      "Accept a secret's pending flags",
+      (args) => workspace.acceptSecret(name(args)),
+      named,
+    ),
+    ui("ui.secrets.remove", "Remove a secret", (args) => workspace.removeSecret(name(args)), named),
   ].map((command) => ({ ...command, writes: true }));
 }
 
@@ -100,15 +140,6 @@ export function workspaceCommands(): readonly Command[] {
       writes: true,
     },
     ...packageCommands(workspace),
-    {
-      ...ui(
-        "ui.secrets.set",
-        "Set a secret",
-        (args) =>
-          workspace.setSecret(stringArg(args, "name") ?? "", stringArg(args, "value") ?? ""),
-        (args) => stringArg(args, "name") !== undefined && stringArg(args, "value") !== undefined,
-      ),
-      writes: true,
-    },
+    ...secretCommands(workspace),
   ];
 }

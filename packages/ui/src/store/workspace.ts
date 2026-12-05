@@ -1,8 +1,9 @@
 // The workspace store: workspace.info, the installed packages with the progress of an add or a remove
-// (packages.progress and packages.done, workspace events; remove and cancel since), and the secret names (never values); the info
+// (packages.progress and packages.done, workspace events; remove and cancel since), and the secrets with their flags (never
+// values); the info
 // is read again when kernel.nodePath changes, since it says which Node the kernels run on. A tutorial lesson's page reads
 // the lessons too, and opens the copy of the next one.
-import type { EventEnvelope } from "@jsnb/core";
+import type { EventEnvelope, SecretInfo } from "@jsnb/core";
 import type { SocketClient } from "@jsnb/client";
 import { defineStore } from "pinia";
 import { ref, shallowRef, toRaw } from "vue";
@@ -19,6 +20,13 @@ export type SearchAnswer = Awaited<ReturnType<SocketClient["packages"]["search"]
 export type NodeList = Awaited<ReturnType<SocketClient["node"]["list"]>>;
 export type NodeVersions = Awaited<ReturnType<SocketClient["node"]["versions"]>>;
 export type Installed = { readonly name: string; readonly version: string };
+/** The flags a form changes; one left out stays as it is. */
+export type SecretFlagChange = {
+  readonly live?: boolean;
+  readonly public?: boolean;
+  readonly show?: boolean;
+  readonly note?: string;
+};
 /** What a run of the package manager does. */
 type PackageAction = "add" | "remove";
 /** An add or a remove under way, or a Node's install (`node`, its one name `Node <version>`): the names asked for, the
@@ -106,7 +114,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
    * end takes the shown one down (an agent's run ahead of the page's). */
   const own: Install[] = [];
   const failure = ref<Failure | null>(null);
-  const secrets = ref<readonly string[]>([]);
+  const secrets = ref<readonly SecretInfo[]>([]);
+  /** What of .jsnb/secrets.json could not be read. */
+  const secretWarnings = ref<readonly string[]>([]);
   /** The tutorial's lessons, read by a lesson's page (readLessons). */
   const lessons = shallowRef<readonly ShippedExample[]>([]);
   const client = () => session.session().client;
@@ -120,7 +130,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     packages.value = (await attempt(() => client().packages.list({})))?.packages ?? packages.value;
   };
   const refreshSecrets = async () => {
-    secrets.value = (await attempt(() => client().secrets.list({})))?.names ?? secrets.value;
+    const listed = await attempt(() => client().secrets.list({}));
+    if (listed === undefined) return;
+    secrets.value = listed.secrets;
+    secretWarnings.value = listed.warnings;
   };
 
   /** The workspace stream's events this store follows: the installs' progress lines while they run, then a toast and
@@ -203,6 +216,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     installing,
     failure,
     secrets,
+    secretWarnings,
     onEvent,
     refreshPackages,
     refreshSecrets,
@@ -297,9 +311,27 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       runPackages("node", [nodeName(version)], () =>
         runAttempt(() => client().node.install({ version })),
       ),
-    /** secrets.set, then the names again; the value is never kept here. */
-    setSecret: async (name: string, value: string) => {
-      const done = await attempt(() => client().secrets.set({ name, value }));
+    /** secrets.set with the flags changed, then the list again; the value is never kept here. */
+    setSecret: async (name: string, value: string, flags: SecretFlagChange = {}) => {
+      const done = await attempt(() => client().secrets.set({ name, value, ...flags }));
+      await refreshSecrets();
+      return done;
+    },
+    /** secrets.flag: the flags alone, the value as it is. */
+    flagSecret: async (name: string, flags: SecretFlagChange) => {
+      const done = await attempt(() => client().secrets.flag({ name, ...flags }));
+      await refreshSecrets();
+      return done;
+    },
+    /** secrets.accept: the pending flags of `name` applied. */
+    acceptSecret: async (name: string) => {
+      const done = await attempt(() => client().secrets.accept({ name }));
+      await refreshSecrets();
+      return done;
+    },
+    /** secrets.remove: its .env lines and its flags. */
+    removeSecret: async (name: string) => {
+      const done = await attempt(() => client().secrets.remove({ name }));
       await refreshSecrets();
       return done;
     },

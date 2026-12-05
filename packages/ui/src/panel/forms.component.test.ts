@@ -25,7 +25,16 @@ const secretsWith = (answer: unknown, live = true) => {
     [],
     live,
   );
-  useWorkspaceStore().secrets = ["API_KEY", "ONE", "OTHER"];
+  const plain = {
+    live: false,
+    livePrefix: false,
+    heldBack: false,
+    public: false,
+    client: false,
+    show: false,
+    pending: [],
+  };
+  useWorkspaceStore().secrets = ["API_KEY", "ONE", "OTHER"].map((name) => ({ name, ...plain }));
   return mountPanel(SecretsSection, { answer });
 };
 const add = 'button[aria-label="Add secret"]';
@@ -80,14 +89,23 @@ describe("SecretsSection's value", () => {
 });
 
 describe("SecretsSection's Edit", () => {
-  it("opens the form on the secret's name with an empty value, and does not send an empty one", async () => {
+  it("opens the form on the secret with an empty value, which keeps it, and sends the flags changed alone", async () => {
     const { wrapper, calls } = secretsWith({});
     await wrapper.get('button[aria-label="Edit API_KEY"]').trigger("click");
-    expect(wrapper.get("form").text()).toContain("New value for API_KEY");
-    expect(wrapper.get<HTMLInputElement>("#secret-name").element.value).toBe("API_KEY");
+    expect(wrapper.get("form").text()).toContain("API_KEY");
+    expect(wrapper.find("#secret-name").exists()).toBe(false);
     expect(document.activeElement).toBe(wrapper.get("#secret-value").element);
     await wrapper.get("form").trigger("submit");
+    await flushPromises();
     expect(calls).toEqual([]);
+    await wrapper.get('button[aria-label="Edit API_KEY"]').trigger("click");
+    await wrapper.get("#secret-show").setValue(true);
+    await wrapper.get("#secret-note").setValue("for debugging");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(calls).toEqual([
+      ["ui.secrets.flag", { name: "API_KEY", show: true, note: "for debugging" }],
+    ]);
   });
 
   it("keeps the form when the set was refused, and forgets the value on Cancel and on Esc", async () => {

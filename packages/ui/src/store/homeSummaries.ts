@@ -45,7 +45,7 @@ function workspaceReader(client: () => Client) {
         .catch(() => undefined),
     ]);
     if (installed !== undefined) packages.value = installed.packages;
-    if (names !== undefined) secrets.value = names.names;
+    if (names !== undefined) secrets.value = names.secrets.map((secret) => secret.name);
   }
   return { packages, secrets, loadWorkspace };
 }

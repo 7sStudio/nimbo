@@ -24,7 +24,7 @@ export const importLine = (name: string): string => {
 export const usage = {
   secrets: [
     "env.STRIPE_SECRET_KEY  // server cell",
-    "env.PUBLIC_SITE_URL    // client cell: public names only (secrets.publicNames)",
+    "env.PUBLIC_SITE_URL    // client cell: public ones only",
   ],
   packages: ['import Stripe from "stripe";  // server or client cell'],
   routes: [

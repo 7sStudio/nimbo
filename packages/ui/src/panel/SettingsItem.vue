@@ -1,6 +1,6 @@
-<!-- SettingsItem: one setting of the Settings editor, as VS Code draws one: "Group: Title" with the title bold, the description under it, then the control the schema asks for (a checkbox beside the description for a boolean, a select, a number or text field, a list of strings with Add Item); a user-only key reads "User only" in the Workspace tab, its control disabled; a bar at its start while the file of the chosen scope sets it, "Modified in: Workspace" (or "Also modified in" when this tab's file sets it too) when the other file sets it, a link to that tab, and a gear in the gutter at its start (on hover or focus) with Reset Setting, Copy Setting ID and Copy Setting as JSON. A field writes on change; a typed value the schema refuses is said under it and not written, and a write that failed puts the value shown back. -->
+<!-- SettingsItem: one setting of the Settings editor, as VS Code draws one: "Group: Title" with the title bold, the description under it, then the control the schema asks for (a checkbox beside the description for a boolean, a select, a number or text field, a list of strings with Add Item); a user-only key reads "User only" in the Workspace tab, its control disabled; a value a file holds that does not apply (a user-only key written in the workspace file by hand, an invalid value) is a warning under it; a bar at its start while the file of the chosen scope sets it, "Modified in: Workspace" (or "Also modified in" when this tab's file sets it too) when the other file sets it, a link to that tab, and a gear in the gutter at its start (on hover or focus) with Reset Setting, Copy Setting ID and Copy Setting as JSON. A field writes on change; a typed value the schema refuses is said under it and not written, and a write that failed puts the value shown back. -->
 <script setup lang="ts">
-import { Settings2, X } from "@lucide/vue";
+import { Settings2, TriangleAlert, X } from "@lucide/vue";
 import { DropdownMenuTrigger } from "reka-ui";
 import { computed, ref, watch } from "vue";
 
@@ -241,6 +241,16 @@ const control =
     </template>
     <p v-if="error !== null" class="ui:m-0 ui:text-small ui:text-err-text" role="alert">
       {{ error }}
+    </p>
+    <p
+      v-for="warning in entry?.warnings ?? []"
+      :key="warning"
+      data-testid="setting-warning"
+      role="status"
+      class="ui:m-0 ui:flex ui:items-start ui:gap-1 ui:text-small ui:text-warn-text"
+    >
+      <TriangleAlert class="ui:mbs-0.5 ui:shrink-0 ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      <span>{{ warning }}</span>
     </p>
   </div>
 </template>
