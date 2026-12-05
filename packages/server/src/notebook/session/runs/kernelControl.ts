@@ -10,7 +10,7 @@ import type { NodeKernel } from "@jsnb/kernel-node";
 
 import type { SessionContext } from "../context.js";
 import { restale } from "../edits.js";
-import type { ExecutionRecord } from "../records.js";
+import type { CellRecord, ExecutionRecord } from "../records.js";
 import { cancel } from "./execute.js";
 import type { QueuedRun, RunQueue } from "./queue.js";
 
@@ -165,9 +165,23 @@ export async function restartKernel(
   } finally {
     context.runs.ending = false;
   }
+  // retyped while the page runs it: that run's status stands
+  forgetKernel(context, (record) => record.last !== undefined && runs(record.last.id));
+}
+
+/**
+ * A kernel that died on its own leaves the cells as a restart does: server cells idle, the client cells that used
+ * them stale. The run it cut keeps the error it ends with.
+ */
+export function kernelDied(context: SessionContext, queue: RunQueue): void {
+  const cut = queue.running()?.execution.cell;
+  forgetKernel(context, (record) => record.id === cut);
+}
+
+/** What ran in a kernel that is gone: its server cells idle (but those `kept` says), its bridge users stale. */
+function forgetKernel(context: SessionContext, kept: (record: CellRecord) => boolean): void {
   for (const record of context.cells.list()) {
-    if (record.type !== "server" || record.status === "idle") continue;
-    if (record.last && runs(record.last.id)) continue; // retyped while the page runs it: that run's status stands
+    if (record.type !== "server" || record.status === "idle" || kept(record)) continue;
     record.status = "idle";
     if (record.last)
       context.emit("cell.status", { cell: record.id, execution: record.last.id, status: "idle" });

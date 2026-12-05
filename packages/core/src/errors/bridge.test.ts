@@ -33,7 +33,7 @@ describe("the bridge errors", () => {
       "createIntent(2000) did not answer within 60s. The server cell may be blocked; try kernel.interrupt.",
     );
     expect(new KernelRestarted({ name: "createIntent", cell: "c_d4e5f6", index: 2 }).message).toBe(
-      "createIntent was defined before the kernel restarted. Re-run server cell 2.",
+      "createIntent was defined in a kernel that has since restarted or stopped. Re-run server cell 2.",
     );
     const inClient = new DefinedInClient({ name: "format", cell: "c_d4e5f6", index: 4 });
     expect([inClient.name, inClient.message, inClient.data]).toEqual([

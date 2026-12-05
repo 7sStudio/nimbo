@@ -26,6 +26,7 @@ import {
   clearClientRuns,
   clearQueue,
   interruptRuns,
+  kernelDied,
   restartKernel,
 } from "./runs/kernelControl.js";
 import { routesOf, serverBindings, serverScope } from "./runs/kernelViews.js";
@@ -128,6 +129,11 @@ export function createRuns(context: SessionContext, realm: RealmPart): SessionRu
   const { queue, autoRun: cascade } = queueOf(context, realm);
   context.hooks.edited = cascade.edited;
   context.hooks.realmEnded = cascade.realmEnded;
+  const kernelEnded = context.hooks.kernelEnded;
+  context.hooks.kernelEnded = () => {
+    kernelEnded();
+    if (!context.runs.ending) kernelDied(context, queue); // a restart or the close forgets the cells itself
+  };
   context.hooks.deleting = cascade.deleting;
   context.hooks.runEnded = async (cell) => {
     const running = queue.running();

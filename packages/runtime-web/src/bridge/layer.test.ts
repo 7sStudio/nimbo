@@ -80,7 +80,7 @@ describe("tombstone", () => {
     const error = await stub().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(KernelRestarted);
     expect((error as KernelRestarted).message).toBe(
-      "createIntent was defined before the kernel restarted. Re-run server cell 2.",
+      "createIntent was defined in a kernel that has since restarted or stopped. Re-run server cell 2.",
     );
     expect(() => layer.values.prices).toThrow(KernelRestarted);
     expect(Object.hasOwn(layer.values, "stripe")).toBe(false);
