@@ -1,4 +1,4 @@
-<!-- Toast: one notice in the stack, a status (its title and text), an optional action (Undo ⌘Z) and a close; Reka's ToastRoot on our tokens. Reka announces the toast once, its title, text and the action's alt text, through a live region of its own: the status here is aria-live="off", so a screen reader does not hear it twice. -->
+<!-- Toast: one notice in the stack, a status (its title and text), an optional action (Undo ⌘Z), an optional second answer (Later) and a close; Reka's ToastRoot on our tokens. Reka announces the toast once, its title, text and the action's alt text, through a live region of its own: the status here is aria-live="off", so a screen reader does not hear it twice. -->
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import { ToastAction, ToastClose, ToastDescription, ToastRoot, ToastTitle } from "reka-ui";
@@ -8,9 +8,11 @@ const props = defineProps<{
   description?: string;
   /** The action's label and the words a screen reader hears for it (Reka's altText). */
   action?: { readonly label: string; readonly alt: string };
+  /** A second answer's label (Later), after the action. */
+  secondary?: string;
 }>();
 const open = defineModel<boolean>("open", { default: true });
-defineEmits<{ act: [] }>();
+defineEmits<{ act: []; second: [] }>();
 </script>
 
 <template>
@@ -38,6 +40,14 @@ defineEmits<{ act: [] }>();
         {{ props.action.label }}
       </button>
     </ToastAction>
+    <button
+      v-if="props.secondary"
+      type="button"
+      class="ui:cursor-pointer ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-2 ui:text-small ui:font-medium ui:text-muted ui:block-6 ui:hover:bg-surface-2 ui:hover:text-fg"
+      @click="$emit('second')"
+    >
+      {{ props.secondary }}
+    </button>
     <ToastClose
       aria-label="Dismiss"
       class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-surface-2 ui:hover:text-fg"

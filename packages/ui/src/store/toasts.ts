@@ -1,4 +1,5 @@
-// The toast stack: at most three, bottom right, each gone after 6 s unless the pointer rests on it.
+// The toast stack: at most three, bottom right, each gone after 6 s unless the pointer rests on it or it is sticky (a
+// notice that asks something, such as an update's).
 // The same toast twice renews the one on screen. A toast may carry one action, a command id the Toasts component dispatches (Undo → undo.restore).
 import type { Ref } from "vue";
 import { ref } from "vue";
@@ -17,6 +18,10 @@ export type Toast = {
   readonly title: string;
   readonly text?: string;
   readonly action?: ToastAction;
+  /** A second answer beside the action (Later); without a command it only closes the toast. */
+  readonly secondary?: { readonly label: string; readonly command?: string };
+  /** Stays until answered or closed, as a notice that asks something does. */
+  readonly sticky?: true;
 };
 
 export type NewToast = Omit<Toast, "id">;
@@ -83,13 +88,13 @@ export function toastQueue(): ToastQueue {
       const kept = toasts.value.slice(-(toastLimit - 1));
       for (const dropped of toasts.value.filter((each) => !kept.includes(each))) stop(dropped.id);
       toasts.value = [...kept, { ...toast, id }];
-      arm(id);
+      if (toast.sticky !== true) arm(id);
       return id;
     },
     dismiss,
     pause: stop,
     resume: (id) => {
-      if (toasts.value.some((toast) => toast.id === id)) arm(id);
+      if (toasts.value.some((toast) => toast.id === id && toast.sticky !== true)) arm(id);
     },
   };
 }

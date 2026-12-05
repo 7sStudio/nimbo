@@ -15,7 +15,8 @@ export const menuRow =
 
 const line: MenuItem = { kind: "separator" };
 
-/** Help, Tutorial first: the Tutorial on Home (from a notebook, Home opened on it). */
+/** Help, Tutorial first: the Tutorial on Home (from a notebook, Home opened on it); Check for Updates… and About last,
+ * as VS Code has them. */
 const help = (tutorial: MenuItem | null): AppMenuSpec => ({
   label: "Help",
   items: [
@@ -24,6 +25,9 @@ const help = (tutorial: MenuItem | null): AppMenuSpec => ({
     line,
     item("Feedback Mode", "ui.feedback.toggle"),
     item("Show Feedback", "ui.feedback.list"),
+    line,
+    item("Check for Updates…", "ui.update.check"),
+    item("About", "ui.about.open"),
   ],
 });
 

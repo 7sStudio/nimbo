@@ -1,4 +1,4 @@
-<!-- Toasts: the page's notices at the bottom right: at most three, 6 s each, paused while the pointer or focus rests on one; a toast's action is a command id (Undo → undo.restore). Each is a status. The wrapper is aria-live="off" for the same reason as the viewport: Reka renders each toast's announcement here, and a modal dialog must not hide it. -->
+<!-- Toasts: the page's notices at the bottom right: at most three, 6 s each (a sticky one until answered), paused while the pointer or focus rests on one; a toast's action is a command id (Undo → undo.restore), and a second answer (Later) may close it. Each is a status. The wrapper is aria-live="off" for the same reason as the viewport: Reka renders each toast's announcement here, and a modal dialog must not hide it. -->
 <script setup lang="ts">
 import type { Toast as ToastModel } from "../store/toasts";
 import Toast from "../primitives/toast/Toast.vue";
@@ -18,6 +18,11 @@ function act(toast: ToastModel): void {
   emit("command", toast.action.command, toast.action.args);
   emit("dismiss", toast.id);
 }
+function second(toast: ToastModel): void {
+  const command = toast.secondary?.command;
+  if (command !== undefined) emit("command", command);
+  emit("dismiss", toast.id);
+}
 </script>
 
 <template>
@@ -30,10 +35,13 @@ function act(toast: ToastModel): void {
         :title="toast.title"
         :description="toast.text"
         :action="toast.action && { label: toast.action.label, alt: toast.action.label }"
+        :secondary="toast.secondary?.label"
+        :duration="toast.sticky ? Infinity : undefined"
         @update:open="(open: boolean) => open || emit('dismiss', toast.id)"
         @pause="emit('pause', toast.id)"
         @resume="emit('resume', toast.id)"
         @act="act(toast)"
+        @second="second(toast)"
       />
       <ToastViewport />
     </ToastProvider>

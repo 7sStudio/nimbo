@@ -8,6 +8,11 @@ type Args = Readonly<Record<string, unknown>>;
 export const registryTitles: Readonly<Record<string, string>> = {
   "workspace.info": "Workspace Info",
   "workspace.stop": "Stop Daemon",
+  "app.about": "About",
+  "update.status": "Update Status",
+  "update.check": "Check for Updates…",
+  "update.install": "Download Update",
+  "update.restart": "Restart to Update",
   "notebook.create": "New Notebook",
   "notebook.open": "Open Notebook",
   "notebook.get": "Read Notebook",
