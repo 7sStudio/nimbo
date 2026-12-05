@@ -52,7 +52,7 @@
     "eslint-plugin-vue": "^10.13.0",
     "fast-check": "^4.11.0",
     "globals": "^17.15.0",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.4",
     "knip": "^6.51.0",
     "lint-staged": "^17.6.3",
     "playwright": "^1.65.2",
