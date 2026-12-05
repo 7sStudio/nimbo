@@ -82,8 +82,9 @@ describe("an update while another install holds the lock", () => {
     await releases.publish({ version: "0.2.0" });
     const found = await readRelease(releases.base, undefined, releaseTarget);
     const holder = spawn("sleep", ["30"], { stdio: "ignore" });
-    cleanups.push(async () => {
+    cleanups.push(() => {
       holder.kill();
+      return Promise.resolve();
     });
     const pid = holder.pid ?? 0;
     const lock = lockDirOf(installer.dataDir);
