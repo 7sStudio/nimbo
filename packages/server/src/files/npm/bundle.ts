@@ -6,8 +6,8 @@
 // external when the path rule (spec.ts) allows the file it resolves to, else refuses the module, so no JSON, text,
 // style or asset file is ever read into a build. A bare import points where a package's does (bareImport.ts), as Node
 // resolves it from the module's real folder (a monorepo package's own dependency). A workspace
-// CommonJS file's literal requires get the prelude of requires.ts and its named exports those Node gives. A relative
-// import's URL carries a stand-in for its version (`?v=`), which the
+// CommonJS file's literal requires get the prelude of requires.ts and its named exports those Node gives. A `.vue`
+// file is compiled first (vueFile.ts). A relative import's URL carries a stand-in for its version (`?v=`), which the
 // caller fills in once it knows what the imported file and everything it imports in turn are now (freshness.ts).
 // A package's bundle is packageBundle.ts. A refusal is a result (`Built`), which the caller answers
 // with a bare 404; a build that fails throws.
@@ -24,6 +24,7 @@ import { commonJsNames, withNamedExports } from "./commonJsExports.js";
 import { resolveRelative } from "./relativeImport.js";
 import type { Required } from "./requires.js";
 import { commonJsMark, requirePrelude } from "./requires.js";
+import { loadVueFile } from "./vueFile.js";
 
 /** A module the path rule allows, or its refusal (one of its imports or of its bundle's files breaks the rule). */
 export type Built = { readonly ok: true; readonly text: string } | { readonly ok: false };
@@ -169,6 +170,25 @@ export async function buildUnder(options: BuildOptions, signal: AbortSignal): Pr
   }
 }
 
+/** Compiles the workspace's `.vue` files, which read types only from the workspace's own modules. */
+function workspaceVue(root: string, reads: Set<string>): Plugin {
+  return {
+    name: "nimbo-vue",
+    setup(builder) {
+      builder.onLoad({ filter: /\.vue$/, namespace: "file" }, async (args) => {
+        const name = belowOf(root, args.path).slice("./".length);
+        const loaded = await loadVueFile({
+          path: args.path,
+          name,
+          types: { root, modulesOnly: true },
+        });
+        for (const file of loaded.watchFiles ?? []) reads.add(file);
+        return loaded;
+      });
+    },
+  };
+}
+
 /**
  * The workspace module `path` (a real path the rule allows) as a browser module of its own; refused when one of its
  * imports breaks the path rule.
@@ -180,7 +200,7 @@ export async function transformFile(
 ): Promise<Transformed> {
   const seen: Seen = { refused: false, requires: [], links: [] };
   const reads = new Set<string>();
-  const plugins = [externals(resolver, seen)];
+  const plugins = [externals(resolver, seen), workspaceVue(resolver.root, reads)];
   try {
     const options = { entryPoints: [path], absWorkingDir: dirname(path), plugins };
     const made = await buildUnder(options, signal);

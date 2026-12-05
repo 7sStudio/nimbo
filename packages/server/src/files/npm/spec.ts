@@ -24,7 +24,10 @@ export type NpmSpec =
   | ({ readonly kind: "package" } & Named)
   | ({ readonly kind: "resolved"; readonly key: string } & Named);
 
-/** The extensions a workspace module may have: JavaScript and TypeScript source, never data, styles or assets. */
+/**
+ * The extensions a workspace module may have: JavaScript and TypeScript source and Vue components, never data, styles
+ * or assets.
+ */
 const moduleExtensions: ReadonlySet<string> = new Set([
   ".js",
   ".mjs",
@@ -34,6 +37,7 @@ const moduleExtensions: ReadonlySet<string> = new Set([
   ".mts",
   ".cts",
   ".tsx",
+  ".vue",
 ]);
 
 /** A chunk's file name as esbuild's `[hash]` makes it. */

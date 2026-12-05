@@ -34,6 +34,7 @@
     "@jsnb/query-sql": "workspace:*",
     "@jsnb/transform": "workspace:*",
     "@types/node": "^26.6.11",
+    "@vue/compiler-sfc": "^3.5.47",
     "cjs-module-lexer": "2.3.0",
     "esbuild": "0.28.2",
     "jsonc-parser": "^3.3.1",

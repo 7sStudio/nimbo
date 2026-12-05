@@ -86,7 +86,9 @@ export async function entryOf(name: string, subpath: string, folder: string): Pr
   if (subpath === "" || (await exported(folder, subpath))) return `${name}${subpath}`;
   const path = join(folder, ...subpath.slice(1).split("/"));
   const file = await stat(path).catch(() => undefined);
-  return file?.isFile() === true && /\.(?:[cm]?js|jsx)$/i.test(path) ? path : `${name}${subpath}`;
+  return file?.isFile() === true && /\.(?:[cm]?js|jsx|vue)$/i.test(path)
+    ? path
+    : `${name}${subpath}`;
 }
 
 /** The bundle's text: its prelude, its CommonJS mark and its named exports around esbuild's output. */

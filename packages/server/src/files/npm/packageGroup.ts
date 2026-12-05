@@ -44,7 +44,7 @@ const conditions = ["browser", "import", "module", "default"];
 const isModuleFile = async (folder: string, target: string | undefined): Promise<boolean> =>
   target !== undefined &&
   target.startsWith("./") &&
-  /\.(?:[cm]?[jt]s|[jt]sx)$/i.test(target) &&
+  /\.(?:[cm]?[jt]s|[jt]sx|vue)$/i.test(target) &&
   (await stat(join(folder, target)).then(
     (stats) => stats.isFile(),
     () => false, // not there: no entry of the build

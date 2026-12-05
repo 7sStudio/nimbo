@@ -11,7 +11,8 @@
 // instead, and a bare import of the package itself that lands on one of the build's entries is bundled with them. A
 // static or dynamic import of a Node built-in that no installed package provides is a stand-in whose use throws an
 // error naming it (as Vite's browser-external does). A file that reads `import.meta.url` reads its own URL below the
-// package's instead of the bundle's. Once the build's signal aborts, every callback answers at once with an error.
+// package's instead of the bundle's. A `.vue` file is compiled (vueFile.ts), its template's relative asset URLs pointing
+// beside it under the package's URL. Once the build's signal aborts, every callback answers at once with an error.
 import { realpath } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import { basename, dirname, extname, relative, resolve, sep } from "node:path";
@@ -35,7 +36,8 @@ import type { FieldsRead } from "./packageFields.js";
 import { decided } from "./packageFields.js";
 import type { Required } from "./requires.js";
 import { findPackage } from "./resolve.js";
-import { packageSpecOf } from "./spec.js";
+import { isLinkedPackage, packageSpecOf } from "./spec.js";
+import { loadVueFile } from "./vueFile.js";
 
 /** A bare import as the bundle resolved it: the spec, the real folder it was resolved from, its URL (null: none). */
 export type BareImport = {
@@ -263,6 +265,19 @@ async function withOwnUrl(pkg: Bundling, path: string): Promise<OnLoadResult | u
   }
 }
 
+/** A `.vue` file of the package, compiled; the types its `<script setup>` imports are read from the package alone. */
+async function packageVue(pkg: Bundling, path: string): Promise<OnLoadResult> {
+  const real = await realpath(path).catch(() => path);
+  const below = relative(pkg.folder, real).split(sep);
+  const folderUrl = below.slice(0, -1).map((segment) => `${encodeURIComponent(segment)}/`);
+  return loadVueFile({
+    path,
+    name: `${pkg.name}/${below.join("/")}`,
+    types: { root: pkg.folder, modulesOnly: isLinkedPackage(pkg.folder) },
+    assetBase: `${pkg.base}/${folderUrl.join("")}`,
+  });
+}
+
 /** A package's source file, read here: far above any module's. */
 const maxSourceBytes = 64 * 1024 * 1024;
 
@@ -303,6 +318,10 @@ export function packagePlugin(resolver: Resolver, pkg: Bundling, seen: Seen, mod
           }),
         );
       }
+      builder.onLoad(
+        { filter: /\.vue$/, namespace: "file" },
+        until(signal, (args) => packageVue(pkg, args.path)),
+      );
       builder.onLoad(
         { filter: /\.[cm]?js$/, namespace: "file" },
         until(signal, (args) => withOwnUrl(pkg, args.path)),

@@ -593,6 +593,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      '@vue/compiler-sfc':
+        specifier: ^3.5.47
+        version: 3.5.47
       cjs-module-lexer:
         specifier: 2.3.0
         version: 2.3.0
