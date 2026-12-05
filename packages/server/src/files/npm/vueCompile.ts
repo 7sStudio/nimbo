@@ -20,7 +20,7 @@ type Compiler = typeof Sfc;
 export type Position = { readonly line: number; readonly column: number };
 
 /** A compile error: its text and, when known, where it is. */
-export type Problem = { readonly text: string; readonly at?: Position | undefined };
+type Problem = { readonly text: string; readonly at?: Position | undefined };
 
 /** One component to compile. */
 export type CompileRequest = {
@@ -258,7 +258,7 @@ function styleProblem(error: Error, style: Sfc.SFCStyleBlock): Problem {
 }
 
 /** Compiles the component of the request. */
-export function compile(compiler: Compiler, request: CompileRequest): Compiled {
+function compile(compiler: Compiler, request: CompileRequest): Compiled {
   const { descriptor, errors } = compiler.parse(request.text, {
     filename: request.path,
     sourceMap: false,
