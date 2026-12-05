@@ -11,6 +11,7 @@ import IconButton from "../primitives/icon-button/IconButton.vue";
 import Kbd from "../primitives/kbd/Kbd.vue";
 import TextInput from "../primitives/text-input/TextInput.vue";
 import { copyText } from "../store/clipboard";
+import { useSettingsStore } from "../store/settings";
 import { useNotebookStore } from "../store/notebook";
 import { useUiStore } from "../store/ui";
 import { useWorkspaceStore } from "../store/workspace";
@@ -21,6 +22,12 @@ import { envExpression, publicEnvName, usage } from "./usage";
 import { whenStarted } from "./whenStarted";
 
 const dispatcher = useDispatcher();
+const settings = useSettingsStore();
+/** secrets.publicNames now: the names a client cell reads. */
+const publicNames = computed((): readonly string[] => {
+  const names = settings.valueOf("secrets.publicNames");
+  return Array.isArray(names) ? names.filter((name) => typeof name === "string") : [];
+});
 const workspace = useWorkspaceStore();
 const notebook = useNotebookStore();
 const ui = useUiStore();
@@ -96,7 +103,7 @@ whenStarted(notebook, workspace.refreshSecrets);
         <span :class="rowEnd" data-part="uses">{{ uses(secret) }}</span>
         <IconButton
           label="Copy as Code"
-          :detail="publicEnvName(secret) ? 'Server and Client Cells' : 'Server Cells'"
+          :detail="publicEnvName(secret, publicNames) ? 'Server and Client Cells' : 'Server Cells'"
           :class="[rowAction, 'ui:block-5 ui:inline-5']"
           data-part="copy-code"
           @click="copy(secret)"
