@@ -26,6 +26,8 @@ export type WalkOptions = {
   readonly maxBytes: number;
   readonly bytesLimit: number;
   readonly redact: (text: string) => string;
+  /** Where a string cut at `end` may end instead, so the cut splits no secret. */
+  readonly safeEnd: (text: string, end: number) => number;
 };
 
 type State = {
@@ -113,7 +115,8 @@ const text = (value: string, state: State): string => {
   state.bytes = state.options.maxBytes;
   state.truncated = true;
   state.exhausted = true;
-  return fit(redacted, Math.max(0, remaining));
+  const fitted = fit(redacted, Math.max(0, remaining)).length;
+  return redacted.slice(0, state.options.safeEnd(redacted, fitted));
 };
 
 function visit(value: unknown, at: Cursor, state: State): unknown {

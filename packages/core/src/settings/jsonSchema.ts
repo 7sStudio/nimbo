@@ -18,8 +18,8 @@ export function settingsJsonSchema(): SettingsJsonSchema {
     settingsKeys.map((key) => {
       const property = base[key];
       const known = typeof property === "object" && property !== null ? property : {};
-      const { title } = settingsMeta[key];
-      return [key, { ...known, title }];
+      const { title, scope } = settingsMeta[key];
+      return [key, { ...known, title, ...(scope === undefined ? {} : { scope }) }];
     }),
   );
   return {

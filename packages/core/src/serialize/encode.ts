@@ -13,11 +13,14 @@ export type EncodeOptions = {
   readonly bytesPreview?: number;
   /** Applied to every string value and key before it is written. */
   readonly redact?: (text: string) => string;
+  /** Where a string the byte budget cuts at `end` ends instead: before a secret the cut would split. */
+  readonly safeEnd?: (text: string, end: number) => number;
 };
 
 export type Encoded = { readonly json: unknown; readonly truncated: boolean };
 
 const identity = (text: string): string => text;
+const asCut = (_text: string, end: number): number => end;
 
 /** The output form: anything goes in, placeholders stand for what cannot cross. */
 export function encode(value: unknown, options: EncodeOptions = {}): Encoded {
@@ -28,6 +31,7 @@ export function encode(value: unknown, options: EncodeOptions = {}): Encoded {
     maxBytes: options.maxBytes ?? 262_144,
     bytesLimit: options.bytesPreview ?? 65_536,
     redact: options.redact ?? identity,
+    safeEnd: options.safeEnd ?? asCut,
   });
   return { json, truncated: state.truncated };
 }
@@ -54,6 +58,7 @@ export function encodeStrict(value: unknown, options: StrictOptions = {}): Stric
     maxBytes: Number.POSITIVE_INFINITY,
     bytesLimit: options.maxBytesPerValue ?? 5_242_880,
     redact: options.redact ?? identity,
+    safeEnd: asCut,
   });
   return state.failure ? { ok: false, error: state.failure } : { ok: true, json };
 }

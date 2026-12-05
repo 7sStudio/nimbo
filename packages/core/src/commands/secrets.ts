@@ -9,7 +9,7 @@ export const secretNamePattern = /^[A-Z][A-Z0-9_]*$/;
 export const secretsList = defineCommand({
   name: "secrets.list",
   description:
-    "List the secret names in the workspace .env, never their values. A server cell reads one as env.NAME; a client cell reads only PUBLIC_* and *_PUBLISHABLE_KEY names, also as env.NAME.",
+    "List the secret names in the workspace .env, never their values. A server cell reads one as env.NAME; a client cell reads only the public names (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed), also as env.NAME. Outputs show *** in place of a secret's value unless the user turned secrets.showInOutputs on, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off.",
   input: z.object({}),
   output: z.object({ names: z.array(z.string()) }),
 });

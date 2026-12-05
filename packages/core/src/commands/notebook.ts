@@ -165,7 +165,7 @@ export const notebookGraph = defineCommand({
 export const notebookExport = defineCommand({
   name: "notebook.export",
   description:
-    "Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted; no script runs in it. With path, also written there (inside the workspace).",
+    "Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted unless the user's secrets.redactFiles is off; no script runs in it. With path, also written there (inside the workspace).",
   input: z.object({
     notebook: NotebookRef,
     format: z.literal("html").default("html"),

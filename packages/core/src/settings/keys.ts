@@ -2,6 +2,8 @@
 export type SettingMeta = {
   readonly title: string;
   readonly description: string;
+  /** `user`: only the user's file may set it; a workspace file, which a cloned repository could carry, may not. */
+  readonly scope?: "user";
 };
 
 export const settingsKeys = [
@@ -52,5 +54,14 @@ export const settingsKeys = [
   "notebookDiff.contextCells",
   "notebookDiff.showMetadata",
   "notebookDiff.hideOutputs",
+  "secrets.showInOutputs",
+  "secrets.redactFiles",
+  "secrets.redactForAgents",
+  "secrets.redactLogs",
+  "secrets.allowLiveKeys",
+  "secrets.matchKeyPrefixes",
+  "secrets.minLength",
+  "secrets.publicNames",
+  "secrets.patterns",
 ] as const;
 export type SettingsKey = (typeof settingsKeys)[number];

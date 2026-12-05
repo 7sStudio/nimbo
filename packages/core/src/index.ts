@@ -84,6 +84,7 @@ export * from "./diff/partial.js";
 export * from "./settings/schema.js";
 export * from "./settings/resolve.js";
 export * from "./settings/jsonSchema.js";
+export * from "./settings/secrets.js";
 export * from "./settings/keybindingDefaults.js";
 export * from "./settings/keybindingKeys.js";
 export * from "./settings/keybindingWhen.js";

@@ -4216,7 +4216,7 @@
   },
   {
     "name": "notebook.export",
-    "description": "Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted; no script runs in it. With path, also written there (inside the workspace).",
+    "description": "Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted unless the user's secrets.redactFiles is off; no script runs in it. With path, also written there (inside the workspace).",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -10262,7 +10262,7 @@
   },
   {
     "name": "secrets.list",
-    "description": "List the secret names in the workspace .env, never their values. A server cell reads one as env.NAME; a client cell reads only PUBLIC_* and *_PUBLISHABLE_KEY names, also as env.NAME.",
+    "description": "List the secret names in the workspace .env, never their values. A server cell reads one as env.NAME; a client cell reads only the public names (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed), also as env.NAME. Outputs show *** in place of a secret's value unless the user turned secrets.showInOutputs on, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -11237,7 +11237,16 @@
             "notebookDiff.rawMarkdown",
             "notebookDiff.contextCells",
             "notebookDiff.showMetadata",
-            "notebookDiff.hideOutputs"
+            "notebookDiff.hideOutputs",
+            "secrets.showInOutputs",
+            "secrets.redactFiles",
+            "secrets.redactForAgents",
+            "secrets.redactLogs",
+            "secrets.allowLiveKeys",
+            "secrets.matchKeyPrefixes",
+            "secrets.minLength",
+            "secrets.publicNames",
+            "secrets.patterns"
           ]
         }
       }
@@ -11273,7 +11282,7 @@
   },
   {
     "name": "settings.set",
-    "description": "Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. Planned keys are refused.",
+    "description": "Change a setting in the user or workspace file and apply it at once. The value is validated first; the workspace's file outranks the user's, as in VS Code. With reset, the key leaves that file instead. The secrets.* keys are user-only: written to the workspace file they are refused, so a cloned repository cannot weaken them.",
     "tags": {
       "mutating": true,
       "destructive": false,
@@ -11334,7 +11343,16 @@
             "notebookDiff.rawMarkdown",
             "notebookDiff.contextCells",
             "notebookDiff.showMetadata",
-            "notebookDiff.hideOutputs"
+            "notebookDiff.hideOutputs",
+            "secrets.showInOutputs",
+            "secrets.redactFiles",
+            "secrets.redactForAgents",
+            "secrets.redactLogs",
+            "secrets.allowLiveKeys",
+            "secrets.matchKeyPrefixes",
+            "secrets.minLength",
+            "secrets.publicNames",
+            "secrets.patterns"
           ]
         },
         "value": {},
@@ -11360,7 +11378,7 @@
   },
   {
     "name": "settings.schema",
-    "description": "Read the settings' JSON Schema, with titles and status. For the panel and external tools.",
+    "description": "Read the settings' JSON Schema, with titles. A user-only key has scope user; for the panel and external tools.",
     "tags": {
       "mutating": false,
       "destructive": false,

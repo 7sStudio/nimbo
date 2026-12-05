@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SettingsKey } from "./keys.js";
 import { settingsKeys } from "./keys.js";
 import { settingsMeta } from "./meta.js";
+import { patternProblem, patternsMax, publicNamePattern } from "./secrets.js";
 
 export type { SettingMeta, SettingsKey } from "./keys.js";
 export { settingsKeys, settingsMeta };
@@ -95,6 +96,36 @@ export const settingsShape = {
   ),
   "notebookDiff.showMetadata": flag("notebookDiff.showMetadata", false),
   "notebookDiff.hideOutputs": flag("notebookDiff.hideOutputs", false),
+  "secrets.showInOutputs": flag("secrets.showInOutputs", false),
+  "secrets.redactFiles": flag("secrets.redactFiles", true),
+  "secrets.redactForAgents": flag("secrets.redactForAgents", true),
+  "secrets.redactLogs": flag("secrets.redactLogs", true),
+  "secrets.allowLiveKeys": flag("secrets.allowLiveKeys", false),
+  "secrets.matchKeyPrefixes": flag("secrets.matchKeyPrefixes", true),
+  "secrets.minLength": describe("secrets.minLength", z.number().int().min(4).max(1024).default(8)),
+  "secrets.publicNames": describe(
+    "secrets.publicNames",
+    z
+      .array(
+        z.string().regex(publicNamePattern, {
+          error: "a public name is letters, digits, _, ., - and * for any run of them",
+        }),
+      )
+      .max(64)
+      .default(["PUBLIC_*", "*_PUBLISHABLE_KEY"]),
+  ),
+  "secrets.patterns": describe(
+    "secrets.patterns",
+    z
+      .array(
+        z.string().superRefine((source, context) => {
+          const problem = patternProblem(source);
+          if (problem !== undefined) context.addIssue({ code: "custom", message: problem });
+        }),
+      )
+      .max(patternsMax, { error: `at most ${String(patternsMax)} patterns` })
+      .default([]),
+  ),
 };
 
 /** One Zod object with every key; parsing `{}` gives the defaults. */
@@ -105,6 +136,9 @@ export type Settings = z.infer<typeof settingsSchema>;
 export function settingsDefaults(): Settings {
   return settingsSchema.parse({});
 }
+
+/** True for a key only the user's file may set (every secrets.* key). */
+export const isUserOnly = (key: SettingsKey): boolean => settingsMeta[key].scope === "user";
 
 /** True when `key` is a v1 settings key. */
 export function isSettingsKey(key: string): key is SettingsKey {

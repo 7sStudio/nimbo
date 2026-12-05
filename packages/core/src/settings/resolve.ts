@@ -4,7 +4,7 @@ import { z } from "zod";
 import { InvalidParams } from "../errors/api.js";
 import { resolvedValueSchema } from "../model/settings.js";
 import type { SettingsKey } from "./schema.js";
-import { isSettingsKey, settingsKeys, settingsShape } from "./schema.js";
+import { isSettingsKey, isUserOnly, settingsKeys, settingsShape } from "./schema.js";
 
 /** The folder of a workspace that holds its settings file, as `.vscode/` holds VS Code's: `<workspace>/.jsnb/settings.json`.
  * One name for the daemon and the CLI. */
@@ -62,6 +62,10 @@ export function resolveSettings(files: Files): ResolvedSettings {
     const perFile: { user?: unknown; workspace?: unknown } = {};
     for (const [file, values] of layers) {
       if (!(key in values)) continue;
+      if (file === "workspace" && isUserOnly(key)) {
+        warnings.push({ key, file, message: userOnlyMessage(key) });
+        continue;
+      }
       const checked = settingsShape[key].safeParse(values[key]);
       if (checked.success) {
         resolved = { value: checked.data, source: file };
@@ -84,14 +88,28 @@ export function resolveSettings(files: Files): ResolvedSettings {
   return { values: Values.parse(Object.fromEntries(entries)), warnings, unknown };
 }
 
+/** Why a workspace file's value of a user-only key is not applied, and why settings.set refuses to write one there. */
+export const userOnlyMessage = (key: SettingsKey): string =>
+  `${key} can be set only in the user settings, so a workspace (which a cloned repository can carry) cannot weaken it; set it with --user`;
+
 const firstIssue = (error: z.ZodError): string => error.issues[0]?.message ?? "invalid value";
 
 export type ValidatedSetting =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly error: InvalidParams };
 
-/** Validates one value against its key's schema, as `settings.set` does before writing. */
-export function validateSetting(key: SettingsKey, value: unknown): ValidatedSetting {
+/** Validates one value against its key's schema, as `settings.set` does before writing; a user-only key refuses the
+ * workspace file. */
+export function validateSetting(
+  key: SettingsKey,
+  value: unknown,
+  scope: SettingsFile = "user",
+): ValidatedSetting {
+  if (scope === "workspace" && isUserOnly(key))
+    return {
+      ok: false,
+      error: new InvalidParams({ issues: [{ path: [key], message: userOnlyMessage(key) }] }),
+    };
   const checked = settingsShape[key].safeParse(value);
   if (checked.success) return { ok: true, value: checked.data };
   const issues = checked.error.issues.map((issue) => ({
