@@ -249,6 +249,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         env: process.env,
       });
       if (!handed.ok) log.error({ reason: handed.reason }, "no daemon took the workspace over");
+      else if (handed.movedTo !== undefined)
+        log.error(
+          { reason: handed.fellBack, port: handed.movedTo },
+          `the update did not start; this version runs again on http://127.0.0.1:${String(handed.movedTo)}/, where open pages must be opened again`,
+        );
       else if (handed.fellBack !== undefined)
         log.error({ reason: handed.fellBack }, "the update did not start; this version runs again");
       else log.info({ version: handed.version }, "the update's daemon took the workspace over");
