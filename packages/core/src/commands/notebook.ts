@@ -22,7 +22,8 @@ export const notebookCreate = defineCommand({
 
 export const notebookOpen = defineCommand({
   name: "notebook.open",
-  description: "Load the file and start its kernel. Opening an open notebook changes nothing.",
+  description:
+    "Open a notebook: load its file and start its kernel. Opening an open notebook changes nothing.",
   input: z.object({ path: NotebookRef }),
   output: state,
   tags: { mutating: true, idempotent: true },
@@ -30,7 +31,7 @@ export const notebookOpen = defineCommand({
 
 export const notebookGet = defineCommand({
   name: "notebook.get",
-  description: "The full state of an open notebook, including each cell's last execution.",
+  description: "Read an open notebook's whole state. Each cell with its last execution.",
   input: z.object({ notebook: NotebookRef }),
   output: state,
 });
@@ -38,7 +39,7 @@ export const notebookGet = defineCommand({
 export const notebookSave = defineCommand({
   name: "notebook.save",
   description:
-    "Force a write now. With force, overwrite a file that changed on disk; without it a conflict is an error.",
+    "Write the notebook to its file now. With force, overwrite a file that changed on disk; without it a conflict is an error.",
   input: z.object({ notebook: NotebookRef, force: z.boolean().default(false) }),
   output: z.object({ savedAt: z.string() }),
   tags: { mutating: true },
@@ -47,7 +48,7 @@ export const notebookSave = defineCommand({
 export const notebookReload = defineCommand({
   name: "notebook.reload",
   description:
-    "Re-read the file and reconcile by cell id: same ids keep their outputs, new cells start idle, removed cells disappear.",
+    "Read the notebook's file again and merge it by cell id. Same ids keep their outputs, new cells start idle, removed cells disappear.",
   input: z.object({ notebook: NotebookRef }),
   output: state,
   tags: { mutating: true },
@@ -56,14 +57,15 @@ export const notebookReload = defineCommand({
 export const notebookCompareDisk = defineCommand({
   name: "notebook.compareDisk",
   description:
-    "An open notebook's file on disk against its session (the page's state, unsaved edits included), cell by cell as git.diff answers: what Reload from disk would take and Overwrite with mine would write. A file that does not parse is diffed as text.",
+    "Compare an open notebook with its file on disk, cell by cell. The file against the session (the page's state, unsaved edits included), as git.diff answers: what Reload from disk would take and Overwrite with mine would write. A file that does not parse is diffed as text.",
   input: z.object({ notebook: NotebookRef, content: z.boolean().default(false) }),
   output: gitDiff.output,
 });
 
 export const notebookClose = defineCommand({
   name: "notebook.close",
-  description: "Stop the kernel and detach the realm.",
+  description:
+    "Close the notebook: stop its kernel and let go of its page. Its kernel stops and its realm (the page running its client cells) is detached.",
   input: z.object({ notebook: NotebookRef }),
   output: z.object({}),
   tags: { destructive: true },
@@ -72,7 +74,7 @@ export const notebookClose = defineCommand({
 export const notebookDelete = defineCommand({
   name: "notebook.delete",
   description:
-    "Delete the file of a notebook that is not open (close it first). Nothing else in its folder is touched.",
+    "Delete the file of a notebook that is not open. Close it first; nothing else in its folder is touched.",
   input: z.object({ path: NotebookRef }),
   output: z.object({}),
   tags: { destructive: true },
@@ -81,7 +83,7 @@ export const notebookDelete = defineCommand({
 export const notebookRename = defineCommand({
   name: "notebook.rename",
   description:
-    "Move a notebook's file to a new path in the workspace, creating its folders. An open notebook stays open under the new path, its kernel running on (its followers get notebook.moved). Fails if the new path exists.",
+    "Move a notebook's file to a new path in the workspace. Its new folders are created. An open notebook stays open under the new path, its kernel running on (its followers get notebook.moved). Fails if the new path exists.",
   input: z.object({ path: NotebookRef, to: NotebookRef }),
   output: z.object({}),
   tags: { mutating: true },
@@ -90,7 +92,7 @@ export const notebookRename = defineCommand({
 export const notebookSummary = defineCommand({
   name: "notebook.summary",
   description:
-    "What a notebook holds, read from its cells without opening it or running anything: the title and text of its first markdown cell, one line per cell with its name and last edit, and the routes, exports, packages and env names its code declares.",
+    "Summarize a notebook without opening or running it. Read from its cells: the title and text of its first markdown cell, one line per cell with its name and last edit, and the routes, exports, packages and env names its code declares.",
   input: z.object({ path: NotebookRef }),
   output: z.object({ summary: NotebookSummary }),
 });
@@ -123,7 +125,7 @@ export const notebookRun = defineCommand({
 export const notebookClearOutputs = defineCommand({
   name: "notebook.clearOutputs",
   description:
-    "Clear the outputs and execution counts of the given cells, or of every cell, as Jupyter's Clear All Outputs; the kernel's state stays. A cell running or queued keeps its run.",
+    "Clear outputs and execution counts, of some cells or all. As Jupyter's Clear All Outputs: the given cells, or every cell; the kernel's state stays. A cell running or queued keeps its run.",
   input: z.object({
     notebook: NotebookRef,
     cells: z.array(CellId).optional(),
@@ -134,7 +136,7 @@ export const notebookClearOutputs = defineCommand({
 
 export const notebookErrors = defineCommand({
   name: "notebook.errors",
-  description: "The cells whose last run failed, with their errors.",
+  description: "List the cells whose last run failed, with their errors.",
   input: z.object({ notebook: NotebookRef }),
   output: z.object({
     errors: z.array(z.object({ cell: CellId, execution: ExecutionId, error: ErrorInfo })),
@@ -144,7 +146,7 @@ export const notebookErrors = defineCommand({
 export const notebookGraph = defineCommand({
   name: "notebook.graph",
   description:
-    "The dependency graph from static analysis: what each cell defines, uses and exports.",
+    "Show what each cell defines, uses and exports. The dependency graph, from static analysis.",
   input: z.object({ notebook: NotebookRef }),
   output: z.object({
     cells: z.array(
@@ -163,7 +165,7 @@ export const notebookGraph = defineCommand({
 export const notebookExport = defineCommand({
   name: "notebook.export",
   description:
-    "The notebook as one self-contained HTML page: markdown rendered, code, and each cell's last outputs, redacted; no script runs in it. With path, also written there (inside the workspace).",
+    "Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted; no script runs in it. With path, also written there (inside the workspace).",
   input: z.object({
     notebook: NotebookRef,
     format: z.literal("html").default("html"),

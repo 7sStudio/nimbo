@@ -73,8 +73,9 @@ function listedTools() {
   }
 }
 
+// The split core's descriptionParts makes, so the manifest shows the line the CLI and the registry test see.
 const firstSentence = (text = "") => {
-  const end = text.search(/\.(\s|$)/u);
+  const end = text.search(/[.!?](?=\s+[A-Z`(])/u);
   return end === -1 ? text : text.slice(0, end + 1);
 };
 

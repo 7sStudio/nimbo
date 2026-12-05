@@ -34,7 +34,7 @@ const listOutput = z.object({
 export const keybindingsList = defineCommand({
   name: "keybindings.list",
   description:
-    "The keybindings in effect: the defaults, then the user's keybindings.json, then the workspace's (.jsnb/keybindings.json), as VS Code's; each with its when clause, the file it comes from and the commands it conflicts with. Filter by command, key (cmd+k, as written in the file) or source.",
+    "List the keyboard shortcuts in effect and their conflicts. The defaults, then the user's keybindings.json, then the workspace's (.jsnb/keybindings.json), as VS Code's; each with its when clause, the file it comes from and the commands it conflicts with. Filter by command, key (cmd+k, as written in the file) or source.",
   input: z.object({
     command: z.string().optional(),
     key: z.string().optional(),
@@ -57,7 +57,7 @@ const target = {
 export const keybindingsSet = defineCommand({
   name: "keybindings.set",
   description:
-    "Give a command exactly these keys (an empty list, or `--keys ''` on the command line, unbinds it) by writing the user's keybindings.json (the default) or the workspace's, as VS Code's Keyboard Shortcuts editor does: removals of the keys it had, bindings of the new ones. Keys as cmd+shift+r, a chord as cmd+k cmd+r. Applies at once in every open page.",
+    "Give a command exactly these keys, or none. An empty list, or `--keys ''` on the command line, unbinds it. Written to the user's keybindings.json (the default) or the workspace's, as VS Code's Keyboard Shortcuts editor does: removals of the keys it had, bindings of the new ones. Keys as cmd+shift+r, a chord as cmd+k cmd+r. Applies at once in every open page.",
   input: z.object({ ...target, keys: z.array(z.string()), scope: scope.default("user") }),
   output: listOutput,
   tags: { mutating: true, idempotent: true },
@@ -66,7 +66,7 @@ export const keybindingsSet = defineCommand({
 export const keybindingsReset = defineCommand({
   name: "keybindings.reset",
   description:
-    "Remove what the user's keybindings.json, the workspace's or both (no scope) say about a command, so its keys are the defaults again; with no when or args, every binding of the command.",
+    "Put a command's keys back to the defaults. Removes what the user's keybindings.json, the workspace's or both (no scope) say about the command; with no when or args, every binding of the command.",
   input: z.object({ ...target, scope: scope.optional() }),
   output: listOutput,
   tags: { mutating: true, idempotent: true },
@@ -75,7 +75,7 @@ export const keybindingsReset = defineCommand({
 export const keybindingsRules = defineCommand({
   name: "keybindings.rules",
   description:
-    "Called by the page: the rules of the two keybindings files, which it applies over the defaults.",
+    "Read the rules of the two keybindings files. Called by the page, which applies them over the defaults.",
   input: z.object({}),
   output: keybindingFilesSchema,
   tags: { internal: true },
@@ -84,7 +84,7 @@ export const keybindingsRules = defineCommand({
 export const keybindingsFile = defineCommand({
   name: "keybindings.file",
   description:
-    "Called by the page's Keyboard Shortcuts (JSON): the user or workspace keybindings file as text, empty when it does not exist.",
+    "Read the user or workspace keybindings file as text. Called by the page's Keyboard Shortcuts (JSON); empty when it does not exist.",
   input: z.object({ scope }),
   output: z.object({ path: z.string(), text: z.string() }),
   tags: { internal: true },
@@ -93,7 +93,7 @@ export const keybindingsFile = defineCommand({
 export const keybindingsWriteFile = defineCommand({
   name: "keybindings.writeFile",
   description:
-    "Called by the page's Keyboard Shortcuts (JSON): the keybindings file replaced by `text` (JSONC, a list of rules), applied at once.",
+    "Replace the user or workspace keybindings file and apply it. Called by the page's Keyboard Shortcuts (JSON): the file replaced by `text` (JSONC, a list of rules), applied at once.",
   input: z.object({ scope, text: z.string() }),
   output: z.object({}),
   tags: { internal: true, mutating: true },

@@ -24,7 +24,7 @@ export type LessonProgress = z.infer<typeof LessonProgress>;
 export const examplesList = defineCommand({
   name: "examples.list",
   description:
-    'The notebooks shipped with the app, the tutorial\'s lessons first (kind "tutorial", named tutorial/<lesson>), then the examples (kind "example"): each one\'s name, kind, title, what it is for in one line, how many cells it has and the minutes its introduction says it takes. A lesson also says how far this workspace went in it (progress: new, started once its copy at tutorial/<lesson>.jsnb is opened or run in, done once every code cell of the lesson ran there). Read-only; examples.copy puts one, or the whole tutorial, in the workspace.',
+    'List the tutorial lessons and example notebooks shipped with the app. The tutorial\'s lessons first (kind "tutorial", named tutorial/<lesson>), then the examples (kind "example"): each one\'s name, kind, title, what it is for in one line, how many cells it has and the minutes its introduction says it takes. A lesson also says how far this workspace went in it (progress: new, started once its copy at tutorial/<lesson>.jsnb is opened or run in, done once every code cell of the lesson ran there). Read-only; examples.copy puts one, or the whole tutorial, in the workspace.',
   input: z.object({}),
   output: z.object({
     examples: z
@@ -52,7 +52,7 @@ export const examplesList = defineCommand({
 export const examplesCopy = defineCommand({
   name: "examples.copy",
   description:
-    "Copy a shipped notebook into the workspace at its name: an example as <name>.jsnb, a lesson as tutorial/<lesson>.jsnb, or every lesson with the name \"tutorial\". A name already taken gets the next free number (<name>-2.jsnb and so on), so no file is ever written over; the shipped files are left as they are. Answers the first copy's path, which notebook.open opens, and every copy's path.",
+    "Copy a shipped example or lesson into the workspace. At its name: an example as <name>.jsnb, a lesson as tutorial/<lesson>.jsnb, or every lesson with the name \"tutorial\". A name already taken gets the next free number (<name>-2.jsnb and so on), so no file is ever written over; the shipped files are left as they are. Answers the first copy's path, which notebook.open opens, and every copy's path.",
   input: z.object({ name: z.string().min(1) }),
   output: z.object({ path: z.string(), paths: z.array(z.string()).readonly() }),
   tags: { mutating: true },

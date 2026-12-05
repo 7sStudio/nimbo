@@ -40,7 +40,7 @@ export type FeedbackNote = z.infer<typeof FeedbackNote>;
 export const feedbackList = defineCommand({
   name: "feedback.list",
   description:
-    "The UI feedback notes left on the running app (Cmd Alt F), newest first: the open ones unless status says otherwise; with full, each one's element, outerHTML, styles and component path too. Answers the folder they are kept in.",
+    "List the feedback notes left on the running app. UI notes (Cmd Alt F), newest first: the open ones unless status says otherwise; with full, each one's element, outerHTML, styles and component path too. Answers the folder they are kept in.",
   input: z.object({
     status: z.enum(["open", "done", "all"]).default("open"),
     full: z.boolean().default(false),
@@ -51,7 +51,7 @@ export const feedbackList = defineCommand({
 export const feedbackUpdate = defineCommand({
   name: "feedback.update",
   description:
-    "Mark a feedback note done once it is fixed (or open again), or change its text; the page's list and FEEDBACK.md follow.",
+    "Mark a feedback note done or open, or change its text. Done once it is fixed; the page's list and FEEDBACK.md follow.",
   input: z.object({
     id: z.string().min(1),
     status: status.optional(),

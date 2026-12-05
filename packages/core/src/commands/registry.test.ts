@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cellRun } from "./cell.js";
-import { commandNamePattern } from "./define.js";
+import { commandNamePattern, descriptionParts } from "./define.js";
 import { notebookRun } from "./notebook.js";
 import { expected } from "./fixtures/expected.js";
 import { commandByName, commandNames, commands, publicCommands } from "./registry.js";
@@ -32,6 +32,32 @@ describe("commands", () => {
         "streaming",
       ]);
     }
+  });
+
+  // The first sentence is the row of `nimbo <area> --help` and what an agent scans in its tool list.
+  it("opens every description with one short plain sentence", () => {
+    const registryName = /\b[a-z]+\.[a-zA-Z]+/u;
+    const errorName = /\b[A-Z][a-z]+(?:[A-Z][a-z]+)+\b|\b[A-Z]+_[A-Z_]+\b/u;
+    for (const command of commands) {
+      const { first } = descriptionParts(command.description);
+      expect(first.length, command.name).toBeLessThanOrEqual(80);
+      expect(first, command.name).not.toMatch(registryName);
+      expect(first, command.name).not.toMatch(errorName);
+    }
+  });
+
+  it("splits a description after its first sentence, never inside a name", () => {
+    expect(descriptionParts("Run one cell. With wait, it returns.")).toEqual({
+      first: "Run one cell.",
+      rest: "With wait, it returns.",
+    });
+    expect(descriptionParts("Read cell.update's base. Then more.").first).toBe(
+      "Read cell.update's base.",
+    );
+    expect(descriptionParts("One sentence only.")).toEqual({
+      first: "One sentence only.",
+      rest: "",
+    });
   });
 });
 

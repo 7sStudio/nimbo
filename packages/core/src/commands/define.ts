@@ -35,6 +35,20 @@ export type CommandDefinition<I extends z.ZodObject, O extends z.ZodObject> = {
 /** `domain.verb`: a lowercase domain, a dot, a camelCase verb. */
 export const commandNamePattern = /^[a-z]+\.[a-zA-Z]+$/;
 
+/** A description's first sentence, its one-line summary, and the rest after it (empty when it is one sentence). A
+ * sentence ends at `.`, `!` or `?` before a capital, a backtick or a parenthesis, so `cell.update` never ends one. */
+export function descriptionParts(description: string): {
+  readonly first: string;
+  readonly rest: string;
+} {
+  const end = /[.!?](?=\s+[A-Z`(])/u.exec(description);
+  if (end === null) return { first: description, rest: "" };
+  return {
+    first: description.slice(0, end.index + 1),
+    rest: description.slice(end.index + 1).trim(),
+  };
+}
+
 const noTags: CommandTags = {
   mutating: false,
   destructive: false,
