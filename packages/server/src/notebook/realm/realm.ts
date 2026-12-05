@@ -33,6 +33,10 @@ export type SessionRealm = RealmPart & {
   readonly moved: () => void;
   /** realm.headless was turned off: the headless page closes. */
   readonly headlessOff: () => void;
+  /** debug.watch: opens the notebook's debug window, or shows it (false). */
+  readonly watch: () => Promise<boolean>;
+  /** debug.unwatch: closes the debug window; false when none was open. */
+  readonly unwatch: () => boolean;
   readonly attach: (
     page: PageSocket,
     kind: "tab" | "headless",
@@ -91,7 +95,8 @@ function hookExports(context: SessionContext, state: RealmState): void {
 /** Attaches the page; a reset it missed while away goes out once the attach is answered (realm.reset is the daemon's
  * request), then, for a tab holding no client run, the client cells run again (realm.rerunOnReload). Only the session's
  * own headless page attaches as `headless`, its socket counted as use; it never runs cells again, as it opens for a run
- * of its own. */
+ * of its own. A debug window's realm page attaches as `headless` too: it takes the realm from whichever page holds it,
+ * and runs the cells again as a tab would, so the window shows what the page it replaced showed. */
 function attachOwing(
   context: SessionContext,
   state: RealmState,
@@ -115,19 +120,27 @@ function attachOwing(
       "only the daemon's own headless page attaches as headless, with the key it was given; a tab attaches as tab";
     throw new InvalidParams({ issues: [{ path: ["kind"], message }] });
   }
+  const window = kind === "headless" && headless.windowed();
   const socket = kind === "headless" ? headless.wrap(page) : page;
-  const realmId = attach(context, state, socket, { kind, takeover });
+  const realmId = attach(context, state, socket, {
+    kind,
+    takeover: takeover === true || window,
+    window,
+  });
   if (kind === "headless") headless.attached(realmId);
   const owed = state.owed;
   const live = (): boolean => state.attachment?.realmId === realmId;
   const rerun =
-    kind === "tab" && fresh === true && context.settings()["realm.rerunOnReload"]
+    (kind === "tab" || window) && fresh === true && context.settings()["realm.rerunOnReload"]
       ? [...state.sent]
       : [];
+  // a debug window's runs again wait until its page is kept, so the debugger can attach to it before they run
+  const kept = window ? headless.started() : undefined;
   if (owed !== undefined || rerun.length > 0)
     setImmediate(() => {
       void (async () => {
         if (owed !== undefined && live()) await resetRealm(context, state, owed === "all");
+        if (kept !== undefined) await kept.catch(() => undefined);
         if (rerun.length > 0) context.hooks.rerunClient({ realmId, cells: rerun, live });
       })();
     });
@@ -149,7 +162,8 @@ function hookEvents(context: SessionContext, state: RealmState): EventChannel {
 
 /** The session's headless realm, closed with the page it attached. */
 function headlessOf(context: SessionContext, state: RealmState, deps: RealmDeps): HeadlessRealm {
-  const headless = createHeadlessRealm(context, state, deps.headless, (realmId, why) => {
+  const services = { headless: deps.headless, windows: deps.windows };
+  const headless = createHeadlessRealm(context, state, services, (realmId, why) => {
     detach(context, state, realmId, { why });
   });
   state.onDetach = (attachment) => {
@@ -194,6 +208,8 @@ export function createRealm(context: SessionContext, deps: RealmDeps): SessionRe
       attachOwing(context, state, headless, { page, kind, ...options }),
     moved: headless.moved,
     headlessOff: headless.turnedOff,
+    watch: headless.watch,
+    unwatch: headless.unwatch,
     detach: (realmId) => detach(context, state, realmId),
     owns: (realmId) => state.attachment?.realmId === realmId,
     report: (report) => {

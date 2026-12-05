@@ -1,4 +1,4 @@
-// Launching and ending the headless browser. The daemon spawns the browser itself, in a process
+// Launching and ending the headless browser, or the headed one of a debug window. The daemon spawns the browser itself, in a process
 // group of its own, and connects puppeteer-core over its pipe (no debugging port on TCP), so it always holds the process:
 // a browser that hangs at start is killed with its group after a bound, and a stop kills a launch in flight. The sandbox
 // stays on unless realm.headlessSandbox is off; permission prompts are denied, popups blocked and any window a page
@@ -109,11 +109,17 @@ const preferences = {
   search: { suggest_enabled: false },
 };
 
-/** puppeteer's flags (its `--disable-features` merged with ours), the pipe, popups left blocked. */
-async function argsOf(profile: string, sandbox: boolean): Promise<string[]> {
+/** puppeteer's flags (its `--disable-features` merged with ours), the pipe, popups left blocked; a headed window
+ * without the automation infobar. */
+async function argsOf(profile: string, sandbox: boolean, headed: boolean): Promise<string[]> {
   const extra = ["--deny-permission-prompts", ...quiet, ...(sandbox ? [] : ["--no-sandbox"])];
-  const args = await puppeteer.defaultArgs({ headless: true, userDataDir: profile, args: extra });
-  return [...args.filter((arg) => arg !== "--disable-popup-blocking"), "--remote-debugging-pipe"];
+  const args = await puppeteer.defaultArgs({
+    headless: !headed,
+    userDataDir: profile,
+    args: extra,
+  });
+  const dropped = new Set(["--disable-popup-blocking", ...(headed ? ["--enable-automation"] : [])]);
+  return [...args.filter((arg) => !dropped.has(arg)), "--remote-debugging-pipe"];
 }
 
 /** CDP over the browser's pipe: fd 3 it reads, fd 4 it writes, each message ended by a NUL. */
@@ -180,15 +186,21 @@ async function lockDown(browser: Browser, log: Log): Promise<void> {
 }
 
 /** The browser at `path` spawned in `profile`, connected and locked down within launchTimeoutMs; HeadlessFailed, its
- * process group killed and the profile removed, when it fails, hangs, or `signal` aborts (a stop). */
+ * process group killed and the profile removed, when it fails, hangs, or `signal` aborts (a stop). `headed`: a visible
+ * window, its pages as large as their window. */
 export async function launch(
   path: string,
   profile: string,
-  options: { readonly sandbox: boolean; readonly log: Log; readonly signal: AbortSignal },
+  options: {
+    readonly sandbox: boolean;
+    readonly headed: boolean;
+    readonly log: Log;
+    readonly signal: AbortSignal;
+  },
 ): Promise<Launched> {
   await mkdir(join(profile, "Default"));
   await writeFile(join(profile, "Default", "Preferences"), JSON.stringify(preferences));
-  const child = spawn(path, await argsOf(profile, options.sandbox), {
+  const child = spawn(path, await argsOf(profile, options.sandbox, options.headed), {
     detached: true,
     stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
     env: { ...process.env, BREAKPAD_DUMP_LOCATION: join(profile, "Crashpad") },
@@ -217,7 +229,7 @@ export async function launch(
     const connected = puppeteer.connect({
       transport: pipeTransport(child),
       protocolTimeout: protocolTimeoutMs,
-      defaultViewport: { width: 1024, height: 768 },
+      defaultViewport: options.headed ? null : { width: 1024, height: 768 },
     });
     connected.catch(() => undefined);
     const browser = await Promise.race([connected, failed]);

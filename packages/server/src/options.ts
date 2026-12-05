@@ -55,6 +55,8 @@ export type ServerOptions = {
   /** Where the Nodes and the version managers are looked for: the environment, the home, Homebrew's prefixes, how
    * often .nvmrc is read again; the daemon's own by default (the tests give a home of their own). */
   readonly nodes?: WorkspaceOptions["nodes"];
+  /** The debug windows' browser runs headless, nothing drawn on a screen (the tests'); default false. */
+  readonly debugWindowsHeadless?: boolean;
 };
 
 export type ResolvedOptions = {
@@ -75,6 +77,7 @@ export type ResolvedOptions = {
   readonly rootCheckMs: number;
   readonly daemonEntry: string | undefined;
   readonly nodes: WorkspaceOptions["nodes"];
+  readonly debugWindowsHeadless: boolean;
 };
 
 const Plain = z.object({
@@ -94,6 +97,7 @@ const Plain = z.object({
   requestTimeoutMs: z.number().int().positive().max(maxTimerMs).optional(),
   rootCheckMs: z.number().int().positive().max(maxTimerMs).optional(),
   daemonEntry: z.string().min(1).optional(),
+  debugWindowsHeadless: z.boolean().optional(),
 });
 
 /** The built entry beside this module (dist/options.js → dist/main.js); none when this module runs from its source. */
@@ -139,5 +143,6 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     ...limitsOf(options),
     daemonEntry: options.daemonEntry ?? builtEntry(),
     nodes: options.nodes,
+    debugWindowsHeadless: options.debugWindowsHeadless ?? false,
   };
 }

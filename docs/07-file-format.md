@@ -123,6 +123,9 @@ A workspace is a folder containing `.jsnb/` (03-api §2); the daemon creates it 
     settings.json   workspace settings (§6)
     keybindings.json  workspace keybindings (§6)
     loader.mjs      written at kernel start: the ESM loader packages are imported through (04-kernel §8.1)
+    headless/       0700: the headless browser's fresh profiles (profile-*) and the debugger's relay folders, removed at
+                    close (a dead daemon's at the next start) (03-api §4.5)
+    window/         0700: the same for the debug windows' browser (03-api §4.9)
     cache/
       npm/<name>@<version>/  bundles for /npm/<spec> (04-kernel §8.1): index.js or @<subpath>.js, meta.json (last);
                              a split build's chunks/<hash>.js, group.json (entry, chunk, previous chunk sizes),

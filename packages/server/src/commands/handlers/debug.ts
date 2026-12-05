@@ -1,4 +1,5 @@
-// The debug commands over the notebook's debugger (debug/session.ts).
+// The debug commands over the notebook's debugger (debug/session.ts), and the debug window, which the client realm
+// opens.
 import {
   debugEvaluate,
   debugPause,
@@ -11,7 +12,9 @@ import {
   debugStepInto,
   debugStepOut,
   debugStepOver,
+  debugUnwatch,
   debugVariables,
+  debugWatch,
   InvalidParams,
 } from "@jsnb/core";
 
@@ -59,5 +62,11 @@ export function debugHandlers({ workspace }: Services): readonly Bound[] {
     bind(debugEvaluate, async ({ notebook, expression, frameId, realm }) =>
       (await debug(notebook)).evaluate(expression, frameId, realm),
     ),
+    bind(debugWatch, async ({ notebook }) => ({
+      opened: await (await workspace.notebooks.require(notebook)).realm.watch(),
+    })),
+    bind(debugUnwatch, async ({ notebook }) => ({
+      closed: (await workspace.notebooks.require(notebook)).realm.unwatch(),
+    })),
   ];
 }

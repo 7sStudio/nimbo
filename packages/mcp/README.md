@@ -37,7 +37,8 @@ that stops reading ends it at once, quietly.
   daemon's headless Chrome; `image: true` adds the container's PNG, drawn by the tab or the headless page, as an MCP image block after
   the JSON (its cuts lowered so the result fits); `bridge_events` counts the push events by name. Client cells need a
   page: a tab, or `realm.headless` (`settings_set`), which runs them with no tab. The `debug_*` tools debug server cells in the kernel
-  and client cells in that headless page (not in a tab); `debug_state` names the paused realm, and `debug_stack`,
+  and client cells in that headless page (not in a tab), or in a debug window `debug_watch` opens on the user's screen
+  for them to watch (it takes the client realm from their tab; `debug_unwatch` closes it); `debug_state` names the paused realm, and `debug_stack`,
   `debug_scope`, `debug_variables` and `debug_evaluate` read from the page come after a line marking them as the page's
   untrusted data.
 - `node_list` names the machine's Nodes, the kernels' one and why, and what `.nvmrc` or `.node-version` asks;

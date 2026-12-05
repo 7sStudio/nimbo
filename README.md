@@ -326,8 +326,11 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 
 - A debugger for server cells: breakpoints (F9), Ctrl+Shift+F5 to run a cell under it, conditions, hit counts and logpoints; step over, into and out; the
   call stack, variables, watch expressions and a debug console.
-- Client cells too, when they run in the headless page (`realm.headless` on, no tab holding the notebook): the same
-  breakpoints, steps, stack, variables and evaluations, from the CLI and MCP; `debug.state` says which side paused.
+- Client cells too, when they run in nimbo's own page: the same breakpoints, steps, stack, variables and evaluations;
+  `debug.state` says which side paused. To watch one yourself, Open Debug Window in Run and Debug (`nimbo debug
+watch`) opens your Chrome, Chromium or Edge with the cells' page beside a read-only view of the notebook whose Run
+  and Debug drives the session; your tab stays view-only until you close the window or take the page back. Agents
+  debug them in the headless page (`realm.headless` on), from the CLI and MCP.
 - The same from the terminal and for agents: `nimbo debug set-breakpoint`, `stack`, `scope`, `evaluate`, `resume`,
   and the matching MCP tools.
 - Errors come back with stacks mapped to your cell's lines; while your tab runs the client cells, a client cell's
@@ -521,8 +524,8 @@ components (the built kernel, jq, DuckDB in Node and in Chromium). Expect rough 
 
 Known limits today:
 
-- nimbo's debugger stops in client cells only in the headless page; while your tab holds the notebook, client-cell
-  breakpoints go to the browser's DevTools, and you cannot watch a headless debug session in a tab yet.
+- nimbo's debugger stops in client cells only in its own pages (the headless page or a debug window); while your tab
+  holds the notebook, client-cell breakpoints go to the browser's DevTools.
 - Vue works with `template` strings or `h()`; no `.vue` files and no JSX.
 
 Planned, not yet available:

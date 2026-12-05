@@ -1,8 +1,9 @@
-// One headless page, guarded: its top frame loads the daemon's own origin only (any other document
+// One headless page (or a debug window's page), guarded: its top frame loads the daemon's own origin only (any other document
 // it navigates to is refused before it is fetched, and a top frame that ends up elsewhere closes the page), its frames
 // and the cells' fetches go where a tab's may; the daemon keeps the page's CDP session, and a client-cell debugger gets
 // a relay of its own to the page (relay.ts). It starts the realm through the page's entry with the token, the notebook and a one-time key
-// passed over the browser's pipe, never in a URL, and takes a cell container's PNG for cell.snapshot. Any navigation of
+// passed over the browser's pipe, never in a URL (a debug window's notebook view gets the token the same way), and
+// takes a cell container's PNG for cell.snapshot. Any navigation of
 // the top frame after its first load is aborted, so the page stays; a page that does not close when told within 3 s is
 // reported stuck, and its browser is killed.
 import type { CDPSession, CookieData, Page } from "puppeteer-core";
@@ -50,6 +51,8 @@ export type GuardedPage = {
   /** Runs the page's entry: the realm connects with `token` and attaches as `notebook`'s headless realm, with `key`, the
    * one-time key that tells the daemon its own page. */
   readonly startRealm: (start: RealmStart) => Promise<void>;
+  /** Runs a debug window's notebook view with `token`: the notebook page loaded with `?watch` waits for it. */
+  readonly startView: (token: string) => Promise<void>;
   /** A new CDP relay to this page for js-debug (relay.ts). */
   readonly relay: () => Promise<CdpRelay>;
   /** Ends the JavaScript the page runs now, or the next it runs: a page paused in the debugger ends what it paused in
@@ -160,12 +163,11 @@ async function shoot(
   }
 }
 
-/** Runs the page's entry with the token, the notebook and the one-time key: passed over the browser's pipe, never in a
- * URL. */
-async function startRealm(page: Page, { token, notebook, key }: RealmStart): Promise<void> {
-  await page.waitForFunction(() => "__nimboHeadless" in globalThis, { timeout: loadTimeoutMs });
-  const args = [token, notebook, key].map((each) => JSON.stringify(each)).join(", ");
-  await page.evaluate(`globalThis.__nimboHeadless(${args})`);
+/** Calls the page's entry `name` with `args` once the page defines it: over the browser's pipe, never in a URL. */
+async function callEntry(page: Page, name: string, args: readonly string[]): Promise<void> {
+  await page.waitForFunction((entry) => entry in globalThis, { timeout: loadTimeoutMs }, name);
+  const given = args.map((each) => JSON.stringify(each)).join(", ");
+  await page.evaluate(`globalThis.${name}(${given})`);
 }
 
 /** The guards on `page`, then `target` loaded; the daemon's CDP session on the page. */
@@ -232,7 +234,9 @@ export async function guardPage(
       closed: closed.signal,
       close,
       lost: ended,
-      startRealm: (start) => startRealm(page, start),
+      startRealm: ({ token, notebook, key }) =>
+        callEntry(page, "__nimboHeadless", [token, notebook, key]),
+      startView: (token) => callEntry(page, "__nimboWatch", [token]),
       relay: () => openPageRelay(page, { dir: options.dir, log }),
       terminate: () => {
         cdp.send("Runtime.terminateExecution").catch((error: unknown) => {

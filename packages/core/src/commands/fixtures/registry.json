@@ -642,7 +642,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["tab", "headless"]
+                      "enum": ["tab", "headless", "window"]
                     },
                     {
                       "type": "null"
@@ -1198,7 +1198,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["tab", "headless"]
+                      "enum": ["tab", "headless", "window"]
                     },
                     {
                       "type": "null"
@@ -1754,7 +1754,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["tab", "headless"]
+                      "enum": ["tab", "headless", "window"]
                     },
                     {
                       "type": "null"
@@ -2347,7 +2347,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["tab", "headless"]
+                      "enum": ["tab", "headless", "window"]
                     },
                     {
                       "type": "null"
@@ -9220,7 +9220,7 @@
   },
   {
     "name": "realm.status",
-    "description": "Show whether a page is attached, of which kind, and since when.",
+    "description": "Show whether a page is attached, of which kind, and since when. The kind is tab, headless (the daemon's headless page) or window (a debug window, debug.watch).",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -9250,7 +9250,7 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["tab", "headless"]
+              "enum": ["tab", "headless", "window"]
             },
             {
               "type": "null"
@@ -9295,7 +9295,7 @@
   },
   {
     "name": "realm.attach",
-    "description": "Attach a page as the notebook's client realm. Called by the page over its WebSocket. The first attach wins; later tabs are view-only until one takes over (takeover), which detaches the first and tells it with realm.reset { takenOver }; a tab takes the realm from the headless page at once. kind headless needs key, the one-time key the daemon gave its own headless page. fresh says the page holds no client run (it loaded afresh): with realm.rerunOnReload on, a tab's fresh attach runs again the client cells the notebook's page had run.",
+    "description": "Attach a page as the notebook's client realm. Called by the page over its WebSocket. The first attach wins; later tabs are view-only until one takes over (takeover), which detaches the first and tells it with realm.reset { takenOver }; a tab takes the realm from the headless page at once, never from a debug window (debug.watch) without takeover. kind headless needs key, the one-time key the daemon gave its own page (the headless page, or a debug window's realm page, which takes the realm from whichever page holds it). fresh says the page holds no client run (it loaded afresh): with realm.rerunOnReload on, a fresh attach of a tab or a debug window runs again the client cells the notebook's page had run.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -11102,6 +11102,72 @@
         }
       },
       "required": ["realm", "repr", "ref"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "debug.watch",
+    "description": "Open a browser window where a person watches and drives client-cell debugging. It starts the system's Chrome, Chromium or Edge (realm.headlessBrowser) with a visible window in a fresh profile. One window holds the notebook's client realm, as the headless page does, so client cells stop at their breakpoints there and show what they draw; beside it a second window shows the notebook read-only, its Run and Debug view, gutter and stack following the debugger, its steps, continue, breakpoints and evaluations going through the debug commands. It takes the client realm from the tab or the headless page holding it (a tab turns view-only, the headless page closes; their client state is lost, as in a takeover); the client cells that page ran run again in it (realm.rerunOnReload), and needs no realm.headless. While it is open a tab that loads is view-only and takes the realm only with Take Over, which closes the window. Closing either window, debug.unwatch, closing the notebook or stopping the daemon ends it, and the client realm is free again. Already open: shown again, with opened false. Without a display it is NOT_AVAILABLE; a browser not found or that does not start is REALM_NOT_ATTACHED with data.headless saying why.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "opened": {
+          "type": "boolean"
+        }
+      },
+      "required": ["opened"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "debug.unwatch",
+    "description": "Close the notebook's debug window. Both its windows close and the client realm is free again: a client run waiting in it ends interrupted, and a view-only tab takes the realm. closed is false when no debug window was open.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "closed": {
+          "type": "boolean"
+        }
+      },
+      "required": ["closed"],
       "additionalProperties": false
     }
   },

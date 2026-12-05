@@ -26,7 +26,7 @@ export type KernelStatus = z.infer<typeof KernelStatus>;
 /** The shape behind RealmStatus; `realm.status` returns it as its output object. */
 export const realmStatusShape = {
   attached: z.boolean(),
-  kind: z.enum(["tab", "headless"]).nullable(),
+  kind: z.enum(["tab", "headless", "window"]).nullable(),
   attachedAt: z.string().nullable(),
 };
 

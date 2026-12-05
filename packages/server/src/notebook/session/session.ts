@@ -200,7 +200,11 @@ function debuggerOf(
     redact: options.realm.redact,
     realm: {
       page: realm.headlessPage,
-      kind: () => realm.status().kind ?? undefined,
+      // a debug window's realm page is the daemon's own page, as the headless one
+      kind: () => {
+        const { kind } = realm.status();
+        return kind === "window" ? "headless" : (kind ?? undefined);
+      },
       headlessOn: () => context.settings()["realm.headless"],
     },
   });

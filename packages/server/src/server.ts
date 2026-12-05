@@ -95,6 +95,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       requestTimeoutMs: resolved.requestTimeoutMs,
       moveCheckMs: resolved.rootCheckMs,
       ...(resolved.nodes === undefined ? {} : { nodes: resolved.nodes }),
+      debugWindowsHeadless: resolved.debugWindowsHeadless,
     });
     const requestStop = (): void => void stopper.stop();
     const duckdbService = { status: () => duckdbStatus(), install: installDuckdb };

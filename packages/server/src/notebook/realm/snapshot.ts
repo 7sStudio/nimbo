@@ -132,7 +132,7 @@ export async function snapshotCell(
   if (own !== undefined && context.hooks.pageDebug.paused())
     throw new NotAvailable({
       feature: "cell.snapshot",
-      reason: "the headless page is paused in the debugger; resume it (debug.resume) first.",
+      reason: "the client page is paused in the debugger; resume it (debug.resume) first.",
     });
   const { image: drawn, imageFailed, ...asked } = await askPage(context, deps, attachment, request);
   const read = asked.rendered ? asked : { ...asked, text: notRendered };

@@ -1,6 +1,8 @@
-// The daemon's headless browser: at most one per daemon, the system's Chrome, Chromium or Edge
-// (launch.ts), launched on the first page asked for and closed with the last one, in a fresh profile removed when it
-// closes. Its pipe is its leash: a daemon that dies, even by SIGKILL, closes it and Chrome exits. A launch that fails or
+// The daemon's headless browser, or its headed one for debug windows: at most one of each per daemon, the system's
+// Chrome, Chromium or Edge (launch.ts), launched on the first page asked for and closed with the last one, in a fresh
+// profile removed when it closes. The headed one's first blank tab closes once a page of its own is open, and a page
+// opened `isolated` gets a browser context of its own: a window of its own and a renderer apart, so it never stops
+// with a page paused in the debugger. Its pipe is its leash: a daemon that dies, even by SIGKILL, closes it and Chrome exits. A launch that fails or
 // hangs, or a browser that exits before it served a page, waits a growing delay before the next launch (2 s doubling up
 // to a minute), so a browser that cannot start is not started in a loop; one killed after it served starts again at
 // the next need. A page that does not close when told gets the whole browser killed. The stop kills a launch in flight
@@ -20,15 +22,19 @@ import { guardPage } from "./page.js";
 export { HeadlessFailed } from "./launch.js";
 
 export type HeadlessBrowserOptions = {
-  /** `.jsnb/headless/`: the profiles' folder, made 0700 on first use. */
+  /** `.jsnb/headless/` (`.jsnb/window/` for the headed one): the profiles' folder, made 0700 on first use. */
   readonly dir: string;
+  /** A visible browser, for debug windows. */
+  readonly headed: boolean;
   readonly log: Log;
   /** realm.headlessBrowser and realm.headlessSandbox, read at each launch. */
   readonly settings: () => { readonly browser: string | null; readonly sandbox: boolean };
 };
 
+type OpenOptions = { readonly isolated?: boolean };
+
 export type HeadlessBrowser = {
-  readonly open: (target: PageTarget) => Promise<GuardedPage>;
+  readonly open: (target: PageTarget, options?: OpenOptions) => Promise<GuardedPage>;
   readonly stop: () => Promise<void>;
 };
 
@@ -38,6 +44,8 @@ type Running = {
   closing: boolean;
   /** A page loaded in it: a browser that exits before any did failed to start. */
   served: boolean;
+  /** The pages it opened with, closed once one of ours is open (a headed browser's blank tab). */
+  initial: Page[];
 };
 
 type State = {
@@ -111,7 +119,12 @@ function watch(state: State, own: Running): void {
 async function launchTracked(state: State, path: string, sandbox: boolean): Promise<Launched> {
   const { options, stopping } = state;
   const profile = await mkdtemp(join(options.dir, "profile-"));
-  const launching = launch(path, profile, { sandbox, log: options.log, signal: stopping.signal });
+  const launching = launch(path, profile, {
+    sandbox,
+    headed: options.headed,
+    log: options.log,
+    signal: stopping.signal,
+  });
   void tracked(
     state,
     launching.then(
@@ -146,7 +159,8 @@ async function start(state: State): Promise<Running> {
   }
   backoff.failures = 0;
   backoff.retryAt = 0;
-  const own: Running = { launched, pages: new Set(), closing: false, served: false };
+  const initial = await launched.browser.pages().catch(() => []);
+  const own: Running = { launched, pages: new Set(), closing: false, served: false, initial };
   state.current = own;
   watch(state, own);
   const fields = { browserPid: launched.child.pid, path: found.path, sandbox };
@@ -172,25 +186,54 @@ function release(state: State, own: Running): void {
   void finish(state, own, "no page left");
 }
 
+/** A page of `own`, in a browser context of its own when `isolated`: the context closes with the page. */
+async function pageOf(own: Running, isolated: boolean): Promise<Page> {
+  const { browser } = own.launched;
+  if (!isolated) return browser.newPage();
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    page.once("close", () => {
+      void context.close().catch(() => undefined);
+    });
+    return page;
+  } catch (error) {
+    await context.close().catch(() => undefined);
+    throw error;
+  }
+}
+
 /** A new page of the running browser, on a new one when it died before its disconnect was heard. */
-async function newPage(state: State): Promise<{ readonly own: Running; readonly page: Page }> {
+async function newPage(
+  state: State,
+  isolated: boolean,
+): Promise<{ readonly own: Running; readonly page: Page }> {
   const own = await browserOf(state);
   try {
-    return { own, page: await own.launched.browser.newPage() };
+    return { own, page: await pageOf(own, isolated) };
   } catch (error) {
     if (alive(own.launched)) throw error;
     void finish(state, own, "gone");
     const next = await browserOf(state);
-    return { own: next, page: await next.launched.browser.newPage() };
+    return { own: next, page: await pageOf(next, isolated) };
   }
 }
 
-async function open(state: State, target: PageTarget): Promise<GuardedPage> {
+/** The blank tab a headed browser opened with goes once a page of ours is open, so its window is that page's. */
+function closeInitial(own: Running): void {
+  for (const page of own.initial.splice(0)) void page.close().catch(() => undefined);
+}
+
+async function open(
+  state: State,
+  target: PageTarget,
+  { isolated = false }: OpenOptions = {},
+): Promise<GuardedPage> {
   if (state.stopped) throw new HeadlessFailed("the daemon is stopping.");
   state.opening += 1;
   let own: Running | undefined;
   try {
-    const made = await newPage(state);
+    const made = await newPage(state, isolated);
     own = made.own;
     const holder = own;
     const { log, dir } = state.options;
@@ -211,6 +254,7 @@ async function open(state: State, target: PageTarget): Promise<GuardedPage> {
     );
     own.pages.add(guarded);
     own.served = true;
+    closeInitial(own);
     return guarded;
   } finally {
     state.opening -= 1;
@@ -233,7 +277,7 @@ export function createHeadlessBrowser(options: HeadlessBrowserOptions): Headless
     backoff: { failures: 0, retryAt: 0, last: "" },
   };
   return {
-    open: (target) => open(state, target),
+    open: (target, openOptions) => open(state, target, openOptions),
     stop: async () => {
       state.stopped = true;
       state.stopping.abort();

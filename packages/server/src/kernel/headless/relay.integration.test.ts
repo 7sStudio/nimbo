@@ -61,6 +61,7 @@ beforeAll(async () => {
   if (!browser.found) return;
   launched = await launch(browser.path, await mkdtemp(join(dir, "profile-")), {
     sandbox: true,
+    headed: false,
     log: quiet,
     signal: new AbortController().signal,
   });

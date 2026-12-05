@@ -1,6 +1,7 @@
 // The browser the headless realm runs: the setting realm.headlessBrowser, else CHROME_PATH (the
 // variable chrome-launcher and Lighthouse read), else the usual installs of Chrome, Chromium and Edge on macOS and
-// Linux. Nothing is downloaded; with none found, the answer lists every place looked at.
+// Linux. Nothing is downloaded; with none found, the answer lists every place looked at. A debug window also needs a
+// display.
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -65,4 +66,16 @@ export function findBrowser(
   ];
   const path = looked.find((each) => executable(each));
   return path === undefined ? { found: false, looked } : { found: true, path };
+}
+
+/** Why a headed window cannot open here, or undefined when it can: macOS and Windows always have a screen to draw
+ * on; elsewhere X11 or Wayland must be named. */
+export function noDisplay(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  if (platform === "darwin" || platform === "win32") return undefined;
+  const named = (name: string): boolean => (env[name] ?? "") !== "";
+  if (named("DISPLAY") || named("WAYLAND_DISPLAY")) return undefined;
+  return "no display to open a window on (neither DISPLAY nor WAYLAND_DISPLAY is set). Debug client cells from the CLI or an agent, in the headless page, instead.";
 }
