@@ -42,7 +42,8 @@ import { locate, statusOf } from "./status.js";
 import { stashApply, stashDrop, stashList, stashPop, stashPush } from "./stash.js";
 import { refusal } from "./tree.js";
 import { checkVersion } from "./version.js";
-import { textconvInstall, textconvStatus, textconvUninstall } from "./textconv.js";
+import type { TextconvLauncher } from "./textconv.js";
+import { installTextconv, removeTextconv, textconvCommand, textconvStatus } from "./textconv.js";
 import { commit, discard, init, stage, unstage } from "./writes.js";
 
 export type GitServiceOptions = {
@@ -54,6 +55,10 @@ export type GitServiceOptions = {
   readonly path?: string;
   /** How long git.changed waits for more changes; 300 ms by default. */
   readonly debounceMs?: number;
+  /** The running nimbo the notebook text driver's command is made of. */
+  readonly launcher: TextconvLauncher;
+  /** Whether the text driver is wanted now (git.textconv and git.enabled). */
+  readonly textconvWanted: () => boolean;
 };
 
 /** At most one git.progress per operation every 100 ms, the latest line kept for the next. */
@@ -130,6 +135,46 @@ async function cancellable<T>(
   }
 }
 
+/** Keeps the notebook text driver as the settings want it, one pass at a time; a failure is logged once at debug and
+ * never thrown, since it runs beside the daemon's start and its settings. */
+function textconvKeeper(context: GitContext, options: GitServiceOptions) {
+  let command: Promise<string | undefined> | undefined;
+  let last: Promise<void> = Promise.resolve();
+  let told = false;
+  const tell = (fields: Record<string, unknown>, message: string): void => {
+    if (told) return;
+    told = true;
+    options.log.debug(fields, message);
+  };
+  const pass = async (): Promise<void> => {
+    const found = await context.location();
+    if (found === undefined) return;
+    if (!options.textconvWanted()) {
+      await removeTextconv(context, found);
+      return;
+    }
+    command ??= textconvCommand(options.launcher);
+    const chosen = await command;
+    if (chosen === undefined) {
+      tell(
+        { launcher: options.launcher },
+        "the notebook text driver is not installed: no nimbo command runs",
+      );
+      return;
+    }
+    await installTextconv(context, found, chosen);
+  };
+  return {
+    sync: (): Promise<void> => {
+      last = last.then(pass).catch((error: unknown) => {
+        tell({ err: error }, "the notebook text driver could not be kept in step with its setting");
+      });
+      return last;
+    },
+    idle: (): Promise<void> => last,
+  };
+}
+
 export function createGitService(options: GitServiceOptions) {
   const gitOptions: GitOptions = options.path === undefined ? {} : { path: options.path };
   const holder: { announcer?: ReturnType<typeof createAnnouncer> } = {};
@@ -153,6 +198,7 @@ export function createGitService(options: GitServiceOptions) {
   });
   holder.announcer = announcer;
   const operations = createOperations(runningEvents(options.bus));
+  const textconv = textconvKeeper(context, options);
   const announced = async <T>(work: () => Promise<T>): Promise<T> => {
     try {
       return await work();
@@ -202,11 +248,17 @@ export function createGitService(options: GitServiceOptions) {
     discardChange: (input: Parameters<typeof discardChange>[1]) =>
       short("restore", (c) => discardChange(c, input)),
     commit: (input: Parameters<typeof commit>[1]) => short("commit", (c) => commit(c, input)),
-    init: () => short("init", (c) => init(c)),
-    textconvStatus: () => textconvStatus(context),
-    textconvInstall: (input: Parameters<typeof textconvInstall>[1]) =>
-      short("config", (c) => textconvInstall(c, input)),
-    textconvUninstall: () => short("config", (c) => textconvUninstall(c)),
+    init: async () => {
+      const made = await short("init", (c) => init(c));
+      void textconv.sync();
+      return made;
+    },
+    textconvStatus: async () => {
+      await textconv.idle();
+      return textconvStatus(context);
+    },
+    /** Installs or removes the notebook text driver as the settings say; never throws. */
+    textconvSync: textconv.sync,
     fetch: (input: Parameters<typeof fetchRemote>[1]) =>
       long("fetch", (run, c) => fetchRemote(c, input, run)),
     pull: (input: Parameters<typeof pull>[1]) => long("pull", (run, c) => pull(c, input, run)),
@@ -236,6 +288,7 @@ export function createGitService(options: GitServiceOptions) {
     close: async () => {
       operations.cancel();
       await operations.idle();
+      await textconv.idle();
       announcer.close();
     },
   };

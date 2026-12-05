@@ -4,6 +4,7 @@
 // and the daemon's own timeouts for a route request and a /npm/ build (30 s each by default).
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { IdGenerator } from "@jsnb/core";
@@ -57,6 +58,9 @@ export type ServerOptions = {
   readonly nodes?: WorkspaceOptions["nodes"];
   /** The debug windows' browser runs headless, nothing drawn on a screen (the tests'); default false. */
   readonly debugWindowsHeadless?: boolean;
+  /** The CLI entry (`dist/main.js` of the CLI that started this daemon), whose `textconv` git runs with this
+   * process's Node as the notebook text driver; default NIMBO_CLI_ENTRY, which the CLI sets for what it starts. */
+  readonly cliEntry?: string;
 };
 
 export type ResolvedOptions = {
@@ -78,6 +82,7 @@ export type ResolvedOptions = {
   readonly daemonEntry: string | undefined;
   readonly nodes: WorkspaceOptions["nodes"];
   readonly debugWindowsHeadless: boolean;
+  readonly cliEntry: string | undefined;
 };
 
 const Plain = z.object({
@@ -98,6 +103,7 @@ const Plain = z.object({
   rootCheckMs: z.number().int().positive().max(maxTimerMs).optional(),
   daemonEntry: z.string().min(1).optional(),
   debugWindowsHeadless: z.boolean().optional(),
+  cliEntry: z.string().min(1).optional(),
 });
 
 /** The built entry beside this module (dist/options.js → dist/main.js); none when this module runs from its source. */
@@ -105,6 +111,12 @@ function builtEntry(): string | undefined {
   const entry = fileURLToPath(new URL("./main.js", import.meta.url));
   return existsSync(entry) ? entry : undefined;
 }
+
+/** NIMBO_CLI_ENTRY when it is an absolute path. */
+const cliEntryOf = (env: NodeJS.ProcessEnv): string | undefined => {
+  const entry = env.NIMBO_CLI_ENTRY;
+  return entry !== undefined && isAbsolute(entry) ? entry : undefined;
+};
 
 /** The user config folder. */
 export function defaultUserConfigDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -144,5 +156,6 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     daemonEntry: options.daemonEntry ?? builtEntry(),
     nodes: options.nodes,
     debugWindowsHeadless: options.debugWindowsHeadless ?? false,
+    cliEntry: options.cliEntry ?? cliEntryOf(process.env),
   };
 }
