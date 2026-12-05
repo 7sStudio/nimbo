@@ -88,7 +88,8 @@ const misaligned = (page: Page) =>
     });
   });
 
-/** Lists of a panel whose rows do not share their left edge, and regions that overlap. */
+/** Lists of a panel whose rows do not share their left edge or whose parts run past a row's end, and regions that
+ * overlap. */
 const uneven = (page: Page) =>
   page.evaluate(() => {
     const lists = [
@@ -119,7 +120,19 @@ const uneven = (page: Page) =>
           : [],
       ),
     );
-    return [...ragged, ...overlaps];
+    // a row's own parts stay inside it: a badge or an end word pushed past it is hidden by the panel's edge
+    const overrun = lists.flatMap((list) =>
+      [...list.children].flatMap((row) => {
+        const end = row.getBoundingClientRect().right;
+        return [...row.children].flatMap((part) => {
+          const box = part.getBoundingClientRect();
+          return box.width > 2 && box.right > end + 1
+            ? [`"${part.textContent.trim().slice(0, 40)}" runs past its row`]
+            : [];
+        });
+      }),
+    );
+    return [...ragged, ...overlaps, ...overrun];
   });
 
 /** Icons of ours drawn narrower or flatter than they are tall or wide (a button's padding squeezing its icon): every

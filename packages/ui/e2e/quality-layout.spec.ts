@@ -1,12 +1,13 @@
 // Journey: nothing is cut off, spills or goes out of line, whatever the names are.
-// A notebook with a long file name, a long function name, a long route and a long secret name is run, then every
-// place a name shows is opened: the cell headers under the column header, the Explorer, the Environment with its
-// forms, the Agent view, the inspector, the bottom panel's tabs (Console, Activity, Problems, Kernel log), an agent
-// edit's card and full diff, the palette, the folded cells and a second tab on the notebook, view only; with the regions
-// at their widest and narrowest, hidden to their icons, and in the dark theme; with the Search view's matches and every
+// A notebook with a long file name, a long function name, a long route and a long secret name (with its flags' badges
+// and a note) is run, then every place a name shows is opened: the cell headers under the column header, the Explorer,
+// the Environment with its forms and at the regions' widest and narrowest, the Agent view, the inspector, the bottom
+// panel's tabs (Console, Activity, Problems, Kernel log), an agent edit's card and full diff, the palette, the folded
+// cells and a second tab on the notebook, view only; with the regions at their widest and narrowest, hidden to their
+// icons, and in the dark theme; with the Search view's matches and every
 // cell folded by Alt Z, its name column saying what is inside; and Home with a long folder, file, title, route,
 // export and secret, its panels at every size and in both themes (quality-home.ts). The long route's line wraps with its
-// continuation hanging under its text, the Environment says its packages in words and shows a secret's Edit on hover,
+// continuation hanging under its text, the Environment says its packages in words and shows a secret's actions on hover,
 // its value field focused with the page's one focus hairline. Then the Examples entry opens a copy of the client example, whose
 // Run all runs every client cell in the built page, and Open folder moves the page to another folder's daemon after
 // asking about the open notebooks. The layout holds at each step and no error reaches the console.
@@ -44,6 +45,12 @@ async function opened(page: Page, world: World): Promise<string> {
   const secret = "STRIPE_WEBHOOK_SECRET_WITH_A_VERY_LONG_NAME_INDEED";
   await writeFile(world.path(".env"), `STRIPE_SECRET_KEY=sk_test_x\n${secret}=whsec_x\n`);
   const url = field(await world.jsnb("open", notebook, "--no-browser"), "url");
+  // badges beside a long name, a short one's too, and a note
+  await world.jsnb("secrets", "flag", "--name", "STRIPE_SECRET_KEY", "--show");
+  await world.jsnb(
+    ...["secrets", "flag", "--name", secret, "--live", "--public"],
+    ...["--note", "The signing secret of the webhook endpoint, from the Stripe dashboard"],
+  );
   for (const [type, source] of sources)
     await world.jsnb("cell", "add", "-n", notebook, "--type", type, "--source", source);
   await page.goto(url);
@@ -141,6 +148,9 @@ async function sizes(page: Page): Promise<void> {
       page,
       key === "End" ? "every region at its widest" : "every region at its narrowest",
     );
+    await page.getByRole("button", { name: /^Environment/u }).click();
+    await sound(page, `the Environment at its ${key === "End" ? "widest" : "narrowest"}`);
+    await page.getByRole("button", { name: /^Explorer/u }).click();
   }
   for (const grip of grips) await page.getByTestId(grip).dblclick();
   for (const key of ["b", "i", "j"]) await page.keyboard.press(`ControlOrMeta+${key}`);
