@@ -44,7 +44,7 @@ terminal's width (at most 120 columns, 80 off a terminal), and aligned rows whos
 help is written as plain text and read into that layout: a summary in plain words, the usage, prose, examples where the
 usage is not self-evident, the flags with the `--json` shape, and a last paragraph `API: <names>` shown dim, naming the
 registry commands behind it for scripts. The generated pages are built from the registry's descriptions, which stay
-plain. Colour (`io/colour.ts`) is decided per stream: `--color=always|never` (a flag every command takes),
+plain and open with one short sentence of what the command does. Colour (`io/colour.ts`) is decided per stream: `--color=always|never` (a flag every command takes),
 then `FORCE_COLOR` (`0` off, any other value on), then `NO_COLOR` set and non-empty or `TERM=dumb` off, else on when
 the stream is a terminal. Headings are bold, command, flag and variable names cyan, placeholders dim; the 16 basic
 colours only, so the terminal's theme picks the hues. The same styles name an error in red on a terminal's stderr, and
