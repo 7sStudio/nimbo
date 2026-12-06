@@ -119,7 +119,8 @@ export function planOf(args: ShortcutArgs): Plan {
 export const help = `nimbo outputs <cell> [flags]: print a cell's last outputs, or query one of its values
 
 With no flag, every output of the run as the page shows it, after a status line that names who asked for the
-run when it was not the page ("run by claude-code over MCP", "run over the CLI"). A query flag (--where, --query,
+run when it was not the page ("run by claude-code over MCP", "run over the CLI") and marks a run this kernel did
+not make ("saved: an earlier session's run": the file's saved outputs, or those Restart to Update carried). A query flag (--where, --query,
 --jq or --sql, one at a time) asks the daemon about one value output (the last one, or --index), so a large value
 never travels whole; --format prints that value, or the query's answer, as:
   pretty   the tree the page shows, fully open; SQL rows as a table (the default)
