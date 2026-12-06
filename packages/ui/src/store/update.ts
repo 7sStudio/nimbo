@@ -154,7 +154,7 @@ export const useUpdateStore = defineStore("update", () => {
       });
     if (previous === null && next.updatedFrom !== undefined)
       notice("updated", next.current, () => {
-        ui.toast({ kind: "success", title: `Updated to nimbo ${next.current}` });
+        ui.toast({ kind: "success", title: `Updated to nimbo ${next.current}`, sticky: true });
       });
   }
 
