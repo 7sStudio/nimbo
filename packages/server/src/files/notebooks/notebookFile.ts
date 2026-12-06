@@ -14,7 +14,7 @@ import { isSymbolicLink, writeAtomically } from "../atomicWrite.js";
 import { readRegularFile } from "../regularFile.js";
 
 /** A notebook is a program's file: far below this. */
-const maxNotebookBytes = 64 * 1024 * 1024;
+export const maxNotebookBytes = 64 * 1024 * 1024;
 
 export type NotebookRead =
   | { readonly kind: "missing" }

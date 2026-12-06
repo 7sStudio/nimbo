@@ -3,7 +3,8 @@
 // pages reconnect to it by themselves; if it does not listen, the launcher points back at this version and this
 // version's daemon starts again in its place, told why (its update state says so), on the same port: a port another
 // program took meanwhile is waited for a few seconds, and only then is any port taken, which the open pages cannot find,
-// so the reason, the log and the terminal say the new address. Either opens again the notebooks that were open here.
+// so the reason, the log and the terminal say the new address. Either opens again the notebooks that were open here,
+// with the outputs this daemon left for it in `.jsnb/` (files/update/carriedOutputs.ts).
 // The token goes to the new process in its environment, which it takes out of its own at once, never on a command
 // line.
 import { createServer } from "node:net";
