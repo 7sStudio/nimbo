@@ -3,8 +3,10 @@
 /** Places a new container in the page; the host slots it once (ui's DomView), the default appends it to the body. */
 export type Mount = (cell: string, container: HTMLElement) => void;
 
-/** User output inherits `color-scheme` and nothing else; `font` and the rest reset to initial. */
-const containerStyle = "all: initial; display: block; color-scheme: inherit";
+/** User output inherits `color-scheme` and nothing else; the rest resets to initial, but for the font family, the
+ * page's own (a sans-serif where the page names none) rather than the browser's serif. Sizes stay the browser's. */
+const containerStyle =
+  "all: initial; display: block; color-scheme: inherit; font-family: var(--font, system-ui, sans-serif)";
 
 export type Containers = {
   readonly get: (cell: string) => HTMLElement | undefined;
