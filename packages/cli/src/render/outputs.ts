@@ -79,13 +79,15 @@ function requesterNote(execution: Execution): string {
   return words === null ? "" : `, ${words}`;
 }
 
-/** `x_9f8e7d6c ok 12 ms`, `… running (timed out waiting)`; with `requester`, who asked for the run when not the page. */
+/** `x_9f8e7d6c ok 12 ms`, `… running (timed out waiting)`, `… ok 12 ms (saved: …)` for a run the kernel did not make;
+ * with `requester`, who asked for the run when not the page. */
 function statusLine(execution: Execution, requester: boolean): string {
   const took =
     execution.durationMs === undefined ? "" : ` ${String(Math.round(execution.durationMs))} ms`;
   const waited = execution.timedOut === true ? " (still running; the wait timed out)" : "";
   const by = requester ? requesterNote(execution) : "";
-  return `${execution.cell} ${execution.id} ${execution.status}${took}${by}${pausedNote(execution) ?? waited}\n`;
+  const saved = execution.restored === true ? " (saved: an earlier session's run)" : "";
+  return `${execution.cell} ${execution.id} ${execution.status}${took}${by}${saved}${pausedNote(execution) ?? waited}\n`;
 }
 
 /**

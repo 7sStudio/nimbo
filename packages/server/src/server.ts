@@ -36,6 +36,8 @@ import type { RestartPlan } from "./notebook/workspace/updates.js";
 import { createUpdates } from "./notebook/workspace/updates.js";
 import type { HandedOver } from "./restart.js";
 import { handOver } from "./restart.js";
+import { readCarried, writeCarried } from "./files/update/carriedOutputs.js";
+import { carriedOf, savesOutputs } from "./notebook/session/fileForm.js";
 import { installerOf, pointBack } from "@jsnb/install";
 
 export type RunningServer = {
@@ -55,6 +57,9 @@ export type RunningServer = {
    * again), and why the new one did not when it did not; undefined when the daemon just stopped. */
   readonly handedOver: () => HandedOver | undefined;
 };
+
+/** How long a restart waits for the outputs it carries to be written. */
+const keepOutputsMs = 5_000;
 
 /** Starts a daemon for `options.workspace`; resolves once it listens and server.json is written. */
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
@@ -95,6 +100,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   let openAtRestart: readonly string[] = [];
   let handed: HandedOver | undefined;
   try {
+    const carried = await readCarried(jsnb.dir, resolved.reopen, log);
     const own = await findOwnInstall(resolved.cliEntry);
     // the workspace, the command table and the HTTP server, wired to one stopper
     const bus = createEventBus(resolved.now);
@@ -118,6 +124,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       ...(resolved.nodes === undefined ? {} : { nodes: resolved.nodes }),
       debugWindowsHeadless: resolved.debugWindowsHeadless,
       launcher: { node: process.execPath, entry: resolved.cliEntry },
+      carried: carried.take,
     });
     const requestStop = (): void => void stopper.stop();
     const updates = createUpdates({
@@ -207,6 +214,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       const other = await readServerFile(jsnb.serverFile); // the winner's: read, never judged or removed here
       throw new DaemonRunning({ workspace: root, pid: other?.pid ?? 0, port: other?.port ?? 0 });
     }
+    await carried.discard();
     const clearWatch = watchRoot({
       root,
       everyMs: resolved.rootCheckMs,
@@ -217,6 +225,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const shutdown = async (): Promise<void> => {
       updates.close();
       const steps: readonly (readonly [string, () => Promise<void>])[] = [
+        ["keep the outputs for the update", () => keepOutputs(restartPlan)],
         ["close the notebooks", () => workspace.close()],
         ["write the tutorial's progress", () => tutorial.close()],
         ["close the sockets and the listener", () => http.close()],
@@ -230,6 +239,27 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       }
       log.info({}, "the daemon stopped");
       closeLog();
+    };
+    /** Before an update's restart: the outputs of the notebooks whose files do not save them, for the next daemon. A
+     * slow disk never holds the restart up for long. */
+    const keepOutputs = async (plan: RestartPlan | undefined): Promise<void> => {
+      if (plan === undefined) return;
+      const redact = redactor.view("file");
+      const notebooks = (await workspace.notebooks.sessions()).flatMap(({ ref, context }) => {
+        if (savesOutputs(context.settings(), context.header)) return [];
+        const cells = carriedOf(context.cells.list(), redact);
+        return Object.keys(cells).length === 0 ? [] : [{ notebook: ref, cells }];
+      });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<"late">((done) => {
+        timer = setTimeout(() => {
+          done("late");
+        }, keepOutputsMs);
+      });
+      const kept = await Promise.race([writeCarried(jsnb.dir, notebooks, log), late]);
+      clearTimeout(timer);
+      if (kept === "late")
+        log.warn({}, "the outputs were not all kept in time for the update's restart");
     };
     /** Hands the workspace to the update's daemon once this one has let go of everything. */
     const restartOn = async (plan: RestartPlan | undefined): Promise<void> => {

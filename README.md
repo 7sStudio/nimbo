@@ -561,8 +561,8 @@ nimbo uninstall    # nimbo, its Node and its DuckDB; --purge also your settings
 ```
 
 The app updates itself as VS Code does: it checks for a new release after it starts and once a day, downloads and
-installs it in the background, and the gear (bottom left) offers Restart to Update; your notebooks are saved and the
-page reloads on the new version. The `update.mode` setting (your own settings only) picks `auto` (the default),
+installs it in the background, and the gear (bottom left) offers Restart to Update; your notebooks are saved, the
+page reloads on the new version and each cell shows the outputs it showed, marked Saved (the kernel starts afresh). The `update.mode` setting (your own settings only) picks `auto` (the default),
 `notify` (only the notice; Download Update is yours to click) or `off` (never checks). Every update must be signed by
 a key the app trusts: one that is not is refused, said in the gear and About, and nothing changes. Help > About shows
 the version, where it runs from and the signing keys it trusts.

@@ -173,7 +173,8 @@ The shortcuts' `--json` documents: `open` `{ path, created, started, browser, ur
 selection, `notebook.run`'s output); the others print their command's output verbatim.
 
 `nimbo outputs`: with no flag it prints every output of the last run, after a status line that names who asked for the
-run when it was not the page (`run by claude-code over MCP`, `run over the CLI`). A query flag, `--format`, `--index` or `--full`
+run when it was not the page (`run by claude-code over MCP`, `run over the CLI`) and marks a run this kernel did not make
+(`saved: an earlier session's run`: the file's saved outputs, or those Restart to Update carried). A query flag, `--format`, `--index` or `--full`
 reads one value output, the last one unless `--index` names another. `pretty` is output-view's tree fully open (SQL
 rows as a table); `json` plain JSON; `ndjson` one line per array item, one line for anything else; `csv` a table with a header row:
 a SQL answer's columns and rows (the header alone when there are none), or a value that is a non-empty array of records

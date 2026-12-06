@@ -3,13 +3,15 @@
 // a notebook open, the new daemon on the same port with the same token and the notebook as it was, the old version
 // removed once its daemon has gone; then a release whose daemon does not start, after which the old version starts
 // again, the launcher points back at it and the status says why, on another port whose address it gives when another
-// program took the old one meanwhile. Then signed releases, the daemon a build that trusts throwaway keys: a release
+// program took the old one meanwhile. The outputs on screen come back after either as saved runs, from a hand-over file
+// in `.jsnb/` (0600, secrets masked as in any file, deleted once used, the notebook file untouched), but onto a cell
+// the file changed, and never at an ordinary start. Then signed releases, the daemon a build that trusts throwaway keys: a release
 // signed by a trusted key (the backup one too) installs and says which key signed it; an unsigned one, a changed
 // manifest, a changed tarball, one signed by a key it does not trust and an older one offered as the latest are each
 // refused, the installed version untouched and the state failed with the refusal.
 import { spawn } from "node:child_process";
 import { existsSync, readlinkSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -56,38 +58,24 @@ const alive = (pid: number): boolean => {
   }
 };
 
-/** A scratch home with the installer's install of 0.1.0 and a releases folder, and 0.1.0's daemon started: this
- * repository's build, or `signed`'s, whose releases its key signs and whose daemon trusts `signed.trusted`. */
-async function setUp(signed?: { readonly signer: SigningPair; readonly links: typeof links }) {
-  const home = await mkdtemp(join(tmpdir(), "nimbo-restart-"));
-  const releases = await releasesFolder(signed?.signer);
-  cleanups.push(async () => {
-    const file = await serverFile(join(home, "ws")).catch(() => undefined);
-    if (file !== undefined && alive(file.pid)) process.kill(file.pid, "SIGKILL");
-    await releases.remove();
-    await rm(home, { recursive: true, force: true });
-  });
-  const install = await installFake(home, { version: "0.1.0", links: signed?.links ?? links });
-  const ws = join(home, "ws");
-  await mkdir(ws);
-  // notify: the check says what it found and the install waits for the call
-  await mkdir(join(home, "config", "nimbo"), { recursive: true });
-  await writeFile(join(home, "config", "nimbo", "settings.json"), '{ "update.mode": "notify" }\n');
-  const version = join(install.dataDir, "versions", "0.1.0");
-  const env = {
-    ...process.env,
-    HOME: home,
-    XDG_CONFIG_HOME: join(home, "config"),
-    XDG_DATA_HOME: join(home, "data"),
-    NIMBO_INSTALL_BASE: releases.base,
-    NIMBO_CLI_ENTRY: install.cliEntry("0.1.0"),
-  };
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** Starts the daemon of the installed `version` on `ws` with `env`; resolves once it listens. */
+async function startDaemon(dataDir: string, version: string, ws: string, env: Env) {
+  const dir = join(dataDir, "versions", version);
   const child = spawn(
-    join(version, "node", "bin", "node"),
+    join(dir, "node", "bin", "node"),
     [
-      join(version, "app", "node_modules", "@jsnb", "server", "dist", "main.js"),
-      ...["--workspace", ws, "--port", "0", "--user-config", join(home, "config", "nimbo")],
-      ...["--ui", join(version, "app", "node_modules", "@jsnb", "ui", "dist")],
+      join(dir, "app", "node_modules", "@jsnb", "server", "dist", "main.js"),
+      ...[
+        "--workspace",
+        ws,
+        "--port",
+        "0",
+        "--user-config",
+        join(String(env.XDG_CONFIG_HOME), "nimbo"),
+      ],
+      ...["--ui", join(dir, "app", "node_modules", "@jsnb", "ui", "dist")],
     ],
     { env, stdio: ["ignore", "pipe", "pipe"] },
   );
@@ -104,8 +92,49 @@ async function setUp(signed?: { readonly signer: SigningPair; readonly links: ty
       reject(new Error("the daemon exited before it listened"));
     });
   });
-  const first = await serverFile(ws);
-  return { home, ws, install, releases, first, exited };
+  return { exited, file: await serverFile(ws) };
+}
+
+type SetUp = {
+  /** Signed releases: this build's, whose releases its key signs and whose daemon trusts `signed.trusted`. */
+  readonly signed?: { readonly signer: SigningPair; readonly links: typeof links };
+  /** User settings besides update.mode. */
+  readonly settings?: Readonly<Record<string, unknown>>;
+  /** Files written into the workspace before the daemon starts. */
+  readonly files?: Readonly<Record<string, string>>;
+};
+
+/** A scratch home with the installer's install of 0.1.0 and a releases folder, and 0.1.0's daemon started: this
+ * repository's build, or `signed`'s. */
+async function setUp({ signed, settings = {}, files = {} }: SetUp = {}) {
+  const home = await mkdtemp(join(tmpdir(), "nimbo-restart-"));
+  const releases = await releasesFolder(signed?.signer);
+  cleanups.push(async () => {
+    const file = await serverFile(join(home, "ws")).catch(() => undefined);
+    if (file !== undefined && alive(file.pid)) process.kill(file.pid, "SIGKILL");
+    await releases.remove();
+    await rm(home, { recursive: true, force: true });
+  });
+  const install = await installFake(home, { version: "0.1.0", links: signed?.links ?? links });
+  const ws = join(home, "ws");
+  await mkdir(ws);
+  for (const [name, text] of Object.entries(files)) await writeFile(join(ws, name), text);
+  // notify: the check says what it found and the install waits for the call
+  await mkdir(join(home, "config", "nimbo"), { recursive: true });
+  await writeFile(
+    join(home, "config", "nimbo", "settings.json"),
+    `${JSON.stringify({ "update.mode": "notify", ...settings })}\n`,
+  );
+  const env = {
+    ...process.env,
+    HOME: home,
+    XDG_CONFIG_HOME: join(home, "config"),
+    XDG_DATA_HOME: join(home, "data"),
+    NIMBO_INSTALL_BASE: releases.base,
+    NIMBO_CLI_ENTRY: install.cliEntry("0.1.0"),
+  };
+  const { exited, file: first } = await startDaemon(install.dataDir, "0.1.0", ws, env);
+  return { home, ws, install, releases, first, exited, env };
 }
 
 /** Waits for server.json to name a live daemon other than `pid`. */
@@ -176,6 +205,7 @@ describe("Restart to Update", () => {
     const { ws, install, releases, first, exited } = await setUp();
     const { port, token } = first;
     await call(port, token, "notebook.create", { path: "kept.jsnb" });
+    const cell = await ranCell(port, token, "kept.jsnb", "const answer = 6 * 7;\nanswer");
     await releases.publish({ version: "0.2.0", links, brokenDaemon: true });
     await call(port, token, "update.install");
     expect(await call(port, token, "update.restart", { force: true })).toEqual({
@@ -195,6 +225,11 @@ describe("Restart to Update", () => {
         timeout: 15_000,
       })
       .toMatchObject({ notebook: { path: "kept.jsnb" } });
+    // the outputs carried over the restart come back with the old version too
+    const run = await lastRun(port, token, "kept.jsnb", cell);
+    expect(run).toMatchObject({ status: "ok", restored: true });
+    expect(JSON.stringify(run?.outputs)).toContain("42");
+    expect(await handOvers(ws)).toEqual([]);
     expect(readlinkSync(install.bin)).toBe(
       join(install.dataDir, "versions", "0.1.0", "bin", "nimbo"),
     );
@@ -248,6 +283,177 @@ describe("Restart to Update", () => {
   });
 });
 
+const handOverName = /^update-outputs-[0-9a-f]{16}\.json$/u;
+
+/** The hand-over files in `ws`'s `.jsnb/` now. */
+const handOvers = async (ws: string): Promise<string[]> =>
+  (await readdir(join(ws, ".jsnb"))).filter((name) => handOverName.test(name));
+
+/** Reads each hand-over file the moment it shows in `ws`'s `.jsnb/` (the restart's daemon deletes them once it
+ * listens): `stop` answers their text and mode by name. */
+function catchHandOvers(ws: string) {
+  const caught = new Map<string, { text: string; mode: number }>();
+  const watch = { on: true };
+  const watching = (async () => {
+    while (watch.on) {
+      for (const name of await handOvers(ws).catch(() => [])) {
+        if (caught.has(name)) continue;
+        const path = join(ws, ".jsnb", name);
+        const read = await Promise.all([readFile(path, "utf8"), lstat(path)]).catch(
+          () => undefined,
+        );
+        if (read !== undefined && read[0] !== "")
+          caught.set(name, { text: read[0], mode: read[1].mode & 0o777 });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  })();
+  return {
+    stop: async () => {
+      watch.on = false;
+      await watching;
+      return caught;
+    },
+  };
+}
+
+/** Adds a server cell that runs `source` and waits for its run to end; its id. */
+async function ranCell(port: number, token: string, notebook: string, source: string) {
+  const added = await call(port, token, "cell.add", {
+    notebook,
+    type: "server",
+    source,
+    run: true,
+  });
+  const cell = (added.cell as { id: string }).id;
+  await expect
+    .poll(async () => (await lastRun(port, token, notebook, cell))?.status, { timeout: 30_000 })
+    .toBe("ok");
+  return cell;
+}
+
+type Run = { status: string; restored?: true; outputs: unknown[] };
+
+/** The cell's last run (cell.outputs), null when it has none. */
+const lastRun = async (port: number, token: string, notebook: string, cell: string) =>
+  (await call(port, token, "cell.outputs", { notebook, cell })).execution as Run | null;
+
+/** Waits for `notebook` to be open on the daemon at `port`. */
+const openOn = (port: number, token: string, notebook: string) =>
+  expect
+    .poll(() => call(port, token, "notebook.get", { notebook }).catch(() => ({})), {
+      timeout: 15_000,
+    })
+    .toMatchObject({ notebook: { path: notebook } });
+
+const stopped = async (pid: number) => {
+  process.kill(pid, "SIGTERM");
+  await expect.poll(() => alive(pid), { timeout: 15_000 }).toBe(false);
+};
+
+describe("outputs over Restart to Update", () => {
+  const secret = "supersecretvalue1";
+
+  it("shows each cell's last outputs again, as saved ones, the notebook file untouched and secrets masked", async () => {
+    const { ws, releases, first, exited } = await setUp({
+      settings: { "secrets.showInOutputs": true },
+      files: { ".env": `SECRET_KEY=${secret}\n` },
+    });
+    const { port, token } = first;
+    await call(port, token, "notebook.create", { path: "demo.jsnb" });
+    const answer = await ranCell(port, token, "demo.jsnb", "const answer = 6 * 7;\nanswer");
+    const printed = await ranCell(port, token, "demo.jsnb", "console.log('key', env.SECRET_KEY)");
+    const edited = await ranCell(port, token, "demo.jsnb", "'before'");
+    await call(port, token, "cell.update", {
+      notebook: "demo.jsnb",
+      cell: edited,
+      source: "'after'",
+    });
+    await call(port, token, "notebook.save", { notebook: "demo.jsnb" });
+    const before = await readFile(join(ws, "demo.jsnb"));
+    await releases.publish({ version: "0.2.0", links });
+    await call(port, token, "update.install");
+    const caught = catchHandOvers(ws);
+    expect(await call(port, token, "update.restart", {})).toEqual({ version: "0.2.0" });
+    expect(await exited).toBe(5);
+    const next = await nextDaemon(ws, first.pid);
+    await openOn(port, token, "demo.jsnb");
+    const restored = await lastRun(port, token, "demo.jsnb", answer);
+    expect(restored).toMatchObject({ status: "ok", restored: true });
+    expect(JSON.stringify(restored?.outputs)).toContain("42");
+    expect(
+      await call(port, token, "cell.get", { notebook: "demo.jsnb", cell: answer }),
+    ).toMatchObject({
+      cell: { status: "idle" },
+    });
+    const masked = JSON.stringify(await lastRun(port, token, "demo.jsnb", printed));
+    expect(masked).toContain("key ***");
+    // ran other code than the cell holds: no output to give back
+    expect(await lastRun(port, token, "demo.jsnb", edited)).toBeNull();
+    const files = [...(await caught.stop()).values()];
+    expect(files).toHaveLength(1);
+    expect(files[0]?.mode).toBe(0o600);
+    expect(files[0]?.text).toContain("key ***");
+    expect(files[0]?.text).not.toContain(secret);
+    expect(await handOvers(ws)).toEqual([]);
+    const after = await readFile(join(ws, "demo.jsnb"));
+    expect(after.equals(before)).toBe(true);
+    expect(after.toString("utf8")).not.toContain('"outputs"');
+    await stopped(next.pid);
+  });
+
+  it("drops the output of a cell the file changed, and applies none at an ordinary start", async () => {
+    const { ws, install, releases, first, exited, env } = await setUp();
+    const { port, token } = first;
+    await call(port, token, "notebook.create", { path: "demo.jsnb" });
+    const kept = await ranCell(port, token, "demo.jsnb", "'same'");
+    const changed = await ranCell(port, token, "demo.jsnb", "'before'");
+    await releases.publish({ version: "0.2.0", links });
+    await call(port, token, "update.install");
+    const caught = catchHandOvers(ws);
+    await call(port, token, "update.restart", {});
+    expect(await exited).toBe(5);
+    const next = await nextDaemon(ws, first.pid);
+    await openOn(port, token, "demo.jsnb");
+    expect(await lastRun(port, token, "demo.jsnb", changed)).toMatchObject({ restored: true });
+    const [[name, handOver] = ["", { text: "" }]] = [...(await caught.stop())];
+    await stopped(next.pid);
+    const later = { ...env, NIMBO_CLI_ENTRY: install.cliEntry("0.2.0") };
+    const plant = async () => {
+      await writeFile(join(ws, ".jsnb", name), handOver.text, { mode: 0o600 });
+      await writeFile(join(ws, ".jsnb", "update-outputs-0123456789abcdef.json"), "{");
+    };
+
+    // an ordinary start: the hand-over is stale, deleted and not applied
+    await plant();
+    const ordinary = await startDaemon(install.dataDir, "0.2.0", ws, later);
+    expect(await handOvers(ws)).toEqual([]);
+    const at = ordinary.file;
+    await call(at.port, at.token, "notebook.open", { path: "demo.jsnb" });
+    expect(await lastRun(at.port, at.token, "demo.jsnb", kept)).toBeNull();
+    await stopped(at.pid);
+
+    // a restart's start after the file changed one cell: that cell gets nothing
+    const text = await readFile(join(ws, "demo.jsnb"), "utf8");
+    expect(text).toContain("'before'");
+    await writeFile(join(ws, "demo.jsnb"), text.replace("'before'", "'after'"));
+    await plant();
+    const restarted = await startDaemon(install.dataDir, "0.2.0", ws, {
+      ...later,
+      NIMBO_UPDATE_OPEN: JSON.stringify(["demo.jsnb"]),
+    });
+    expect(await handOvers(ws)).toEqual([]);
+    const again = restarted.file;
+    await openOn(again.port, again.token, "demo.jsnb");
+    expect(await lastRun(again.port, again.token, "demo.jsnb", kept)).toMatchObject({
+      status: "ok",
+      restored: true,
+    });
+    expect(await lastRun(again.port, again.token, "demo.jsnb", changed)).toBeNull();
+    await stopped(again.pid);
+  });
+});
+
 /** Calls `method`, which must fail; its message. */
 async function failing(port: number, token: string, method: string): Promise<string> {
   try {
@@ -273,7 +479,9 @@ describe("signed updates through the daemon", () => {
   });
 
   it("refuses every release that is not the one a trusted key signed, and installs the ones that are", async () => {
-    const { install, releases, first } = await setUp({ signer: owner, links: built.links });
+    const { install, releases, first } = await setUp({
+      signed: { signer: owner, links: built.links },
+    });
     const { port, token } = first;
     const untouched = async () => {
       expect(readlinkSync(install.bin)).toBe(

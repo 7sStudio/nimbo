@@ -26,6 +26,7 @@ import { createJsonEngines } from "../query/engines.js";
 import type { HeadlessService } from "../realm/headlessService.js";
 import { createHeadlessService } from "../realm/headlessService.js";
 import { serialClear } from "./cacheClear.js";
+import type { NotebooksOptions } from "./openings.js";
 import type { NodeInfo, NodesOptions, NodesService } from "./nodes.js";
 import { createNodes } from "./nodes.js";
 import type { Notebooks } from "./notebooks.js";
@@ -112,6 +113,8 @@ export type WorkspaceOptions = {
   readonly languageWorker?: LanguageOptions["worker"];
   /** The running nimbo, whose `textconv` git runs as the notebook text driver. */
   readonly launcher: TextconvLauncher;
+  /** The runs an update's restart carried for a notebook, given once, when it opens. */
+  readonly carried?: NotebooksOptions["carried"];
 };
 
 /**
@@ -286,6 +289,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     requestTimeoutMs: options.requestTimeoutMs ?? defaultRequestTimeoutMs,
     listChanged,
     recoveryDir: jsnb.recovery,
+    ...(options.carried === undefined ? {} : { carried: options.carried }),
     ...(options.moveCheckMs === undefined ? {} : { moveCheckMs: options.moveCheckMs }),
   });
   // the watch on the notebook list for files created, deleted or renamed outside nimbo (listWatch.ts)
