@@ -14,29 +14,20 @@ import {
 
 describe("isWorkerTask", () => {
   it.each<[unknown, boolean]>([
-    [{ kind: "warm-jq" }, true],
-    [{ kind: "jq", program: ".", json: "null" }, true],
     [{ kind: "jsonpath", query: "$", json: "[]" }, true],
-    [{ kind: "jq", program: ".", input: null }, false],
-    [{ kind: "jq", program: 1, json: "null" }, false],
     [{ kind: "jsonpath", query: 1, json: "[]" }, false],
     [{ kind: "jsonpath", query: "$", json: [] }, false],
     [{ kind: "eval", json: "1" }, false],
     [null, false],
-    ["warm-jq", false],
+    ["jsonpath", false],
   ])("%j is %s", (value, expected) => {
     expect(isWorkerTask(value)).toBe(expected);
   });
 
   it.each<[unknown, boolean]>([
-    [{ kind: "jq-held", program: ".", key: "k" }, true],
-    [{ kind: "jq-held", program: ".", key: "k", json: "1", drop: ["a"] }, true],
     [{ kind: "jsonpath-held", query: "$", key: "k", json: "1" }, true],
     [{ kind: "release", keys: [] }, true],
     [{ kind: "release", keys: ["a", "b"] }, true],
-    [{ kind: "jq-held", program: ".", key: 1 }, false],
-    [{ kind: "jq-held", program: 1, key: "k" }, false],
-    [{ kind: "jq-held", program: ".", key: "k", json: 1 }, false],
     [{ kind: "jsonpath-held", query: "$", key: "k", drop: "a" }, false],
     [{ kind: "jsonpath-held", query: "$", key: "k", drop: [1] }, false],
     [{ kind: "jsonpath-held", query: 1, key: "k" }, false],

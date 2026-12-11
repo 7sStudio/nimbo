@@ -20,7 +20,6 @@ import type { AnyCommand } from "./define.js";
 import { eventsSubscribe } from "./events.js";
 import { examplesCopy, examplesList } from "./examples.js";
 import { cacheClear } from "./cache.js";
-import { sqlInstall, sqlStatus } from "./sql.js";
 import { appAbout } from "./update.js";
 import {
   kernelInterrupt,
@@ -155,8 +154,6 @@ export const commands: readonly AnyCommand[] = [
   examplesList,
   examplesCopy,
   cacheClear,
-  sqlStatus,
-  sqlInstall,
   appAbout,
   languageLsp,
   languageRename,

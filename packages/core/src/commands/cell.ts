@@ -171,7 +171,7 @@ export const cellBindings = defineCommand({
 export const cellOutputQuery = defineCommand({
   name: "cell.outputQuery",
   description:
-    "Query one value output with a filter, JSONPath, jq or SQL. The query runs on the daemon, against the last run's last value output unless execution or index says another. SQL reads the value as table t (an array's items as rows; a list of plain values is one column, value).",
+    "Query one value output with a filter or JSONPath. The query runs on the daemon, against the last run's last value output unless execution or index says another.",
   input: z.object({
     ...ref,
     execution: ExecutionId.optional(),
@@ -187,8 +187,6 @@ export const cellOutputQuery = defineCommand({
     result: z.object({
       paths: z.array(z.string()).optional(),
       value: z.unknown().optional(),
-      columns: z.array(z.object({ name: z.string(), type: z.string() })).optional(),
-      rows: z.array(z.unknown()).optional(),
     }),
     total: z.number().int().nonnegative(),
     truncated: z.boolean(),

@@ -1,10 +1,7 @@
 // How the grid reads: a cell's tokens, its date and hints, the columns' widths from what they hold,
-// the row and cell ids find's matches use, and an SQL result as a grid of its own ("results show in the
-// same grid").
+// and the row and cell ids find's matches use.
 import type { Path } from "@jsnb/core";
-import { encode, escapeKey } from "@jsnb/core";
 
-import type { SqlRows } from "../model/engines.js";
 import type { Hint, HintContext } from "../model/hints.js";
 import { hintsFor } from "../model/hints.js";
 import type { LeafOptions, Token } from "../model/leaf.js";
@@ -70,16 +67,6 @@ export function isNumeric(
 /** The copy-path id of a row (`$[3]`) and of a cell (`$[3].status`), the ids find's matches carry. */
 export const rowId = (index: number): string => formatPath([index]);
 export const cellId = (index: number, column: Column): string => formatPath([index, column.key]);
-
-/** An SQL result as a grid: its columns in order, each row encoded to the wire form the cells read. */
-export function sqlGrid(result: SqlRows): Grid {
-  return {
-    shape: "records",
-    columns: result.columns.map((column) => ({ key: escapeKey(column.name), label: column.name })),
-    rows: result.rows.map((row, index) => ({ index, node: encode(row).json })),
-    omitted: 0,
-  };
-}
 
 type TimeHint = Extract<Hint, { readonly kind: "time" }>;
 

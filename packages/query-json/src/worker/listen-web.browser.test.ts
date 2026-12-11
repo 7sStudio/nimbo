@@ -16,8 +16,8 @@ describe("listenWeb", () => {
         });
       });
       port2.start();
-      port2.postMessage({ kind: "warm-jq" });
-      expect(await reply).toEqual({ ok: true, value: { echo: { kind: "warm-jq" } } });
+      port2.postMessage({ kind: "release", keys: [] });
+      expect(await reply).toEqual({ ok: true, value: { echo: { kind: "release", keys: [] } } });
     } finally {
       port1.close();
       port2.close();

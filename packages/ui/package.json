@@ -33,7 +33,6 @@
     "@jsnb/core": "workspace:*",
     "@jsnb/output-view": "workspace:*",
     "@jsnb/query-json": "workspace:*",
-    "@jsnb/query-sql": "workspace:*",
     "@jsnb/runtime-web": "workspace:*",
     "@jsnb/style-gate": "workspace:*",
     "@jsnb/test-daemon": "workspace:*",

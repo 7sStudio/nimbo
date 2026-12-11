@@ -58,7 +58,6 @@ defineProps<{ readonly out: ReturnType<typeof useOutputView>; readonly chrome: C
     :engines="chrome.engines.value"
     :json="out.value.json.value"
     :keys="chrome.actions.keys.value"
-    :schema="out.table.schema.value"
   />
   <TaskLine :tasks="out.tasks" />
 </template>

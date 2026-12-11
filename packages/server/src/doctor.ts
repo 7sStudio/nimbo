@@ -1,18 +1,11 @@
 // The daemon side of `doctor`: a process entry the CLI runs with the same Node and finds the way it finds
 // the daemon's, which loads what the daemon loads and prints one JSON line: esbuild (bundles and the transform's
-// output), TypeScript (the language service), the DuckDB binding (by running one query), the vendored js-debug and the
-// package manager notebook installs would use.
+// output), TypeScript (the language service), npm, and the package manager notebook installs would use.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { createNodeSqlEngine } from "@jsnb/query-sql/node";
-
-import { duckdbStatus } from "./files/duckdb/duckdb.js";
 import { managerFor, managerPath } from "./files/packages/manager.js";
 
 const run = promisify(execFile);
@@ -38,35 +31,6 @@ async function typescriptCheck(): Promise<Check> {
     return { ok: true, detail: ts.version };
   } catch (error) {
     return { ok: false, detail: message(error) };
-  }
-}
-
-async function duckdbCheck(): Promise<
-  Check & { readonly installed: boolean; readonly source: string }
-> {
-  const status = duckdbStatus();
-  if (!status.installed)
-    return {
-      ok: true,
-      installed: false,
-      source: status.source,
-      detail: `not installed (${status.version})`,
-    };
-  const directory = await mkdtemp(join(tmpdir(), "doctor-sql-"));
-  const engine = createNodeSqlEngine({ directory });
-  try {
-    await engine.query("select 42 as answer");
-    return {
-      ok: true,
-      installed: true,
-      source: status.source,
-      detail: `${status.version}, ${status.source}`,
-    };
-  } catch (error) {
-    return { ok: false, installed: true, source: status.source, detail: message(error) };
-  } finally {
-    await engine.dispose();
-    await rm(directory, { recursive: true, force: true });
   }
 }
 
@@ -108,17 +72,13 @@ async function managerCheck(): Promise<
   }
 }
 
-const [esbuild, typescript, duckdb, npm, packageManager] = await Promise.all([
+const [esbuild, typescript, npm, packageManager] = await Promise.all([
   esbuildCheck(),
   typescriptCheck(),
-  duckdbCheck(),
   npmCheck(),
   managerCheck(),
 ]);
-// DuckDB's handles and esbuild's service may outlive the checks: the answer is complete once written.
-process.stdout.write(
-  `${JSON.stringify({ esbuild, typescript, duckdb, npm, packageManager })}\n`,
-  () => {
-    process.exit(0);
-  },
-);
+// esbuild's service may outlive the checks: the answer is complete once written.
+process.stdout.write(`${JSON.stringify({ esbuild, typescript, npm, packageManager })}\n`, () => {
+  process.exit(0);
+});

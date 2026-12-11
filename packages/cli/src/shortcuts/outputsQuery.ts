@@ -1,12 +1,12 @@
 // A query of `nimbo outputs`: cell.outputQuery on the daemon (--where read into chips by output-view's
-// model, --query, --jq, --sql), with --limit when given. An answer that is not whole is never written in a machine
-// format (as ValueCut): one that stopped at its limit or SQL's cap, or whose entries outputs.maxValueBytes cut
-// (each holding core's truncated marker), is QueryTruncated, counting the results that came whole; one that ran past
+// model, or --query), with --limit when given. An answer that is not whole is never written in a machine
+// format (as ValueCut): one that stopped at its limit or whose entries outputs.maxValueBytes cut
+// (each holding core's truncated marker) is QueryTruncated, counting the results that came whole; one that ran past
 // query.timeoutMs QueryTimedOut, exit 4; pretty shows what came (nothing for a timeout) with the note that says what to
 // do. Under --json the answer is printed as it is. A query of a cut value the daemon does not hold is ValueCut with the
 // daemon's reason and its advice.
 import type { Execution } from "@jsnb/core";
-import { cellOutputQuery, InvalidParams, settingsGet, truncatedMarker } from "@jsnb/core";
+import { cellOutputQuery, InvalidParams, truncatedMarker } from "@jsnb/core";
 import { parseFilter } from "@jsnb/output-view/model";
 
 import type { Session } from "../daemon/session.js";
@@ -48,31 +48,17 @@ function holdsCut(node: unknown, depth = 0): boolean {
   return Object.values(node).some((child) => holdsCut(child, depth + 1));
 }
 
-/** The entries of an answer: SQL's rows, the selected nodes, jq's outputs (one, or many). */
+/** The entries of an answer: the selected nodes. */
 function entriesOf(answer: Answer): readonly unknown[] {
-  if (answer.mode === "sql") return answer.result.rows ?? [];
   const { value } = answer.result;
-  if (answer.mode === "jq" && answer.total <= 1) return [value];
   return Array.isArray(value) ? value : [];
 }
 
 /** How many results came whole, and whether the size budget cut some of what came. */
-function cameOf(
-  answer: Answer,
-  limit: number,
-): { readonly whole: number; readonly sizeCut: boolean } {
-  if (answer.mode === "sql") return { whole: answer.result.rows?.length ?? 0, sizeCut: false };
-  const came =
-    answer.mode === "jq" ? Math.min(answer.total, limit) : (answer.result.paths?.length ?? 0);
+function cameOf(answer: Answer): { readonly whole: number; readonly sizeCut: boolean } {
+  const came = answer.result.paths?.length ?? 0;
   const whole = entriesOf(answer).filter((entry) => !holdsCut(entry)).length;
   return { whole, sizeCut: whole < came };
-}
-
-/** query.sqlMaxRows, which caps every SQL answer whatever its limit: asked when one stopped short. */
-async function sqlMaxRows(session: Session): Promise<number | undefined> {
-  const { values } = await session.call(settingsGet, { key: "query.sqlMaxRows" });
-  const value = values["query.sqlMaxRows"]?.value;
-  return typeof value === "number" ? value : undefined;
 }
 
 /** The value output a query reads, and how its answer prints. */
@@ -113,8 +99,7 @@ async function asked(session: Session, target: Target, plan: Plan, query: AskedQ
 
 /** The answer printed; pretty of an empty selection would print nothing at all, so a reader sees why on stderr. */
 async function writeAnswer(io: Io, answer: Answer, plan: Plan): Promise<void> {
-  if (plan.format === "pretty" && answer.total === 0 && answer.mode !== "sql")
-    await write(io.stderr, "0 results\n");
+  if (plan.format === "pretty" && answer.total === 0) await write(io.stderr, "0 results\n");
   else await write(io.stdout, queryText(answer, plan.format, plan.cell));
 }
 
@@ -139,14 +124,13 @@ export async function ask(
   }
   if (answer.truncated) {
     const limit = plan.limit ?? defaultLimit;
-    const { whole, sizeCut } = cameOf(answer, limit);
+    const { whole, sizeCut } = cameOf(answer);
     const cut: TruncatedData = {
       ...at,
       shown: whole,
       total: answer.total,
       limit,
       sizeCut,
-      ...(answer.mode === "sql" ? { sqlMaxRows: await sqlMaxRows(session) } : {}),
     };
     if (!partShown) throw new QueryTruncated(cut);
     await write(io.stderr, `${truncatedAdvice(cut)}\n`);

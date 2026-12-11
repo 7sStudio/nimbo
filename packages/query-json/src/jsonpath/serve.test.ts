@@ -41,12 +41,9 @@ describe("createJsonPathServer", () => {
 
 describe("createJsonPathServer on unusual input", () => {
   it.each([
-    [{ kind: "jq", program: ".", json: "null" }],
-    [{ kind: "jq-held", program: ".", key: "k" }],
     [{ kind: "jsonpath", query: "$", input: [] }],
     [{ kind: "jsonpath-held", query: "$", key: "k", drop: [1] }],
     [{ kind: "release", keys: "k" }],
-    [{ kind: "warm-jq" }],
     [{ kind: "eval" }],
     [null],
   ])("refuses %j, which is not a JSONPath task", async (task) => {

@@ -1,5 +1,4 @@
-// The hand-written shortcuts in order: `nimbo mcp`, then the install's own upgrade, uninstall and
-// doctor at the end.
+// The hand-written shortcuts in order.
 import { addShortcut } from "./add.js";
 import { catShortcut } from "./cat.js";
 import { checkShortcut } from "./check.js";
@@ -16,7 +15,6 @@ import { runShortcut } from "./run.js";
 import { searchShortcut } from "./search.js";
 import { serveShortcut } from "./serve.js";
 import type { Shortcut } from "./shortcut.js";
-import { sqlShortcut } from "./sql.js";
 import { statusShortcut } from "./status.js";
 import { stopShortcut } from "./stop.js";
 
@@ -38,7 +36,6 @@ export const shortcuts: readonly Shortcut[] = [
   configShortcut,
   mcpShortcut,
   doctorShortcut,
-  sqlShortcut,
 ];
 
 /** The shortcut `nimbo <name>` runs, or undefined. */

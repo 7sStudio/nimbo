@@ -40,7 +40,6 @@ export const eventTypes = [
   "realm.status",
   "packages.progress",
   "packages.done",
-  "sql.progress",
   "settings.changed",
   "keybindings.changed",
   "notebooks.changed",
@@ -124,15 +123,6 @@ export const eventData = {
       action: packageAction,
     })
     .readonly(),
-  /** A step of sql.install: each package's download, check and unpack, then `ready`. */
-  "sql.progress": z
-    .object({
-      step: z.enum(["download", "verify", "unpack", "ready"]),
-      package: z.string(),
-      index: z.number().int().nonnegative(),
-      count: z.number().int().positive(),
-    })
-    .readonly(),
   "settings.changed": z.object({ key: z.string(), ...resolvedValueSchema.shape }).readonly(),
   "keybindings.changed": keybindingFilesSchema.readonly(),
   "notebooks.changed": z.object({ notebooks: NotebookList }).readonly(),
@@ -174,7 +164,6 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   envelope("realm.status"),
   envelope("packages.progress"),
   envelope("packages.done"),
-  envelope("sql.progress"),
   envelope("settings.changed"),
   envelope("keybindings.changed"),
   envelope("notebooks.changed"),

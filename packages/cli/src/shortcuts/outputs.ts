@@ -97,7 +97,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const outputsShortcut: Shortcut = {
   name: "outputs",
-  summary: "print a cell's outputs, or query a value with SQL or jq",
+  summary: "print a cell's outputs, or query a value with a filter or JSONPath",
   help,
   run,
 };

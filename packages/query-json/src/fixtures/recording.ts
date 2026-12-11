@@ -34,7 +34,7 @@ export function recording(): Recording {
 /** A posted task as the tests read it: its kind, its key, whether it carried the value, and the keys it forgot. */
 export function shapeOf(task: WorkerTask): Readonly<Record<string, unknown>> {
   if (task.kind === "release") return { kind: task.kind, keys: task.keys };
-  if (task.kind !== "jq-held" && task.kind !== "jsonpath-held") return { kind: task.kind };
+  if (task.kind !== "jsonpath-held") return { kind: task.kind };
   const drop = task.drop ?? [];
   return {
     kind: task.kind,

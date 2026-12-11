@@ -58,7 +58,7 @@ const started = (cmd, args) =>
 
 // The packages with a coverage floor: the unit stage measures coverage over these projects only and
 // runs the others without the v8 instrumentation, which cost most of the stage's time.
-const floored = new Set(["core", "transform", "kernel-node", "query-json", "query-sql"]);
+const floored = new Set(["core", "transform", "kernel-node", "query-json"]);
 const isFloored = (p) => floored.has(p.root.replace(/^packages\//, ""));
 
 if (runner === "vitest") {

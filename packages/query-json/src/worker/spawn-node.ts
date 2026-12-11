@@ -6,7 +6,7 @@ import type { QueryError } from "../errors.ts";
 import { messageOf } from "../errors.ts";
 import type { WorkerChannel, WorkerEvents, WorkerKind } from "./protocol.ts";
 
-const entries = { jq: "./entry-jq-node", jsonpath: "./entry-jsonpath-node" } as const;
+const entries = { jsonpath: "./entry-jsonpath-node" } as const;
 
 /** The engine's entry beside this file: the .ts source when running from src (tests), the emitted .js otherwise. */
 const entryFile = (kind: WorkerKind): string =>

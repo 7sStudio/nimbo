@@ -9,8 +9,8 @@ import { shortcuts } from "./shortcuts/all.js";
 const groups: readonly (readonly [string, readonly string[]])[] = [
   ["Notebooks:", ["open", "ls", "cat", "run", "outputs", "errors", "check", "export"]],
   ["Daemon:", ["serve", "stop", "status", "events"]],
-  ["Packages and Node:", ["add", "search", "node", "sql"]],
-  ["Setup:", ["config", "mcp", "upgrade", "uninstall", "doctor"]],
+  ["Packages:", ["add", "search"]],
+  ["Setup:", ["config", "mcp", "doctor"]],
 ];
 
 /** The shortcuts by group; one no group names still shows, under Other. */
@@ -77,10 +77,7 @@ export function rootHelp(): Block[] {
         "--agent <name>",
         "an agent runs this command: its edits wait for review and its runs show its name; --agent= for none",
       ],
-      [
-        "--flag=-…",
-        "a value that starts with - (a markdown list, -1): --source='- item', --jq='-.a'",
-      ],
+      ["--flag=-…", "a value that starts with - (a markdown list, -1): --source='- item'"],
     ]),
     heading("Exit codes:"),
     rows([

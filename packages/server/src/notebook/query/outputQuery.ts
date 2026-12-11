@@ -1,8 +1,6 @@
 // cell.outputQuery: a query against the full value of one `value` output (retained, or the
-// output's json when it was never cut) in one of four modes: Filter chips compiled to JSONPath and JSONPath select
-// paths (answered with the selected nodes too, each capped like cell.outputValue's children), jq transforms (its
-// outputs capped the same way), SQL runs on the value's plain rows as table `t`. JSONPath and jq run on the wire
-// form, as the page's query bar does. A query that runs past query.timeoutMs answers `timedOut` with an empty result.
+// output's json when it was never cut) in Filter or JSONPath mode (answered with the selected nodes too,
+// each capped like cell.outputValue's children). A query that runs past query.timeoutMs answers `timedOut`.
 import type { Chip, QueryMode } from "@jsnb/core";
 import { InvalidParams } from "@jsnb/core";
 import type { Chip as EngineChip, QueryError as JsonQueryError } from "@jsnb/query-json";
@@ -16,8 +14,6 @@ export type QueryAnswer = {
   readonly result: {
     readonly paths?: string[];
     readonly value?: unknown;
-    readonly columns?: { readonly name: string; readonly type: string }[];
-    readonly rows?: unknown[];
   };
   readonly total: number;
   readonly truncated: boolean;
@@ -130,33 +126,8 @@ async function select(
   return { result, total: paths.length, truncated: paths.length > kept.length || slice.truncated };
 }
 
-async function transform(
-  engines: JsonEngines,
-  request: JsonQuery,
-  text: string,
-): Promise<QueryAnswer> {
-  const engine = await engines.jq();
-  const compiled = engine.compile(text);
-  if (!compiled.ok) return failed(request.mode, compiled.error);
-  const run = { timeoutMs: request.timeoutMs };
-  const answer = await over(engine, request, {
-    own: () => compiled.value.transform(request.root, run),
-    held: (key) => compiled.value.transformHeld(key, run),
-  });
-  if (!answer.ok) return failed(request.mode, answer.error);
-  const { value, count } = answer.value;
-  const many = count > 1 && Array.isArray(value);
-  const shown: unknown = many ? value.slice(0, request.limit) : value;
-  const slice = sliceOf(shown, { offset: 0, limit: Number.POSITIVE_INFINITY }, request.maxBytes);
-  return {
-    result: { value: slice.json },
-    total: count,
-    truncated: (many && count > request.limit) || slice.truncated,
-  };
-}
-
-/** A Filter, JSONPath or jq query. */
+/** A Filter or JSONPath query. */
 export function jsonQuery(engines: JsonEngines, request: JsonQuery): Promise<QueryAnswer> {
   const text = queryText(request.mode, request.query, request.at);
-  return request.mode === "jq" ? transform(engines, request, text) : select(engines, request, text);
+  return select(engines, request, text);
 }

@@ -12,7 +12,6 @@
     { "path": "packages/client/tsconfig.build.json" },
     { "path": "packages/output-view/tsconfig.build.json" },
     { "path": "packages/query-json/tsconfig.build.json" },
-    { "path": "packages/query-sql/tsconfig.build.json" },
     { "path": "packages/ui/tsconfig.build.json" },
     { "path": "packages/cli/tsconfig.build.json" },
     { "path": "packages/mcp/tsconfig.build.json" },

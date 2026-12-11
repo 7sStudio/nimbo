@@ -73,8 +73,6 @@ export const expected: readonly string[] = [
   "examples.list",
   "examples.copy",
   "cache.clear",
-  "sql.status",
-  "sql.install",
   "app.about",
   "language.lsp",
   "language.rename",

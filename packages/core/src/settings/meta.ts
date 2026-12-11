@@ -110,11 +110,7 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   ),
   "query.timeoutMs": stable(
     "Query timeout",
-    "Wall-clock limit for one query (JSONPath, jq, SQL), in milliseconds.",
-  ),
-  "query.sqlMaxRows": stable(
-    "SQL row cap",
-    "Rows returned by a SQL query before the result is marked truncated.",
+    "Wall-clock limit for one query (Filter, JSONPath), in milliseconds.",
   ),
   "cells.titleFromFirstLine": stable(
     "Title from first line",

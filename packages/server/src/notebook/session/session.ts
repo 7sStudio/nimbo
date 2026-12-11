@@ -11,7 +11,6 @@ import { createRealm } from "../realm/realm.js";
 import { heldKey } from "../query/engines.js";
 import type { OutputQueryAnswer, OutputQueryRequest, QueryParts } from "../query/session.js";
 import { outputQuery } from "../query/session.js";
-import { createSqlTables } from "../query/sql.js";
 import type { SessionOptions } from "./assemble.js";
 import { contextOf } from "./assemble.js";
 import type { SessionContext } from "./context.js";
@@ -85,16 +84,13 @@ export type Session = SessionRuns & {
 };
 
 /**
- * The session's query engines: the daemon's JSON ones and its own SQL tables, both letting a value go with its
- * retention (its SQL table, what the JSON engines hold under its key).
+ * The session's query engine: lets a value go from the worker when its retention drops.
  */
 function queryParts(options: SessionOptions, context: SessionContext): QueryParts {
-  const sql = createSqlTables(options.sqlDirectory);
   context.runs.retained.onDrop((value) => {
-    sql.forget(`${value.execution}:${String(value.index)}`);
     options.engines.release(heldKey(context.holdKey, value.execution, value.index));
   });
-  return { engines: options.engines, sql };
+  return { engines: options.engines };
 }
 
 /** cell.delete: the cell goes, and the full values of its last run with it; its runs end first, the queued ones
@@ -347,8 +343,7 @@ export function createSession(options: SessionOptions): Session {
       context.autosave.close();
       realm.close();
       await runs.stop();
-      context.runs.retained.clear(); // what the JSON engines hold of this notebook goes with it
-      await query.sql.dispose();
+      context.runs.retained.clear(); // what the JSON engine holds of this notebook goes with it
       context.closeLog();
       context.emit("notebook.closed", { path: context.ref });
     },

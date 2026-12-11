@@ -33,9 +33,6 @@
       "path": "packages/query-json"
     },
     {
-      "path": "packages/query-sql"
-    },
-    {
       "path": "packages/ui"
     },
     {

@@ -90,7 +90,6 @@ it("the tags mark the mutating commands", () => {
     ...["keybindings.set", "keybindings.reset", "keybindings.writeFile"],
     "examples.copy",
     "cache.clear",
-    "sql.install",
     "language.rename",
   ];
   expect(tagged("mutating")).toEqual([...base, ...cells, ...rest]);
@@ -112,12 +111,7 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "language.lsp",
     "bridge.call",
   ]);
-  expect(tagged("streaming")).toEqual([
-    "packages.add",
-    "packages.remove",
-    "events.subscribe",
-    "sql.install",
-  ]);
+  expect(tagged("streaming")).toEqual(["packages.add", "packages.remove", "events.subscribe"]);
   const reviews = ["cell.revert", "cell.markReviewed"];
   expect(tagged("idempotent")).toEqual([
     "notebook.open",
@@ -130,7 +124,6 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "keybindings.set",
     "keybindings.reset",
     "cache.clear",
-    "sql.install",
   ]);
 });
 

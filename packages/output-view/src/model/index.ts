@@ -110,19 +110,8 @@ export type {
   QueryEngines,
   RunOptions,
   SelectQueryEngine,
-  SqlColumn,
-  SqlQueryEngine,
-  SqlRows,
-  SqlSchema,
-  TransformQueryEngine,
 } from "./engines.js";
-export {
-  availableModes,
-  defaultMode,
-  firstUseNotes,
-  firstUseSizes,
-  queryModes,
-} from "./engines.js";
+export { availableModes, defaultMode, queryModes } from "./engines.js";
 export type {
   QueryAction,
   QueryFailure,
@@ -141,7 +130,7 @@ export {
   resultLabel,
 } from "./query.js";
 export type { QueryRun, RunOutcome } from "./run.js";
-export { loadMode, registerRows, runQuery } from "./run.js";
+export { loadMode, runQuery } from "./run.js";
 export type { Example } from "./examples.js";
 export { examples } from "./examples.js";
 export type { ValueSlice } from "./slices.js";

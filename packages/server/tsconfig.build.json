@@ -15,7 +15,6 @@
     { "path": "../language/tsconfig.build.json" },
     { "path": "../kernel-node/tsconfig.build.json" },
     { "path": "../query-json/tsconfig.build.json" },
-    { "path": "../query-sql/tsconfig.build.json" },
     { "path": "../output-view/tsconfig.build.json" }
   ]
 }

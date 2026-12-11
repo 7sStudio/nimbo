@@ -23,7 +23,6 @@ import { createFolders } from "./notebook/workspace/folders.js";
 import { openWorkspace } from "./notebook/workspace/workspace.js";
 import type { ServerOptions } from "./options.js";
 import { resolveOptions } from "./options.js";
-import { duckdbStatus, installDuckdb } from "./files/duckdb/duckdb.js";
 import { serverVersion } from "./files/version.js";
 import { watchRoot } from "./rootWatch.js";
 import { createStopper } from "./stopper.js";
@@ -102,7 +101,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
     const requestStop = (): void => void stopper.stop();
     const about = () => aboutOf(async () => (await workspace.info()).nodeVersion);
-    const duckdbService = { status: () => duckdbStatus(), install: installDuckdb };
     // Open folder's service: this daemon's folder and how it starts another folder's daemon (its own entry and options)
     const folders = createFolders({
       root,
@@ -126,7 +124,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
     const agentView = createAgentView(redactor);
     const services = { workspace, bus, folders, tutorial, requestStop, agentView, about };
-    const table = createCommandTable({ ...services, sql: duckdbService });
+    const table = createCommandTable(services);
     const dispatch = createDispatch(table, log, agentView.filter);
     const { uiDir, routeTimeoutMs, bundleTimeoutMs } = resolved;
     const pages = pageEndpoints(workspace, jsnb, { uiDir, routeTimeoutMs, bundleTimeoutMs, log });

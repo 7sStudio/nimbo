@@ -36,9 +36,8 @@ export type SessionOptions = {
   readonly nodePath?: () => string | null;
   readonly port: () => number;
   readonly kernelEntry: KernelEntry | undefined;
-  /** The daemon's JSON query engines; each session has its own SQL tables under `sqlDirectory`. */
+  /** The daemon's JSON query engine. */
   readonly engines: JsonEngines;
-  readonly sqlDirectory: string;
   /** What the client realm needs of the daemon: its redaction and the public env. */
   readonly realm: RealmDeps;
   /** How long the session waits for its kernel's snapshot or bindings answer and its page's reset. */

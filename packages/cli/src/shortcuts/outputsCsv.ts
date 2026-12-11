@@ -55,11 +55,3 @@ export function valueCsv(json: unknown): string | undefined {
   const table = tableOf(toPlain(json));
   return table === undefined ? undefined : csvOf(table.header, table.rows);
 }
-
-/** The CSV of a SQL answer: its columns, then its rows (records keyed by column, as DuckDB gives them). */
-export function sqlCsv(columns: readonly string[], rows: readonly unknown[]): string {
-  return csvOf(
-    columns,
-    rows.map((row) => columns.map((name) => (isRecord(row) ? row[name] : undefined))),
-  );
-}

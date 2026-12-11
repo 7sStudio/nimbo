@@ -11,7 +11,6 @@ import { parseFilter } from "../model/filter.js";
 import type { QueryAction, QueryPin, QueryState } from "../model/query.js";
 import { fromPin, initialQuery, pinOf, reduceQuery } from "../model/query.js";
 import { loadMode, runQuery } from "../model/run.js";
-import type { SqlTable } from "./useSqlTable.js";
 
 export type QueryBarSource = {
   readonly engines: Readonly<Ref<QueryEngines | undefined>>;
@@ -19,18 +18,14 @@ export type QueryBarSource = {
   readonly view: Readonly<Ref<"tree" | "grid">>;
   readonly pin: QueryPin | undefined;
   readonly filter: string | undefined;
-  readonly table: SqlTable;
   /** A pin was made or undone: the host saves it as `meta.outputQuery`. */
   readonly onPin: (pin: QueryPin | undefined) => void;
 };
-
-type Progress = { readonly loadedBytes: number; readonly totalBytes: number };
 
 export type Bar = {
   readonly source: QueryBarSource;
   readonly state: ShallowRef<QueryState>;
   readonly open: Ref<boolean>;
-  readonly progress: Ref<Progress | undefined>;
   readonly recalled: Ref<number>;
   /** The mode last picked or run on each view (the bar remembers the last mode per view). */
   readonly last: Partial<Record<"tree" | "grid", QueryMode>>;
@@ -58,7 +53,6 @@ export function barOf(source: QueryBarSource): Bar {
     source,
     state,
     open: ref(state.value.pinned || state.value.chips.length > 0),
-    progress: ref(),
     recalled: ref(-1),
     last: {},
     controller: undefined,
@@ -71,29 +65,19 @@ function fresh(bar: Bar): AbortSignal {
   return bar.controller.signal;
 }
 
-async function load(bar: Bar, mode: QueryMode, signal: AbortSignal): Promise<boolean> {
+async function load(bar: Bar, mode: QueryMode): Promise<boolean> {
   if (bar.state.value.loaded.has(mode)) return true;
   dispatch(bar, { type: "loading" });
-  const loaded = await loadMode(engines(bar), mode, (p) => (bar.progress.value = p), signal);
-  bar.progress.value = undefined;
+  const loaded = await loadMode(engines(bar), mode);
   dispatch(bar, loaded.ok ? { type: "loaded", mode } : { type: "failed", error: loaded.error });
   return loaded.ok;
-}
-
-/** The engine loaded and, in SQL mode, this output's rows in `t`. */
-async function prepare(bar: Bar, mode: QueryMode, signal: AbortSignal): Promise<boolean> {
-  if (!(await load(bar, mode, signal))) return false;
-  if (mode !== "sql") return true;
-  const ready = await bar.source.table.ensure(signal);
-  if (!ready.ok) dispatch(bar, { type: "failed", error: ready.error });
-  return ready.ok;
 }
 
 export async function run(bar: Bar, pin: boolean): Promise<void> {
   const signal = fresh(bar);
   const { mode, text, chips } = bar.state.value;
   bar.last[bar.source.view.value] = mode;
-  if (!(await prepare(bar, mode, signal))) return;
+  if (!(await load(bar, mode))) return;
   dispatch(bar, { type: "running" });
   const json = bar.source.json.value;
   const outcome = await runQuery(engines(bar), { mode, text, chips, at: "$", json, signal });
@@ -140,10 +124,11 @@ export async function setMode(bar: Bar, mode: QueryMode): Promise<void> {
   dispatch(bar, { type: "mode", mode });
   bar.last[bar.source.view.value] = mode;
   bar.recalled.value = -1;
-  await load(bar, mode, fresh(bar));
+  fresh(bar);
+  await load(bar, mode);
 }
 
-/** Opens the bar; a bar with nothing typed takes the view's last mode, or its default (tree JSONPath, grid SQL). */
+/** Opens the bar; a bar with nothing typed takes the view's last mode, or its default (tree JSONPath, grid Filter). */
 export function openBar(bar: Bar): void {
   const { status, text, chips } = bar.state.value;
   const view = bar.source.view.value;

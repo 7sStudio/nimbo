@@ -58,7 +58,6 @@ export const settingsShape = {
   "outputs.retainMaxBytes": int("outputs.retainMaxBytes", 67_108_864),
   "outputs.save": describe("outputs.save", z.enum(["auto", "always", "never"]).default("auto")),
   "query.timeoutMs": int("query.timeoutMs", 5000),
-  "query.sqlMaxRows": int("query.sqlMaxRows", 10_000),
   "cells.titleFromFirstLine": flag("cells.titleFromFirstLine", false),
   "outline.showAllCells": flag("outline.showAllCells", false),
   "editor.fontSize": int("editor.fontSize", 13),

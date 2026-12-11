@@ -239,7 +239,6 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     port: options.port,
     kernelEntry: options.kernelEntry,
     engines,
-    sqlDirectory: jsnb.sqlCache,
     realm,
     requestTimeoutMs: options.requestTimeoutMs ?? defaultRequestTimeoutMs,
     listChanged,

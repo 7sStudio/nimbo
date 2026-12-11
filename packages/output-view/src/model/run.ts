@@ -3,7 +3,7 @@
 import type { Path, QueryMode } from "@jsnb/core";
 
 import type { Chip } from "./chips.js";
-import type { EngineError, EngineResult, QueryEngines, SqlSchema } from "./engines.js";
+import type { EngineError, QueryEngines } from "./engines.js";
 import { parsePath } from "./path.js";
 import type { QueryFailure, QueryResult } from "./query.js";
 
@@ -41,8 +41,7 @@ const unavailable = (mode: QueryMode): { ok: false; error: QueryFailure } =>
 const fromEngine = (error: EngineError): { ok: false; error: QueryFailure } =>
   failure(error.kind ?? "runtime", error.message, error.position);
 
-/** A rejection as a failure: query-sql rejects with a QueryError carrying `position` and `data.reason`; anything else
- * thrown keeps its text. */
+/** A rejection as a failure, keeping any `position` and `data.reason` it carries. */
 export function rejected(cause: unknown): { ok: false; error: QueryFailure } {
   const message = cause instanceof Error ? cause.message : String(cause);
   const position: unknown =
@@ -58,21 +57,18 @@ export function rejected(cause: unknown): { ok: false; error: QueryFailure } {
   );
 }
 
-/** Loads the engine behind a mode, the first time the user picks it; SQL reports download progress. */
+/** Loads the engine behind a mode, the first time the user picks it. */
 export async function loadMode(
   engines: QueryEngines,
   mode: QueryMode,
-  onProgress?: (progress: { readonly loadedBytes: number; readonly totalBytes: number }) => void,
-  signal?: AbortSignal,
 ): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: QueryFailure }> {
-  const engine = mode === "jq" ? engines.jq : mode === "sql" ? engines.sql : engines.jsonpath;
+  const engine = engines.jsonpath;
   if (engine === undefined || (mode === "filter" && engines.chips === undefined))
     return unavailable(mode);
   try {
-    await (mode === "sql" ? engines.sql?.load(onProgress, signal) : engine.load());
+    await engine.load();
     return { ok: true };
   } catch (cause) {
-    // A failed download is the bar's error line, not a crash; the user can pick the mode again to retry.
     return rejected(cause);
   }
 }
@@ -99,62 +95,9 @@ async function select(engines: QueryEngines, query: string, run: QueryRun): Prom
     : fromEngine(answer.error);
 }
 
-async function transform(engines: QueryEngines, run: QueryRun): Promise<RunOutcome> {
-  const compiled = engines.jq?.compile(run.text);
-  if (compiled === undefined) return unavailable(run.mode);
-  if (!compiled.ok) return fromEngine(compiled.error);
-  const answer: EngineResult<{ readonly value: unknown; readonly count: number }> =
-    await compiled.value.transform(run.json, options(run));
-  return answer.ok
-    ? {
-        ok: true,
-        value: { kind: "transform", value: answer.value.value, count: answer.value.count },
-      }
-    : fromEngine(answer.error);
-}
-
-async function sql(engines: QueryEngines, run: QueryRun): Promise<RunOutcome> {
-  if (engines.sql === undefined) return unavailable(run.mode);
-  try {
-    const rows = await engines.sql.query(run.text, {
-      ...(run.limit === undefined ? {} : { limit: run.limit }),
-      ...options(run),
-    });
-    return { ok: true, value: { kind: "rows", ...rows } };
-  } catch (cause) {
-    // DuckDB refused the SQL, timed out or was cancelled: the bar underlines `position` and shows the message.
-    return rejected(cause);
-  }
-}
-
 /** Runs one query; Filter compiles its chips to JSONPath with the host's compiler first and runs that. */
 export async function runQuery(engines: QueryEngines, run: QueryRun): Promise<RunOutcome> {
-  if (run.mode === "jq") return transform(engines, run);
-  if (run.mode === "sql") return sql(engines, run);
   if (run.mode === "jsonpath") return select(engines, run.text, run);
   if (engines.chips === undefined) return unavailable(run.mode);
   return select(engines, engines.chips.toJsonPath(run.chips ?? [], run.at), run);
-}
-
-/** Registers the full rows as table `t` (and the binding name as an alias) before SQL queries run on them. */
-export async function registerRows(
-  engines: QueryEngines,
-  source: readonly unknown[] | Blob,
-  alias?: string,
-  signal?: AbortSignal,
-): Promise<
-  | { readonly ok: true; readonly value: SqlSchema }
-  | { readonly ok: false; readonly error: QueryFailure }
-> {
-  if (engines.sql === undefined) return unavailable("sql");
-  try {
-    const schema = await engines.sql.register("t", source, {
-      ...(alias === undefined ? {} : { alias }),
-      ...(signal === undefined ? {} : { signal }),
-    });
-    return { ok: true, value: schema };
-  } catch (cause) {
-    // The rows could not be loaded (input, load, cancelled): the bar shows why instead of the grid.
-    return rejected(cause);
-  }
 }

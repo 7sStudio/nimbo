@@ -43,7 +43,7 @@ export type FileEditInfo = z.infer<typeof FileEditInfo>;
 export const OutputView = z.enum(["auto", "tree", "grid", "raw"]);
 export type OutputView = z.infer<typeof OutputView>;
 
-export const QueryMode = z.enum(["filter", "jsonpath", "jq", "sql"]);
+export const QueryMode = z.enum(["filter", "jsonpath"]);
 export type QueryMode = z.infer<typeof QueryMode>;
 
 /** The meta keys in the order the file writes them. */

@@ -33,7 +33,6 @@ export const settingsKeys = [
   "outputs.retainMaxBytes",
   "outputs.save",
   "query.timeoutMs",
-  "query.sqlMaxRows",
   "cells.titleFromFirstLine",
   "outline.showAllCells",
   "editor.fontSize",

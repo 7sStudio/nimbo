@@ -6,7 +6,7 @@ import { parseFilter } from "./filter.js";
 
 describe("examples", () => {
   it("gives ten examples per mode", () => {
-    expect(Object.values(examples).map((list) => list.length)).toEqual([10, 10, 10, 10]);
+    expect(Object.values(examples).map((list) => list.length)).toEqual([10, 10]);
   });
 
   it("writes Filter examples the Filter parser reads", () => {

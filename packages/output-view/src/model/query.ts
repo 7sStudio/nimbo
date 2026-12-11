@@ -3,14 +3,14 @@
 import type { CellMeta, Path, QueryMode } from "@jsnb/core";
 
 import type { Chip } from "./chips.js";
-import type { SqlRows } from "./engines.js";
 import { formatFilter, parseFilter } from "./filter.js";
-import { plural, thousands } from "./preview.js";
+import { plural } from "./preview.js";
 
-export type QueryResult =
-  | { readonly kind: "select"; readonly query: string; readonly paths: readonly Path[] }
-  | { readonly kind: "transform"; readonly value: unknown; readonly count: number }
-  | ({ readonly kind: "rows" } & SqlRows);
+export type QueryResult = {
+  readonly kind: "select";
+  readonly query: string;
+  readonly paths: readonly Path[];
+};
 
 /** What the bar shows under the input; `position` is the offset to underline. */
 export type QueryFailure = {
@@ -54,23 +54,14 @@ export type QueryPin = NonNullable<CellMeta["outputQuery"]>;
 /** Entries kept per mode for ↑ and ↓. */
 export const historySize = 50;
 
-/** The count right of the input without SQL's time: `12 nodes`, `2 items`, `6 rows`, `10,000 of 48,120 rows`. */
+/** The count right of the input: `12 nodes`. */
 export function resultCount(result: QueryResult): string {
-  if (result.kind === "select") return plural(result.paths.length, "node", "nodes");
-  if (result.kind === "transform") return plural(result.count, "item", "items");
-  return result.truncated
-    ? `${thousands(result.rows.length)} of ${plural(result.total, "row", "rows")}`
-    : plural(result.total, "row", "rows");
+  return plural(result.paths.length, "node", "nodes");
 }
 
-/** SQL's time beside its count, `41 ms`; none for JSONPath, Filter and jq, which do not report one. */
-export const resultTime = (result: QueryResult): string | undefined =>
-  result.kind === "rows" ? `${String(Math.round(result.durationMs))} ms` : undefined;
-
-/** The count right of the input: `12 nodes`, `2 items`, `6 rows in 41 ms`, `10,000 of 48,120 rows in 41 ms`. */
+/** The count right of the input: `12 nodes`. */
 export function resultLabel(result: QueryResult): string {
-  const time = resultTime(result);
-  return time === undefined ? resultCount(result) : `${resultCount(result)} in ${time}`;
+  return resultCount(result);
 }
 
 /** A closed bar in `mode`, nothing run yet. */

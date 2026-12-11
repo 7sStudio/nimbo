@@ -300,8 +300,6 @@ function sliceAdvice(command: AnyCommand, exchange: Exchange, overshoot: Oversho
   const { input, output } = exchange;
   const tool = command.name === "cell.outputValue" ? "cell_outputValue" : "cell_outputQuery";
   const whole = `outside MCP, ${jsnb("outputs", String(input.cell), "--full", "-n", String(input.notebook))} gives the whole value`;
-  if (output.mode === "jq" && Number(output.total) <= 1)
-    return jqAdvice(exchange, overshoot, whole);
   const fitting = fittingEntries(output, overshoot.cap);
   if (fitting === undefined || fitting < 1) return tooLargeAlone(tool, input, fitting, whole);
   const narrow = tool === "cell_outputValue" ? "or a deeper path" : "or a query that narrows them";
@@ -321,18 +319,6 @@ function tooLargeAlone(
   return fitting === undefined
     ? `The value at ${path} is one scalar too large for one result; ${whole}.`
     : `One entry is too large for one result even alone: read inside it with a deeper path (one of its keys or indexes below ${path}); ${whole}.`;
-}
-
-/**
- * jq's one result too large: its limit counts jq's results, not the entries inside one, so a smaller limit answers the
- * same; an array result is sliced in the query itself, as many entries as fit, and anything else narrowed by a path.
- */
-function jqAdvice({ input, output }: Exchange, { cap }: Overshoot, whole: string): string {
-  const query = textOf(input.query) ?? ".";
-  const fitting = fittingEntries(output, cap);
-  if (fitting !== undefined && fitting >= 1)
-    return `Its one result is an array too large to send: slice it in the query, ${call("cell_outputQuery", { ...input, query: `(${query}\n) | .[0:${String(fitting)}]` })}; ${whole}.`;
-  return `Its one result is too large to send: narrow the query to a part of it (a path into the result); ${whole}.`;
 }
 
 type Advice = (command: AnyCommand, exchange: Exchange, overshoot: Overshoot) => string;

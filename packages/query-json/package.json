@@ -32,7 +32,6 @@
     "typescript": "~6.0.3"
   },
   "dependencies": {
-    "@swaggerexpert/jsonpath": "~4.0.5",
-    "jq-wasm": "3.0.0-jq-1.8.2"
+    "@swaggerexpert/jsonpath": "~4.0.5"
   }
 }

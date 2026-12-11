@@ -96,7 +96,6 @@ export * from "./commands/cell.js";
 export * from "./commands/kernel.js";
 export * from "./commands/realm.js";
 export * from "./commands/packages.js";
-export * from "./commands/sql.js";
 export * from "./commands/update.js";
 export * from "./commands/secrets.js";
 export * from "./commands/events.js";

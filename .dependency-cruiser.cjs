@@ -6,12 +6,11 @@ const graph = {
   language: [],
   "kernel-node": [],
   "runtime-web": [],
-  server: ["transform", "language", "kernel-node", "query-json", "query-sql", "output-view"],
+  server: ["transform", "language", "kernel-node", "query-json", "output-view"],
   client: [],
   "output-view": ["tokens"],
   "query-json": [],
-  "query-sql": [],
-  ui: ["client", "output-view", "query-json", "query-sql", "runtime-web", "tokens"],
+  ui: ["client", "output-view", "query-json", "runtime-web", "tokens"],
   cli: ["client", "output-view"],
   mcp: ["client"],
 };
@@ -78,10 +77,9 @@ module.exports = {
     {
       name: "output-view-tests-imports",
       severity: "error",
-      comment:
-        "tests/output-view composes output-view with query-json and query-sql (and core) only",
+      comment: "tests/output-view composes output-view with query-json (and core) only",
       from: { path: "^tests/output-view/" },
-      to: { path: "^(packages|@jsnb)/(?!(output-view|query-json|query-sql|core)(/|$))" },
+      to: { path: "^(packages|@jsnb)/(?!(output-view|query-json|core)(/|$))" },
     },
     {
       name: "no-package-imports-tests",

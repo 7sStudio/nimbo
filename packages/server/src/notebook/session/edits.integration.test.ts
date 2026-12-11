@@ -106,7 +106,7 @@ describe("a meta-only cell.update", () => {
       const agent = daemon.socket({ client: "mcp", agent: "claude-code" });
       const { cell } = await agent.cell.add({ notebook: "a.jsnb", type: "server", source: "1" });
       const ref = { notebook: "a.jsnb", cell: cell.id };
-      const query = { mode: "jq" as const, query: ".a" };
+      const query = { mode: "jsonpath" as const, query: "$.a" };
       const user = daemon.socket({ client: "ui" });
       const pinned = await user.cell.update({
         ...ref,

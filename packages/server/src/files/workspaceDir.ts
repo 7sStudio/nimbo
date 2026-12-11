@@ -1,5 +1,5 @@
 // The workspace directory `.jsnb/`: created with its .gitignore when missing, with logs/,
-// recovery/, cache/npm/ and cache/sql/, each a real folder (a symbolic link among them, as `.jsnb` itself, is
+// recovery/, and cache/npm/, each a real folder (a symbolic link among them, as `.jsnb` itself, is
 // WorkspaceUnusable: a workspace from someone else could point it elsewhere); the paths of everything the daemon keeps
 // there.
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
@@ -24,7 +24,6 @@ export type JsnbDir = {
   readonly logs: string;
   readonly recovery: string;
   readonly npmCache: string;
-  readonly sqlCache: string;
 };
 
 /** The paths of `<root>/.jsnb/`. */
@@ -38,7 +37,6 @@ function jsnbDirOf(root: string): JsnbDir {
     logs: join(dir, "logs"),
     recovery: join(dir, "recovery"),
     npmCache: join(dir, "cache", "npm"),
-    sqlCache: join(dir, "cache", "sql"),
   };
 }
 
@@ -120,13 +118,7 @@ export async function prepareJsnbDir(root: string): Promise<JsnbDir> {
   try {
     await ensureFolder(paths.dir);
     await ensureGitignore(paths.dir);
-    for (const folder of [
-      paths.logs,
-      paths.recovery,
-      join(paths.dir, "cache"),
-      paths.npmCache,
-      paths.sqlCache,
-    ]) {
+    for (const folder of [paths.logs, paths.recovery, join(paths.dir, "cache"), paths.npmCache]) {
       await ensureFolder(folder);
     }
   } catch (error) {

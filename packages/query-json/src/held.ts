@@ -124,15 +124,14 @@ export const boundOf = (bound: HeldBound | undefined): (() => number) =>
 /** How long a release may take in the worker: it deletes map entries, so this is a hang guard only. */
 const releaseTimeoutMs = 5000;
 
-type HeldQuery =
-  | { readonly kind: "jq-held"; readonly program: string; readonly key: string }
-  | { readonly kind: "jsonpath-held"; readonly query: string; readonly key: string };
+type HeldQuery = { readonly kind: "jsonpath-held"; readonly query: string; readonly key: string };
 
 /** The task of a query that carries its value. */
-const ownTask = (query: HeldQuery, json: string): WorkerTask =>
-  query.kind === "jq-held"
-    ? { kind: "jq", program: query.program, json }
-    : { kind: "jsonpath", query: query.query, json };
+const ownTask = (query: HeldQuery, json: string): WorkerTask => ({
+  kind: "jsonpath",
+  query: query.query,
+  json,
+});
 
 /**
  * A held query's task, built for the worker that runs it: with the value when that worker does not hold it yet, or as

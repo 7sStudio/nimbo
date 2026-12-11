@@ -27,9 +27,6 @@
       "path": "../query-json/tsconfig.build.json"
     },
     {
-      "path": "../query-sql/tsconfig.build.json"
-    },
-    {
       "path": "../runtime-web/tsconfig.build.json"
     },
     {

@@ -8,7 +8,6 @@ import type { Scope } from "../store/settings";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import { groupsOf } from "./settingsFields";
-import SqlEngineRow from "./SqlEngineRow.vue";
 import SettingsItem from "./SettingsItem.vue";
 import SettingsJson from "./SettingsJson.vue";
 import ScopeTabs from "./ScopeTabs.vue";
@@ -175,7 +174,6 @@ async function showIn(next: Scope, key: string): Promise<void> {
               :off="props.off"
               @scope="(next) => showIn(next, field.key)"
             />
-            <SqlEngineRow v-if="group.name === 'Query'" :off="props.off" />
           </section>
         </div>
       </div>

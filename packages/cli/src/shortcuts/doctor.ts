@@ -45,8 +45,6 @@ type Check = {
 const Probe = z.object({
   esbuild: z.object({ ok: z.boolean(), detail: z.string() }),
   typescript: z.object({ ok: z.boolean(), detail: z.string() }),
-  duckdb: z.object({ ok: z.boolean(), installed: z.boolean(), detail: z.string() }).optional(),
-  jsDebug: z.object({ ok: z.boolean(), present: z.boolean(), detail: z.string() }).optional(),
   npm: z.object({ ok: z.boolean(), detail: z.string() }).optional(),
   packageManager: z.object({
     ok: z.boolean(),

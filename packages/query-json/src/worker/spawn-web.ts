@@ -3,12 +3,10 @@
 // engine inside (and resolves the .js name to the .ts source when running from source).
 import type { WorkerChannel, WorkerEvents, WorkerKind } from "./protocol.ts";
 
-const create = (kind: WorkerKind): Worker =>
-  kind === "jq"
-    ? new Worker(new URL("./entry-jq-web.js", import.meta.url), { type: "module" })
-    : new Worker(new URL("./entry-jsonpath-web.js", import.meta.url), { type: "module" });
+const create = (_kind: WorkerKind): Worker =>
+  new Worker(new URL("./entry-jsonpath-web.js", import.meta.url), { type: "module" });
 
-/** A Web Worker channel; browsers offer no heap cap, jq's own 256 MB WebAssembly cap still applies. */
+/** A Web Worker channel. */
 export const spawnWebWorker = (kind: WorkerKind, events: WorkerEvents): WorkerChannel => {
   const worker = create(kind);
   worker.addEventListener("message", (event: MessageEvent<unknown>) => {

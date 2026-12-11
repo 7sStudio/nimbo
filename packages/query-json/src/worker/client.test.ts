@@ -59,11 +59,13 @@ describe("createWorkerClient timers", () => {
   it("settles with the worker's answer and clears its timer", async () => {
     const answering = channelWorkers(() => Promise.resolve(ok(null)));
     try {
-      const client = createWorkerClient("jq", 512, answering.spawn);
-      expect(await client.run({ kind: "warm-jq" }, isReady, { timeoutMs: 1000 })).toEqual({
-        ok: true,
-        value: null,
-      });
+      const client = createWorkerClient("jsonpath", 512, answering.spawn);
+      expect(await client.run({ kind: "release", keys: [] }, isReady, { timeoutMs: 1000 })).toEqual(
+        {
+          ok: true,
+          value: null,
+        },
+      );
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       answering.close();
@@ -116,11 +118,11 @@ describe("createWorkerClient task sources", () => {
   it("builds a task for the worker that runs it, given that worker's generation", async () => {
     const answering = channelWorkers(() => Promise.resolve(ok(null)));
     try {
-      const client = createWorkerClient("jq", 512, answering.spawn);
+      const client = createWorkerClient("jsonpath", 512, answering.spawn);
       const seen: number[] = [];
       const source = (generation: number) => {
         seen.push(generation);
-        return ok({ kind: "warm-jq" } as const);
+        return ok({ kind: "release", keys: [] } as const);
       };
       expect(client.generation()).toBe(0);
       await client.run(source, isReady, { timeoutMs: 1000 });

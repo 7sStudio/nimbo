@@ -12,9 +12,9 @@ describe("listenNode", () => {
     const { port1, port2 } = new MessageChannel();
     try {
       listenNode(port1, (task) => Promise.resolve(ok({ echo: task })));
-      port2.postMessage({ kind: "warm-jq" });
+      port2.postMessage({ kind: "release", keys: [] });
       const replies: unknown[] = await once(port2, "message");
-      expect(replies[0]).toEqual({ ok: true, value: { echo: { kind: "warm-jq" } } });
+      expect(replies[0]).toEqual({ ok: true, value: { echo: { kind: "release", keys: [] } } });
     } finally {
       port1.close();
     }

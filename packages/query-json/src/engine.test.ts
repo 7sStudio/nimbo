@@ -5,23 +5,20 @@ import { describe, expect, it } from "vitest";
 import type { SelectEngine } from "./engine.ts";
 import { createEngineRegistry } from "./engine.ts";
 import { ok } from "./errors.ts";
-import { createJqEngine } from "./jq/engine.ts";
 import { createJsonPathEngine } from "./jsonpath/engine.ts";
 
 describe("createEngineRegistry", () => {
   it("holds the engines it was given, by id", () => {
     const jsonpath = createJsonPathEngine();
-    const jq = createJqEngine();
-    const engines = createEngineRegistry([jsonpath, jq]);
-    expect(engines.ids()).toEqual(["jsonpath", "jq"]);
+    const engines = createEngineRegistry([jsonpath]);
+    expect(engines.ids()).toEqual(["jsonpath"]);
     expect(engines.for("jsonpath")).toBe(jsonpath);
-    expect(engines.for("jq")).toBe(jq);
   });
 
   it("is empty by default and has nothing for an unknown id", () => {
     const engines = createEngineRegistry();
     expect(engines.ids()).toEqual([]);
-    expect(engines.for("sql")).toBeUndefined();
+    expect(engines.for("unknown")).toBeUndefined();
   });
 
   it("replaces an engine registered again under the same id", () => {

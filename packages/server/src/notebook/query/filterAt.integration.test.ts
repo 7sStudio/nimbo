@@ -65,7 +65,6 @@ describe("`at` refused", () => {
         ["filter", [...failed], "data"],
         ["filter", [...failed], "$.data[?@.id]"],
         ["jsonpath", "$.data[*]", "$.data"],
-        ["jq", ".data", "$"],
       ];
       for (const [mode, query, at] of wrong) {
         await expect(ask(mode, query, at)).rejects.toMatchObject({

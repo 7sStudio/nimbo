@@ -1,65 +1,45 @@
-<!-- The query bar: Filter, JSONPath, jq, SQL, the one-line input or the chips,
-the result count, Only matches / All, Show all (after jq or SQL), cancel, the examples, and the notes below. -->
+<!-- The query bar: Filter and JSONPath, the one-line input or the chips,
+the result count, Only matches / All, cancel, the examples, and the notes below. -->
 <script setup lang="ts">
 import type { QueryMode } from "@jsnb/core";
 import { computed, ref } from "vue";
 
-import type { QueryEngines, SqlSchema } from "../model/engines.js";
-import { firstUseNotes, firstUseSizes } from "../model/engines.js";
+import type { QueryEngines } from "../model/engines.js";
 import { examples } from "../model/examples.js";
 import { parseFilter } from "../model/filter.js";
-import { resultCount, resultTime } from "../model/query.js";
+import { resultCount } from "../model/query.js";
 import CheatSheet from "./CheatSheet.vue";
 import ChipsEditor from "./ChipsEditor.vue";
 import IconButton from "./IconButton.vue";
 import QueryInput from "./QueryInput.vue";
 import QueryNotes from "./QueryNotes.vue";
 import Segments from "./Segments.vue";
-import { keywordsOf } from "./queryLanguages.js";
 import type { QueryBar } from "./useQueryBar.js";
-import TextButton from "./TextButton.vue";
 import { metaText } from "./classes/meta.js";
 
 const props = defineProps<{
   readonly bar: QueryBar;
   readonly engines: QueryEngines;
   readonly json: unknown;
-  /** The value's keys (chip keys, JSONPath and jq completion) and the SQL table's schema. */
+  /** The value's keys (chip keys and JSONPath completion). */
   readonly keys: readonly string[];
-  readonly schema: SqlSchema | undefined;
 }>();
 const names: Readonly<Record<QueryMode, string>> = {
   filter: "Filter",
   jsonpath: "JSONPath",
-  jq: "jq",
-  sql: "SQL",
 };
-const sizes: Readonly<Partial<Record<QueryMode, string>>> = firstUseSizes;
 const help = ref(false);
 const state = computed(() => props.bar.state.value);
 const modeOptions = computed(() =>
   props.bar.modes.value.map((mode) => ({
     value: mode,
     label: names[mode],
-    note: state.value.loaded.has(mode) ? undefined : firstUseNotes[mode],
-    size: state.value.loaded.has(mode) ? undefined : sizes[mode],
   })),
 );
 const result = computed(() => state.value.result);
 const jsonPath = computed(() =>
   state.value.chips.length > 0 ? props.engines.chips?.toJsonPath(state.value.chips) : undefined,
 );
-const completions = computed(() => {
-  const columns =
-    props.schema?.columns.flatMap((c) => [c.name, ...c.fields.map((f) => `${c.name}.${f.name}`)]) ??
-    [];
-  const tables = props.schema ? ["t", ...(props.schema.alias ? [props.schema.alias] : [])] : [];
-  const keys = state.value.mode === "jq" ? props.keys.map((key) => `.${key}`) : props.keys;
-  return [
-    ...(state.value.mode === "sql" ? [...tables, ...columns] : keys),
-    ...keywordsOf(state.value.mode),
-  ];
-});
 
 function pick(query: string): void {
   const parsed = state.value.mode === "filter" ? parseFilter(query) : undefined;
@@ -98,7 +78,7 @@ const run = (pin: boolean) => void props.bar.run(pin);
         v-else
         :model-value="state.text"
         :mode="state.mode"
-        :completions="completions"
+        :completions="keys"
         :label="`${names[state.mode]} query`"
         :hint="examples[state.mode][0]?.query ?? ''"
         @update:model-value="(text) => bar.dispatch({ type: 'text', text })"
@@ -107,18 +87,9 @@ const run = (pin: boolean) => void props.bar.run(pin);
         @recall="bar.recall"
         @help="help = true"
       />
-      <!-- SQL's time keeps one width up to 999 ms, so a run that takes longer or shorter does not move the input -->
-      <span v-if="result" data-part="count" :class="metaText"
-        >{{ resultCount(result)
-        }}<template v-if="resultTime(result)">
-          in
-          <span data-part="time" class="ov:inline-block ov:min-inline-[7ch]">{{
-            resultTime(result)
-          }}</span></template
-        ></span
-      >
+      <span v-if="result" data-part="count" :class="metaText">{{ resultCount(result) }}</span>
       <Segments
-        v-if="result?.kind === 'select'"
+        v-if="result"
         :model-value="state.only ? 'only' : 'all'"
         label="Show"
         :options="[
@@ -127,13 +98,6 @@ const run = (pin: boolean) => void props.bar.run(pin);
         ]"
         @update:model-value="(show) => bar.dispatch({ type: 'only', only: show === 'only' })"
       />
-      <!-- the select modes' "All" in a word: the whole value back in place of the result -->
-      <TextButton
-        v-if="result?.kind === 'transform' || result?.kind === 'rows'"
-        @click="bar.reset(false)"
-      >
-        Show all
-      </TextButton>
       <IconButton
         v-if="state.status === 'running'"
         label="Cancel Query"
@@ -142,6 +106,6 @@ const run = (pin: boolean) => void props.bar.run(pin);
       />
       <CheatSheet v-model:open="help" :mode="state.mode" @pick="pick" />
     </div>
-    <QueryNotes :bar="bar" :json="json" :sql="engines.sql" />
+    <QueryNotes :bar="bar" :json="json" />
   </div>
 </template>

@@ -33,7 +33,6 @@ export type NotebooksOptions = {
   readonly port: () => number;
   readonly kernelEntry: KernelEntry | undefined;
   readonly engines: JsonEngines;
-  readonly sqlDirectory: string;
   readonly realm: RealmDeps;
   readonly requestTimeoutMs: number;
   /** Announces the workspace's notebook list after a command changed it (notebooks.changed); never rejects. */

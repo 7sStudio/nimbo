@@ -1,5 +1,5 @@
-// The query input's four small grammars ("syntax highlighting per mode"), as CodeMirror stream parsers,
-// and the highlight style that paints their tokens with the viewer's colors (does the same for the editor).
+// The query input's grammars ("syntax highlighting per mode"), as CodeMirror stream parsers,
+// and the highlight style that paints their tokens with the viewer's colors.
 import type { QueryMode } from "@jsnb/core";
 import type { StreamParser, StringStream } from "@codemirror/language";
 import { HighlightStyle, StreamLanguage } from "@codemirror/language";
@@ -7,12 +7,6 @@ import { tags } from "@lezer/highlight";
 
 const words = (list: string): ReadonlySet<string> => new Set(list.split(" "));
 
-const jqWords = words(
-  "and or not if then elif else end as def reduce foreach try catch label import include select map length keys values has in to_entries from_entries with_entries group_by sort_by unique_by min_by max_by add any all flatten range floor sqrt tostring tonumber type empty error first last limit until while recurse env input inputs splits sub gsub test match capture ascii_downcase ascii_upcase ltrimstr rtrimstr startswith endswith join split",
-);
-const sqlWords = words(
-  "select from where group by order limit offset as and or not in is null like ilike between distinct having join left right inner outer full cross on using union all case when then else end asc desc count sum avg min max with cast true false exists unnest struct list",
-);
 const filterOps = words("contains startsWith exists matches");
 
 /** Strings, numbers, true/false/null: the tokens every mode shares. */
@@ -48,26 +42,12 @@ const grammars: Readonly<Record<QueryMode, StreamParser<unknown>>> = {
       operator(s, /^(?:==|!=|<=|>=|&&|\|\||[<>!?*])/) ??
       word(s, words("length count match search value"), "propertyName"),
   ),
-  jq: parser(
-    (s) =>
-      (s.match(/^\$[A-Za-z_]\w*/) ? "variableName" : null) ??
-      (s.match(/^\.[A-Za-z_]\w*/) ? "propertyName" : null) ??
-      operator(s, /^(?:\|=|\/\/|==|!=|<=|>=|[|+\-*/%<>=?])/) ??
-      word(s, jqWords, "variableName"),
-  ),
-  sql: parser(
-    (s) => operator(s, /^(?:<>|!=|<=|>=|\|\||::|[=<>+\-*/%])/) ?? word(s, sqlWords, "propertyName"),
-  ),
   filter: parser((s) => operator(s, /^(?:!=|>=|<=|[=<>])/) ?? word(s, filterOps, "propertyName")),
 };
 
 /** The language of a mode's input. */
 export const queryLanguage = (mode: QueryMode): StreamLanguage<unknown> =>
   StreamLanguage.define(grammars[mode]);
-
-/** Keywords for autocompletion (SQL and jq). */
-export const keywordsOf = (mode: QueryMode): readonly string[] =>
-  mode === "sql" ? [...sqlWords].map((w) => w.toUpperCase()) : mode === "jq" ? [...jqWords] : [];
 
 /** The viewer's token colors for the query input. */
 export const queryHighlight = HighlightStyle.define([

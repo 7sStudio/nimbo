@@ -5,7 +5,7 @@ import type { QueryError, Result } from "../errors.ts";
 import { fail, messageOf, ok } from "../errors.ts";
 
 /** Each engine has its own worker, whose bundle holds that engine alone. */
-export type WorkerKind = "jq" | "jsonpath";
+export type WorkerKind = "jsonpath";
 
 /**
  * One unit of work for the worker. The value travels as its JSON text: JSON.stringify and JSON.parse work at any
@@ -15,10 +15,7 @@ export type WorkerKind = "jq" | "jsonpath";
  * bound); `release` forgets keys.
  */
 export type WorkerTask =
-  | { readonly kind: "warm-jq" }
-  | { readonly kind: "jq"; readonly program: string; readonly json: string }
   | { readonly kind: "jsonpath"; readonly query: string; readonly json: string }
-  | ({ readonly kind: "jq-held"; readonly program: string } & HeldFields)
   | ({ readonly kind: "jsonpath-held"; readonly query: string } & HeldFields)
   | { readonly kind: "release"; readonly keys: readonly string[] };
 
@@ -75,10 +72,7 @@ const isHeldTask = (value: Fields): boolean =>
 
 /** The check of each task kind's fields. */
 const taskChecks: Readonly<Record<WorkerTask["kind"], (value: Fields) => boolean>> = {
-  "warm-jq": () => true,
-  jq: (value) => typeof value.program === "string" && typeof value.json === "string",
   jsonpath: (value) => typeof value.query === "string" && typeof value.json === "string",
-  "jq-held": (value) => typeof value.program === "string" && isHeldTask(value),
   "jsonpath-held": (value) => typeof value.query === "string" && isHeldTask(value),
   release: (value) => isKeys(value.keys),
 };
@@ -150,10 +144,10 @@ export const isSelectResult = (value: unknown): value is SelectResult =>
 export const isTransformResult = (value: unknown): value is TransformResult =>
   isFields(value) && "value" in value && typeof value.count === "number";
 
-/** The reply to "warm-jq". */
+/** The reply to "release". */
 export const isReady = (value: unknown): value is null => value === null;
 
-/** Whether a reply says the worker's state is lost (a jq abort) and the worker must be replaced. */
+/** Whether a reply says the worker's state is lost and the worker must be replaced. */
 export const isFatalReply = (reply: unknown): boolean =>
   isFields(reply) && reply.ok === false && isFields(reply.error) && reply.error.kind === "memory";
 

@@ -16,7 +16,6 @@ export default {
         "client",
         "output-view",
         "query-json",
-        "query-sql",
         "ui",
         "cli",
         "mcp",

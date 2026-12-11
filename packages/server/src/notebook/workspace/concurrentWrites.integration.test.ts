@@ -31,7 +31,6 @@ describe("six settings.set at once", () => {
         ["editor.fontSize", 14],
         ["editor.tabSize", 4],
         ["query.timeoutMs", 6000],
-        ["query.sqlMaxRows", 500],
         ["outputs.expandDepth", 3],
         ["bridge.rpcTimeoutMs", 30000],
       ] as const;

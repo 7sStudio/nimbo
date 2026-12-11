@@ -8,7 +8,6 @@
   "files": [
     "dist",
     "examples",
-    "vendor",
     "THIRD-PARTY-NOTICES.txt"
   ],
   "exports": {
@@ -18,11 +17,10 @@
       "import": "./dist/index.js"
     },
     "./main": "./dist/main.js",
-    "./doctor": "./dist/doctor.js",
-    "./sql-install": "./dist/sqlInstall.js"
+    "./doctor": "./dist/doctor.js"
   },
   "scripts": {
-    "build": "tsc -b tsconfig.build.json && node ../../tools/fetch-js-debug.mjs",
+    "build": "tsc -b tsconfig.build.json",
     "test": "vitest run"
   },
   "dependencies": {
@@ -31,7 +29,6 @@
     "@jsnb/language": "workspace:*",
     "@jsnb/output-view": "workspace:*",
     "@jsnb/query-json": "workspace:*",
-    "@jsnb/query-sql": "workspace:*",
     "@jsnb/transform": "workspace:*",
     "@types/node": "^26.6.11",
     "@vue/compiler-sfc": "^3.5.47",
@@ -47,7 +44,6 @@
   "devDependencies": {
     "@jsnb/test-tools": "workspace:*",
     "@types/ws": "^8.18.2",
-    "@vscode/debugprotocol": "1.68.0",
     "fast-check": "^4.11.0",
     "typescript": "~6.0.3"
   }

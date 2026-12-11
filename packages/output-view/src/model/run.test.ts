@@ -1,9 +1,8 @@
 // Tests run.ts without an engine: what a run says when an engine is missing, and how a rejection and the engine's paths
-// are read. Every run on the real engines, with their answers and failures, and a download that fails, is tested in
-// tests/output-view (run.integration.test.ts).
+// are read.
 import { describe, expect, it } from "vitest";
 
-import { loadMode, pathsOf, registerRows, rejected, runQuery } from "./run.js";
+import { loadMode, pathsOf, rejected, runQuery } from "./run.js";
 
 describe("runQuery without engines", () => {
   it("says which engine is missing", async () => {
@@ -11,22 +10,20 @@ describe("runQuery without engines", () => {
     const outcomes = await Promise.all([
       runQuery({}, { mode: "jsonpath", text: "$", json }),
       runQuery({}, { mode: "filter", text: "", json }),
-      runQuery({}, { mode: "jq", text: ".", json }),
-      runQuery({}, { mode: "sql", text: "x", json }),
     ]);
     expect(outcomes.map((o) => (o.ok ? "ok" : o.error.message))).toEqual([
       "The JSONPath engine is not available here.",
       "The filter engine is not available here.",
-      "The jq engine is not available here.",
-      "The sql engine is not available here.",
     ]);
   });
 });
 
-describe("loadMode and registerRows without engines", () => {
-  it("fail as unavailable", async () => {
-    expect(await loadMode({}, "jq")).toMatchObject({ ok: false, error: { kind: "unavailable" } });
-    expect(await registerRows({}, [])).toMatchObject({ ok: false, error: { kind: "unavailable" } });
+describe("loadMode without engines", () => {
+  it("fails as unavailable", async () => {
+    expect(await loadMode({}, "jsonpath")).toMatchObject({
+      ok: false,
+      error: { kind: "unavailable" },
+    });
   });
 });
 

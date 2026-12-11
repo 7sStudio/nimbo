@@ -11,7 +11,6 @@ import {
   reduceQuery,
   resultCount,
   resultLabel,
-  resultTime,
 } from "./query.js";
 
 const selected: QueryResult = { kind: "select", query: "$.a", paths: [["a"]] };
@@ -22,8 +21,8 @@ const done = reduceQuery(reduceQuery(initialQuery("jsonpath"), { type: "text", t
 
 describe("reduceQuery editing", () => {
   it("starts closed and idle, with Only matches on", () => {
-    expect(initialQuery("sql")).toMatchObject({
-      mode: "sql",
+    expect(initialQuery("filter")).toMatchObject({
+      mode: "filter",
       text: "",
       status: "idle",
       only: true,
@@ -32,8 +31,8 @@ describe("reduceQuery editing", () => {
   });
 
   it("switches mode, clearing the text and the result; the same mode changes nothing", () => {
-    const switched = reduceQuery(done, { type: "mode", mode: "jq" });
-    expect(switched).toMatchObject({ mode: "jq", text: "", status: "idle", result: undefined });
+    const switched = reduceQuery(done, { type: "mode", mode: "filter" });
+    expect(switched).toMatchObject({ mode: "filter", text: "", status: "idle", result: undefined });
     expect(reduceQuery(done, { type: "mode", mode: "jsonpath" })).toBe(done);
   });
 
@@ -55,15 +54,16 @@ describe("reduceQuery editing", () => {
 
 describe("reduceQuery running", () => {
   it("loads, runs and ends in a result or an error", () => {
-    const loading = reduceQuery(initialQuery("sql"), { type: "loading" });
-    const loaded = reduceQuery(loading, { type: "loaded", mode: "sql" });
+    const loading = reduceQuery(initialQuery("jsonpath"), { type: "loading" });
+    const loaded = reduceQuery(loading, { type: "loaded", mode: "jsonpath" });
     expect([loading.status, loaded.status, [...loaded.loaded]]).toEqual([
       "loading",
       "idle",
-      ["sql"],
+      ["jsonpath"],
     ]);
     expect(
-      reduceQuery(reduceQuery(done, { type: "running" }), { type: "loaded", mode: "jq" }).status,
+      reduceQuery(reduceQuery(done, { type: "running" }), { type: "loaded", mode: "filter" })
+        .status,
     ).toBe("running");
     expect(reduceQuery(done, { type: "running" })).toMatchObject({
       status: "running",
@@ -103,7 +103,7 @@ describe("reduceQuery history", () => {
 describe("pins", () => {
   it("pins a result, never a query that has not run", () => {
     expect(pinOf(reduceQuery(done, { type: "pin" }))).toEqual({ mode: "jsonpath", query: "$.a" });
-    expect(pinOf(reduceQuery(initialQuery("jq"), { type: "pin" }))).toBeUndefined();
+    expect(pinOf(reduceQuery(initialQuery("filter"), { type: "pin" }))).toBeUndefined();
     expect(reduceQuery(reduceQuery(done, { type: "pin" }), { type: "unpin" }).pinned).toBe(false);
   });
 
@@ -122,42 +122,16 @@ describe("pins", () => {
       chips: [],
       pinned: false,
     });
-    expect(fromPin({ mode: "sql", query: "SELECT 1" })).toMatchObject({
-      mode: "sql",
-      text: "SELECT 1",
+    expect(fromPin({ mode: "jsonpath", query: "$.a" })).toMatchObject({
+      mode: "jsonpath",
+      text: "$.a",
       pinned: true,
     });
   });
 });
 
 describe("resultLabel", () => {
-  it("counts nodes, items and rows, with the SQL time and cap", () => {
-    const sql = {
-      kind: "rows" as const,
-      columns: [],
-      rows: [{}, {}],
-      total: 48_120,
-      truncated: true,
-      durationMs: 41.2,
-    };
-    expect([
-      resultLabel(selected),
-      resultLabel({ kind: "transform", value: 1, count: 1 }),
-      resultLabel(sql),
-      resultLabel({ ...sql, total: 2, truncated: false }),
-    ]).toEqual(["1 node", "1 item", "2 of 48,120 rows in 41 ms", "2 rows in 41 ms"]);
-  });
-
-  it("is the count and SQL's time, which the bar sets apart", () => {
-    const sql = { kind: "rows" as const, columns: [], rows: [{}], total: 1, truncated: false };
-    expect([
-      [resultCount(selected), resultTime(selected)],
-      [resultCount({ ...sql, durationMs: 0.4 }), resultTime({ ...sql, durationMs: 0.4 })],
-      [resultCount({ ...sql, durationMs: 1234.5 }), resultTime({ ...sql, durationMs: 1234.5 })],
-    ]).toEqual([
-      ["1 node", undefined],
-      ["1 row", "0 ms"],
-      ["1 row", "1235 ms"],
-    ]);
+  it("counts selected nodes", () => {
+    expect([resultLabel(selected), resultCount(selected)]).toEqual(["1 node", "1 node"]);
   });
 });

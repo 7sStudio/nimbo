@@ -59,7 +59,7 @@ const meta = fc.record(
     outputView: fc.constantFrom("auto", "tree", "grid", "raw"),
     outputQuery: fc.record(
       {
-        mode: fc.constantFrom("filter", "jsonpath", "jq", "sql"),
+        mode: fc.constantFrom("filter", "jsonpath"),
         query: fc.string({ maxLength: 10 }),
         at: fc.constantFrom("$", "$.data", "$['a b'][0]"),
       },

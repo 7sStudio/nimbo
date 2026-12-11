@@ -1,4 +1,4 @@
-// The flags of `nimbo outputs`: the four query flags, the query bar's modes, one at a time;
+// The flags of `nimbo outputs`: the query flags (--where, --query), one at a time;
 // --at for Filter's node; --limit, the most results a query gives; --format; --full, alone; --index to pick a value
 // output other than the last.
 import { InvalidArguments } from "../errors/cli.js";
@@ -11,8 +11,6 @@ export const outputsOptions = {
   ...notebookOption,
   where: { type: "string" },
   query: { type: "string" },
-  jq: { type: "string" },
-  sql: { type: "string" },
   at: { type: "string" },
   format: { type: "string" },
   full: { type: "boolean" },
@@ -21,7 +19,7 @@ export const outputsOptions = {
 } as const;
 
 export type AskedQuery = {
-  readonly mode: "filter" | "jsonpath" | "jq" | "sql";
+  readonly mode: "filter" | "jsonpath";
   readonly text: string;
   readonly at?: string;
 };
@@ -29,8 +27,6 @@ export type AskedQuery = {
 const modes = [
   ["where", "filter"],
   ["query", "jsonpath"],
-  ["jq", "jq"],
-  ["sql", "sql"],
 ] as const;
 
 const usage = (argument: string, reason: string): InvalidArguments =>
@@ -45,7 +41,7 @@ function queryOf(values: ShortcutArgs["values"]): AskedQuery | undefined {
   if (given.length > 1)
     throw usage(
       `--${given[1]?.flag ?? ""}`,
-      `Give one of --where, --query, --jq and --sql, not ${given.map((g) => `--${g.flag}`).join(" and ")}.`,
+      `Give one of --where and --query, not ${given.map((g) => `--${g.flag}`).join(" and ")}.`,
     );
   const at = stringOf(values.at);
   const [first] = given;
@@ -120,31 +116,27 @@ export const help = `nimbo outputs <cell> [flags]: print a cell's last outputs, 
 
 With no flag, every output of the run as the page shows it, after a status line that names who asked for the
 run when it was not the page ("run by claude-code over MCP", "run over the CLI") and marks a run this kernel did
-not make ("saved: an earlier session's run": the file's saved outputs, or those Restart to Update carried). A query flag (--where, --query,
---jq or --sql, one at a time) asks the daemon about one value output (the last one, or --index), so a large value
-never travels whole; --format prints that value, or the query's answer, as:
-  pretty   the tree the page shows, fully open; SQL rows as a table (the default)
+not make ("saved: an earlier session's run"). A query flag (--where or --query, one at a time) asks the daemon
+about one value output (the last one, or --index), so a large value never travels whole; --format prints that value,
+or the query's answer, as:
+  pretty   the tree the page shows, fully open (the default)
   json     plain JSON
   ndjson   one line per item of an array, one line for anything else
-  csv      a table, a header row first: SQL rows (their columns), or a non-empty array of records (the union of
-           their keys) or of arrays of one length; any other value is an error (exit 2)
+  csv      a table, a header row first: a non-empty array of records (the union of their keys) or of arrays of one
+           length; any other value is an error (exit 2)
 A machine format is only ever the whole answer: one past the query's limit or time is an error (exit 4).
 
 Examples:
   nimbo outputs c_a1b2c3 --where 'status = failed'           the items whose status is failed
-  nimbo outputs c_a1b2c3 --sql 'select count(*) from t'      SQL over the value's rows
-  nimbo outputs c_a1b2c3 --jq '.[].id' --format ndjson       one id per line
+  nimbo outputs c_a1b2c3 --query '$.data[*].id' --format ndjson
 
 Flags:
 ${notebookFlagHelp}
   --where <chips>         keep the items that match: key op value, comma-separated (status = failed, amount > 1000)
   --at <jsonpath>         with --where: the node whose children are filtered (default $; $.data for a list)
   --query <jsonpath>      JSONPath (RFC 9535): the paths and the nodes they select
-  --jq <program>          jq: the program's outputs
-  --sql <select>          SQL over table t, the value's rows (DuckDB); a list of plain values is column value
-  --limit <n>             with a query: the most results it gives (default 2000; a SQL answer also stops at
-                          query.sqlMaxRows, 10000 by default); json, ndjson and csv refuse an answer that stopped
-                          short (exit 4), pretty shows the first with a note
+  --limit <n>             with a query: the most results it gives (default 2000); json, ndjson and csv refuse an
+                          answer that stopped short (exit 4), pretty shows the first with a note
   --format <format>       pretty, json, ndjson or csv
   --index <n>             the output to read, when it is not the last value output
   --full                  the whole value as the daemon streams it (past the 256 KB cap), never held in memory

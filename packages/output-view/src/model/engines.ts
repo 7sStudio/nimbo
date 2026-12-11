@@ -1,5 +1,5 @@
-// The query engines a host injects: structural types that query-json's engines and
-// chip compiler and query-sql's SqlEngine satisfy as they are, so output-view never imports them.
+// The query engines a host injects: structural types that query-json's engine and
+// chip compiler satisfy as they are, so output-view never imports them.
 import type { QueryMode } from "@jsnb/core";
 
 import type { Chip } from "./chips.js";
@@ -30,63 +30,6 @@ export type SelectQueryEngine = {
   }>;
 };
 
-/** jq: a result is a new value, the only output when `count` is 1, else the array of outputs (query-json). */
-export type TransformQueryEngine = {
-  readonly id: string;
-  readonly mode: "transform";
-  load(): Promise<void>;
-  compile(query: string): EngineResult<{
-    transform(
-      json: unknown,
-      options?: RunOptions,
-    ): Promise<EngineResult<{ readonly value: unknown; readonly count: number }>>;
-  }>;
-};
-
-export type SqlColumn = {
-  readonly name: string;
-  readonly type: string;
-  readonly fields: readonly SqlColumn[];
-};
-
-export type SqlSchema = {
-  readonly table: string;
-  readonly alias: string | undefined;
-  readonly columns: readonly SqlColumn[];
-  readonly rowCount: number;
-};
-
-/** One SQL result: rows capped at the limit, the exact total, and how long the query ran. */
-export type SqlRows = {
-  readonly columns: readonly { readonly name: string; readonly type: string }[];
-  readonly rows: readonly Readonly<Record<string, unknown>>[];
-  readonly total: number;
-  readonly truncated: boolean;
-  readonly durationMs: number;
-};
-
-/** DuckDB behind query-sql's SqlEngine; every method rejects with a QueryError on failure. */
-export type SqlQueryEngine = {
-  load(
-    onProgress?: (progress: { readonly loadedBytes: number; readonly totalBytes: number }) => void,
-    signal?: AbortSignal,
-  ): Promise<void>;
-  register(
-    table: string,
-    source: readonly unknown[] | Blob,
-    options?: { readonly alias?: string; readonly signal?: AbortSignal },
-  ): Promise<SqlSchema>;
-  query(
-    sql: string,
-    options?: { readonly limit?: number; readonly signal?: AbortSignal },
-  ): Promise<SqlRows>;
-  exportAll(
-    sql: string,
-    options: { readonly format: "csv" | "ndjson"; readonly signal?: AbortSignal },
-  ): Promise<Blob>;
-  drop(table: string): Promise<void>;
-};
-
 /** Filter mode's compiler, query-json's chipsToJsonPath and jsonPathToChips. */
 export type ChipCompiler = {
   toJsonPath(chips: readonly Chip[], at?: string): string;
@@ -96,40 +39,25 @@ export type ChipCompiler = {
 /** `options.engines` / `:engines`: any may be absent; with none the Query button is hidden. */
 export type QueryEngines = {
   readonly jsonpath?: SelectQueryEngine;
-  readonly jq?: TransformQueryEngine;
-  readonly sql?: SqlQueryEngine;
   readonly chips?: ChipCompiler;
 };
 
-/** The modes in the bar's order (Filter · JSONPath · jq · SQL). */
-export const queryModes: readonly QueryMode[] = ["filter", "jsonpath", "jq", "sql"];
-
-/** What jq and SQL download on first use, shown beside the mode until it is loaded. */
-export const firstUseSizes = { jq: "1.5 MB", sql: "6 MB" } as const;
-
-const firstUseNote = (size: string): string => `loads ${size} on first use`;
-
-/** The same, as the greyed mode's tooltip. */
-export const firstUseNotes: Readonly<Partial<Record<QueryMode, string>>> = {
-  jq: firstUseNote(firstUseSizes.jq),
-  sql: firstUseNote(firstUseSizes.sql),
-};
+/** The modes in the bar's order (Filter · JSONPath). */
+export const queryModes: readonly QueryMode[] = ["filter", "jsonpath"];
 
 const supports: Readonly<Record<QueryMode, (engines: QueryEngines) => boolean>> = {
   filter: (engines) => engines.jsonpath !== undefined && engines.chips !== undefined,
   jsonpath: (engines) => engines.jsonpath !== undefined,
-  jq: (engines) => engines.jq !== undefined,
-  sql: (engines) => engines.sql !== undefined,
 };
 
-/** The modes the injected engines allow: Filter needs JSONPath and the chip compiler, each other mode its engine. */
+/** The modes the injected engines allow: Filter needs JSONPath and the chip compiler, JSONPath its engine. */
 export const availableModes = (engines: QueryEngines): readonly QueryMode[] =>
   queryModes.filter((mode) => supports[mode](engines));
 
-/** The mode the bar opens in: SQL on a grid, JSONPath on a tree, else the first available; undefined
+/** The mode the bar opens in: Filter on a grid, JSONPath on a tree, else the first available; undefined
  * when no engine was injected (the Query button is then hidden). */
 export function defaultMode(engines: QueryEngines, view: "tree" | "grid"): QueryMode | undefined {
   const modes = availableModes(engines);
-  const preferred: QueryMode = view === "grid" ? "sql" : "jsonpath";
+  const preferred: QueryMode = view === "grid" ? "filter" : "jsonpath";
   return modes.includes(preferred) ? preferred : modes[0];
 }

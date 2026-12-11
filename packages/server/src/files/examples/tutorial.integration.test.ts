@@ -136,10 +136,12 @@ describe(`each lesson run cell by cell${withoutBrowser}`, () => {
 
 /** The queries the outputs lesson asks for answer what its text says, on the daemon. */
 async function outputsLessonQueries(daemon: Daemon, notebook: string): Promise<void> {
-  const query = (mode: "jq" | "jsonpath", text: string) =>
-    daemon.client.cell.outputQuery({ notebook, cell: "c_t20003", index: 0, mode, query: text });
-  const jq = await query("jq", 'map(select(.tea == "green")) | map(.cups) | add');
-  expect(jq.result.value).toBe(5);
-  const paid = await query("jsonpath", '$[?(@.status == "paid")]');
+  const paid = await daemon.client.cell.outputQuery({
+    notebook,
+    cell: "c_t20003",
+    index: 0,
+    mode: "jsonpath",
+    query: '$[?(@.status == "paid")]',
+  });
   expect(paid.total).toBe(6);
 }

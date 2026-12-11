@@ -9,8 +9,7 @@
   "dependencies": {
     "@jsnb/core": "workspace:*",
     "@jsnb/output-view": "workspace:*",
-    "@jsnb/query-json": "workspace:*",
-    "@jsnb/query-sql": "workspace:*"
+    "@jsnb/query-json": "workspace:*"
   },
   "devDependencies": {
     "@codemirror/view": "^6.44.2",

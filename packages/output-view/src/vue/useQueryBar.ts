@@ -33,7 +33,6 @@ export function useQueryBar(source: QueryBarSource) {
   return {
     state,
     open,
-    progress: bar.progress,
     elapsed: useElapsed(computed(() => state.value.status === "running")),
     modes: computed(() => availableModes(engines(bar))),
     dispatch: (action: QueryAction) => {

@@ -17,7 +17,6 @@ import { useLayout } from "./useLayout.js";
 import { useQueryBar } from "./useQueryBar.js";
 import { useSearch } from "./useSearch.js";
 import { useShown } from "./useShown.js";
-import { useSqlTable } from "./useSqlTable.js";
 import { viewerTooltips } from "./tooltip.js";
 import { useTasks } from "./useTasks.js";
 import { useValue } from "./useValue.js";
@@ -55,15 +54,6 @@ export function useOutputView(props: Readonly<OutputViewProps>, notify: Notify) 
   });
 
   const engines = toRef(props, "engines");
-  const table = useSqlTable({
-    engines,
-    json: value.json,
-    truncated: value.truncated,
-    fullValueUrl: toRef(props, "fullValueUrl"),
-    fetchFullValue: value.fetchFullValue,
-    alias: toRef(props, "alias"),
-    report: tasks.fail,
-  });
   const view = computed(() => {
     const checked = value.checked.value;
     return checked.ok && chooseView(checked.input, layout.view.value) === "grid" ? "grid" : "tree";
@@ -74,7 +64,6 @@ export function useOutputView(props: Readonly<OutputViewProps>, notify: Notify) 
     view,
     pin: props.query,
     filter: props.options?.filter,
-    table,
     onPin: (pin) => {
       if (props.options?.readonly !== true) notify.pin(pin);
     },
@@ -128,7 +117,6 @@ export function useOutputView(props: Readonly<OutputViewProps>, notify: Notify) 
     value,
     layout,
     search,
-    table,
     bar,
     shown,
     fullscreen,

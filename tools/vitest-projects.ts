@@ -41,7 +41,6 @@ const packages: readonly (readonly [string, ProjectKind])[] = [
   ["client", "node"],
   ["output-view", "dom"],
   ["query-json", "node"],
-  ["query-sql", "browser"],
   ["ui", "dom"],
   ["cli", "node"],
   ["mcp", "node"],
@@ -61,7 +60,6 @@ const prebundled: Readonly<Record<string, Pick<Project, "optimizeDeps">>> = {
 const narrowed: Readonly<
   Record<string, Pick<Project, "exclude" | "heavy" | "tailwind" | "viewerScope" | "paced">>
 > = {
-  "query-sql": { exclude: ["src/node/**"], heavy: true, paced: true },
   "kernel-node": { exclude: ["src/**/*.built.integration.test.ts"] },
   server: { exclude: ["src/**/*.built.integration.test.ts"] },
   cli: { exclude: ["src/**/*.built.integration.test.ts"] },
@@ -82,20 +80,13 @@ export const projects: readonly Project[] = [
     ...narrowed[name],
     ...prebundled[name],
   })),
-  {
-    name: "query-sql-node",
-    root: "packages/query-sql",
-    kind: "node",
-    include: ["src/node/**/*.test.ts"],
-  },
   // query-json runs in Node and in the page: its Web Worker path runs in Chromium.
   {
     name: "query-json-browser",
     root: "packages/query-json",
     kind: "browser",
     include: ["src/**/*.browser.test.ts"],
-    optimizeDeps: ["jq-wasm/inline", "@swaggerexpert/jsonpath"],
-    heavy: true,
+    optimizeDeps: ["@swaggerexpert/jsonpath"],
   },
   // The built kernel, dist/main.js as users run it (start, interrupt, the next cell): after `build`, outside the coverage
   // pool.
@@ -186,20 +177,13 @@ export const projects: readonly Project[] = [
     viewerScope: true,
   },
 
-  // The page's own engines (packages/ui/src/cells/engines.ts) as main.ts builds them, in Chromium: JSONPath and jq in
-  // their workers, DuckDB-WASM in the page, so heavy.
+  // The page's own engines (packages/ui/src/cells/engines.ts) as main.ts builds them, in Chromium: JSONPath in its worker.
   {
     name: "ui-browser",
     root: "packages/ui",
     kind: "browser",
     include: ["src/**/*.browser.test.ts"],
-    heavy: true,
-    optimizeDeps: [
-      "@jsnb/query-json > @swaggerexpert/jsonpath",
-      "@jsnb/query-json > jq-wasm/inline",
-      "@jsnb/query-sql > @duckdb/duckdb-wasm",
-      "@jsnb/query-sql > apache-arrow",
-    ],
+    optimizeDeps: ["@jsnb/query-json > @swaggerexpert/jsonpath"],
   },
   { name: "test-tools", root: "tools/test", kind: "node", include: ["*.test.ts"] },
   // The style gate on compiled stylesheets (@jsnb/style-gate): its rules on fixture CSS, in the unit stage; a package's
