@@ -3,6 +3,7 @@
 // Internal `@jsnb/*` packages are bundled in `node_modules/@jsnb/*` via `bundleDependencies`, while
 // standard third-party runtime dependencies (esbuild, typescript, pele, etc.) remain regular `dependencies`
 // so native binaries match each user's OS/CPU and corporate mirrors resolve them normally.
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
@@ -139,4 +140,28 @@ const packOut = execFileSync("npm", ["pack", "--pack-destination", outRoot], {
 rmSync(join(outRoot, ".npm-cache"), { recursive: true, force: true });
 
 const tarball = join(outRoot, packOut.split("\n").at(-1)?.trim() ?? `nimbo-${version}.tgz`);
-console.log(`Built publishable npm tarball: ${tarball}`);
+const sha256 = createHash("sha256").update(readFileSync(tarball)).digest("hex");
+const formula = [
+  "class Nimbo < Formula",
+  '  desc "Local full-stack JavaScript & TypeScript notebook with Live Agent, SQL, and App Mode"',
+  '  homepage "https://github.com/7sStudio/nimbo"',
+  `  url "https://github.com/7sStudio/nimbo/releases/download/v${version}/nimbo-${version}.tgz"`,
+  `  sha256 "${sha256}"`,
+  '  license "Apache-2.0"',
+  "",
+  '  depends_on "node"',
+  "",
+  "  def install",
+  '    system "npm", "install", *std_npm_args',
+  '    bin.install_symlink Dir["#{libexec}/bin/*"]',
+  "  end",
+  "",
+  "  test do",
+  '    assert_match version.to_s, shell_output("#{bin}/nimbo --version")',
+  "  end",
+  "end",
+  "",
+].join("\n");
+writeFileSync(join(outRoot, "nimbo.rb"), formula);
+console.log(`Built publishable npm tarball: ${tarball} (sha256: ${sha256})`);
+console.log(`Generated Homebrew formula: ${join(outRoot, "nimbo.rb")}`);

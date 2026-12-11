@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm depcruise
+      - run: pnpm size
+      - run: pnpm pack:npm
+      - name: Verify release tag matches tarball and formula
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          test -f "dist-npm/nimbo-${VER}.tgz"
+          grep -q "releases/download/${TAG}/nimbo-${VER}.tgz" dist-npm/nimbo.rb
+          ruby -c dist-npm/nimbo.rb
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist-npm/nimbo-${VER}.tgz" dist-npm/nimbo.rb --clobber
+          else
+            gh release create "$TAG" "dist-npm/nimbo-${VER}.tgz" dist-npm/nimbo.rb \
+              --title "nimbo ${TAG}" \
+              --generate-notes
+          fi
+      - name: Publish to npm (when NPM_TOKEN is configured)
+        if: ${{ secrets.NPM_TOKEN != '' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          npm publish "dist-npm/nimbo-${VER}.tgz" --access public
+      - name: Update Homebrew tap (7sStudio/homebrew-nimbo)
+        if: ${{ secrets.TAP_DEPLOY_KEY != '' }}
+        env:
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d "$RUNNER_TEMP/ssh"
+          (umask 077 && printf '%s\n' "$TAP_DEPLOY_KEY" > "$RUNNER_TEMP/ssh/key")
+          curl -fsSL https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com \(.)"' > "$RUNNER_TEMP/ssh/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/ssh/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts -o StrictHostKeyChecking=yes"
+          git clone -q --depth 1 git@github.com:7sStudio/homebrew-nimbo.git tap
+          mkdir -p tap/Formula
+          cp dist-npm/nimbo.rb tap/Formula/nimbo.rb
+          cd tap
+          if git diff --quiet; then
+            echo "Homebrew tap is already at ${TAG}"
+          else
+            git config user.name 7sStudio
+            git config user.email "43743206+7sStudio@users.noreply.github.com"
+            git add Formula/nimbo.rb
+            git commit -qam "nimbo ${TAG#v}"
+            git push -q origin HEAD:main
+            echo "Homebrew tap updated to ${TAG}"
+          fi
+          rm -rf "$RUNNER_TEMP/ssh"

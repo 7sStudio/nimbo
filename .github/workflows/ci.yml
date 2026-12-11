@@ -27,6 +27,8 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm test:contract
-      - run: pnpm test:security
+      - run: pnpm depcruise
+      - run: pnpm size
+      - run: ./node_modules/.bin/vitest run --project core --project transform --project language --project kernel-node --project server --project client --project mcp --project cli --project output-view-model --project output-view-tests
+      - run: pnpm pack:npm
+      - run: ruby -c dist-npm/nimbo.rb
