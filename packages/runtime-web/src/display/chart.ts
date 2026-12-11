@@ -1,7 +1,7 @@
 // Zero-dependency SVG chart renderer for client cells (`display.chart`): bar, line, and scatter charts
 // with axes, gridlines, native hover tooltips, and automatic light/dark theme adaptation.
 
-export type ChartType = "bar" | "line" | "scatter";
+type ChartType = "bar" | "line" | "scatter";
 
 export type ChartOptions = {
   readonly type?: ChartType;

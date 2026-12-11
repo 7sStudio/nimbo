@@ -11,7 +11,7 @@ export type CellProgram = {
 };
 
 /** The compiler options; `noEmitHelpers` because `helpers.ts` places the helpers inside the wrapper itself. */
-export const compilerOptions: ts.CompilerOptions = {
+const compilerOptions: ts.CompilerOptions = {
   noLib: true,
   noResolve: true,
   types: [],

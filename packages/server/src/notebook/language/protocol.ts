@@ -9,7 +9,7 @@ export type Snapshot = {
   readonly env: EnvNames;
 };
 
-export type SnapshotDelta = {
+type SnapshotDelta = {
   readonly notebook: string;
   readonly delta: true;
   readonly order: readonly CellId[];

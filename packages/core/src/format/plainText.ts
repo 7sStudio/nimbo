@@ -1,12 +1,29 @@
 // Plain-text `.nimbo.ts` notebook format: 100% valid TypeScript with `// %% [<type>]` cell markers.
 // Markdown cells live in `/* ... */` block comments so TypeScript tooling, editors, and git diffs work natively.
 import { DuplicateCellId, InvalidNotebook } from "../errors/format.js";
+import type { JsnbError } from "../errors/jsnbError.js";
 import type { CellType } from "../model/cell.js";
 import { CellId } from "../model/ids.js";
 import type { IdGenerator } from "../model/ids.js";
-import type { ParseOptions, ParseResult } from "./parse.js";
 import type { DocumentCell, FileCellMeta, NotebookDocument } from "./schema.js";
 import { currentVersion } from "./schema.js";
+
+export type ParseOptions = {
+  readonly ids: IdGenerator;
+  readonly path?: string;
+  /** The app version named in a NewerVersion message. */
+  readonly appVersion?: string;
+};
+
+export type Parsed = {
+  readonly doc: NotebookDocument;
+  readonly warnings: readonly string[];
+  readonly migrated: boolean;
+  readonly assignedIds: boolean;
+};
+
+export type ParseResult =
+  { readonly ok: true; readonly value: Parsed } | { readonly ok: false; readonly error: JsnbError };
 
 const emptyHeader = "// nimbo notebook";
 const headerPattern = /^\/\/ %%\s+\[(server|client|markdown)\](?:\s+(.*))?$/u;

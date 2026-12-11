@@ -9,27 +9,13 @@ import { Requester } from "../model/requester.js";
 import { fromLines } from "./lines.js";
 import type { RawNotebook } from "./migrate.js";
 import { migrate } from "./migrate.js";
+import type { Parsed, ParseOptions, ParseResult } from "./plainText.js";
 import { parsePlainText } from "./plainText.js";
 import { isPlainTextNotebook } from "../model/notebookName.js";
 import type { DocumentCell, FileCell, NotebookDocument } from "./schema.js";
 import { currentVersion, knownKeys, NotebookFile, SavedRun } from "./schema.js";
 
-export type ParseOptions = {
-  readonly ids: IdGenerator;
-  readonly path?: string;
-  /** The app version named in a NewerVersion message. */
-  readonly appVersion?: string;
-};
-
-export type Parsed = {
-  readonly doc: NotebookDocument;
-  readonly warnings: readonly string[];
-  readonly migrated: boolean;
-  readonly assignedIds: boolean;
-};
-
-export type ParseResult =
-  { readonly ok: true; readonly value: Parsed } | { readonly ok: false; readonly error: JsnbError };
+export type { Parsed, ParseOptions, ParseResult };
 
 const failed = (error: JsnbError): ParseResult => ({ ok: false, error });
 
