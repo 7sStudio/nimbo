@@ -141,6 +141,11 @@ export const settingsShape = {
       ])
       .default("auto"),
   ),
+  "agent.model": describe("agent.model", z.string().min(1).nullable().default(null)),
+  "agent.onProviderSwitch": describe(
+    "agent.onProviderSwitch",
+    z.enum(["carryContext", "new"]).default("carryContext"),
+  ),
   "agent.scope": describe("agent.scope", z.enum(["notebook", "workspace"]).default("notebook")),
   "agent.http.baseUrl": describe(
     "agent.http.baseUrl",

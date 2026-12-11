@@ -1,15 +1,20 @@
-// Per-notebook live agent orchestrator: manages runs, provider selection, cancellation,
-// conversation sessions, and broadcasts `agent.state` events on the daemon's event bus.
+// Per-notebook live agent orchestrator: manages runs, provider/model discovery, provider-aware sessions,
+// turn-level cell checkpoints (revert/accept), `@` mention hydration, and `agent.state` broadcasts.
 import { randomBytes } from "node:crypto";
 
 import type {
+  AgentMention,
+  AgentModelInfo,
   AgentNotebookState,
   AgentProviderId,
   AgentProviderInfo,
   AgentScope,
   AgentStep,
   AgentTurn,
+  Cell,
   CellId,
+  CellMeta,
+  CellType,
 } from "@jsnb/core";
 import { JsnbError, emptyAgentState } from "@jsnb/core";
 
@@ -17,17 +22,21 @@ import type { Dispatch } from "../commands/dispatch.js";
 import type { EventBus } from "../events/bus.js";
 import type { Log } from "../events/log.js";
 import type { Workspace } from "../notebook/workspace/workspace.js";
-import { runCliAgent } from "./cliDriver.js";
+import { resolveNimboCliCommand, runCliAgent } from "./cliDriver.js";
 import { detectProviders } from "./detect.js";
 import type { HttpConversation } from "./httpDriver.js";
 import { runHttpAgent } from "./httpDriver.js";
+import { hydrateMentions } from "./mentions.js";
+import { listProviderModels } from "./models.js";
 import { buildSystemPrompt, buildTurnPrompt, extractMissingSecrets } from "./prompt.js";
 
-export type PromptRequest = {
+type PromptRequest = {
   readonly notebook: string;
   readonly prompt: string;
   readonly cell?: CellId;
   readonly provider?: AgentProviderId;
+  readonly model?: string;
+  readonly mentions?: readonly AgentMention[];
   readonly scope?: AgentScope;
 };
 
@@ -37,6 +46,9 @@ export type AgentService = {
     readonly defaultProvider: AgentProviderId | null;
     readonly defaultScope: AgentScope;
   }>;
+  readonly models: (provider: AgentProviderId) => Promise<{
+    readonly models: readonly AgentModelInfo[];
+  }>;
   readonly state: (notebook: string) => AgentNotebookState;
   readonly prompt: (request: PromptRequest) => Promise<{
     readonly runId: string;
@@ -45,16 +57,130 @@ export type AgentService = {
   }>;
   readonly cancel: (notebook: string) => { readonly cancelled: boolean };
   readonly reset: (notebook: string) => { readonly ok: true };
+  readonly revertTurn: (notebook: string, runId: string) => Promise<{ readonly reverted: number }>;
+  readonly acceptTurn: (notebook: string, runId: string) => Promise<{ readonly accepted: number }>;
   readonly close: () => void;
+};
+
+type CellSnapshotEntry = {
+  readonly id: CellId;
+  readonly type: CellType;
+  readonly source: string;
+  readonly meta: CellMeta;
+};
+
+type TurnCheckpoint = {
+  readonly beforeCells: readonly CellSnapshotEntry[];
+  readonly addedIds: readonly CellId[];
+  readonly editedIds: readonly CellId[];
+  readonly deletedIds: readonly CellId[];
 };
 
 type NotebookSlot = {
   state: AgentNotebookState;
   abort: AbortController | null;
   httpConversation: HttpConversation;
+  checkpoints: Map<string, TurnCheckpoint>;
 };
 
 const maxTurnsPerNotebook = 30;
+const resumableCliProviders: ReadonlySet<AgentProviderId> = new Set(["claude", "antigravity"]);
+
+const staleSessionPattern =
+  /conversation\s+["']?[^"'\s]+["']?\s+not\s+found|session\s+["']?[^"'\s]+["']?\s+not\s+found|no\s+conversation\s+found/iu;
+
+function isStaleSessionError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return staleSessionPattern.test(msg);
+}
+
+function snapshotCells(cells: readonly Cell[]): readonly CellSnapshotEntry[] {
+  return cells.map((cell) => ({
+    id: cell.id,
+    type: cell.type,
+    source: cell.source,
+    meta: cell.meta,
+  }));
+}
+
+function diffTurnCells(
+  beforeCells: readonly CellSnapshotEntry[],
+  afterCells: readonly Cell[],
+): {
+  readonly changedCells: readonly CellId[];
+  readonly checkpoint: TurnCheckpoint;
+} {
+  const beforeById = new Map(beforeCells.map((c) => [c.id, c]));
+  const afterById = new Map(afterCells.map((c) => [c.id, c]));
+  const addedIds: CellId[] = [];
+  const editedIds: CellId[] = [];
+  const deletedIds: CellId[] = [];
+
+  for (const cell of afterCells) {
+    const prev = beforeById.get(cell.id);
+    if (prev === undefined) {
+      addedIds.push(cell.id);
+    } else if (prev.source !== cell.source || prev.type !== cell.type) {
+      editedIds.push(cell.id);
+    }
+  }
+  for (const prev of beforeCells) {
+    if (!afterById.has(prev.id)) {
+      deletedIds.push(prev.id);
+    }
+  }
+
+  return {
+    changedCells: [...addedIds, ...editedIds, ...deletedIds],
+    checkpoint: { beforeCells, addedIds, editedIds, deletedIds },
+  };
+}
+
+/** Resolves whether a provider run resumes an existing session or starts fresh (optionally carrying prior turns). */
+export function resolveSessionAction(options: {
+  readonly nextProvider: AgentProviderId;
+  readonly sessionId: string | null;
+  readonly sessionProvider: AgentProviderId | null;
+  readonly turns: readonly AgentTurn[];
+  readonly onProviderSwitch: "carryContext" | "new";
+}): {
+  readonly resumeSessionId: string | null;
+  readonly carryTurns: readonly AgentTurn[];
+  readonly resetHttpHistory: boolean;
+} {
+  const lastProvider = options.sessionProvider ?? options.turns.at(-1)?.provider ?? null;
+  const switched = lastProvider !== null && lastProvider !== options.nextProvider;
+
+  if (!switched) {
+    if (resumableCliProviders.has(options.nextProvider)) {
+      const canResume =
+        options.sessionId !== null && options.sessionProvider === options.nextProvider;
+      return {
+        resumeSessionId: canResume ? options.sessionId : null,
+        carryTurns: [],
+        resetHttpHistory: false,
+      };
+    }
+    if (options.nextProvider === "http") {
+      return {
+        resumeSessionId: null,
+        carryTurns: [],
+        resetHttpHistory: false,
+      };
+    }
+    return {
+      resumeSessionId: null,
+      carryTurns: options.turns,
+      resetHttpHistory: false,
+    };
+  }
+
+  return {
+    resumeSessionId: null,
+    carryTurns: options.onProviderSwitch === "carryContext" ? options.turns : [],
+    resetHttpHistory: true,
+  };
+}
 
 export function createAgentService(options: {
   readonly workspace: Workspace;
@@ -72,6 +198,7 @@ export function createAgentService(options: {
       state: emptyAgentState,
       abort: null,
       httpConversation: { messages: [] },
+      checkpoints: new Map(),
     };
     slots.set(notebook, created);
     return created;
@@ -79,6 +206,13 @@ export function createAgentService(options: {
 
   const publish = (notebook: string, slot: NotebookSlot): void => {
     options.bus.emit(notebook, "agent.state", slot.state);
+  };
+
+  const pruneCheckpoints = (slot: NotebookSlot): void => {
+    const liveIds = new Set(slot.state.turns.map((t) => t.id));
+    for (const id of slot.checkpoints.keys()) {
+      if (!liveIds.has(id)) slot.checkpoints.delete(id);
+    }
   };
 
   const updateTurn = (
@@ -103,6 +237,18 @@ export function createAgentService(options: {
       };
     },
 
+    models: async (provider) => {
+      const settings = options.workspace.settings.current();
+      const detected = await detectProviders(settings, options.now);
+      const models = await listProviderModels({
+        provider,
+        settings,
+        binaries: detected.binaries,
+        now: options.now,
+      });
+      return { models };
+    },
+
     state: (notebook) => slots.get(notebook)?.state ?? emptyAgentState,
 
     prompt: async (request) => {
@@ -124,7 +270,7 @@ export function createAgentService(options: {
         throw new JsnbError({
           name: "AgentUnavailable",
           message:
-            "No agent provider is available. Install Claude Code (`claude`), Cursor CLI (`cursor-agent`), Codex (`codex`), Gemini CLI (`gemini`), Grok Build (`grok`), or OpenCode, or configure `agent.http.baseUrl` in User Settings.",
+            "No agent provider is available. Install Claude Code (`claude`), Antigravity CLI (`agy`), Cursor CLI (`cursor-agent`), Codex (`codex`), Gemini CLI (`gemini`), Grok Build (`grok`), or OpenCode, or configure `agent.http.baseUrl` in User Settings.",
           data: {},
         });
       }
@@ -138,27 +284,70 @@ export function createAgentService(options: {
       }
 
       const scope = request.scope ?? settings["agent.scope"];
+      const requestedModel = request.model?.trim();
+      const configuredModel = settings["agent.model"]?.trim();
+      const overrideModel =
+        (requestedModel !== undefined && requestedModel !== "" ? requestedModel : undefined) ??
+        (configuredModel !== undefined && configuredModel !== "" ? configuredModel : undefined);
+      const resolvedModel =
+        provider === "http" ? (overrideModel ?? settings["agent.http.model"]) : overrideModel;
+
+      const sessionPlan = resolveSessionAction({
+        nextProvider: provider,
+        sessionId: slot.state.sessionId,
+        sessionProvider: slot.state.sessionProvider,
+        turns: slot.state.turns,
+        onProviderSwitch: settings["agent.onProviderSwitch"],
+      });
+
+      const priorTurnsSnapshot = slot.state.turns;
       const runId = `ag_${randomBytes(4).toString("hex")}`;
       const notebookState = session.state();
+      const preTurnCells = snapshotCells(notebookState.cells);
       const diagnostics = await options.workspace.language.diagnostics(nbRef).catch(() => []);
       const { errors } = session.errors();
-      const promptCtx = {
-        notebook: notebookState,
-        workspaceRoot: options.workspace.facts.root,
-        userPrompt: request.prompt,
-        ...(request.cell === undefined ? {} : { targetCell: request.cell }),
-        diagnostics,
-        errors: errors.map((e) => ({ cell: e.cell, error: e.error })),
-        scope,
+      const hydratedMentions =
+        request.mentions !== undefined && request.mentions.length > 0
+          ? await hydrateMentions({
+              mentions: request.mentions,
+              session,
+              notebook: notebookState,
+              diagnostics,
+              errors: errors.map((e) => ({ cell: e.cell, error: e.error })),
+              workspaceRoot: options.workspace.facts.root,
+              redact: options.workspace.redactor.view("agent"),
+            })
+          : [];
+      const cliCommand = provider === "http" ? undefined : resolveNimboCliCommand();
+
+      const buildPrompts = (priorTurns: readonly AgentTurn[]) => {
+        const promptCtx = {
+          notebook: notebookState,
+          workspaceRoot: options.workspace.facts.root,
+          userPrompt: request.prompt,
+          ...(request.cell === undefined ? {} : { targetCell: request.cell }),
+          diagnostics,
+          errors: errors.map((e) => ({ cell: e.cell, error: e.error })),
+          scope,
+          provider,
+          ...(cliCommand === undefined ? {} : { cliCommand }),
+          ...(priorTurns.length === 0 ? {} : { priorTurns }),
+          ...(hydratedMentions.length === 0 ? {} : { mentions: hydratedMentions }),
+        };
+        return {
+          systemPrompt: buildSystemPrompt(promptCtx),
+          turnPrompt: buildTurnPrompt(promptCtx),
+        };
       };
-      const systemPrompt = buildSystemPrompt(promptCtx);
-      const turnPrompt = buildTurnPrompt(promptCtx);
+
+      const { systemPrompt, turnPrompt } = buildPrompts(sessionPlan.carryTurns);
 
       const newTurn: AgentTurn = {
         id: runId,
         prompt: request.prompt,
         ...(request.cell === undefined ? {} : { cell: request.cell }),
         provider,
+        ...(resolvedModel === undefined ? {} : { model: resolvedModel }),
         scope,
         status: "running",
         startedAt: options.now().toISOString(),
@@ -167,6 +356,7 @@ export function createAgentService(options: {
       };
       const abort = new AbortController();
       slot.abort = abort;
+      // Preserve existing sessionId/sessionProvider until the turn succeeds so a failed switch does not clobber a live session.
       slot.state = {
         ...slot.state,
         running: true,
@@ -174,16 +364,18 @@ export function createAgentService(options: {
         activeCell: request.cell ?? null,
         turns: [...slot.state.turns.slice(-(maxTurnsPerNotebook - 1)), newTurn],
       };
+      pruneCheckpoints(slot);
       publish(nbRef, slot);
 
+      let capturedSessionId: string | null = sessionPlan.resumeSessionId;
+      const isActiveRun = (): boolean => slot.state.activeRunId === runId && slot.abort === abort;
       const callbacks = {
         onSessionId: (id: string): void => {
-          if (slot.state.sessionId !== id) {
-            slot.state = { ...slot.state, sessionId: id };
-            publish(nbRef, slot);
-          }
+          if (!isActiveRun()) return;
+          capturedSessionId = id;
         },
         onStepStart: (step: AgentStep): void => {
+          if (!isActiveRun()) return;
           updateTurn(nbRef, slot, runId, (turn) => {
             const exists = turn.steps.some((s) => s.id === step.id);
             const steps = exists
@@ -193,6 +385,7 @@ export function createAgentService(options: {
           });
         },
         onStepDone: (id: string, status: "ok" | "error", detail?: string): void => {
+          if (!isActiveRun()) return;
           updateTurn(nbRef, slot, runId, (turn) => ({
             ...turn,
             steps: turn.steps.map((s) =>
@@ -201,12 +394,14 @@ export function createAgentService(options: {
           }));
         },
         onText: (text: string, append: boolean): void => {
+          if (!isActiveRun()) return;
           updateTurn(nbRef, slot, runId, (turn) => ({
             ...turn,
             text: append ? `${turn.text}${text}` : text,
           }));
         },
         onActiveCell: (cell: CellId | null): void => {
+          if (!isActiveRun()) return;
           if (slot.state.activeCell !== cell) {
             slot.state = { ...slot.state, activeCell: cell };
             publish(nbRef, slot);
@@ -214,34 +409,85 @@ export function createAgentService(options: {
         },
       };
 
-      const runPromise =
-        provider === "http"
-          ? runHttpAgent({
-              settings,
-              systemPrompt,
-              turnPrompt,
-              dispatch: options.dispatch(),
-              conversation: slot.httpConversation,
-              signal: abort.signal,
-              callbacks,
-            })
-          : runCliAgent({
+      const recordCheckpoint = (): readonly CellId[] => {
+        try {
+          const afterCells = session.state().cells;
+          const { changedCells, checkpoint } = diffTurnCells(preTurnCells, afterCells);
+          if (changedCells.length > 0) {
+            slot.checkpoints.set(runId, checkpoint);
+          }
+          return changedCells;
+        } catch {
+          return [];
+        }
+      };
+
+      const execute = async (): Promise<void> => {
+        if (provider === "http") {
+          if (sessionPlan.resetHttpHistory) {
+            slot.httpConversation = { messages: [] };
+          }
+          await runHttpAgent({
+            settings,
+            model: resolvedModel ?? null,
+            systemPrompt,
+            turnPrompt,
+            dispatch: options.dispatch(),
+            conversation: slot.httpConversation,
+            signal: abort.signal,
+            callbacks,
+          });
+          return;
+        }
+        const binary = detected.binaries.get(provider) ?? provider;
+        try {
+          await runCliAgent({
+            provider,
+            binary,
+            workspaceRoot: options.workspace.facts.root,
+            notebookPath: nbRef,
+            systemPrompt,
+            turnPrompt,
+            scope,
+            model: overrideModel ?? null,
+            sessionId: sessionPlan.resumeSessionId,
+            signal: abort.signal,
+            callbacks,
+          });
+        } catch (error: unknown) {
+          // If an existing session expired or vanished on disk, retry once with a fresh session carrying prior turns.
+          if (
+            !abort.signal.aborted &&
+            sessionPlan.resumeSessionId !== null &&
+            isStaleSessionError(error)
+          ) {
+            capturedSessionId = null;
+            const retryPrompts = buildPrompts(priorTurnsSnapshot);
+            await runCliAgent({
               provider,
-              binary: detected.binaries.get(provider) ?? provider,
+              binary,
               workspaceRoot: options.workspace.facts.root,
               notebookPath: nbRef,
-              systemPrompt,
-              turnPrompt,
+              systemPrompt: retryPrompts.systemPrompt,
+              turnPrompt: retryPrompts.turnPrompt,
               scope,
-              sessionId: slot.state.sessionId,
+              model: overrideModel ?? null,
+              sessionId: null,
               signal: abort.signal,
               callbacks,
             });
+            return;
+          }
+          throw error;
+        }
+      };
 
-      void runPromise.then(
+      void execute().then(
         () => {
-          if (slot.abort === abort) slot.abort = null;
+          if (!isActiveRun()) return;
+          slot.abort = null;
           const finishedAt = options.now().toISOString();
+          const changedCells = recordCheckpoint();
           const turns = slot.state.turns.map((t) => {
             if (t.id !== runId) return t;
             const missing = extractMissingSecrets(t.text);
@@ -254,6 +500,7 @@ export function createAgentService(options: {
               endedAt: finishedAt,
               steps,
               ...(missing.length > 0 ? { missingSecrets: missing } : {}),
+              ...(changedCells.length > 0 ? { changedCells } : {}),
             };
           });
           slot.state = {
@@ -261,19 +508,25 @@ export function createAgentService(options: {
             running: false,
             activeRunId: null,
             activeCell: null,
+            sessionId: capturedSessionId,
+            sessionProvider: capturedSessionId !== null || provider === "http" ? provider : null,
             turns,
           };
           publish(nbRef, slot);
         },
         (error: unknown) => {
-          if (slot.abort === abort) slot.abort = null;
+          if (!isActiveRun()) return;
+          slot.abort = null;
           const cancelled = abort.signal.aborted;
           const message = error instanceof Error ? error.message : String(error);
           if (!cancelled)
             options.log.warn({ err: error, notebook: nbRef, provider }, "agent run failed");
           const finishedAt = options.now().toISOString();
+          const changedCells = recordCheckpoint();
           const finalStepStatus: "ok" | "error" = cancelled ? "ok" : "error";
           const finalTurnStatus: "cancelled" | "error" = cancelled ? "cancelled" : "error";
+          const clearStaleSession =
+            !cancelled && sessionPlan.resumeSessionId !== null && isStaleSessionError(error);
           const turns = slot.state.turns.map((t) => {
             if (t.id !== runId) return t;
             const steps = t.steps.map((s) =>
@@ -285,6 +538,7 @@ export function createAgentService(options: {
               endedAt: finishedAt,
               steps,
               ...(cancelled ? {} : { error: message }),
+              ...(changedCells.length > 0 ? { changedCells } : {}),
             };
           });
           slot.state = {
@@ -292,6 +546,7 @@ export function createAgentService(options: {
             running: false,
             activeRunId: null,
             activeCell: null,
+            ...(clearStaleSession ? { sessionId: null, sessionProvider: null } : {}),
             turns,
           };
           publish(nbRef, slot);
@@ -314,16 +569,119 @@ export function createAgentService(options: {
         slot.abort?.abort();
         slot.abort = null;
         slot.httpConversation = { messages: [] };
+        slot.checkpoints.clear();
         slot.state = emptyAgentState;
         publish(notebook, slot);
       }
       return { ok: true };
     },
 
+    revertTurn: async (notebook, runId) => {
+      const session = await options.workspace.notebooks.require(notebook);
+      const nbRef = session.ref;
+      const slot = slots.get(nbRef);
+      const turn = slot?.state.turns.find((t) => t.id === runId);
+      if (slot === undefined || turn === undefined) {
+        throw new JsnbError({
+          name: "NotFound",
+          message: `Agent turn "${runId}" was not found for this notebook.`,
+          data: { notebook: nbRef, runId },
+        });
+      }
+      if (slot.state.running && slot.state.activeRunId === runId) {
+        throw new JsnbError({
+          name: "AgentBusy",
+          message: "Cannot revert an agent turn that is still running. Stop it first.",
+          data: { notebook: nbRef, runId },
+        });
+      }
+      if (turn.reverted === true) return { reverted: 0 };
+
+      const checkpoint = slot.checkpoints.get(runId);
+      if (checkpoint === undefined) return { reverted: 0 };
+
+      const editor = { client: "ui" as const };
+      const currentIds = new Set(session.state().cells.map((c) => c.id));
+      const beforeById = new Map(checkpoint.beforeCells.map((c) => [c.id, c]));
+      const deletedSet = new Set(checkpoint.deletedIds);
+      let reverted = 0;
+
+      // 1. Re-add cells deleted during this turn in their original order.
+      for (let i = 0; i < checkpoint.beforeCells.length; i++) {
+        const entry = checkpoint.beforeCells[i];
+        if (entry === undefined || !deletedSet.has(entry.id) || currentIds.has(entry.id)) continue;
+        let after: CellId | null = null;
+        for (let j = i - 1; j >= 0; j--) {
+          const prev = checkpoint.beforeCells[j];
+          if (prev !== undefined && currentIds.has(prev.id)) {
+            after = prev.id;
+            break;
+          }
+        }
+        session.add({ id: entry.id, type: entry.type, source: entry.source, after }, editor);
+        const metaRestore: Record<string, unknown> = {};
+        if (entry.meta.title !== undefined) metaRestore.title = entry.meta.title;
+        if (entry.meta.manual !== undefined) metaRestore.manual = entry.meta.manual;
+        if (Object.keys(metaRestore).length > 0) {
+          session.update({ cell: entry.id, meta: metaRestore }, editor);
+        }
+        currentIds.add(entry.id);
+        reverted += 1;
+      }
+
+      // 2. Restore cells edited during this turn to their pre-turn source and type.
+      const currentById = new Map(session.state().cells.map((c) => [c.id, c]));
+      for (const id of checkpoint.editedIds) {
+        const before = beforeById.get(id);
+        const current = currentById.get(id);
+        if (before === undefined || current === undefined) continue;
+        if (current.source !== before.source || current.type !== before.type) {
+          session.update({ cell: id, source: before.source, type: before.type }, editor);
+          reverted += 1;
+        }
+      }
+
+      // 3. Delete cells added during this turn.
+      for (const id of checkpoint.addedIds) {
+        if (!currentIds.has(id)) continue;
+        session.remove(id);
+        currentIds.delete(id);
+        reverted += 1;
+      }
+
+      updateTurn(nbRef, slot, runId, (t) => ({ ...t, reverted: true }));
+      return { reverted };
+    },
+
+    acceptTurn: async (notebook, runId) => {
+      const session = await options.workspace.notebooks.require(notebook);
+      const nbRef = session.ref;
+      const slot = slots.get(nbRef);
+      const turn = slot?.state.turns.find((t) => t.id === runId);
+      if (slot === undefined || turn === undefined) {
+        throw new JsnbError({
+          name: "NotFound",
+          message: `Agent turn "${runId}" was not found for this notebook.`,
+          data: { notebook: nbRef, runId },
+        });
+      }
+      const currentById = new Map(session.state().cells.map((c) => [c.id, c]));
+      let accepted = 0;
+      for (const id of turn.changedCells ?? []) {
+        const current = currentById.get(id);
+        if (current?.meta.lastEdit?.review !== undefined) {
+          session.markReviewed(id);
+          accepted += 1;
+        }
+      }
+      return { accepted };
+    },
+
     close: () => {
       for (const slot of slots.values()) {
         slot.abort?.abort();
         slot.abort = null;
+        slot.checkpoints.clear();
       }
       slots.clear();
     },

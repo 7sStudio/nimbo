@@ -1,4 +1,5 @@
-// Local authenticated CLI agent driver (Claude Code, Codex, Gemini CLI, OpenCode) wired to Nimbo's MCP server.
+// Local authenticated CLI agent driver (Claude Code, Antigravity CLI, Cursor, Codex, Gemini CLI, Grok, OpenCode)
+// wired to Nimbo's MCP server and/or live Nimbo CLI.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -26,6 +27,7 @@ export type CliRunInput = {
   readonly systemPrompt: string;
   readonly turnPrompt: string;
   readonly scope: AgentScope;
+  readonly model?: string | null;
   readonly sessionId: string | null;
   readonly signal: AbortSignal;
   readonly callbacks: DriverCallbacks;
@@ -49,6 +51,22 @@ function resolveMcpCommand(): McpCommand {
   return { command: "nimbo", args: ["mcp"] };
 }
 
+/** Resolves a shell-invocable `nimbo` CLI command for agents without per-invocation MCP config flags. */
+export function resolveNimboCliCommand(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(here, "../../../cli/dist/main.js"),
+    resolve(here, "../../../../cli/dist/main.js"),
+    resolve(here, "../../../../@jsnb/cli/dist/main.js"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return `${JSON.stringify(process.execPath)} ${JSON.stringify(candidate)}`;
+    }
+  }
+  return "nimbo";
+}
+
 const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);
 
 function asObj(value: unknown): object | null {
@@ -61,8 +79,20 @@ function asStr(obj: object | null, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
+export type StreamOutcome = {
+  error: string | null;
+  hasOutput: boolean;
+  hasSteps: boolean;
+  startedSteps?: Set<string>;
+};
+
 /** Parses one NDJSON line from Claude Code (`--output-format stream-json --verbose`). */
-function handleClaudeLine(line: string, callbacks: DriverCallbacks, stepSeq: { n: number }): void {
+export function handleClaudeLine(
+  line: string,
+  callbacks: DriverCallbacks,
+  stepSeq: { n: number },
+  outcome: StreamOutcome,
+): void {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
@@ -73,10 +103,25 @@ function handleClaudeLine(line: string, callbacks: DriverCallbacks, stepSeq: { n
   if (obj === null) return;
 
   const sessionId = asStr(obj, "session_id");
-  if (sessionId !== undefined && sessionId !== "") callbacks.onSessionId(sessionId);
+  const isErrorResult = asStr(obj, "type") === "result" && prop(obj, "is_error") === true;
+  if (!isErrorResult && sessionId !== undefined && sessionId !== "") {
+    callbacks.onSessionId(sessionId);
+  }
 
   const type = asStr(obj, "type");
   if (type === "assistant") {
+    if (prop(obj, "is_api_error_message") === true) {
+      const message = asObj(prop(obj, "message"));
+      const content = message !== null ? prop(message, "content") : undefined;
+      if (Array.isArray(content)) {
+        const errText = content
+          .map((item) => asStr(asObj(item), "text") ?? "")
+          .filter((s) => s !== "")
+          .join("\n");
+        if (errText !== "") outcome.error = errText;
+      }
+      return;
+    }
     const message = asObj(prop(obj, "message"));
     const content = message !== null ? prop(message, "content") : undefined;
     if (!Array.isArray(content)) return;
@@ -94,6 +139,7 @@ function handleClaudeLine(line: string, callbacks: DriverCallbacks, stepSeq: { n
         const input = prop(block, "input");
         const cell = extractCellId(input);
         if (cell !== undefined) callbacks.onActiveCell(cell);
+        outcome.hasSteps = true;
         callbacks.onStepStart({
           id,
           tool: normalizeToolName(name),
@@ -103,7 +149,10 @@ function handleClaudeLine(line: string, callbacks: DriverCallbacks, stepSeq: { n
         });
       }
     }
-    if (textParts.length > 0) callbacks.onText(textParts.join("\n"), false);
+    if (textParts.length > 0) {
+      outcome.hasOutput = true;
+      callbacks.onText(textParts.join("\n"), false);
+    }
     return;
   }
 
@@ -124,30 +173,191 @@ function handleClaudeLine(line: string, callbacks: DriverCallbacks, stepSeq: { n
 
   if (type === "result") {
     const result = asStr(obj, "result");
-    if (result !== undefined && result !== "") callbacks.onText(result, false);
+    if (prop(obj, "is_error") === true) {
+      outcome.error =
+        result !== undefined && result !== ""
+          ? result
+          : (outcome.error ?? "Claude returned an error");
+      callbacks.onActiveCell(null);
+      return;
+    }
+    if (result !== undefined && result !== "") {
+      outcome.hasOutput = true;
+      callbacks.onText(result, false);
+    }
     callbacks.onActiveCell(null);
   }
 }
 
-/** Parses generic JSONL lines emitted by Codex, Gemini CLI, or OpenCode. */
-function handleGenericJsonLine(
+function summarizeAgyTool(toolName: string, params: unknown): string {
+  const obj = asObj(params);
+  if (toolName === "run_command") {
+    const cmd = asStr(obj, "CommandLine") ?? "";
+    const trimmed = cmd.replace(/\s+/gu, " ").trim();
+    const isNimboCli = /\bnimbo\b|@jsnb\/cli|packages\/cli\/dist\/main\.js/u.test(trimmed);
+    if (isNimboCli) {
+      if (trimmed.includes("cell add")) return "Add notebook cell";
+      if (trimmed.includes("cell update")) return "Update notebook cell";
+      if (trimmed.includes("cell delete")) return "Delete notebook cell";
+      if (trimmed.includes("cell run") || trimmed.includes(" run ")) return "Run notebook cells";
+      if (trimmed.includes(" check")) return "Check TypeScript diagnostics";
+      if (trimmed.includes(" errors")) return "Inspect runtime errors";
+      if (trimmed.includes(" add ")) return "Install npm package";
+    }
+    return trimmed === "" ? "Run command" : `Run ${trimmed.slice(0, 64)}`;
+  }
+  return summarizeToolCall(toolName, params);
+}
+
+/** Parses one NDJSON line from Antigravity CLI (`agy --output-format stream-json`). */
+export function handleAntigravityLine(
   line: string,
   callbacks: DriverCallbacks,
   stepSeq: { n: number },
+  outcome: StreamOutcome,
 ): void {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
   } catch {
-    if (line.trim() !== "") callbacks.onText(`${line}\n`, true);
     return;
   }
   const obj = asObj(parsed);
   if (obj === null) return;
-  const sessionId = asStr(obj, "session_id") ?? asStr(obj, "sessionId") ?? asStr(obj, "thread_id");
+
+  const event = asStr(obj, "event");
+  const topConvId = asStr(obj, "conversation_id");
+  if (topConvId !== undefined && topConvId !== "") callbacks.onSessionId(topConvId);
+
+  if (event === "step_update") {
+    const update = asObj(prop(obj, "step_update"));
+    if (update === null) return;
+    const convId = asStr(update, "conversation_id");
+    if (convId !== undefined && convId !== "") callbacks.onSessionId(convId);
+
+    const stepType = asStr(update, "step_type");
+    const state = asStr(update, "state");
+    const stepIndex = prop(update, "step_index");
+    const stepId =
+      typeof stepIndex === "number" ? `agy_${String(stepIndex)}` : `agy_${String(++stepSeq.n)}`;
+
+    if (stepType === "agent_response") {
+      const delta = asStr(update, "text_delta");
+      if (delta !== undefined && delta !== "") {
+        outcome.hasOutput = true;
+        callbacks.onText(delta, true);
+      }
+      return;
+    }
+
+    if (stepType === "tool") {
+      const toolInfo = asObj(prop(update, "tool_info"));
+      const rawName = asStr(update, "tool_name") ?? asStr(toolInfo, "name") ?? "tool";
+      const params = toolInfo !== null ? prop(toolInfo, "parameters") : undefined;
+      const cell = extractCellId(params);
+      const started = (outcome.startedSteps ??= new Set());
+      if (state === "ACTIVE") {
+        if (cell !== undefined) callbacks.onActiveCell(cell);
+        outcome.hasSteps = true;
+        started.add(stepId);
+        callbacks.onStepStart({
+          id: stepId,
+          tool: normalizeToolName(rawName),
+          summary: summarizeAgyTool(rawName, params),
+          ...(cell === undefined ? {} : { cell }),
+          status: "running",
+        });
+      } else if (state === "DONE" || state === "ERROR") {
+        const output = asStr(toolInfo, "output") ?? "";
+        const failed =
+          state === "ERROR" ||
+          /Command exited with code [1-9]/u.test(output) ||
+          asStr(toolInfo, "error") !== undefined;
+        outcome.hasSteps = true;
+        if (started.has(stepId)) {
+          callbacks.onStepDone(stepId, failed ? "error" : "ok");
+        } else {
+          started.add(stepId);
+          callbacks.onStepStart({
+            id: stepId,
+            tool: normalizeToolName(rawName),
+            summary: summarizeAgyTool(rawName, params),
+            ...(cell === undefined ? {} : { cell }),
+            status: failed ? "error" : "ok",
+          });
+        }
+        callbacks.onActiveCell(null);
+      }
+      return;
+    }
+    return;
+  }
+
+  if (event === "result") {
+    const res = asObj(prop(obj, "result"));
+    if (res === null) return;
+    const convId = asStr(res, "conversation_id");
+    const status = asStr(res, "status");
+    const errText = asStr(res, "error");
+    const response = asStr(res, "response");
+
+    if (status !== undefined && status !== "SUCCESS") {
+      outcome.error = errText ?? response ?? `antigravity ended with status ${status}`;
+      callbacks.onActiveCell(null);
+      return;
+    }
+    if (convId !== undefined && convId !== "") callbacks.onSessionId(convId);
+    if (response !== undefined && response !== "") {
+      outcome.hasOutput = true;
+      callbacks.onText(response, false);
+    }
+    callbacks.onActiveCell(null);
+    return;
+  }
+
+  if (event === "error") {
+    const msg =
+      asStr(obj, "error") ??
+      asStr(asObj(prop(obj, "error")), "message") ??
+      asStr(obj, "message") ??
+      "antigravity returned an error";
+    outcome.error = msg;
+    callbacks.onActiveCell(null);
+  }
+}
+
+/** Parses generic JSONL lines emitted by Codex, Cursor, Gemini CLI, Grok, or OpenCode. */
+function handleGenericJsonLine(
+  line: string,
+  callbacks: DriverCallbacks,
+  stepSeq: { n: number },
+  outcome: StreamOutcome,
+): void {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    if (line.trim() !== "") {
+      outcome.hasOutput = true;
+      callbacks.onText(`${line}\n`, true);
+    }
+    return;
+  }
+  const obj = asObj(parsed);
+  if (obj === null) return;
+  const sessionId =
+    asStr(obj, "session_id") ??
+    asStr(obj, "sessionId") ??
+    asStr(obj, "thread_id") ??
+    asStr(obj, "conversation_id");
   if (sessionId !== undefined && sessionId !== "") callbacks.onSessionId(sessionId);
 
   const type = asStr(obj, "type") ?? "";
+  if (type === "error") {
+    const msg = asStr(obj, "message") ?? asStr(obj, "error");
+    if (msg !== undefined && msg !== "") outcome.error = msg;
+    return;
+  }
   if (type.includes("tool") || type === "item.started") {
     const item = asObj(prop(obj, "item")) ?? obj;
     const name = asStr(item, "name") ?? asStr(item, "tool") ?? asStr(item, "type");
@@ -156,6 +366,7 @@ function handleGenericJsonLine(
       const input = prop(item, "arguments") ?? prop(item, "input");
       const cell = extractCellId(input);
       if (cell !== undefined) callbacks.onActiveCell(cell);
+      outcome.hasSteps = true;
       callbacks.onStepStart({
         id,
         tool: normalizeToolName(name),
@@ -172,17 +383,110 @@ function handleGenericJsonLine(
     asStr(obj, "result") ??
     asStr(asObj(prop(obj, "item")), "text");
   if (text !== undefined && text !== "") {
+    outcome.hasOutput = true;
     callbacks.onText(text, type.includes("delta"));
   }
 }
 
-/** Runs a local authenticated CLI agent against this workspace's Nimbo MCP server. */
+/** Builds provider-specific CLI arguments, including optional `--model` and `--resume`. */
+export function buildCliArgs(
+  input: Pick<
+    CliRunInput,
+    "provider" | "systemPrompt" | "turnPrompt" | "scope" | "model" | "sessionId"
+  >,
+  mcpConfigPath: string,
+  mcp: McpCommand,
+): string[] {
+  const combinedPrompt = `${input.systemPrompt}\n\n${input.turnPrompt}`;
+  const model = input.model?.trim() ?? "";
+  const hasModel = model !== "";
+  const sessionId = input.sessionId ?? "";
+
+  switch (input.provider) {
+    case "claude": {
+      const args = [
+        "-p",
+        input.turnPrompt,
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--mcp-config",
+        mcpConfigPath,
+        "--strict-mcp-config",
+        "--append-system-prompt",
+        input.systemPrompt,
+      ];
+      if (hasModel) args.push("--model", model);
+      if (input.scope === "notebook") {
+        args.push("--tools", "", "--allowedTools", "mcp__nimbo__*");
+      } else {
+        args.push("--permission-mode", "acceptEdits", "--allowedTools", "mcp__nimbo__*");
+      }
+      if (sessionId !== "") {
+        args.push("--resume", sessionId);
+      }
+      return args;
+    }
+    case "antigravity": {
+      const args = [
+        "-p",
+        combinedPrompt,
+        "--output-format",
+        "stream-json",
+        "--dangerously-skip-permissions",
+      ];
+      if (hasModel) args.push("--model", model);
+      if (sessionId !== "") {
+        args.push("--resume", sessionId);
+      }
+      return args;
+    }
+    case "cursor": {
+      const args = ["-p", "--output-format", "stream-json", "--force"];
+      if (hasModel) args.push("--model", model);
+      args.push(combinedPrompt);
+      return args;
+    }
+    case "codex": {
+      const mcpArgsLiteral = JSON.stringify([...mcp.args]);
+      const args = [
+        "exec",
+        "--json",
+        "-c",
+        `mcp_servers.nimbo.command=${JSON.stringify(mcp.command)}`,
+        "-c",
+        `mcp_servers.nimbo.args=${mcpArgsLiteral}`,
+        ...(input.scope === "notebook" ? ["--sandbox", "read-only"] : ["--full-auto"]),
+      ];
+      if (hasModel) args.push("--model", model);
+      args.push(combinedPrompt);
+      return args;
+    }
+    case "gemini": {
+      const args = ["-p", combinedPrompt, "--output-format", "stream-json"];
+      if (hasModel) args.push("--model", model);
+      return args;
+    }
+    case "grok": {
+      return ["-p", combinedPrompt];
+    }
+    case "opencode": {
+      const args = ["run", "--format", "json"];
+      if (hasModel) args.push("--model", model);
+      args.push(combinedPrompt);
+      return args;
+    }
+  }
+}
+
+/** Runs a local authenticated CLI agent against this workspace's Nimbo daemon / MCP server. */
 export async function runCliAgent(input: CliRunInput): Promise<void> {
   const mcp = resolveMcpCommand();
   const tempDir = await mkdtemp(join(tmpdir(), "nimbo-agent-"));
   const mcpConfigPath = join(tempDir, "mcp-config.json");
   const mcpEnv: Record<string, string> = {
     NIMBO_NOTEBOOK: input.notebookPath,
+    NIMBO_AGENT: input.provider,
   };
   const mcpJson = {
     mcpServers: {
@@ -197,77 +501,7 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
   await chmod(mcpConfigPath, 0o600).catch(() => undefined);
 
   try {
-    let args: string[];
-    const combinedPrompt = `${input.systemPrompt}\n\n${input.turnPrompt}`;
-    switch (input.provider) {
-      case "claude": {
-        args = [
-          "-p",
-          input.turnPrompt,
-          "--output-format",
-          "stream-json",
-          "--verbose",
-          "--mcp-config",
-          mcpConfigPath,
-          "--strict-mcp-config",
-          "--append-system-prompt",
-          input.systemPrompt,
-        ];
-        if (input.scope === "notebook") {
-          args.push("--tools", "", "--allowedTools", "mcp__nimbo__*");
-        } else {
-          args.push("--permission-mode", "acceptEdits", "--allowedTools", "mcp__nimbo__*");
-        }
-        if (input.sessionId !== null && input.sessionId !== "") {
-          args.push("--resume", input.sessionId);
-        }
-        break;
-      }
-      case "antigravity": {
-        args = [
-          "-p",
-          combinedPrompt,
-          "--output-format",
-          "stream-json",
-          "--mode",
-          input.scope === "notebook" ? "auto" : "accept-edits",
-        ];
-        if (input.sessionId !== null && input.sessionId !== "") {
-          args.push("--resume", input.sessionId);
-        }
-        break;
-      }
-      case "cursor": {
-        args = ["-p", "--output-format", "stream-json", "--force", combinedPrompt];
-        break;
-      }
-      case "codex": {
-        const mcpArgsLiteral = JSON.stringify([...mcp.args]);
-        args = [
-          "exec",
-          "--json",
-          "-c",
-          `mcp_servers.nimbo.command=${JSON.stringify(mcp.command)}`,
-          "-c",
-          `mcp_servers.nimbo.args=${mcpArgsLiteral}`,
-          ...(input.scope === "notebook" ? ["--sandbox", "read-only"] : ["--full-auto"]),
-          combinedPrompt,
-        ];
-        break;
-      }
-      case "gemini": {
-        args = ["-p", combinedPrompt, "--output-format", "stream-json"];
-        break;
-      }
-      case "grok": {
-        args = ["-p", combinedPrompt];
-        break;
-      }
-      case "opencode": {
-        args = ["run", "--format", "json", combinedPrompt];
-        break;
-      }
-    }
+    const args = buildCliArgs(input, mcpConfigPath, mcp);
 
     await new Promise<void>((resolveRun, rejectRun) => {
       if (input.signal.aborted) {
@@ -276,13 +510,18 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
       }
       const child = spawn(input.binary, args, {
         cwd: input.workspaceRoot,
-        env: { ...process.env, NIMBO_NOTEBOOK: input.notebookPath },
+        env: {
+          ...process.env,
+          NIMBO_NOTEBOOK: input.notebookPath,
+          NIMBO_AGENT: input.provider,
+        },
         stdio: ["ignore", "pipe", "pipe"],
       });
 
       let stdoutBuf = "";
       let stderrBuf = "";
       const stepSeq = { n: 0 };
+      const outcome: StreamOutcome = { error: null, hasOutput: false, hasSteps: false };
       let killTimer: ReturnType<typeof setTimeout> | undefined;
 
       const onAbort = (): void => {
@@ -301,10 +540,12 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
       const dispatchLine = (line: string): void => {
         const trimmed = line.trim();
         if (trimmed === "") return;
-        if (input.provider === "claude" || input.provider === "antigravity") {
-          handleClaudeLine(trimmed, input.callbacks, stepSeq);
+        if (input.provider === "claude") {
+          handleClaudeLine(trimmed, input.callbacks, stepSeq, outcome);
+        } else if (input.provider === "antigravity") {
+          handleAntigravityLine(trimmed, input.callbacks, stepSeq, outcome);
         } else {
-          handleGenericJsonLine(trimmed, input.callbacks, stepSeq);
+          handleGenericJsonLine(trimmed, input.callbacks, stepSeq, outcome);
         }
       };
 
@@ -325,23 +566,41 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
         if (stderrBuf.length > 8192) stderrBuf = stderrBuf.slice(-8192);
       });
 
-      child.on("error", (err) => {
+      child.once("error", (err) => {
         cleanup();
-        rejectRun(err);
+        rejectRun(new Error(`Failed to start ${input.provider}: ${err.message}`));
       });
 
-      child.on("close", (code, signal) => {
+      child.once("close", (code) => {
         cleanup();
         if (stdoutBuf.trim() !== "") dispatchLine(stdoutBuf);
         if (input.signal.aborted) {
           rejectRun(new Error("Cancelled"));
           return;
         }
-        if (code !== 0) {
-          const detail =
-            stderrBuf.trim() || `exited with code ${String(code ?? signal ?? "unknown")}`;
-          rejectRun(new Error(`${input.provider} failed: ${detail}`));
+        if (outcome.error !== null) {
+          rejectRun(new Error(`${input.provider} failed: ${outcome.error}`));
           return;
+        }
+        if (code !== 0) {
+          const detail = stderrBuf.trim().split(/\r?\n/u).slice(-4).join(" ").trim();
+          rejectRun(
+            new Error(
+              detail !== ""
+                ? `${input.provider} failed: ${detail}`
+                : `${input.provider} exited with code ${String(code)}`,
+            ),
+          );
+          return;
+        }
+        if (!outcome.hasOutput && !outcome.hasSteps) {
+          const stderrHint = stderrBuf.trim().split(/\r?\n/u).slice(-2).join(" ").trim();
+          input.callbacks.onText(
+            stderrHint !== ""
+              ? `${input.provider} finished with no response (${stderrHint}).`
+              : `${input.provider} finished without returning any output or edits.`,
+            false,
+          );
         }
         resolveRun();
       });

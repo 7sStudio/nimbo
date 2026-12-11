@@ -219,9 +219,17 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Extra patterns",
     "Regular expressions whose matches are redacted too.",
   ),
-  "agent.provider": userOnly(
+  "agent.provider": stable(
     "Agent provider",
-    "Which local agent CLI or HTTP endpoint powers the in-UI prompt ('auto' picks the first available).",
+    "Default local agent CLI or HTTP endpoint for this workspace or globally ('auto' picks the first available).",
+  ),
+  "agent.model": stable(
+    "Agent default model",
+    "Optional model identifier passed to the selected agent provider (e.g. claude-sonnet-4-6, gemini-2.5-pro); null uses the provider's default.",
+  ),
+  "agent.onProviderSwitch": stable(
+    "On agent provider switch",
+    "What happens when switching to another provider mid-notebook: 'carryContext' starts a fresh session with prior conversation summary; 'new' starts a blank conversation.",
   ),
   "agent.scope": userOnly(
     "Agent tool scope",

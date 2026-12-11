@@ -2,6 +2,8 @@
 import { z } from "zod";
 
 import {
+  AgentMention,
+  AgentModelInfo,
   AgentNotebookState,
   AgentProviderId,
   AgentProviderInfo,
@@ -24,6 +26,16 @@ export const agentProviders = defineCommand({
   tags: { internal: true },
 });
 
+export const agentModels = defineCommand({
+  name: "agent.models",
+  description: "List available models for an agent provider.",
+  input: z.object({ provider: AgentProviderId }),
+  output: z.object({
+    models: z.array(AgentModelInfo).readonly(),
+  }),
+  tags: { internal: true },
+});
+
 export const agentState = defineCommand({
   name: "agent.state",
   description: "Read the live agent status and conversation turns for a notebook.",
@@ -40,6 +52,8 @@ export const agentPrompt = defineCommand({
     prompt: z.string().min(1),
     cell: CellId.optional(),
     provider: AgentProviderId.optional(),
+    model: z.string().min(1).optional(),
+    mentions: z.array(AgentMention).readonly().optional(),
     scope: AgentScope.optional(),
   }),
   output: z.object({
@@ -64,4 +78,26 @@ export const agentReset = defineCommand({
   input: z.object({ notebook: NotebookRef }),
   output: z.object({ ok: z.literal(true) }),
   tags: { mutating: true, idempotent: true, internal: true },
+});
+
+export const agentRevertTurn = defineCommand({
+  name: "agent.revertTurn",
+  description: "Revert every notebook cell change made during an agent turn.",
+  input: z.object({
+    notebook: NotebookRef,
+    runId: z.string().min(1),
+  }),
+  output: z.object({ reverted: z.number().int().nonnegative() }),
+  tags: { mutating: true, internal: true },
+});
+
+export const agentAcceptTurn = defineCommand({
+  name: "agent.acceptTurn",
+  description: "Mark every agent cell edit from a turn as reviewed.",
+  input: z.object({
+    notebook: NotebookRef,
+    runId: z.string().min(1),
+  }),
+  output: z.object({ accepted: z.number().int().nonnegative() }),
+  tags: { mutating: true, internal: true },
 });

@@ -1,0 +1,475 @@
+// Unit tests for CLI stream-json parsers (Claude & Antigravity), CLI arg construction (`--model`, `--resume`),
+// provider-switch session carryover vs fresh-start logic, and workspace/user settings schema.
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { AgentStep, AgentTurn, NotebookState } from "@jsnb/core";
+import { isUserOnly, settingsDefaults, settingsSchema } from "@jsnb/core";
+import { describe, expect, it } from "vitest";
+
+import type { DriverCallbacks, StreamOutcome } from "./cliDriver.js";
+import { buildCliArgs, handleAntigravityLine, handleClaudeLine } from "./cliDriver.js";
+import { isSecretFilePath, readWorkspaceFileSafe } from "./mentions.js";
+import {
+  listProviderModels,
+  parseAntigravityModels,
+  parseOpencodeModels,
+  resetModelsCache,
+} from "./models.js";
+import { buildSystemPrompt, buildTurnPrompt } from "./prompt.js";
+import { resolveSessionAction } from "./service.js";
+
+function makeHarness() {
+  const sessionIds: string[] = [];
+  const steps: AgentStep[] = [];
+  const stepDone: { id: string; status: "ok" | "error" }[] = [];
+  let text = "";
+  const activeCells: (string | null)[] = [];
+  const callbacks: DriverCallbacks = {
+    onSessionId: (id) => sessionIds.push(id),
+    onStepStart: (step) => steps.push(step),
+    onStepDone: (id, status) => stepDone.push({ id, status }),
+    onText: (chunk, append) => {
+      text = append ? `${text}${chunk}` : chunk;
+    },
+    onActiveCell: (cell) => activeCells.push(cell),
+  };
+  const outcome: StreamOutcome = { error: null, hasOutput: false, hasSteps: false };
+  return {
+    callbacks,
+    outcome,
+    stepSeq: { n: 0 },
+    sessionIds,
+    steps,
+    stepDone,
+    getText: () => text,
+    activeCells,
+  };
+}
+
+describe("handleAntigravityLine", () => {
+  it("parses init, tool ACTIVE/DONE, streaming text_delta, and final result from real agy NDJSON", () => {
+    const h = makeHarness();
+    const lines = [
+      JSON.stringify({ event: "init", conversation_id: "agy-conv-123" }),
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          conversation_id: "agy-conv-123",
+          step_index: 2,
+          state: "ACTIVE",
+          step_type: "tool",
+          tool_name: "run_command",
+          tool_info: {
+            name: "run_command",
+            parameters: { CommandLine: "nimbo cell add -n empty.nimbo.ts --type server --run" },
+          },
+        },
+      }),
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          conversation_id: "agy-conv-123",
+          step_index: 2,
+          state: "DONE",
+          step_type: "tool",
+          tool_name: "run_command",
+          tool_info: {
+            name: "run_command",
+            parameters: { CommandLine: "nimbo cell add -n empty.nimbo.ts --type server --run" },
+            output: "Command exited with code 0.\n5\n",
+          },
+        },
+      }),
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          conversation_id: "agy-conv-123",
+          step_index: 3,
+          state: "ACTIVE",
+          step_type: "agent_response",
+          text_delta: "Added ",
+        },
+      }),
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          conversation_id: "agy-conv-123",
+          step_index: 3,
+          state: "DONE",
+          step_type: "agent_response",
+          text_delta: "add(a, b).",
+        },
+      }),
+      JSON.stringify({
+        event: "result",
+        result: {
+          conversation_id: "agy-conv-123",
+          status: "SUCCESS",
+          response: "Added add(a, b) and verified result 5.",
+        },
+      }),
+    ];
+    for (const line of lines) handleAntigravityLine(line, h.callbacks, h.stepSeq, h.outcome);
+
+    expect(h.sessionIds).toContain("agy-conv-123");
+    expect(h.steps).toHaveLength(1);
+    expect(h.steps.some((s) => s.id === "agy_2" && s.summary === "Add notebook cell")).toBe(true);
+    expect(h.stepDone).toEqual([{ id: "agy_2", status: "ok" }]);
+    expect(h.getText()).toBe("Added add(a, b) and verified result 5.");
+    expect(h.outcome.error).toBeNull();
+    expect(h.outcome.hasOutput).toBe(true);
+    expect(h.outcome.hasSteps).toBe(true);
+  });
+
+  it("scopes Nimbo CLI tool summaries to commands invoking nimbo", () => {
+    const h = makeHarness();
+    handleAntigravityLine(
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          step_index: 1,
+          state: "ACTIVE",
+          step_type: "tool",
+          tool_name: "run_command",
+          tool_info: {
+            name: "run_command",
+            parameters: { CommandLine: "git add README.md" },
+          },
+        },
+      }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    expect(h.steps[0]?.summary).toBe("Run git add README.md");
+  });
+
+  it("captures error status from agy result event", () => {
+    const h = makeHarness();
+    handleAntigravityLine(
+      JSON.stringify({
+        event: "result",
+        result: { status: "ERROR", error: "model quota exceeded" },
+      }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    expect(h.outcome.error).toBe("model quota exceeded");
+  });
+});
+
+describe("handleClaudeLine", () => {
+  it("captures Claude API error result and does not emit session_id on error result", () => {
+    const h = makeHarness();
+    handleClaudeLine(
+      JSON.stringify({
+        type: "result",
+        is_error: true,
+        session_id: "claude-dead-id",
+        result: "Claude Code can't use your Claude subscription",
+      }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    expect(h.sessionIds).toEqual([]);
+    expect(h.outcome.error).toContain("Claude subscription");
+  });
+
+  it("preserves prior assistant API error message when final error result is empty", () => {
+    const h = makeHarness();
+    handleClaudeLine(
+      JSON.stringify({
+        type: "assistant",
+        is_api_error_message: true,
+        message: { content: [{ type: "text", text: "Rate limit exceeded" }] },
+      }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    handleClaudeLine(
+      JSON.stringify({ type: "result", is_error: true, result: "" }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    expect(h.outcome.error).toBe("Rate limit exceeded");
+  });
+});
+
+describe("buildCliArgs", () => {
+  const mcp = { command: "node", args: ["/path/to/mcp.js"] };
+
+  it("forwards --model and --dangerously-skip-permissions to antigravity", () => {
+    const args = buildCliArgs(
+      {
+        provider: "antigravity",
+        systemPrompt: "SYS",
+        turnPrompt: "USER",
+        scope: "notebook",
+        model: "gemini-2.5-pro",
+        sessionId: "agy-1",
+      },
+      "/tmp/mcp.json",
+      mcp,
+    );
+    expect(args).toContain("--dangerously-skip-permissions");
+    expect(args).toContain("--output-format");
+    expect(args).toContain("stream-json");
+    expect(args).toContain("--model");
+    expect(args).toContain("gemini-2.5-pro");
+    expect(args).toContain("--resume");
+    expect(args).toContain("agy-1");
+  });
+
+  it("forwards --model to claude and omits --resume when sessionId is null", () => {
+    const args = buildCliArgs(
+      {
+        provider: "claude",
+        systemPrompt: "SYS",
+        turnPrompt: "USER",
+        scope: "notebook",
+        model: "claude-sonnet-4-6",
+        sessionId: null,
+      },
+      "/tmp/mcp.json",
+      mcp,
+    );
+    expect(args).toContain("--model");
+    expect(args).toContain("claude-sonnet-4-6");
+    expect(args).not.toContain("--resume");
+  });
+});
+
+describe("resolveSessionAction", () => {
+  const priorTurn: AgentTurn = {
+    id: "ag_1",
+    prompt: "create an addition function",
+    provider: "claude",
+    scope: "notebook",
+    status: "ok",
+    startedAt: "2026-01-01T00:00:00.000Z",
+    steps: [],
+    text: "Added add(a, b).",
+  };
+
+  it("resumes session only when provider matches sessionProvider", () => {
+    const plan = resolveSessionAction({
+      nextProvider: "claude",
+      sessionId: "claude-uuid-1",
+      sessionProvider: "claude",
+      turns: [priorTurn],
+      onProviderSwitch: "carryContext",
+    });
+    expect(plan).toEqual({
+      resumeSessionId: "claude-uuid-1",
+      carryTurns: [],
+      resetHttpHistory: false,
+    });
+  });
+
+  it("never passes Claude sessionId to Antigravity and carries prior context when configured", () => {
+    const plan = resolveSessionAction({
+      nextProvider: "antigravity",
+      sessionId: "claude-uuid-1",
+      sessionProvider: "claude",
+      turns: [priorTurn],
+      onProviderSwitch: "carryContext",
+    });
+    expect(plan.resumeSessionId).toBeNull();
+    expect(plan.carryTurns).toEqual([priorTurn]);
+    expect(plan.resetHttpHistory).toBe(true);
+  });
+
+  it("starts a clean conversation on provider switch when agent.onProviderSwitch is 'new'", () => {
+    const plan = resolveSessionAction({
+      nextProvider: "antigravity",
+      sessionId: "claude-uuid-1",
+      sessionProvider: "claude",
+      turns: [priorTurn],
+      onProviderSwitch: "new",
+    });
+    expect(plan.resumeSessionId).toBeNull();
+    expect(plan.carryTurns).toEqual([]);
+    expect(plan.resetHttpHistory).toBe(true);
+  });
+
+  it("carries prior turns on follow-up turns for non-resumable CLI providers", () => {
+    const geminiTurn: AgentTurn = { ...priorTurn, provider: "gemini" };
+    const plan = resolveSessionAction({
+      nextProvider: "gemini",
+      sessionId: null,
+      sessionProvider: null,
+      turns: [geminiTurn],
+      onProviderSwitch: "new",
+    });
+    expect(plan.resumeSessionId).toBeNull();
+    expect(plan.carryTurns).toEqual([geminiTurn]);
+    expect(plan.resetHttpHistory).toBe(false);
+  });
+});
+
+describe("agent settings & prompts", () => {
+  it("allows agent.provider, agent.model, and agent.onProviderSwitch in workspace and user settings", () => {
+    expect(isUserOnly("agent.provider")).toBe(false);
+    expect(isUserOnly("agent.model")).toBe(false);
+    expect(isUserOnly("agent.onProviderSwitch")).toBe(false);
+
+    const parsed = settingsSchema.parse({
+      "agent.provider": "antigravity",
+      "agent.model": "gemini-2.5-pro",
+      "agent.onProviderSwitch": "new",
+    });
+    expect(parsed["agent.provider"]).toBe("antigravity");
+    expect(parsed["agent.model"]).toBe("gemini-2.5-pro");
+    expect(parsed["agent.onProviderSwitch"]).toBe("new");
+  });
+
+  it("includes CLI fallback instructions and carried turns in prompts", () => {
+    const notebook: NotebookState = {
+      path: "empty.nimbo.ts",
+      cells: [],
+      dirty: false,
+      savedAt: null,
+      kernel: {
+        state: "idle",
+        pid: null,
+        startedAt: null,
+        executing: null,
+        inspectorUrl: null,
+      },
+      realm: { attached: false, kind: null, attachedAt: null },
+    };
+    const sys = buildSystemPrompt({
+      notebook,
+      workspaceRoot: "/tmp/ws",
+      userPrompt: "create add",
+      diagnostics: [],
+      errors: [],
+      scope: "notebook",
+      provider: "antigravity",
+      cliCommand: "nimbo",
+    });
+    expect(sys).toContain("nimbo --agent antigravity cell add");
+
+    const turn = buildTurnPrompt({
+      notebook,
+      workspaceRoot: "/tmp/ws",
+      userPrompt: "now multiply too",
+      diagnostics: [],
+      errors: [],
+      scope: "notebook",
+      priorTurns: [
+        {
+          id: "ag_1",
+          prompt: "create add",
+          provider: "claude",
+          scope: "notebook",
+          status: "ok",
+          startedAt: "2026-01-01T00:00:00.000Z",
+          steps: [],
+          text: "Created add(a, b).",
+        },
+      ],
+    });
+    expect(turn).toContain("Prior conversation in this notebook");
+    expect(turn).toContain("create add");
+    expect(turn).toContain("Created add(a, b).");
+  });
+});
+
+describe("provider model parsing & discovery", () => {
+  it("parses tab-separated antigravity models and skips status lines", () => {
+    const stdout = [
+      "Fetching available models...",
+      "id\tLabel",
+      "gemini-2.5-pro\tGemini 2.5 Pro",
+      "claude-sonnet-4-6\tClaude Sonnet 4.6",
+      "gemini-2.5-pro\tDuplicate Should Skip",
+      "",
+    ].join("\n");
+    expect(parseAntigravityModels(stdout)).toEqual([
+      { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+      { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" },
+    ]);
+  });
+
+  it("parses one model ID per line from opencode models", () => {
+    const stdout = [
+      "Fetching models...",
+      "anthropic/claude-sonnet-4-5",
+      "openai/gpt-4o",
+      "openai/gpt-4o",
+      "",
+    ].join("\n");
+    expect(parseOpencodeModels(stdout)).toEqual([
+      { id: "anthropic/claude-sonnet-4-5", label: "anthropic/claude-sonnet-4-5" },
+      { id: "openai/gpt-4o", label: "openai/gpt-4o" },
+    ]);
+  });
+
+  it("returns curated claude aliases plus configured agent.model", async () => {
+    resetModelsCache();
+    const models = await listProviderModels({
+      provider: "claude",
+      settings: { ...settingsDefaults(), "agent.model": "claude-sonnet-4-6" },
+      binaries: new Map(),
+    });
+    expect(models.map((m) => m.id)).toEqual(["claude-sonnet-4-6", "sonnet", "opus", "haiku"]);
+  });
+});
+
+describe("@file mention safety boundaries", () => {
+  it("flags secret, env, key, and internal paths", () => {
+    expect(isSecretFilePath(".env")).toBe(true);
+    expect(isSecretFilePath(".env.local")).toBe(true);
+    expect(isSecretFilePath("sub/.env.production")).toBe(true);
+    expect(isSecretFilePath("certs/private.pem")).toBe(true);
+    expect(isSecretFilePath(".nimbo/daemon.json")).toBe(true);
+    expect(isSecretFilePath(".git/config")).toBe(true);
+    expect(isSecretFilePath("src/data.ts")).toBe(false);
+  });
+
+  it("reads safe workspace files up to 8 KB and blocks traversal, escaping symlinks, and .env", async () => {
+    const root = await mkdtemp(join(tmpdir(), "nimbo-mention-ws-"));
+    const outside = await mkdtemp(join(tmpdir(), "nimbo-mention-out-"));
+    try {
+      await writeFile(join(root, "notes.txt"), "hello SECRET_TOKEN world", "utf8");
+      await writeFile(join(root, "large.txt"), "a".repeat(10_000), "utf8");
+      await writeFile(join(root, ".env"), "API_KEY=supersecret\n", "utf8");
+      await writeFile(join(outside, "escape.txt"), "outside-secret", "utf8");
+      await symlink(join(outside, "escape.txt"), join(root, "escape-link.txt"));
+      await symlink(join(root, ".env"), join(root, "innocent.txt"));
+
+      const ok = await readWorkspaceFileSafe(root, "notes.txt", (t) =>
+        t.replaceAll("SECRET_TOKEN", "***"),
+      );
+      expect(ok).toEqual({
+        ok: true,
+        path: "notes.txt",
+        content: "hello *** world",
+        truncated: false,
+      });
+
+      const big = await readWorkspaceFileSafe(root, "large.txt");
+      expect(big.ok).toBe(true);
+      if (big.ok) {
+        expect(big.content.length).toBe(8_192);
+        expect(big.truncated).toBe(true);
+      }
+
+      expect((await readWorkspaceFileSafe(root, "../escape.txt")).ok).toBe(false);
+      expect((await readWorkspaceFileSafe(root, "/etc/passwd")).ok).toBe(false);
+      expect((await readWorkspaceFileSafe(root, ".env")).ok).toBe(false);
+      expect((await readWorkspaceFileSafe(root, "escape-link.txt")).ok).toBe(false);
+      expect((await readWorkspaceFileSafe(root, "innocent.txt")).ok).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+});

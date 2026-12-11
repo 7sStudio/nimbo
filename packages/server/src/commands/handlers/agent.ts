@@ -1,5 +1,14 @@
 // Bound daemon handlers for the in-UI live agent commands.
-import { agentCancel, agentPrompt, agentProviders, agentReset, agentState } from "@jsnb/core";
+import {
+  agentAcceptTurn,
+  agentCancel,
+  agentModels,
+  agentPrompt,
+  agentProviders,
+  agentReset,
+  agentRevertTurn,
+  agentState,
+} from "@jsnb/core";
 
 import type { Bound } from "../bind.js";
 import { bind } from "../bind.js";
@@ -11,20 +20,25 @@ export function agentHandlers({ agent }: Services): readonly Bound[] {
       const res = await agent.providers();
       return { ...res, providers: [...res.providers] };
     }),
+    bind(agentModels, ({ provider }) => agent.models(provider)),
     bind(agentState, ({ notebook }) => {
       const st = agent.state(notebook);
       return { ...st, turns: [...st.turns] };
     }),
-    bind(agentPrompt, ({ notebook, prompt, cell, provider, scope }) =>
+    bind(agentPrompt, ({ notebook, prompt, cell, provider, model, mentions, scope }) =>
       agent.prompt({
         notebook,
         prompt,
         ...(cell === undefined ? {} : { cell }),
         ...(provider === undefined ? {} : { provider }),
+        ...(model === undefined ? {} : { model }),
+        ...(mentions === undefined ? {} : { mentions }),
         ...(scope === undefined ? {} : { scope }),
       }),
     ),
     bind(agentCancel, ({ notebook }) => agent.cancel(notebook)),
     bind(agentReset, ({ notebook }) => agent.reset(notebook)),
+    bind(agentRevertTurn, ({ notebook, runId }) => agent.revertTurn(notebook, runId)),
+    bind(agentAcceptTurn, ({ notebook, runId }) => agent.acceptTurn(notebook, runId)),
   ];
 }

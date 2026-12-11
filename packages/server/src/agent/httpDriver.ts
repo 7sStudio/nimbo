@@ -66,6 +66,7 @@ export type HttpConversation = {
 
 export type HttpRunInput = {
   readonly settings: Settings;
+  readonly model?: string | null;
   readonly systemPrompt: string;
   readonly turnPrompt: string;
   readonly dispatch: Dispatch;
@@ -129,7 +130,12 @@ async function runOpenAiLoop(
   baseUrl: string,
   apiKey: string | undefined,
 ): Promise<void> {
-  const model = input.settings["agent.http.model"];
+  const model =
+    (input.model !== undefined && input.model !== null && input.model.trim() !== ""
+      ? input.model.trim()
+      : undefined) ??
+    input.settings["agent.model"] ??
+    input.settings["agent.http.model"];
   const cmds = curatedCommands();
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {
@@ -207,7 +213,12 @@ async function runAnthropicLoop(
   baseUrl: string,
   apiKey: string | undefined,
 ): Promise<void> {
-  const model = input.settings["agent.http.model"];
+  const model =
+    (input.model !== undefined && input.model !== null && input.model.trim() !== ""
+      ? input.model.trim()
+      : undefined) ??
+    input.settings["agent.model"] ??
+    input.settings["agent.http.model"];
   const cmds = curatedCommands();
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {

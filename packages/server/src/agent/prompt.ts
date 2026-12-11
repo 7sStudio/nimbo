@@ -1,7 +1,17 @@
 // Builds precise system and turn prompts with full notebook context, empty-notebook guidance,
-// cell-scoped diagnostics/error stacks, and secret-safe handoff instructions.
-import type { Cell, CellDiagnostics, CellId, ErrorInfo, NotebookState } from "@jsnb/core";
+// cell-scoped diagnostics/error stacks, CLI fallback instructions, prior-turn carryover, and secret-safe handoff.
+import type {
+  AgentProviderId,
+  AgentTurn,
+  Cell,
+  CellDiagnostics,
+  CellId,
+  ErrorInfo,
+  NotebookState,
+} from "@jsnb/core";
 import { textHash } from "@jsnb/core";
+
+import type { HydratedMention } from "./mentions.js";
 
 export type PromptContext = {
   readonly notebook: NotebookState;
@@ -11,6 +21,12 @@ export type PromptContext = {
   readonly diagnostics: readonly CellDiagnostics[];
   readonly errors: readonly { readonly cell: CellId; readonly error: ErrorInfo }[];
   readonly scope: "notebook" | "workspace";
+  readonly provider?: AgentProviderId;
+  readonly cliCommand?: string;
+  /** Prior completed turns carried over when switching providers (`agent.onProviderSwitch: "carryContext"`). */
+  readonly priorTurns?: readonly AgentTurn[];
+  /** Hydrated user `@cell`, `@variable`, and `@file` mentions attached to this turn. */
+  readonly mentions?: readonly HydratedMention[];
 };
 
 function firstLine(source: string): string {
@@ -49,17 +65,38 @@ function isBlankNotebook(cells: readonly Cell[]): {
   return { empty: false };
 }
 
+function cliFallbackSection(context: PromptContext): readonly string[] {
+  const cli = context.cliCommand;
+  if (cli === undefined || cli === "") return [];
+  const nb = JSON.stringify(context.notebook.path);
+  const agentFlag = context.provider === undefined ? "" : ` --agent ${context.provider}`;
+  return [
+    "",
+    "HOW TO EDIT THE LIVE NOTEBOOK:",
+    "- If Nimbo MCP tools (`cell_add`, `cell_update`, `notebook_run`, `notebook_diagnostics`, `notebook_errors`, `packages_add`, etc.) are available in your tool list, call them directly.",
+    `- If Nimbo MCP tools are NOT attached in this session, drive the running Nimbo daemon directly via your shell tool using \`${cli}\`:`,
+    `  - Add & run a cell (use a single-quoted heredoc for multiline code so newlines are never escaped):`,
+    `    \`${cli}${agentFlag} cell add -n ${nb} --type server --run --source "$(cat <<'EOF'\nexport function add(a: number, b: number) {\n  return a + b;\n}\nadd(2, 3)\nEOF\n)"\``,
+    `  - Update an existing cell: \`${cli}${agentFlag} cell update -n ${nb} --cell <id> --base <hash> --source "$(cat <<'EOF'\n...\nEOF\n)"\``,
+    `  - Run cells: \`${cli}${agentFlag} run -n ${nb} --all\` or \`${cli}${agentFlag} cell run -n ${nb} --cell <id>\``,
+    `  - Check TS errors & runtime errors: \`${cli} check -n ${nb}\` and \`${cli} errors -n ${nb}\``,
+    `  - Install packages: \`${cli} add <pkg...>\` and list cells: \`${cli} ls -n ${nb}\``,
+    "- Do NOT edit the `.nimbo.ts` file directly with raw file-write tools unless you also reload it—using Nimbo MCP tools or the `nimbo` CLI updates the live browser tab and runs cells immediately.",
+  ];
+}
+
 /** System instructions appended to the agent so it writes idiomatic Nimbo code and debugs systematically. */
 export function buildSystemPrompt(context: PromptContext): string {
   const scopeNote =
     context.scope === "notebook"
-      ? "You are restricted to Nimbo MCP tools for this notebook. Do not assume shell access."
-      : "You have full workspace access in addition to Nimbo MCP tools.";
+      ? "Focus strictly on this notebook and its workspace dependencies."
+      : "You have full workspace access in addition to Nimbo notebook tools.";
 
   return [
     "You are Nimbo Live Agent, editing and running a live TypeScript/JavaScript notebook right in front of the user.",
     `Active notebook path: ${context.notebook.path} (workspace root: ${context.workspaceRoot}).`,
     scopeNote,
+    ...cliFallbackSection(context),
     "",
     "NIMBO RUNTIME & BUILT-INS (use these idiomatically):",
     '- Server cells (`type: "server"`) run in Node 24+ with TypeScript and top-level `await`.',
@@ -73,26 +110,61 @@ export function buildSystemPrompt(context: PromptContext): string {
     '- Markdown cells (`type: "markdown"`) support GitHub Markdown and ```mermaid fenced diagrams rendered natively via Pele.',
     "",
     "MANDATORY WORKFLOW (BE AUTONOMOUS AND THOROUGH):",
-    "1. Build directly in the notebook using Nimbo tools — never just paste code blocks in your text reply when the user asked you to build or fix something.",
-    "2. Empty notebook / starter cell: if the notebook has a single empty cell, update it with `cell_update` (or delete it if changing its type) instead of leaving an empty orphan cell behind. Add well-structured markdown + server + client cells as appropriate.",
-    "3. Packages: call `packages_list` first, then install any needed npm packages with `packages_add` (for React JSX install `react` and `react-dom`). Never ask the user to run `npm install`.",
-    "4. Secrets: call `secrets_list` (names only) before using `process.env.KEY`. NEVER ask the user to paste API keys in chat. If a required secret is missing, include a clear line `Missing secret: ENV_VAR_NAME` so Nimbo's UI offers a 1-click button to add it safely to `.env`.",
-    "5. Editing existing cells: always pass `base` (the cell's current `textHash` from `cell_get` or `notebook_get`) to `cell_update`.",
+    "1. Build directly in the notebook using Nimbo tools (MCP or CLI) — never just paste code blocks in your text reply when the user asked you to build or fix something.",
+    "2. Empty notebook / starter cell: if the notebook has a single empty cell, update it (or delete it if changing its type) instead of leaving an empty orphan cell behind. Add well-structured markdown + server + client cells as appropriate.",
+    "3. Packages: list installed packages first, then install any needed npm packages (for React JSX install `react` and `react-dom`). Never ask the user to run `npm install`.",
+    "4. Secrets: check secret names before using `process.env.KEY`. NEVER ask the user to paste API keys in chat. If a required secret is missing, include a clear line `Missing secret: ENV_VAR_NAME` so Nimbo's UI offers a 1-click button to add it safely to `.env`.",
+    "5. Editing existing cells: always pass `base` (the cell's current `textHash`) when updating.",
     "6. MANDATORY DEBUG LOOP: after writing or editing cells:",
-    "   a) Call `notebook_diagnostics` and fix every TypeScript error.",
-    "   b) Call `notebook_run` (or `cell_run` for targeted edits) so the user sees live outputs.",
-    "   c) Call `notebook_errors` (and `cell_outputs` / `cell_snapshot` when inspecting outputs or rendered client DOM). If ANY cell failed or rendered incorrectly, inspect the exact error stack/line/column, fix the root cause, and re-run until 0 errors remain.",
+    "   a) Check TypeScript diagnostics (`notebook_diagnostics` / `nimbo check`) and fix every error.",
+    "   b) Run the cells so the user sees live outputs immediately.",
+    "   c) Check runtime errors (`notebook_errors` / `nimbo errors`, plus outputs/DOM snapshot when relevant). If ANY cell failed, inspect the exact error stack/line/column, fix the root cause, and re-run until 0 errors remain.",
     "7. Keep your final text response concise (2–4 sentences summarizing what you built/fixed and how to use it).",
   ].join("\n");
 }
 
-/** Builds the user turn prompt enriched with live notebook structure, target cell details, diagnostics, and errors. */
+function formatPriorTurns(turns: readonly AgentTurn[]): string | null {
+  const usable = turns.filter(
+    (t) =>
+      t.prompt.trim() !== "" &&
+      (t.text.trim() !== "" || t.error !== undefined || t.steps.length > 0),
+  );
+  if (usable.length === 0) return null;
+  const recent = usable.slice(-8);
+  const lines = recent.map((t, idx) => {
+    const parts = [`Turn ${String(idx + 1)} (${t.provider}) — User: ${t.prompt}`];
+    if (t.steps.length > 0) {
+      parts.push(
+        `  Actions: ${t.steps
+          .map((s) => s.summary)
+          .slice(0, 6)
+          .join("; ")}`,
+      );
+    }
+    if (t.text.trim() !== "") {
+      const clipped = t.text.length > 600 ? `${t.text.slice(0, 597)}...` : t.text;
+      parts.push(`  Assistant: ${clipped}`);
+    } else if (t.error !== undefined) {
+      parts.push(`  Outcome: failed (${t.error})`);
+    }
+    return parts.join("\n");
+  });
+  return `Prior conversation in this notebook (carried over from previous session/provider):\n${lines.join("\n")}`;
+}
+
+/** Builds the user turn prompt enriched with live notebook structure, target cell details, diagnostics, errors, and carried context. */
 export function buildTurnPrompt(context: PromptContext): string {
-  const { notebook, targetCell, diagnostics, errors, userPrompt } = context;
+  const { notebook, targetCell, diagnostics, errors, userPrompt, priorTurns } = context;
   const diagByCell = new Map(diagnostics.map((d) => [d.cell, d.diagnostics]));
   const errByCell = new Map(errors.map((e) => [e.cell, e.error]));
 
   const sections: string[] = [];
+
+  if (priorTurns !== undefined && priorTurns.length > 0) {
+    const carried = formatPriorTurns(priorTurns);
+    if (carried !== null) sections.push(carried);
+  }
+
   const blank = isBlankNotebook(notebook.cells);
 
   if (blank.empty) {
@@ -144,6 +216,11 @@ export function buildTurnPrompt(context: PromptContext): string {
   } else if (errors.length > 0) {
     const errParts = errors.map(({ cell, error }) => `Cell ${cell}:\n${formatError(error)}`);
     sections.push(`Current runtime errors in notebook:\n${errParts.join("\n\n")}`);
+  }
+
+  if (context.mentions !== undefined && context.mentions.length > 0) {
+    const blocks = context.mentions.map((m) => `### ${m.label}\n${m.content}`);
+    sections.push(`Referenced context (from user @mentions):\n${blocks.join("\n\n")}`);
   }
 
   sections.push(`User request:\n${userPrompt}`);

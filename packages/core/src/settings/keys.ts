@@ -63,6 +63,8 @@ export const settingsKeys = [
   "secrets.publicNames",
   "secrets.patterns",
   "agent.provider",
+  "agent.model",
+  "agent.onProviderSwitch",
   "agent.scope",
   "agent.http.baseUrl",
   "agent.http.model",

@@ -250,7 +250,7 @@ export async function detectProviders(
   }
 
   const baseUrl = settings["agent.http.baseUrl"];
-  const model = settings["agent.http.model"];
+  const model = settings["agent.model"] ?? settings["agent.http.model"];
   const format = settings["agent.http.format"];
   const httpInfo: AgentProviderInfo =
     baseUrl !== null && baseUrl !== ""

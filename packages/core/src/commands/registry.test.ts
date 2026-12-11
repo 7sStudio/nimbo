@@ -95,6 +95,8 @@ it("the tags mark the mutating commands", () => {
     "agent.prompt",
     "agent.cancel",
     "agent.reset",
+    "agent.revertTurn",
+    "agent.acceptTurn",
   ];
   expect(tagged("mutating")).toEqual([...base, ...cells, ...rest]);
 });
@@ -114,10 +116,13 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "keybindings.writeFile",
     "language.lsp",
     "agent.providers",
+    "agent.models",
     "agent.state",
     "agent.prompt",
     "agent.cancel",
     "agent.reset",
+    "agent.revertTurn",
+    "agent.acceptTurn",
     "bridge.call",
   ]);
   expect(tagged("streaming")).toEqual(["packages.add", "packages.remove", "events.subscribe"]);

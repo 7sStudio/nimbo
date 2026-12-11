@@ -1,17 +1,29 @@
 // End-to-end integration test of the live agent service: prompt builder (empty notebook, target cell error stack,
 // missing secrets) and a real multi-step OpenAI-compatible HTTP tool-calling loop against a live Nimbo daemon.
+import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 
-import { agentPrompt, agentProviders, agentReset, agentState, textHash } from "@jsnb/core";
+import {
+  agentAcceptTurn,
+  agentModels,
+  agentPrompt,
+  agentProviders,
+  agentReset,
+  agentRevertTurn,
+  agentState,
+  textHash,
+} from "@jsnb/core";
 import { withWorkspace } from "@jsnb/test-tools/workspace";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { startDaemon } from "../fixtures/daemon.js";
 import { resetProviderCache } from "./detect.js";
+import { resetModelsCache } from "./models.js";
 import { buildSystemPrompt, buildTurnPrompt, extractMissingSecrets } from "./prompt.js";
 
 afterEach(() => {
   resetProviderCache();
+  resetModelsCache();
 });
 
 describe("agent prompt builder", () => {
@@ -331,9 +343,11 @@ describe("live HTTP agent driver", () => {
         expect(finalState.turns).toHaveLength(1);
         const turn = finalState.turns[0];
         expect(turn?.status).toBe("ok");
+        expect(turn?.model).toBe("mock-corp-llm");
         expect(turn?.steps.length).toBe(5);
         expect(turn?.missingSecrets).toEqual(["STRIPE_API_KEY"]);
         expect(turn?.text).toContain("42");
+        expect(turn?.changedCells?.length).toBeGreaterThanOrEqual(1);
 
         const { notebook: nb } = await daemon.client.notebook.get({
           notebook: "agent-test.nimbo.ts",
@@ -343,7 +357,42 @@ describe("live HTTP agent driver", () => {
         expect(added?.meta.lastEdit?.by).toBe("agent");
         expect(added?.meta.lastEdit?.agent).toBe("mock-corp-llm");
         expect(added?.meta.lastEdit?.client).toBe("mcp");
+        expect(added?.meta.lastEdit?.review).toBeDefined();
         expect(added?.status).toBe("ok");
+
+        // Accept turn marks unreviewed agent edits on changedCells as reviewed
+        const accepted = await daemon.client.call(agentAcceptTurn, {
+          notebook: "agent-test.nimbo.ts",
+          runId: started.runId,
+        });
+        expect(accepted.accepted).toBeGreaterThanOrEqual(1);
+        const { notebook: afterAccept } = await daemon.client.notebook.get({
+          notebook: "agent-test.nimbo.ts",
+        });
+        expect(
+          afterAccept.cells.find((c) => c.id === added?.id)?.meta.lastEdit?.review,
+        ).toBeUndefined();
+
+        // Revert turn deletes the cell added during that turn and marks turn.reverted = true
+        const reverted = await daemon.client.call(agentRevertTurn, {
+          notebook: "agent-test.nimbo.ts",
+          runId: started.runId,
+        });
+        expect(reverted.reverted).toBeGreaterThanOrEqual(1);
+        const { notebook: afterRevert } = await daemon.client.notebook.get({
+          notebook: "agent-test.nimbo.ts",
+        });
+        expect(afterRevert.cells.find((c) => c.id === added?.id)).toBeUndefined();
+        const revertedState = await daemon.client.call(agentState, {
+          notebook: "agent-test.nimbo.ts",
+        });
+        expect(revertedState.turns[0]?.reverted).toBe(true);
+        expect(
+          await daemon.client.call(agentRevertTurn, {
+            notebook: "agent-test.nimbo.ts",
+            runId: started.runId,
+          }),
+        ).toEqual({ reverted: 0 });
 
         await daemon.client.call(agentReset, { notebook: "agent-test.nimbo.ts" });
         const afterReset = await daemon.client.call(agentState, {
@@ -352,6 +401,297 @@ describe("live HTTP agent driver", () => {
         expect(afterReset.turns).toHaveLength(0);
       });
     } finally {
+      await new Promise<void>((resolve) => {
+        mockLlm.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  it("discovers HTTP models, honors per-turn model override, hydrates @mentions, and reverts edits/deletions", async () => {
+    const receivedModels: string[] = [];
+    const receivedPrompts: string[] = [];
+    let callIdx = 0;
+
+    const mockLlm = createServer((req, res) => {
+      if (req.method === "GET" && req.url === "/v1/models") {
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            data: [{ id: "corp-fast" }, { id: "corp-smart", display_name: "Corp Smart" }],
+          }),
+        );
+        return;
+      }
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        callIdx += 1;
+        const bodyText = Buffer.concat(chunks).toString("utf8");
+        const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);
+        const parsed: unknown = JSON.parse(bodyText);
+        if (parsed !== null && typeof parsed === "object") {
+          const model = prop(parsed, "model");
+          if (typeof model === "string") receivedModels.push(model);
+          const messages = prop(parsed, "messages");
+          if (Array.isArray(messages)) {
+            const lastMsg: unknown = messages.at(-1);
+            if (lastMsg !== null && typeof lastMsg === "object") {
+              const content = prop(lastMsg, "content");
+              if (typeof content === "string") receivedPrompts.push(content);
+            }
+          }
+        }
+        res.setHeader("content-type", "application/json");
+        if (callIdx === 1) {
+          // Edit cell 1 and delete cell 2
+          const ids = [...bodyText.matchAll(/id=(c_[a-z0-9]+)/gu)].map((m) => m[1] ?? "");
+          const uniqueIds = [...new Set(ids)];
+          res.end(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    role: "assistant",
+                    content: "",
+                    tool_calls: [
+                      {
+                        id: "tc_edit",
+                        type: "function",
+                        function: {
+                          name: "cell_update",
+                          arguments: JSON.stringify({
+                            notebook: "mentions-test.nimbo.ts",
+                            cell: uniqueIds[0],
+                            source: "const revenue = 999;\nrevenue;",
+                          }),
+                        },
+                      },
+                      {
+                        id: "tc_del",
+                        type: "function",
+                        function: {
+                          name: "cell_delete",
+                          arguments: JSON.stringify({
+                            notebook: "mentions-test.nimbo.ts",
+                            cell: uniqueIds[1],
+                          }),
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          );
+          return;
+        }
+        res.end(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  role: "assistant",
+                  content: "Updated revenue and removed the helper cell.",
+                },
+              },
+            ],
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      mockLlm.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+    const addr = mockLlm.address();
+    const port = addr !== null && typeof addr === "object" ? addr.port : 0;
+
+    try {
+      await withWorkspace(async (ws) => {
+        await writeFile(ws.path("data.csv"), "item,price\napple,3\n", "utf8");
+        await writeFile(ws.path(".env"), "TOP_SECRET=do_not_leak_value\n", "utf8");
+
+        const daemon = await startDaemon(ws);
+        await daemon.client.settings.set({
+          key: "agent.http.baseUrl",
+          value: `http://127.0.0.1:${String(port)}/v1`,
+          scope: "user",
+        });
+        await daemon.client.settings.set({
+          key: "agent.http.model",
+          value: "default-http-model",
+          scope: "user",
+        });
+
+        const modelsRes = await daemon.client.call(agentModels, { provider: "http" });
+        expect(modelsRes.models).toEqual([
+          { id: "corp-fast", label: "corp-fast" },
+          { id: "corp-smart", label: "Corp Smart" },
+        ]);
+
+        await daemon.client.notebook.create({ path: "mentions-test.nimbo.ts" });
+        const { cell: c1 } = await daemon.client.cell.add({
+          notebook: "mentions-test.nimbo.ts",
+          type: "server",
+          source: "const revenue = 123;\nrevenue;",
+          run: true,
+        });
+        const { cell: c2 } = await daemon.client.cell.add({
+          notebook: "mentions-test.nimbo.ts",
+          type: "server",
+          source: "const helper = 'keep me';",
+        });
+
+        const started = await daemon.client.call(agentPrompt, {
+          notebook: "mentions-test.nimbo.ts",
+          prompt: "Inspect mentions and update",
+          provider: "http",
+          model: "corp-smart",
+          mentions: [
+            { kind: "cell", cell: c1.id },
+            { kind: "variable", name: "revenue" },
+            { kind: "file", path: "data.csv" },
+            { kind: "file", path: ".env" },
+          ],
+        });
+
+        let finalState = await daemon.client.call(agentState, {
+          notebook: "mentions-test.nimbo.ts",
+        });
+        const deadline = Date.now() + 15_000;
+        while (finalState.running && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 50));
+          finalState = await daemon.client.call(agentState, { notebook: "mentions-test.nimbo.ts" });
+        }
+
+        expect(receivedModels[0]).toBe("corp-smart");
+        const firstPrompt = receivedPrompts[0] ?? "";
+        expect(firstPrompt).toContain(`@cell ${c1.id}`);
+        expect(firstPrompt).toContain("const revenue = 123;");
+        expect(firstPrompt).toContain("@variable revenue");
+        expect(firstPrompt).toContain("123");
+        expect(firstPrompt).toContain("@file data.csv");
+        expect(firstPrompt).toContain("apple,3");
+        expect(firstPrompt).not.toContain("do_not_leak_value");
+        expect(firstPrompt).toContain("reading secret or environment files is not allowed");
+
+        const turn = finalState.turns[0];
+        expect(turn?.model).toBe("corp-smart");
+        expect(turn?.changedCells).toContain(c1.id);
+        expect(turn?.changedCells).toContain(c2.id);
+
+        // Revert restores c1's original source AND re-adds deleted c2!
+        const rev = await daemon.client.call(agentRevertTurn, {
+          notebook: "mentions-test.nimbo.ts",
+          runId: started.runId,
+        });
+        expect(rev.reverted).toBe(2);
+        const { notebook: nbAfter } = await daemon.client.notebook.get({
+          notebook: "mentions-test.nimbo.ts",
+        });
+        expect(nbAfter.cells.find((c) => c.id === c1.id)?.source).toBe(
+          "const revenue = 123;\nrevenue;",
+        );
+        expect(nbAfter.cells.find((c) => c.id === c2.id)?.source).toBe("const helper = 'keep me';");
+      });
+    } finally {
+      await new Promise<void>((resolve) => {
+        mockLlm.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  it("ignores stale aborted turn settlement after reset so a new turn is never clobbered", async () => {
+    let reqCount = 0;
+    const pendingRes: (() => void)[] = [];
+
+    const mockLlm = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        reqCount += 1;
+        res.setHeader("content-type", "application/json");
+        if (reqCount === 1) {
+          // Hold Turn A open until reset + Turn B start
+          pendingRes.push(() => {
+            if (!res.writableEnded) {
+              res.end(
+                JSON.stringify({
+                  choices: [{ message: { role: "assistant", content: "stale turn A" } }],
+                }),
+              );
+            }
+          });
+          return;
+        }
+        // Hold Turn B briefly so Turn A settles first
+        setTimeout(() => {
+          res.end(
+            JSON.stringify({
+              choices: [{ message: { role: "assistant", content: "fresh turn B succeeded" } }],
+            }),
+          );
+        }, 120);
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      mockLlm.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+    const addr = mockLlm.address();
+    const port = addr !== null && typeof addr === "object" ? addr.port : 0;
+
+    try {
+      await withWorkspace(async (ws) => {
+        const daemon = await startDaemon(ws);
+        await daemon.client.settings.set({
+          key: "agent.http.baseUrl",
+          value: `http://127.0.0.1:${String(port)}/v1`,
+          scope: "user",
+        });
+        await daemon.client.notebook.create({ path: "race-test.nimbo.ts" });
+
+        // Start Turn A, reset while in-flight, immediately start Turn B
+        await daemon.client.call(agentPrompt, {
+          notebook: "race-test.nimbo.ts",
+          prompt: "Turn A",
+          provider: "http",
+        });
+        await daemon.client.call(agentReset, { notebook: "race-test.nimbo.ts" });
+        const turnB = await daemon.client.call(agentPrompt, {
+          notebook: "race-test.nimbo.ts",
+          prompt: "Turn B",
+          provider: "http",
+        });
+
+        // Release Turn A if still open
+        for (const release of pendingRes) release();
+
+        // Turn B must remain running right after reset/abort and finish cleanly with status ok
+        let st = await daemon.client.call(agentState, { notebook: "race-test.nimbo.ts" });
+        expect(st.activeRunId === turnB.runId || !st.running).toBe(true);
+        const deadline = Date.now() + 10_000;
+        while (st.running && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 30));
+          st = await daemon.client.call(agentState, { notebook: "race-test.nimbo.ts" });
+        }
+
+        expect(st.running).toBe(false);
+        expect(st.turns).toHaveLength(1);
+        expect(st.turns[0]?.id).toBe(turnB.runId);
+        expect(st.turns[0]?.status).toBe("ok");
+        expect(st.turns[0]?.text).toBe("fresh turn B succeeded");
+      });
+    } finally {
+      for (const release of pendingRes) release();
       await new Promise<void>((resolve) => {
         mockLlm.close(() => {
           resolve();

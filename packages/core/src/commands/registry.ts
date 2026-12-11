@@ -1,5 +1,14 @@
 // The command registry: every descriptor in a fixed order, with the lookups the surfaces use.
-import { agentCancel, agentPrompt, agentProviders, agentReset, agentState } from "./agent.js";
+import {
+  agentAcceptTurn,
+  agentCancel,
+  agentModels,
+  agentPrompt,
+  agentProviders,
+  agentReset,
+  agentRevertTurn,
+  agentState,
+} from "./agent.js";
 import { bridgeCall, bridgeEvents } from "./bridge.js";
 import {
   cellAdd,
@@ -161,10 +170,13 @@ export const commands: readonly AnyCommand[] = [
   languageLsp,
   languageRename,
   agentProviders,
+  agentModels,
   agentState,
   agentPrompt,
   agentCancel,
   agentReset,
+  agentRevertTurn,
+  agentAcceptTurn,
   bridgeCall,
 ];
 

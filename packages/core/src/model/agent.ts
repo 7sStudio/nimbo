@@ -30,6 +30,21 @@ export const AgentProviderInfo = z
   .readonly();
 export type AgentProviderInfo = z.infer<typeof AgentProviderInfo>;
 
+export const AgentModelInfo = z
+  .object({
+    id: z.string().min(1),
+    label: z.string().min(1),
+  })
+  .readonly();
+export type AgentModelInfo = z.infer<typeof AgentModelInfo>;
+
+export const AgentMention = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("cell"), cell: CellId }),
+  z.object({ kind: z.literal("variable"), name: z.string().min(1) }),
+  z.object({ kind: z.literal("file"), path: z.string().min(1) }),
+]);
+export type AgentMention = z.infer<typeof AgentMention>;
+
 export const AgentStep = z
   .object({
     id: z.string(),
@@ -51,6 +66,7 @@ export const AgentTurn = z
     prompt: z.string(),
     cell: CellId.optional(),
     provider: AgentProviderId,
+    model: z.string().optional(),
     scope: AgentScope,
     status: AgentTurnStatus,
     startedAt: z.string(),
@@ -59,6 +75,8 @@ export const AgentTurn = z
     text: z.string(),
     error: z.string().optional(),
     missingSecrets: z.array(z.string()).readonly().optional(),
+    changedCells: z.array(CellId).readonly().optional(),
+    reverted: z.boolean().optional(),
   })
   .readonly();
 export type AgentTurn = z.infer<typeof AgentTurn>;
@@ -68,6 +86,7 @@ export const AgentNotebookState = z.object({
   activeRunId: z.string().nullable(),
   activeCell: CellId.nullable(),
   sessionId: z.string().nullable(),
+  sessionProvider: AgentProviderId.nullable().default(null),
   turns: z.array(AgentTurn).readonly(),
 });
 export type AgentNotebookState = z.infer<typeof AgentNotebookState>;
@@ -77,5 +96,6 @@ export const emptyAgentState: AgentNotebookState = {
   activeRunId: null,
   activeCell: null,
   sessionId: null,
+  sessionProvider: null,
   turns: [],
 };
