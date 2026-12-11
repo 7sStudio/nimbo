@@ -110,13 +110,25 @@ function httpCardHtml(data: string, options: HtmlOptions): string {
     const statusText = typeof rawStatusText === "string" ? rawStatusText : "";
     const ms = get("durationMs");
     const timing = typeof ms === "number" ? ` · ${String(Math.round(ms))} ms` : "";
+    const rawHeaders = get("headers");
+    const headerRows =
+      rawHeaders !== null && typeof rawHeaders === "object"
+        ? Object.entries(rawHeaders).map(
+            ([k, v]) =>
+              `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(typeof v === "string" ? v : String(v))}</td></tr>`,
+          )
+        : [];
+    const headersBlock =
+      headerRows.length === 0
+        ? ""
+        : `<details><summary>Headers (${String(headerRows.length)})</summary><table><tbody>${headerRows.join("")}</tbody></table></details>`;
     const bodyKind = get("bodyKind");
     const body = get("body");
     const renderedBody =
       bodyKind === "json"
         ? valueHtml(body, options)
         : `<pre>${escapeHtml(typeof body === "string" ? body : "")}</pre>`;
-    return `<div data-part="http"><p><strong>${escapeHtml(`${method} ${String(status)} ${statusText}`.trim())}</strong> ${escapeHtml(url)}${escapeHtml(timing)}</p>${renderedBody}</div>`;
+    return `<div data-part="http"><p><strong>${escapeHtml(`${method} ${String(status)} ${statusText}`.trim())}</strong> ${escapeHtml(url)}${escapeHtml(timing)}</p>${headersBlock}${renderedBody}</div>`;
   } catch {
     return `<pre>${escapeHtml(data)}</pre>`;
   }

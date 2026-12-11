@@ -23,6 +23,7 @@
     "test:browser": "node tools/stage.mjs playwright browser",
     "test:acceptance": "node tools/stage.mjs playwright acceptance",
     "size": "node tools/size.mjs",
+    "pack:npm": "node tools/pack-npm.mjs",
     "knip": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --conditions=development\" knip",
     "depcruise": "depcruise packages tests --config .dependency-cruiser.cjs",
     "ci": "bash tools/ci.sh",

@@ -1,0 +1,142 @@
+// Builds a self-contained, publishable `nimbo` npm package tarball in `dist-npm/` suitable for npmjs,
+// corporate Artifactory mirrors, `npx nimbo`, and Homebrew (`7sStudio/homebrew-nimbo`).
+// Internal `@jsnb/*` packages are bundled in `node_modules/@jsnb/*` via `bundleDependencies`, while
+// standard third-party runtime dependencies (esbuild, typescript, pele, etc.) remain regular `dependencies`
+// so native binaries match each user's OS/CPU and corporate mirrors resolve them normally.
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+
+const root = resolve(import.meta.dirname, "..");
+const outRoot = join(root, "dist-npm");
+const stage = join(outRoot, "nimbo");
+
+const internalPackages = [
+  "cli",
+  "client",
+  "core",
+  "kernel-node",
+  "language",
+  "mcp",
+  "output-view",
+  "query-json",
+  "server",
+  "transform",
+  "ui",
+];
+
+// Read version from @jsnb/core's built product.js (fallback to root package.json).
+const coreProduct = await import(join(root, "packages/core/dist/product.js"));
+const version =
+  typeof coreProduct.productVersion === "string" ? coreProduct.productVersion : "0.3.2";
+
+// Collect third-party Node runtime dependencies from all server/CLI packages.
+const nodeRuntimePackages = [
+  "cli",
+  "client",
+  "core",
+  "kernel-node",
+  "language",
+  "mcp",
+  "query-json",
+  "server",
+  "transform",
+];
+const thirdPartyDeps = {};
+for (const pkg of nodeRuntimePackages) {
+  const manifest = JSON.parse(readFileSync(join(root, "packages", pkg, "package.json"), "utf8"));
+  for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
+    if (!name.startsWith("@jsnb/")) thirdPartyDeps[name] = range;
+  }
+}
+
+rmSync(outRoot, { recursive: true, force: true });
+mkdirSync(join(stage, "bin"), { recursive: true });
+mkdirSync(join(stage, "node_modules", "@jsnb"), { recursive: true });
+
+const bundledNames = [];
+for (const pkg of internalPackages) {
+  const srcDir = join(root, "packages", pkg);
+  const dstDir = join(stage, "node_modules", "@jsnb", pkg);
+  const manifest = JSON.parse(readFileSync(join(srcDir, "package.json"), "utf8"));
+  const cleanDeps = {};
+  if (pkg === "output-view") {
+    if (manifest.dependencies?.zod) cleanDeps.zod = manifest.dependencies.zod;
+  } else if (pkg !== "ui") {
+    for (const [dep, range] of Object.entries(manifest.dependencies ?? {})) {
+      cleanDeps[dep] = dep.startsWith("@jsnb/") ? version : range;
+    }
+  }
+  const cleanManifest = {
+    name: manifest.name,
+    version,
+    license: manifest.license ?? "Apache-2.0",
+    type: manifest.type ?? "module",
+    ...(manifest.main === undefined ? {} : { main: manifest.main }),
+    ...(manifest.bin === undefined ? {} : { bin: manifest.bin }),
+    ...(manifest.exports === undefined ? {} : { exports: manifest.exports }),
+    ...(Object.keys(cleanDeps).length === 0 ? {} : { dependencies: cleanDeps }),
+  };
+  mkdirSync(dstDir, { recursive: true });
+  writeFileSync(join(dstDir, "package.json"), `${JSON.stringify(cleanManifest, null, 2)}\n`);
+  const distDir = join(srcDir, "dist");
+  if (!existsSync(distDir)) {
+    throw new Error(`Missing built dist/ for @jsnb/${pkg}. Run \`pnpm build\` first.`);
+  }
+  cpSync(distDir, join(dstDir, "dist"), {
+    recursive: true,
+    filter: (source) => !source.endsWith(".map") && !source.endsWith(".d.ts"),
+  });
+  if (pkg === "server" && existsSync(join(srcDir, "examples"))) {
+    cpSync(join(srcDir, "examples"), join(dstDir, "examples"), { recursive: true });
+  }
+  bundledNames.push(manifest.name);
+}
+
+const binFile = join(stage, "bin", "nimbo.js");
+writeFileSync(binFile, '#!/usr/bin/env node\nimport "../node_modules/@jsnb/cli/dist/main.js";\n');
+chmodSync(binFile, 0o755);
+
+if (existsSync(join(root, "README.md"))) cpSync(join(root, "README.md"), join(stage, "README.md"));
+if (existsSync(join(root, "LICENSE"))) cpSync(join(root, "LICENSE"), join(stage, "LICENSE"));
+
+const allDeps = { ...thirdPartyDeps };
+for (const name of bundledNames) {
+  allDeps[name] = version;
+}
+const sortedDeps = Object.fromEntries(
+  Object.entries(allDeps).sort(([a], [b]) => a.localeCompare(b)),
+);
+
+const rootPkg = {
+  name: "nimbo",
+  version,
+  description:
+    "Local full-stack JavaScript & TypeScript notebook: Node.js server cells, browser client cells, typed RPC bridge, SQL, Mermaid, App Mode, CLI & MCP.",
+  license: "Apache-2.0",
+  type: "module",
+  engines: { node: ">=22.0.0" },
+  bin: { nimbo: "./bin/nimbo.js" },
+  files: ["bin", "README.md", "LICENSE"],
+  dependencies: sortedDeps,
+  bundleDependencies: bundledNames.sort(),
+};
+writeFileSync(join(stage, "package.json"), `${JSON.stringify(rootPkg, null, 2)}\n`);
+
+const packOut = execFileSync("npm", ["pack", "--pack-destination", outRoot], {
+  cwd: stage,
+  encoding: "utf8",
+  env: { ...process.env, npm_config_cache: join(outRoot, ".npm-cache") },
+}).trim();
+rmSync(join(outRoot, ".npm-cache"), { recursive: true, force: true });
+
+const tarball = join(outRoot, packOut.split("\n").at(-1)?.trim() ?? `nimbo-${version}.tgz`);
+console.log(`Built publishable npm tarball: ${tarball}`);
