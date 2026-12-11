@@ -101,7 +101,6 @@ const areaSummaries: Readonly<Record<string, string>> = {
   settings: "read and change settings",
   keybindings: "list and change keyboard shortcuts",
   examples: "list and copy the example notebooks",
-  git: "source control: status, diff, stage, commit, branches, pull and push",
   cache: "clear the cache of package bundles",
   sql: "check or install DuckDB, for SQL queries from the CLI and agents",
   language: "rename a name across the notebook's cells",

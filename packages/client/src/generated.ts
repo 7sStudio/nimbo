@@ -34,37 +34,6 @@ import {
   debugWatch,
   examplesCopy,
   examplesList,
-  gitAbort,
-  gitBranchCreate,
-  gitBranchDelete,
-  gitBranchRename,
-  gitBranches,
-  gitCancel,
-  gitCommit,
-  gitContinue,
-  gitDiff,
-  gitDiscard,
-  gitDiscardChange,
-  gitFetch,
-  gitInit,
-  gitLog,
-  gitPublish,
-  gitPull,
-  gitPush,
-  gitShow,
-  gitStage,
-  gitStageChange,
-  gitStash,
-  gitStashApply,
-  gitStashDrop,
-  gitStashList,
-  gitStashPop,
-  gitStatus,
-  gitSwitch,
-  gitSync,
-  gitTextconvStatus,
-  gitUnstage,
-  gitUnstageChange,
   kernelInterrupt,
   kernelLog,
   kernelRestart,
@@ -145,7 +114,7 @@ const notebook = (call: Caller) =>
     save: bind(call, notebookSave),
     /** Read the notebook's file again and merge it by cell id. Same ids keep their outputs, new cells start idle, removed cells disappear. */
     reload: bind(call, notebookReload),
-    /** Compare an open notebook with its file on disk, cell by cell. The file against the session (the page's state, unsaved edits included), as git.diff answers: what Reload from disk would take and Overwrite with mine would write. A file that does not parse is diffed as text. */
+    /** Compare an open notebook with its file on disk, cell by cell. Shows what Reload from disk would take and Overwrite with mine would write. A file that does not parse is diffed as text. */
     compareDisk: bind(call, notebookCompareDisk),
     /** Close the notebook: stop its kernel and let go of its page. Its kernel stops and its realm (the page running its client cells) is detached. */
     close: bind(call, notebookClose),
@@ -321,72 +290,6 @@ const examples = (call: Caller) =>
     copy: bind(call, examplesCopy),
   }) as const;
 
-const git = (call: Caller) =>
-  ({
-    /** Show the repository's branch, state and changed files. The git repository the workspace folder is in: the branch, the state (merging, rebasing) and the changed files under the folder as staged, changes (unstaged and untracked) and conflicts, paths relative to the workspace. repo is null when the folder is in no repository or git is not installed. running names the git write under way (from any page, the CLI or an agent), else null. */
-    status: bindOptional(call, gitStatus, {}),
-    /** Show one file's changes, a notebook's cell by cell. The index against the working tree, HEAD against the index with staged, base (a revision) against the working tree, or commit against its first parent (the file as that commit changed it). A .jsnb file is diffed cell by cell (rows matched by cell id, each with its source hunks, a type change, meta changes and its saved run's changes; the changed cells only, stats counting the rest); another text file as line hunks. A staged rename names its old path in renamedFrom. Narrow a notebook to one cell with cell; content adds both sides' full text and every row. Read a notebook's changes with this, not by diffing its JSON. digest (the working tree's and the staged diffs) names what both sides held: pass it to a stage, unstage or discard of one hunk or cell, which then refuses if either side changed since. */
-    diff: bind(call, gitDiff),
-    /** Stage whole files (git add). Changes the index; an open notebook's unsaved edits are saved first, so what is staged is what the page shows. */
-    stage: bind(call, gitStage),
-    /** Unstage whole files (git restore --staged). Changes the index; the working tree keeps its changes. */
-    unstage: bind(call, gitUnstage),
-    /** Discard the changes to files. Changes the working tree: a tracked file going back to the index, an untracked one deleted; an open notebook is saved, then takes the file back by cell. Cannot be undone, so it refuses without confirm: true. */
-    discard: bind(call, gitDiscard),
-    /** Stage one hunk of a file, or one cell of a notebook. Changes the index only, through git apply --cached; the working tree is not touched, an open notebook's unsaved state included (what is staged is the change the diff of the working tree showed). Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only. */
-    stageChange: bind(call, gitStageChange),
-    /** Unstage one hunk of a file, or one cell of a notebook. Changes the index only, through git apply --cached --reverse; the working tree keeps the change. The change is named as in the staged diff (HEAD against the index). Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only. */
-    unstageChange: bind(call, gitUnstageChange),
-    /** Discard one hunk of a file, or one cell of a notebook. Changes the working tree: the change goes back to the index's version (git apply --reverse); an open notebook is saved first, then takes the file back by cell. Cannot be undone, so it refuses without confirm: true. A file whose line endings git converts takes a whole-file discard. Name the change by exactly one of: hunk, its index (from 0) in the diff's text.hunks for a text file; lines, the removed lines whose old numbers fall in before and the added lines whose new numbers fall in after (from 1, both ends included); cell, a notebook cell's id (its whole change: source, type, meta, position and saved run; the rest of the file stays as it was). Pass the diff's digest: when either side changed since, it refuses with reason stale and changes nothing. A conflicted file, a binary or oversized one, a submodule and a symbolic link take whole-file commands only. */
-    discardChange: bind(call, gitDiscardChange),
-    /** Commit the staged changes with a message (git commit). Changes the repository; hooks, signing and identity apply as in git commit. With all, stage every change under the workspace folder first. Open notebooks are saved first. amend replaces the last commit with the index (its message kept when message is left out); amending a commit the upstream already has needs confirm: true. */
-    commit: bindOptional(call, gitCommit, {}),
-    /** Fetch from a remote (git fetch). Changes remote-tracking refs: from the current branch's remote (else origin), from remote, or from every remote with all; prune removes refs whose remote branch is gone. Progress arrives as git.progress events; git.cancel stops it. A credential or network failure is GitFailed with reason auth or network and git's own line. */
-    fetch: bindOptional(call, gitFetch, {}),
-    /** Pull from the upstream (git pull). Changes the branch and the working tree: with the user's configured strategy (branch.<name>.rebase, else pull.rebase, pull.ff), or rebase: true / false to choose. Open notebooks keep their unsaved edits; each file it rewrites is merged into its open notebook by cell after (a cell both changed is a conflict). With changes in the working tree it needs confirm: true (an abort may not restore them). Answers the strategy used and the result; a pull that stops on conflicts answers result conflicts with the files (resolve and commit or git.continue, or git.abort) and is not an error. Divergent branches without a configured strategy fail with reason diverged. */
-    pull: bindOptional(call, gitPull, {}),
-    /** Push the current branch to its upstream (git push). Changes the remote; the user's push.default applies. No upstream fails with reason noUpstream (git.publish it); a rejected push (the remote has commits this branch lacks) with reason rejected: pull first. Never forces. */
-    push: bindOptional(call, gitPush, {}),
-    /** Push the current branch and set its upstream. Changes the remote: git push --set-upstream to remote (the only remote, else origin). No remote fails with reason noRemote. */
-    publish: bindOptional(call, gitPublish, {}),
-    /** Pull, then push the current branch, as VS Code's Sync Changes. Changes the branch, the working tree and the remote: git.pull, then git.push when the pull did not stop on conflicts. Takes git.pull's rebase and confirm. */
-    sync: bindOptional(call, gitSync, {}),
-    /** Stop the git write under way. A pull or push, or a commit, switch or stash whose hook is slow: its git is stopped, the locks it left removed, and the call fails GitFailed with reason cancelled, naming the state it left (merging, rebasing). Answers its name, or null when none ran. */
-    cancel: bindOptional(call, gitCancel, {}),
-    /** Abort the merge, rebase, cherry-pick or revert under way. Changes the working tree: back to where it started; resolutions made are lost, so it refuses without confirm: true. Open notebooks take their files' changes by cell. */
-    abort: bindOptional(call, gitAbort, {}),
-    /** Continue the merge, rebase, cherry-pick or revert under way. Changes the repository: once every conflict is resolved and staged, with its message as git prepared it. A rebase that stops again answers result conflicts with the files. */
-    continue: bindOptional(call, gitContinue, {}),
-    /** List the branches and remotes. The local branches (the current one marked, each with its upstream, ahead and behind, last commit), the remote-tracking branches and the remotes (URLs with credentials redacted), most recent commit first. */
-    branches: bindOptional(call, gitBranches, {}),
-    /** Create a branch and switch to it. Changes the repository: create branch name at start (a branch, a remote branch such as origin/main, which becomes its upstream, or a commit; HEAD by default) and switch to it unless switch: false. Fails with reason exists when the name is taken. */
-    branchCreate: bind(call, gitBranchCreate),
-    /** Switch to another branch (git switch). Changes the working tree: switch to branch, a local branch or a remote one (origin/feature makes a local feature tracking it). Open notebooks keep their unsaved edits; each file it rewrites is merged into its open notebook by cell after (a cell both changed is a conflict). When changes in the working tree would be overwritten git refuses (reason localChanges, the files named); stash: true stashes every change first, untracked files too (git stash push -u), and leaves the stash for git.stashPop. */
-    switch: bind(call, gitSwitch),
-    /** Rename a branch (git branch -m). Changes the repository: rename branch name (the current one by default) to to; its upstream is kept. Fails with reason exists when to is taken. */
-    branchRename: bind(call, gitBranchRename),
-    /** Delete a local branch (git branch -d). Changes the repository: delete local branch name. A branch whose commits are on no other branch or upstream fails with reason unmerged; force: true deletes it anyway (git branch -D), which can lose those commits, so force needs confirm: true. The current branch cannot be deleted. */
-    branchDelete: bind(call, gitBranchDelete),
-    /** Stash the changes (git stash push). Changes the working tree; message names it, and untracked takes untracked files too. Open notebooks' unsaved edits are saved first, so the stash takes what the page shows; each file it rewrites is merged into its open notebook by cell after. Answers created: false when there was nothing to stash. */
-    stash: bindOptional(call, gitStash, {}),
-    /** List the stashes, newest first. Index 0 is stash@{0}. */
-    stashList: bindOptional(call, gitStashList, {}),
-    /** Apply a stash and keep it (git stash apply). Changes the working tree; changes it would overwrite make git refuse (reason localChanges); a conflict answers result conflicts. Open notebooks take their files' changes by cell. */
-    stashApply: bind(call, gitStashApply),
-    /** Apply a stash and drop it (git stash pop). Changes the working tree; a conflict keeps the stash (result conflicts). Open notebooks take their files' changes by cell. */
-    stashPop: bind(call, gitStashPop),
-    /** Delete a stash (git stash drop). Changes the repository; it cannot be undone, so it refuses without confirm: true. */
-    stashDrop: bind(call, gitStashDrop),
-    /** List the commits of a branch or revision, newest first. The commits of ref (HEAD by default), each with author, date and subject; path keeps those that changed that file (following its renames). Pages with skip and limit; more says whether older ones follow. Empty before the first commit. */
-    log: bindOptional(call, gitLog, {}),
-    /** Show one commit and the files it changed. Its author, date, subject and body, and the files it changed under the workspace folder against its first parent (git.diff with commit and path gives one file's diff, a notebook's cell by cell). */
-    show: bind(call, gitShow),
-    /** Create a git repository in the workspace folder (git init). Changes the workspace; the user's init.defaultBranch and templates apply. Refuses when the folder is already in a repository. */
-    init: bindOptional(call, gitInit, {}),
-    /** Say whether git shows notebooks through nimbo's readable text driver. The daemon keeps it installed while the git.textconv setting is on, so plain git diff, log -p and show print cells: the repository's diff.nimbo.textconv command (the running nimbo's own textconv) and *.jsnb diff=nimbo in its info/attributes. installed is both. Writes nothing. */
-    textconvStatus: bindOptional(call, gitTextconvStatus, {}),
-  }) as const;
-
 const cache = (call: Caller) =>
   ({
     /** Clear the workspace's cache of package bundles. The cache is .jsnb/cache/npm/; safe while notebooks run: each package is bundled again at its next import. Answers how many bundle folders and bytes were removed. */
@@ -428,7 +331,6 @@ export const bindCommands = (call: Caller) =>
     settings: settings(call),
     keybindings: keybindings(call),
     examples: examples(call),
-    git: git(call),
     cache: cache(call),
     sql: sql(call),
     app: app(call),

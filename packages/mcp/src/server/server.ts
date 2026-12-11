@@ -54,9 +54,7 @@ const instructions =
   "packages_add. " +
   "keybindings_list, keybindings_set and keybindings_reset read and change the app's keyboard shortcuts (VS Code's " +
   "keybindings.json, user or workspace). " +
-  "Read a notebook's changes with git_diff (cell by cell, with hunks), not by diffing its JSON; git_status lists " +
-  "the changed files, git_log and git_show the history. A git tool that can lose work refuses without confirm: " +
-  "true; pass it only when the user asked for that loss. Secret values (.env, key prefixes) read as *** in what " +
+  "Secret values (.env, key prefixes) read as *** in what " +
   "these tools return, even when the user shows them in the page; no tool returns a value. secrets_list gives each " +
   "secret's flags: live (held back from cells while secrets.allowLiveKeys is off; a sk_live_ or rk_live_ value is " +
   "live whatever the flag), public (client cells read it, not redacted), show (printed as it is in the page only), " +

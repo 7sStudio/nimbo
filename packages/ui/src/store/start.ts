@@ -8,7 +8,6 @@ import type { PageAddress } from "./address.js";
 import { useNotebookStore } from "./notebook.js";
 import { usePageReport } from "./attempt.js";
 import { openSocket, useSessionStore } from "./socket.js";
-import { useGitStore } from "./git.js";
 import { useSettingsStore } from "./settings.js";
 import { useKeybindingsStore } from "./keybindings.js";
 import { useWorkspaceStore } from "./workspace.js";
@@ -65,6 +64,5 @@ export async function startPage(address: PageAddress): Promise<boolean> {
     useSettingsStore().start(),
     useKeybindingsStore().start(),
   ]);
-  void useGitStore().start(); // the Source Control view's status, not waited for: a slow git never holds the page
   return true;
 }

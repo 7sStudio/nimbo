@@ -31,11 +31,11 @@ function rowCommands(home: Home): readonly Command[] {
     ui("ui.home.side.toggle", "Show or hide the side panel", () => {
       home.togglePanel("side");
     }),
-    ui("ui.home.view.toggle", "Show or hide a view", (args) => {
-      home.toggleView(stringArg(args, "view") === "sourceControl" ? "sourceControl" : "explorer");
+    ui("ui.home.view.toggle", "Show or hide a view", () => {
+      home.toggleView("explorer");
     }),
-    ui("ui.home.view.open", "Open a view", (args) => {
-      home.openView(stringArg(args, "view") === "sourceControl" ? "sourceControl" : "explorer");
+    ui("ui.home.view.open", "Open a view", () => {
+      home.openView("explorer");
     }),
     ui("ui.home.collapseAll", "Collapse folders in the Explorer", () => {
       home.expanded = [];

@@ -35,38 +35,6 @@ import {
 import type { AnyCommand } from "./define.js";
 import { eventsSubscribe } from "./events.js";
 import { examplesCopy, examplesList } from "./examples.js";
-import {
-  gitCommit,
-  gitDiff,
-  gitDiscard,
-  gitDiscardChange,
-  gitInit,
-  gitStage,
-  gitStageChange,
-  gitStatus,
-  gitTextconvStatus,
-  gitUnstage,
-  gitUnstageChange,
-} from "./git.js";
-import {
-  gitBranchCreate,
-  gitBranchDelete,
-  gitBranchRename,
-  gitBranches,
-  gitSwitch,
-} from "./gitBranch.js";
-import { gitLog, gitShow } from "./gitHistory.js";
-import {
-  gitAbort,
-  gitCancel,
-  gitContinue,
-  gitFetch,
-  gitPublish,
-  gitPull,
-  gitPush,
-  gitSync,
-} from "./gitRemote.js";
-import { gitStash, gitStashApply, gitStashDrop, gitStashList, gitStashPop } from "./gitStash.js";
 import { cacheClear } from "./cache.js";
 import { sqlInstall, sqlStatus } from "./sql.js";
 import { appAbout } from "./update.js";
@@ -216,37 +184,6 @@ export const commands: readonly AnyCommand[] = [
   keybindingsWriteFile,
   examplesList,
   examplesCopy,
-  gitStatus,
-  gitDiff,
-  gitStage,
-  gitUnstage,
-  gitDiscard,
-  gitStageChange,
-  gitUnstageChange,
-  gitDiscardChange,
-  gitCommit,
-  gitFetch,
-  gitPull,
-  gitPush,
-  gitPublish,
-  gitSync,
-  gitCancel,
-  gitAbort,
-  gitContinue,
-  gitBranches,
-  gitBranchCreate,
-  gitSwitch,
-  gitBranchRename,
-  gitBranchDelete,
-  gitStash,
-  gitStashList,
-  gitStashApply,
-  gitStashPop,
-  gitStashDrop,
-  gitLog,
-  gitShow,
-  gitInit,
-  gitTextconvStatus,
   cacheClear,
   sqlStatus,
   sqlInstall,

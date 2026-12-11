@@ -30,7 +30,6 @@ export * from "./model/notebookName.js";
 export * from "./model/routePath.js";
 export * from "./model/language.js";
 export * from "./model/gitDiff.js";
-export * from "./model/gitHistory.js";
 export * from "./model/keybinding.js";
 export * from "./model/debug.js";
 export * from "./model/packageQuery.js";
@@ -48,7 +47,6 @@ export * from "./errors/builtins.js";
 export * from "./errors/format.js";
 export * from "./errors/analysis.js";
 export * from "./errors/language.js";
-export * from "./errors/git.js";
 
 // serialize (the wire form and its codecs; the walker and its helpers stay internal)
 export * from "./serialize/form.js";
@@ -62,7 +60,6 @@ export * from "./format/parse.js";
 export * from "./format/serialize.js";
 export * from "./format/migrate.js";
 export * from "./format/merge.js";
-export * from "./format/textconv.js";
 
 // analysis (the graph, staleness and selection over CellAnalysis, the line diff of an edit; transform owns the analyser)
 export * from "./analysis/graph.js";
@@ -106,11 +103,6 @@ export * from "./commands/secrets.js";
 export * from "./commands/events.js";
 export * from "./commands/debug.js";
 export * from "./commands/examples.js";
-export * from "./commands/git.js";
-export * from "./commands/gitBranch.js";
-export * from "./commands/gitHistory.js";
-export * from "./commands/gitRemote.js";
-export * from "./commands/gitStash.js";
 export * from "./commands/cache.js";
 export * from "./commands/settings.js";
 export * from "./commands/keybindings.js";

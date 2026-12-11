@@ -2,14 +2,10 @@
 // Shortcuts editor, the Settings editor, the feedback mode with its list, About and the app's update.
 import { syntaxThemes } from "@jsnb/tokens";
 
-import { useGitStore } from "../store/git.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useSessionStore } from "../store/socket.js";
 import { useUiStore } from "../store/ui.js";
 import type { Args, Command } from "./command.js";
-import { gitCommands } from "./git.js";
-import { gitBranchCommands } from "./gitBranch.js";
-import { gitRemoteCommands } from "./gitRemote.js";
 import { stringArg, uiCommand as ui } from "./command.js";
 
 /** The theme after a toggle: the opposite of what shows now, `system` resolved through `prefersDark`. */
@@ -123,9 +119,6 @@ export function appCommands(): readonly Command[] {
     ),
     ...updateCommands(store),
     ...diffCommands(store),
-    ...gitCommands(),
-    ...gitRemoteCommands(),
-    ...gitBranchCommands(),
   ];
 }
 
@@ -155,7 +148,6 @@ function openDiff(store: ReturnType<typeof useUiStore>, args: Args | undefined):
 /** The diff editor: a changed file's diff in the main area, as VS Code opens one in an
  * editor tab, and the keys that step from change to change in it (Alt F5, Shift Alt F5). */
 function diffCommands(store: ReturnType<typeof useUiStore>): readonly Command[] {
-  const git = useGitStore();
   return [
     ui(
       "ui.diff.open",
@@ -180,12 +172,6 @@ function diffCommands(store: ReturnType<typeof useUiStore>): readonly Command[] 
         store.diffStep = { by: -1, at: (store.diffStep?.at ?? 0) + 1 };
       },
       () => store.page === "diff",
-    ),
-    ui(
-      "ui.git.refresh",
-      "Refresh Source Control",
-      () => git.refresh(),
-      () => git.repo !== null,
     ),
   ];
 }

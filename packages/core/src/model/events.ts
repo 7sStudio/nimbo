@@ -48,9 +48,6 @@ export const eventTypes = [
   "settings.changed",
   "keybindings.changed",
   "notebooks.changed",
-  "git.changed",
-  "git.progress",
-  "git.running",
 ] as const;
 export type EventType = (typeof eventTypes)[number];
 
@@ -155,16 +152,6 @@ export const eventData = {
   "settings.changed": z.object({ key: z.string(), ...resolvedValueSchema.shape }).readonly(),
   "keybindings.changed": keybindingFilesSchema.readonly(),
   "notebooks.changed": z.object({ notebooks: NotebookList }).readonly(),
-  "git.changed": z
-    .object({
-      branch: z.string().nullable(),
-      counts: z
-        .object({ staged: z.number(), changes: z.number(), conflicts: z.number() })
-        .readonly(),
-    })
-    .readonly(),
-  "git.progress": z.object({ operation: z.string(), line: z.string() }).readonly(),
-  "git.running": z.object({ operation: z.string().nullable() }).readonly(),
 } as const satisfies Record<EventType, z.ZodType>;
 
 const envelope = <T extends EventType>(type: T) =>
@@ -210,9 +197,6 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   envelope("settings.changed"),
   envelope("keybindings.changed"),
   envelope("notebooks.changed"),
-  envelope("git.changed"),
-  envelope("git.progress"),
-  envelope("git.running"),
 ]);
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 

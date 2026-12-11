@@ -1,9 +1,7 @@
 <!-- IconBar: the activity bar, as VS Code's: bare icons on the left edge, each naming its view in a tooltip. Explorer (outline and files), Search, Source Control (with the count of changed files; outside a repository its view offers Initialize Repository), Environment (packages and secrets), Agent (with the count of edits to review); the Manage gear at the foot (palette, Settings, Keyboard Shortcuts, theme). Each opens its view in the side panel; the active one takes the panel's tone, and a click on it hides the panel. While the panel is hidden the numbers under Cells jump straight to a cell, the dark one being where you are. -->
 <script setup lang="ts">
 import type { CellId } from "@jsnb/core";
-import { Bot, BugPlay, GitBranch, List, Package, Search } from "@lucide/vue";
-
-import { computed } from "vue";
+import { Bot, BugPlay, List, Package, Search } from "@lucide/vue";
 
 import GearMenu from "../app/GearMenu.vue";
 
@@ -19,8 +17,6 @@ const props = defineProps<{
   last: SideView;
   /** Cells an agent edited last. */
   agentEdits: number;
-  /** Changed files, or null outside a repository (or with git.enabled off): the Source Control icon is not shown. */
-  changes: number | null;
   /** The cells, for the jump list shown while the panel is hidden. */
   cells: readonly { readonly id: CellId; readonly number: number; readonly selected: boolean }[];
   /** The ui.theme choice, for the gear's Theme menu. */
@@ -32,22 +28,17 @@ const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>]
 const views = [
   { id: "explorer", title: "Explorer", icon: List },
   { id: "search", title: "Search", icon: Search },
-  { id: "sourceControl", title: "Source Control", icon: GitBranch },
   { id: "environment", title: "Environment", hint: "Packages and Secrets", icon: Package },
   { id: "agent", title: "Agent", hint: "Agent Edits", icon: Bot },
   { id: "debug", title: "Run and Debug", icon: BugPlay },
 ] as const;
 const icon = "ui:block-4.5 ui:inline-4.5";
-/** The number on a view's icon: the edits to review, the changed files; 0 shows none. */
-const countOf = (id: string): number =>
-  id === "agent" ? props.agentEdits : id === "sourceControl" ? (props.changes ?? 0) : 0;
+/** The number on a view's icon: the edits to review; 0 shows none. */
+const countOf = (id: string): number => (id === "agent" ? props.agentEdits : 0);
 /** The view's name, and what its number counts. */
 const label = (view: (typeof views)[number]) => {
   const count = countOf(view.id);
-  if (count === 0) return view.title;
-  return view.id === "agent"
-    ? `${view.title}, ${String(count)} to review`
-    : `${view.title}, ${String(count)} changed`;
+  return count === 0 ? view.title : `${view.title}, ${String(count)} to review`;
 };
 /** Its dim line, for a view whose name does not say what it holds. */
 const detail = (view: (typeof views)[number]) => ("hint" in view ? view.hint : undefined);
@@ -56,9 +47,7 @@ const keysOf = (view: (typeof views)[number]) =>
   props.open === view.id
     ? keysShown("ui.panel.toggle", props.mac)
     : keysShown("ui.panel.open", props.mac, { which: view.id });
-const shown = computed(() =>
-  views.filter((view) => view.id !== "sourceControl" || props.changes !== null),
-);
+const shown = views;
 </script>
 
 <template>

@@ -43,6 +43,5 @@ export async function openTestWorkspace(folder: Folder): Promise<Workspace> {
     kernelEntry,
     redactor: createDaemonRedactor(join(root, ".env"), [], { meta: secretsMeta }),
     secretsMeta,
-    launcher: { node: process.execPath, entry: undefined },
   });
 }

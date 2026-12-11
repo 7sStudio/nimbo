@@ -4,7 +4,6 @@ import { addShortcut } from "./add.js";
 import { catShortcut } from "./cat.js";
 import { checkShortcut } from "./check.js";
 import { configShortcut } from "./config.js";
-import { diffShortcut } from "./diff.js";
 import { errorsShortcut } from "./errors.js";
 import { exportShortcut } from "./export.js";
 import { eventsShortcut } from "./events.js";
@@ -20,7 +19,6 @@ import type { Shortcut } from "./shortcut.js";
 import { sqlShortcut } from "./sql.js";
 import { statusShortcut } from "./status.js";
 import { stopShortcut } from "./stop.js";
-import { textconvShortcut } from "./textconv.js";
 
 export const shortcuts: readonly Shortcut[] = [
   openShortcut,
@@ -36,8 +34,6 @@ export const shortcuts: readonly Shortcut[] = [
   errorsShortcut,
   exportShortcut,
   checkShortcut,
-  diffShortcut,
-  textconvShortcut,
   eventsShortcut,
   configShortcut,
   mcpShortcut,

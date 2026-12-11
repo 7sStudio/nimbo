@@ -10,7 +10,6 @@ import { dispatcherKey } from "../commands/dispatch";
 import type { PageAddress } from "../store/address";
 import { usePageReport } from "../store/attempt";
 import { useHomeStore } from "../store/home";
-import { useGitStore } from "../store/git";
 import { useSettingsStore } from "../store/settings";
 import { useKeybindingsStore } from "../store/keybindings";
 import { openSocket, useSessionStore } from "../store/socket";
@@ -31,7 +30,6 @@ export async function startHome(address: PageAddress): Promise<boolean> {
     useKeybindingsStore().start(),
     useHomeStore().start(),
   ]);
-  void useGitStore().start(); // the Source Control view's status, not waited for
   return true;
 }
 

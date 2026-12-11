@@ -335,36 +335,6 @@ function jqAdvice({ input, output }: Exchange, { cap }: Overshoot, whole: string
   return `Its one result is too large to send: narrow the query to a part of it (a path into the result); ${whole}.`;
 }
 
-/** The ids of a notebook diff's changed cells, in the new order. */
-function changedCells(output: Exchange["output"]): readonly string[] {
-  const notebook = output.notebook;
-  if (!isRecord(notebook) || !Array.isArray(notebook.rows)) return [];
-  return notebook.rows.flatMap((row: unknown) => {
-    if (!isRecord(row) || row.status === "unchanged") return [];
-    const side = isRecord(row.after) ? row.after : isRecord(row.before) ? row.before : undefined;
-    const id = textOf(side?.id);
-    return id === undefined ? [] : [id];
-  });
-}
-
-function gitDiffAdvice({ input, output }: Exchange): string {
-  const path = textOf(input.path) ?? "<path>";
-  const base = textOf(input.base);
-  const against = {
-    ...(input.staged === true ? { staged: true } : {}),
-    ...(base === undefined ? {} : { base }),
-  };
-  const cells = changedCells(output);
-  const [first] = cells;
-  const whole = `outside MCP, ${jsnb("diff", path, ...(input.staged === true ? ["--staged"] : []), ...(base === undefined ? [] : ["--base", base]))} prints the whole diff.`;
-  if (first === undefined) return `Ask for less with narrower arguments; ${whole}`;
-  const shown =
-    cells.length > 20
-      ? `${cells.slice(0, 20).join(", ")} and ${String(cells.length - 20)} more`
-      : cells.join(", ");
-  return `Read the diff one changed cell at a time with ${call("git_diff", { path, ...against, cell: first })}; the changed cells are ${shown}. Or, ${whole}`;
-}
-
 type Advice = (command: AnyCommand, exchange: Exchange, overshoot: Overshoot) => string;
 
 const notebookFamily: Advice = (_command, exchange) => notebookAdvice(exchange);
@@ -390,7 +360,6 @@ const families: Readonly<Record<string, Advice>> = {
   "cell.move": cellFamily,
   "cell.run": cellFamily,
   "cell.outputs": cellFamily,
-  "git.diff": (_command, exchange) => gitDiffAdvice(exchange),
 };
 
 /** The exact call that reads in parts what `command` would have answered. */

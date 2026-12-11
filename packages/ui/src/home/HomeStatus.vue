@@ -4,7 +4,6 @@ import { Folder } from "@lucide/vue";
 import { computed } from "vue";
 
 import { plural } from "../app/models";
-import StatusBranch from "../app/StatusBranch.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
 
 const props = defineProps<{
@@ -16,10 +15,7 @@ const props = defineProps<{
   version: string;
   pid: number | null;
   loaded: boolean;
-  /** The git branch, `main*` while dirty; null outside a repository. */
-  branch?: string | null;
 }>();
-const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
 const count = computed(() =>
   props.shown === props.notebooks
     ? plural(props.notebooks, "notebook")
@@ -42,13 +38,6 @@ const about = computed(
   <footer
     class="ui:flex ui:items-center ui:gap-4 ui:px-2.5 ui:text-tiny ui:whitespace-nowrap ui:text-muted ui:block-full ui:min-inline-0"
   >
-    <StatusBranch
-      v-if="props.branch != null"
-      :branch="props.branch"
-      command="ui.git.checkout"
-      :args="{}"
-      @command="(id, args) => emit('command', id, args)"
-    />
     <span v-if="props.loaded" data-testid="summary">{{ count }}</span>
     <span v-if="props.loaded && props.running > 0" data-testid="running-count">{{
       `${plural(props.running, "kernel")} running`

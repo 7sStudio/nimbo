@@ -100,7 +100,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       requestTimeoutMs: resolved.requestTimeoutMs,
       moveCheckMs: resolved.rootCheckMs,
       debugWindowsHeadless: resolved.debugWindowsHeadless,
-      launcher: { node: process.execPath, entry: resolved.cliEntry },
     });
     const requestStop = (): void => void stopper.stop();
     const about = () => aboutOf(async () => (await workspace.info()).nodeVersion);
@@ -185,7 +184,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
     const url = `http://127.0.0.1:${String(port)}`;
     log.info({ url, workspace: root }, "the daemon is listening");
-    void workspace.git.textconvSync();
     return {
       port,
       token,

@@ -20,7 +20,7 @@ watch(
 );
 // Side effect: from the key that opens a quick pick on, the keys are its own, never the editor's under it; at once, in
 // that key's own handler, since the quick pick mounts later
-const quickPicks = new Set(["gitPick"]);
+const quickPicks = new Set<string>();
 watch(() => ui.palette.open || quickPicks.has(ui.overlay?.kind ?? ""), holdKeys, {
   flush: "sync",
   immediate: true,
@@ -51,10 +51,6 @@ const views: Readonly<Record<Overlay["kind"], Component>> = {
   agentDiff: lazy(() => import("./AgentDiff.vue")),
   runCompare: lazy(() => import("./RunCompare.vue")),
   confirmNotebook: lazy(() => import("../home/ConfirmNotebook.vue")),
-  confirmGit: lazy(() => import("../panel/ConfirmGit.vue")),
-  gitAsk: lazy(() => import("../panel/GitAsk.vue")),
-  gitPick: lazy(() => import("../panel/GitPicker.vue")),
-  gitInput: lazy(() => import("../panel/GitInput.vue")),
   folderPicker: lazy(() => import("../home/FolderPicker.vue")),
   confirmLeave: lazy(() => import("./LeaveDialog.vue")),
   confirmSettings: lazy(() => import("./SettingsLeaveDialog.vue")),

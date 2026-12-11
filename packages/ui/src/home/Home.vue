@@ -20,7 +20,6 @@ import { useKeybindings } from "../app/useKeybindings";
 import Overlays from "../overlays/Overlays.vue";
 import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
 import { failureName } from "../app/startFailure";
-import { useGitStore } from "../store/git";
 import { useHomeStore } from "../store/home";
 import { folderRows, shownOrder } from "../store/homeView";
 import { bounds } from "../store/layout";
@@ -37,7 +36,6 @@ import { useHomePanels } from "./useHomePanels";
 
 const SettingsPage = defineAsyncComponent(() => import("../panel/SettingsPage.vue"));
 const DiffPage = defineAsyncComponent(() => import("../diff/DiffPage.vue"));
-const HomeScm = defineAsyncComponent(() => import("./HomeScm.vue"));
 const KeybindingsPage = defineAsyncComponent(() => import("../panel/KeybindingsPage.vue"));
 const dispatcher = useDispatcher();
 const home = useHomeStore();
@@ -78,16 +76,6 @@ const menus = computed(() =>
 );
 
 const { widthOf, resize } = useHomePanels();
-const git = useGitStore();
-/** The changed files on the Source Control icon; null hides it (no repository, or git.enabled off). */
-const scmChanges = computed(() =>
-  !git.loaded || settings.valueOf("git.enabled") === false ? null : git.count,
-);
-const scmBranch = computed(() => {
-  if (scmChanges.value === null || git.repo === null) return null;
-  const name = git.repo.branch.name ?? git.repo.branch.oid?.slice(0, 7) ?? "";
-  return `${name}${git.dirty ? "*" : ""}`;
-});
 
 /** The Tutorial's icon in the activity bar: pressed while its page shows; null hides it (no lessons, or the tutorial
  * hidden from Home). */
@@ -154,7 +142,6 @@ onBeforeUnmount(() => {
           >
             <HomeRail
               :open="home.layout.side.open ? home.layout.side.view : null"
-              :changes="scmChanges"
               :tutorial="tutorialIcon"
               :theme="theme"
               :mac="mac"
@@ -168,12 +155,7 @@ onBeforeUnmount(() => {
               :style="widthOf('side')"
               class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side ui:px-2 ui:pbe-3 ui:min-block-0"
             >
-              <HomeScm
-                v-if="home.layout.side.view === 'sourceControl' && scmChanges !== null"
-                :mac="mac"
-                @command="run"
-              />
-              <HomeSide v-else :folder="baseName(daemon?.root ?? '')" :mac="mac" @command="run" />
+              <HomeSide :folder="baseName(daemon?.root ?? '')" :mac="mac" @command="run" />
             </aside>
             <Grip
               controls="side"
@@ -207,7 +189,6 @@ onBeforeUnmount(() => {
             :version="daemon?.serverVersion ?? ''"
             :pid="daemon?.pid ?? null"
             :loaded="home.loaded"
-            :branch="scmBranch"
             @command="run"
           />
         </div>

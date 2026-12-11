@@ -21,7 +21,6 @@ import { useKeybindings } from "./app/useKeybindings";
 import Overlays from "./overlays/Overlays.vue";
 import IconBar from "./panel/IconBar.vue";
 import TooltipProvider from "./primitives/tooltip/TooltipProvider.vue";
-import { useGitStore } from "./store/git";
 import { useRunCountStore } from "./store/runCounts";
 import { useNotebookStore } from "./store/notebook";
 import { useSettingsStore } from "./store/settings";
@@ -67,7 +66,6 @@ const menus = computed(() =>
 usePageTheme(document.documentElement, globalThis.localStorage);
 
 const run = (id: string, args?: Record<string, unknown>) => void dispatcher.dispatch(id, args);
-const git = useGitStore();
 const counts = useRunCountStore();
 /** The toolbar's Go to Cell, as JetBrains' notebook toolbar has it: the running cell, else the last one run. */
 const lastRun = computed(() => {
@@ -81,16 +79,6 @@ const lastRun = computed(() => {
       last = { cell: cell.id, number: cell.index + 1, running: false, count };
   }
   return last;
-});
-/** The changed files on the Source Control icon; null hides it (no repository, or git.enabled off). */
-const scmChanges = computed(() =>
-  !git.loaded || settings.valueOf("git.enabled") === false ? null : git.count,
-);
-/** The status bar's branch, `main*` while the tree is dirty, as VS Code shows it; null outside a repository. */
-const scmBranch = computed(() => {
-  if (scmChanges.value === null || git.repo === null) return null;
-  const name = git.repo.branch.name ?? git.repo.branch.oid?.slice(0, 7) ?? "";
-  return `${name}${git.dirty ? "*" : ""}`;
 });
 const jumps = computed(() =>
   notebook.cellsInOrder.map((cell, at) => ({
@@ -128,7 +116,6 @@ const pinnedFrom = computed(() => {
             :open="ui.layout.side.open ? ui.layout.side.view : null"
             :last="ui.layout.side.view"
             :agent-edits="notebook.agentEditCount"
-            :changes="scmChanges"
             :cells="jumps"
             :theme="theme"
             :mac="mac"
@@ -180,7 +167,7 @@ const pinnedFrom = computed(() => {
           />
         </template>
         <template #footer>
-          <StatusBar :model="status" :cluster="cluster" :branch="scmBranch" @command="run" />
+          <StatusBar :model="status" :cluster="cluster" @command="run" />
         </template>
       </Workbench>
       <Overlays />

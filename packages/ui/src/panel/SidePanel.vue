@@ -14,7 +14,6 @@ const lazy = (load: () => Promise<Component>) =>
 const bodies: Readonly<Record<SideView, Component>> = {
   explorer: lazy(() => import("./ExplorerView.vue")),
   search: lazy(() => import("./SearchView.vue")),
-  sourceControl: lazy(() => import("./ScmPanel.vue")),
   environment: lazy(() => import("./EnvironmentView.vue")),
   agent: lazy(() => import("./AgentView.vue")),
   debug: lazy(() => import("./DebugView.vue")),

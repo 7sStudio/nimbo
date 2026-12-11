@@ -1,6 +1,7 @@
 // The notebook commands.
 import { z } from "zod";
 
+import { NotebookDiff, TextDiff } from "../model/gitDiff.js";
 import { CellId, ExecutionId, NotebookRef } from "../model/ids.js";
 import { Execution } from "../model/execution.js";
 import { NotebookState } from "../model/notebook.js";
@@ -8,7 +9,18 @@ import { ErrorInfo } from "../model/output.js";
 import { Selection } from "../model/selection.js";
 import { NotebookSummary } from "../model/summary.js";
 import { defineCommand } from "./define.js";
-import { gitDiff } from "./git.js";
+
+const CompareDiskOutput = z.object({
+  path: z.string(),
+  from: z.string(),
+  to: z.string(),
+  kind: z.enum(["notebook", "text", "binary", "tooLarge"]),
+  reason: z.literal("notebookUnreadable").optional(),
+  notebook: NotebookDiff.optional(),
+  text: TextDiff.optional(),
+  before: z.string().optional(),
+  after: z.string().optional(),
+});
 
 const state = z.object({ notebook: NotebookState });
 
@@ -57,9 +69,9 @@ export const notebookReload = defineCommand({
 export const notebookCompareDisk = defineCommand({
   name: "notebook.compareDisk",
   description:
-    "Compare an open notebook with its file on disk, cell by cell. The file against the session (the page's state, unsaved edits included), as git.diff answers: what Reload from disk would take and Overwrite with mine would write. A file that does not parse is diffed as text.",
+    "Compare an open notebook with its file on disk, cell by cell. Shows what Reload from disk would take and Overwrite with mine would write. A file that does not parse is diffed as text.",
   input: z.object({ notebook: NotebookRef, content: z.boolean().default(false) }),
-  output: gitDiff.output,
+  output: CompareDiskOutput,
 });
 
 export const notebookClose = defineCommand({

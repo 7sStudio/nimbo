@@ -4,7 +4,6 @@ import {
   ApiError,
   BridgeCallFailed,
   CellNotFound,
-  GitFailed,
   Conflict,
   ErrorInfo,
   InterruptContext,
@@ -82,10 +81,6 @@ const catalogue: Readonly<Record<number, Build>> = {
   1010: from(refusal, (data) => new InterruptRefused(data)),
   1011: from(z.looseObject({ notebook: z.string() }), (data) => new RealmAttached(data)),
   1012: from(path, (data) => new NotebookOpen(data)),
-  1013: from(
-    z.looseObject({ command: z.string(), code: z.number().nullable(), message: z.string() }),
-    (data) => new GitFailed(data),
-  ),
   1014: from(z.looseObject({ command: z.string() }), (data) => new NotPaused(data)),
   1015: from(
     z.looseObject({ notebook: z.string(), request: z.string(), timeoutMs: z.number() }),

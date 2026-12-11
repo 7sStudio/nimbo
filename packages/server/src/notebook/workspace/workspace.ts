@@ -15,9 +15,6 @@ import type { DaemonRedactor } from "../../files/secrets/redactor.js";
 import { watchNotebookList } from "./listWatch.js";
 import { notebookList } from "../../files/notebooks/list.js";
 import type { JsnbDir } from "../../files/workspaceDir.js";
-import type { GitService } from "../git/service.js";
-import type { TextconvLauncher } from "../git/textconv.js";
-import { createGitService } from "../git/service.js";
 import type { Language, LanguageOptions } from "../language/language.js";
 import { createLanguage } from "../language/language.js";
 import { createAdapter } from "../../kernel/debug/adapter.js";
@@ -67,8 +64,6 @@ export type Workspace = {
   readonly redactor: DaemonRedactor;
   /** The TypeScript language service of the notebooks' cells. */
   readonly language: Language;
-  /** The Source Control commands over the repository the folder is in. */
-  readonly git: GitService;
   readonly info: () => Promise<WorkspaceInfo>;
   /** cache.clear: empties `.jsnb/cache/npm/` while the daemon runs; one clear at a time. */
   readonly clearCache: () => Promise<{ readonly entries: number; readonly bytes: number }>;
@@ -106,8 +101,6 @@ export type WorkspaceOptions = {
   readonly debugWindowsHeadless?: boolean;
   /** The language worker's options (the tests hear each worker started). */
   readonly languageWorker?: LanguageOptions["worker"];
-  /** The running nimbo, whose `textconv` git runs as the notebook text driver. */
-  readonly launcher: TextconvLauncher;
 };
 
 /**
@@ -209,22 +202,6 @@ function followSecrets(
   };
 }
 
-/** git.textconv or git.enabled changed: the text driver installed or removed to match; returns the watch's end. */
-function watchTextconv(options: WorkspaceOptions, git: GitService) {
-  const id = "textconv-setting";
-  options.bus.subscribe({
-    id,
-    deliver: (event) => {
-      if (event.type !== "settings.changed") return;
-      if (event.data.key === "git.textconv" || event.data.key === "git.enabled")
-        void git.textconvSync();
-    },
-  });
-  return (): void => {
-    options.bus.unsubscribe(id);
-  };
-}
-
 /** Opens the workspace's services (the settings files are read and watched from here on). */
 export async function openWorkspace(options: WorkspaceOptions): Promise<Workspace> {
   const { facts, jsnb, bus, log, redactor } = options;
@@ -310,18 +287,6 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     redact: redactor.view("log"),
     timeoutMs: options.installTimeoutMs ?? 600_000,
   });
-  const git = createGitService({
-    root: facts.root,
-    bus,
-    notebooks,
-    log,
-    launcher: options.launcher,
-    textconvWanted: () => {
-      const current = settings.current();
-      return current["git.textconv"] && current["git.enabled"];
-    },
-  });
-  const stopTextconvWatch = watchTextconv(options, git);
   return {
     facts,
     settings,
@@ -332,7 +297,6 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     engines,
     redactor,
     language,
-    git,
     // the daemon's facts, the kernels' Node and every notebook of the workspace, open or not
     info: async () => {
       const [list, nodeVersion] = await Promise.all([
@@ -345,12 +309,10 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     // js-debug (the kernels' debug sessions end with it), the language worker, the installs, the notebooks, the
     // headless browser, the engines; the watches first
     close: async () => {
-      stopTextconvWatch();
       stopSecretsWatch();
       stopHeadlessWatch();
       stopListWatch();
       debugAdapter.stop();
-      await git.close();
       await language.close();
       await packages.close();
       await notebooks.closeAll();

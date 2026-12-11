@@ -4,8 +4,8 @@ import { ref, watch } from "vue";
 
 import { clampSize } from "./layout.js";
 
-/** What Home's side panel shows: the Explorer or the Source Control view. */
-export type HomeView = "explorer" | "sourceControl";
+/** What Home's side panel shows: the Explorer. */
+export type HomeView = "explorer";
 type PanelLayout = {
   readonly open: boolean;
   readonly size: number | null;
@@ -27,7 +27,7 @@ function readHomeLayout(): HomeLayout {
   const panel = (value: unknown, which: HomePanel): PanelLayout => ({
     open: field(value, "open") !== false,
     size: clampSize(regionOf[which], field(value, "size")),
-    view: field(value, "view") === "sourceControl" ? "sourceControl" : "explorer",
+    view: "explorer",
   });
   try {
     const stored: unknown = JSON.parse(storage()?.getItem(layoutKey) ?? "null");

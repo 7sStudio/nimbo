@@ -47,9 +47,6 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   ...row(["Mod+Shift+E"], "ui.panel.open", nb, { which: "explorer" }),
   ...row(["Mod+Shift+F"], "ui.panel.open", nb, { which: "search" }),
   ...row(["Mod+Shift+M"], "ui.panel.open", nb, { which: "problems" }),
-  // Source Control, as VS Code: Ctrl Shift G on both pages; Alt F5 and Shift Alt F5 step through a diff's changes
-  ...row(["Ctrl+Shift+G"], "ui.panel.open", nb, { which: "sourceControl" }),
-  ...row(["Ctrl+Shift+G"], "ui.home.view.open", "home", { view: "sourceControl" }),
   ...row(["Mod+Shift+E"], "ui.home.view.open", "home", { view: "explorer" }),
   ...row(["Alt+F5"], "ui.diff.next"),
   ...row(["Alt+Shift+F5"], "ui.diff.previous"),

@@ -63,38 +63,6 @@ describe("commands", () => {
 const debugReads = new Set(["debug.state", "debug.stack", "debug.scope", "debug.variables"]);
 const debugMutations = expected.filter((n) => n.startsWith("debug.") && !debugReads.has(n));
 
-/** The Source Control writes, in registry order. */
-const gitMutations = [
-  "git.stage",
-  "git.unstage",
-  "git.discard",
-  "git.stageChange",
-  "git.unstageChange",
-  "git.discardChange",
-  "git.commit",
-  "git.fetch",
-  "git.pull",
-  "git.push",
-  "git.publish",
-  "git.sync",
-  "git.cancel",
-  "git.abort",
-  "git.continue",
-  "git.branchCreate",
-  "git.switch",
-  "git.branchRename",
-  "git.branchDelete",
-  "git.stash",
-  "git.stashApply",
-  "git.stashPop",
-  "git.stashDrop",
-  "git.init",
-];
-
-const gitDestructive = ["git.discard", "git.discardChange", "git.abort", "git.stashDrop"];
-
-const gitStreaming = ["git.fetch", "git.pull", "git.push", "git.publish", "git.sync"];
-
 it("the tags mark the mutating commands, the debug.* that change state included", () => {
   const base = [
     "notebook.create",
@@ -125,7 +93,6 @@ it("the tags mark the mutating commands, the debug.* that change state included"
     ],
     ...["keybindings.set", "keybindings.reset", "keybindings.writeFile"],
     "examples.copy",
-    ...gitMutations,
     "cache.clear",
     "sql.install",
     "language.rename",
@@ -137,12 +104,7 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
   const workspace = ["workspace.stop", "workspace.open"];
   const destructive = [...workspace, "notebook.close", "notebook.delete", "cell.delete"];
   const restarts = ["kernel.restart", "realm.restart"];
-  expect(tagged("destructive")).toEqual([
-    ...destructive,
-    ...restarts,
-    "secrets.remove",
-    ...gitDestructive,
-  ]);
+  expect(tagged("destructive")).toEqual([...destructive, ...restarts, "secrets.remove"]);
   const internal = ["realm.attach", "realm.detach", "realm.report", "events.subscribe"];
   expect(tagged("internal")).toEqual([
     ...internal,
@@ -158,7 +120,6 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "packages.add",
     "packages.remove",
     "events.subscribe",
-    ...gitStreaming,
     "sql.install",
   ]);
   const reviews = ["cell.revert", "cell.markReviewed"];
@@ -172,8 +133,6 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "secrets.accept",
     "keybindings.set",
     "keybindings.reset",
-    "git.stage",
-    "git.unstage",
     "cache.clear",
     "sql.install",
   ]);

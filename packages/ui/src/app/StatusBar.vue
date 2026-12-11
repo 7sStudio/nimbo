@@ -10,7 +10,6 @@ import Tip from "../primitives/tooltip/Tip.vue";
 import { keysShown } from "../keyboard/keymap";
 import { isMac } from "../keyboard/modes";
 import type { ClusterModel, StatusModel } from "./models";
-import StatusBranch from "./StatusBranch.vue";
 import { plural } from "./models";
 import PanelToggle from "./PanelToggle.vue";
 import StatusProblems from "./StatusProblems.vue";
@@ -70,13 +69,6 @@ const word = "ui:font-medium ui:text-fg-2";
   <footer
     class="ui:flex ui:items-center ui:gap-3 ui:px-2 ui:text-tiny ui:whitespace-nowrap ui:text-muted ui:block-full ui:min-inline-0"
   >
-    <StatusBranch
-      v-if="props.branch != null"
-      :branch="props.branch"
-      command="ui.git.checkout"
-      :args="{}"
-      @command="(id, args) => emit('command', id, args)"
-    />
     <div
       role="status"
       aria-label="Kernel and page"
