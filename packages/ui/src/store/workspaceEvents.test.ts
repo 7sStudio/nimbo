@@ -28,25 +28,7 @@ describe("the workspace store's package events", () => {
     expect(workspace.installing).toBeNull();
   });
 
-  it("shows a Node's install in the same banner until its node.done", () => {
-    setActivePinia(createPinia());
-    const workspace = useWorkspaceStore();
-    const progress = (line: string) =>
-      event("node.progress", { version: "26.1.0", manager: "nvm", line });
-    workspace.onEvent(progress("Downloading"));
-    workspace.onEvent(progress("Checksums matched!"));
-    expect(workspace.installing).toEqual({
-      names: ["Node 26.1.0"],
-      lines: ["Downloading", "Checksums matched!"],
-      action: "node",
-    });
-    workspace.onEvent(event("packages.done", { names: ["Node 26.1.0"], ok: true, action: "add" }));
-    expect(workspace.installing?.action).toBe("node");
-    workspace.onEvent(event("node.done", { version: "26.1.0", manager: "nvm", ok: true }));
-    expect(workspace.installing).toBeNull();
-  });
-
-  it("toasts a failure but not a cancel someone asked for, a package's or a Node's", () => {
+  it("toasts a failure but not a cancel someone asked for", () => {
     setActivePinia(createPinia());
     const workspace = useWorkspaceStore();
     const ui = useUiStore();
@@ -59,13 +41,10 @@ describe("the workspace store's package events", () => {
     workspace.onEvent(
       event("packages.done", { names: ["a"], action: "add", ...failed("PackagesCancelled") }),
     );
-    workspace.onEvent(
-      event("node.done", { version: "26", manager: "nvm", ...failed("NodeInstallCancelled") }),
-    );
     expect(installs()).toEqual([]);
     workspace.onEvent(
-      event("node.done", { version: "99", manager: "nvm", ...failed("NodeNotInstalled") }),
+      event("packages.done", { names: ["b"], action: "add", ...failed("PackagesNotAdded") }),
     );
-    expect(installs()).toEqual([["error", "Could not install Node 99"]]);
+    expect(installs()).toEqual([["error", "Could not install b"]]);
   });
 });

@@ -171,8 +171,6 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.cellMenu.open": "Cell Menu",
   "ui.typeMenu.open": "Change Cell Type…",
   "ui.restartMenu.open": "Restart Menu",
-  "ui.nodePicker.open": "Select Kernel Node",
-  "ui.nodeInstall.open": "Install Node…",
   "ui.output.find": "Find in Output",
   "ui.output.query": "Query Output",
   "ui.fullscreen.open": "Show Value Full Screen",

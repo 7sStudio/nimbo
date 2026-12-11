@@ -17,8 +17,6 @@ import { useUiStore } from "./ui.js";
 
 export type WorkspaceInfo = Awaited<ReturnType<SocketClient["workspace"]["info"]>>;
 export type SearchAnswer = Awaited<ReturnType<SocketClient["packages"]["search"]>>;
-export type NodeList = Awaited<ReturnType<SocketClient["node"]["list"]>>;
-export type NodeVersions = Awaited<ReturnType<SocketClient["node"]["versions"]>>;
 export type Installed = { readonly name: string; readonly version: string };
 /** The flags a form changes; one left out stays as it is. */
 export type SecretFlagChange = {
@@ -29,16 +27,12 @@ export type SecretFlagChange = {
 };
 /** What a run of the package manager does. */
 type PackageAction = "add" | "remove";
-/** An add or a remove under way, or a Node's install (`node`, its one name `Node <version>`): the names asked for, the
- * manager's lines so far, and which it is. */
+/** An add or a remove under way: the names asked for, the manager's lines so far, and which it is. */
 export type Install = {
   readonly names: readonly string[];
   readonly lines: readonly string[];
-  readonly action: PackageAction | "node";
+  readonly action: PackageAction;
 };
-
-/** The one name a Node's install goes by in the banner. */
-const nodeName = (version: string) => `Node ${version.replace(/^v/u, "")}`;
 
 /** A package as a person reads it: a local one's path by its file or folder name. */
 export const shownName = (name: string): string =>
@@ -65,7 +59,7 @@ export type Failure = {
 };
 
 /** A run someone stopped on purpose: the banner going away says it, no toast. */
-const cancels = new Set(["PackagesCancelled", "NodeInstallCancelled"]);
+const cancels = new Set(["PackagesCancelled"]);
 
 const asked = new Set([...cancels, "DaemonStopping"]);
 
@@ -88,9 +82,6 @@ const announcedByDone = new Set([
   "PackagesCancelled",
   "PackagesTimedOut",
   "PackageManagerMissing",
-  "NodeNotInstalled",
-  "NodeInstallCancelled",
-  "NodeInstallTimedOut",
   "DaemonStopping",
 ]);
 
@@ -159,26 +150,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
           ...(error === undefined ? {} : { text: error }),
         });
       void refreshPackages();
-    } else if (event.type === "node.progress") {
-      const names = [nodeName(event.data.version)];
-      const lines = installing.value?.action === "node" ? installing.value.lines : [];
-      installing.value = { names, lines: [...lines, event.data.line], action: "node" };
-    } else if (event.type === "node.done") {
-      const { version, ok, error } = event.data;
-      const names = [nodeName(version)];
-      if (installing.value === null || isShown(installing.value, names, "node"))
-        installing.value = own.find((run) => !isShown(run, names, "node")) ?? null;
-      if (!cancels.has(event.data.errorName ?? ""))
-        ui.toast({
-          kind: ok ? "success" : "error",
-          title: `${ok ? "Installed" : "Could not install"} ${names[0] ?? ""}`,
-          ...(error === undefined ? {} : { text: error }),
-        });
     }
-    if (
-      (event.type === "settings.changed" && event.data.key === "kernel.nodePath") ||
-      event.type === "node.changed"
-    )
+    if (event.type === "settings.changed" && event.data.key === "kernel.nodePath")
       void refreshInfo();
     if (event.type === "notebooks.changed" && info.value !== null)
       info.value = { ...info.value, notebooks: event.data.notebooks };
@@ -278,39 +251,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     /** packages.cancel of the run the banner shows, queued or under way, whoever started it (the page, or an agent
      * the person at the page may stop): it fails PackagesCancelled, whose packages.done ends it here. */
     cancelPackages: () => {
-      if (installing.value?.action === "node") return runAttempt(() => client().node.cancel({}));
       const names = installing.value?.names;
       return runAttempt(() =>
         client().packages.cancel(names === undefined ? {} : { names: [...names] }),
       );
     },
-    /** node.list: the machine's Nodes, the kernels' one and what .nvmrc asks; undefined when it failed (reported). */
-    listNodes: () => attempt(() => client().node.list({})),
-    /** node.use; workspace.info is read again from node.changed. */
-    useNode: (choice: { readonly path?: string; readonly reset?: true }) =>
-      attempt(() => client().node.use(choice)),
-    /** node.pin: .nvmrc holds the kernels' version. */
-    pinNode: async () => {
-      const done = await attempt(() => client().node.pin({}));
-      if (done !== undefined)
-        ui.toast({ kind: "success", title: `Wrote .nvmrc: ${done.text.trim()}` });
-      return done;
-    },
-    /** node.versions: the answer, or the failure's message to show in place of the list; undefined once `signal`
-     * aborted it. */
-    nodeVersions: async (signal: AbortSignal): Promise<NodeVersions | string | undefined> => {
-      try {
-        return await client().node.versions({}, { signal });
-      } catch (error) {
-        if (signal.aborted) return undefined;
-        return error instanceof Error ? error.message : String(error);
-      }
-    },
-    /** node.install, its progress in the installing banner as a package install's. */
-    installNode: (version: string) =>
-      runPackages("node", [nodeName(version)], () =>
-        runAttempt(() => client().node.install({ version })),
-      ),
     /** secrets.set with the flags changed, then the list again; the value is never kept here. */
     setSecret: async (name: string, value: string, flags: SecretFlagChange = {}) => {
       const done = await attempt(() => client().secrets.set({ name, value, ...flags }));

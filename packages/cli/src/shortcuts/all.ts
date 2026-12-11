@@ -11,7 +11,6 @@ import { eventsShortcut } from "./events.js";
 import { lsShortcut } from "./ls.js";
 import { doctorShortcut } from "./doctor.js";
 import { mcpShortcut } from "./mcp.js";
-import { nodeShortcut } from "./node.js";
 import { openShortcut } from "./open.js";
 import { outputsShortcut } from "./outputs.js";
 import { runShortcut } from "./run.js";
@@ -44,7 +43,6 @@ export const shortcuts: readonly Shortcut[] = [
   mcpShortcut,
   doctorShortcut,
   sqlShortcut,
-  nodeShortcut,
 ];
 
 /** The shortcut `nimbo <name>` runs, or undefined. */

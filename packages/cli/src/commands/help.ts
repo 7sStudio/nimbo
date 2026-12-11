@@ -96,7 +96,6 @@ const areaSummaries: Readonly<Record<string, string>> = {
   kernel: "the server kernel: status, interrupt, restart, scope, log, routes",
   realm: "the page that runs client cells: status and restart",
   packages: "list, add, remove and search packages",
-  node: "list, choose and install Node versions for the kernels",
   secrets: "list, set, flag and remove the secrets in the workspace's .env",
   debug: "debug cells: breakpoints, stepping, the stack and variables",
   settings: "read and change settings",

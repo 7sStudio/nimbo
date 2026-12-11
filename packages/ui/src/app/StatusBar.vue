@@ -64,7 +64,6 @@ const title = (words: string) => words.replace(/(^|\s)\p{Ll}/gu, (start) => star
 const item =
   "ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.25 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1 ui:block-5.5 ui:hover:bg-well ui:hover:text-fg";
 const word = "ui:font-medium ui:text-fg-2";
-const nodeKeys = keysShown("ui.nodePicker.open", isMac(navigator.userAgent));
 </script>
 
 <template>
@@ -119,18 +118,10 @@ const nodeKeys = keysShown("ui.nodePicker.open", isMac(navigator.userAgent));
       </Tooltip>
       <Tip
         v-if="props.cluster.node !== null && hasKernel"
-        label="Select Kernel Node"
-        :keys="nodeKeys"
+        label="Kernel Node"
         :detail="`Node ${props.model.node}`"
       >
-        <button
-          type="button"
-          :class="item"
-          data-testid="kernel-node"
-          @click="emit('command', 'ui.nodePicker.open')"
-        >
-          Node {{ props.cluster.node }}
-        </button>
+        <span :class="item" data-testid="kernel-node">Node {{ props.cluster.node }}</span>
       </Tip>
       <Tooltip>
         <TooltipTrigger as-child>

@@ -56,12 +56,6 @@ function menuCommands(store: Ui): readonly Command[] {
       const from: RestartFrom = stringArg(args, "from") === "cluster" ? "cluster" : "button";
       show(store, { kind: "restartMenu", from });
     }),
-    ui("ui.nodePicker.open", "Choose the Node the kernel runs on", () => {
-      show(store, { kind: "nodePicker" });
-    }),
-    ui("ui.nodeInstall.open", "Install a Node version", () => {
-      show(store, { kind: "nodeInstall" });
-    }),
   ];
 }
 

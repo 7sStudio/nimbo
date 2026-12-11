@@ -308,9 +308,6 @@ importers:
       '@jsnb/core':
         specifier: workspace:*
         version: link:../core
-      '@jsnb/install':
-        specifier: workspace:*
-        version: link:../install
       '@jsnb/mcp':
         specifier: workspace:*
         version: link:../mcp
@@ -370,22 +367,6 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
-
-  packages/install:
-    dependencies:
-      '@jsnb/core':
-        specifier: workspace:*
-        version: link:../core
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@jsnb/test-tools':
-        specifier: workspace:*
-        version: link:../../tools/test
-      typescript:
-        specifier: ~6.0.3
-        version: 6.0.3
 
   packages/kernel-node:
     dependencies:
@@ -591,9 +572,6 @@ importers:
       '@jsnb/core':
         specifier: workspace:*
         version: link:../core
-      '@jsnb/install':
-        specifier: workspace:*
-        version: link:../install
       '@jsnb/kernel-node':
         specifier: workspace:*
         version: link:../kernel-node

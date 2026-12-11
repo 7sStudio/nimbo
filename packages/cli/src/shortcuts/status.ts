@@ -53,29 +53,9 @@ const realmText = (realm: RealmStatus | undefined): string => {
   return realm.attached ? `page attached (${realm.kind ?? "tab"})` : "no page";
 };
 
-const nodeFroms = {
-  setting: "the kernel.nodePath setting",
-  ".nvmrc": ".nvmrc",
-  ".node-version": ".node-version",
-  daemon: "the daemon's own",
-} as const;
-
-/** The kernels' Node and why, and a version .nvmrc asks for that nothing installed matches. */
-function nodeText(info: {
-  readonly nodeVersion: string;
-  readonly nodeFrom: keyof typeof nodeFroms;
-  readonly nodeWanted: {
-    readonly file: string;
-    readonly spec: string;
-    readonly version: string | null;
-  } | null;
-}): string {
-  const wanted = info.nodeWanted;
-  const missing =
-    wanted !== null && wanted.version === null
-      ? `; ${wanted.file} asks for ${wanted.spec}, not installed (nimbo node install)`
-      : "";
-  return `Kernels start on Node ${info.nodeVersion} (${nodeFroms[info.nodeFrom]})${missing}\n`;
+/** The kernels' Node version line. */
+function nodeText(info: { readonly nodeVersion: string }): string {
+  return `Kernels start on Node ${info.nodeVersion}\n`;
 }
 
 /** workspace.info, and each open notebook's kernel, page and conflict (notebook.get). */

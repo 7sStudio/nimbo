@@ -3,7 +3,6 @@
 import type { CellType } from "@jsnb/core";
 import {
   CircleSlash,
-  Download,
   Ellipsis,
   FastForward,
   History,
@@ -261,16 +260,11 @@ const dot = computed(() => {
 });
 const node = computed(() => (props.cluster.node === null ? "Node" : `Node ${props.cluster.node}`));
 const kernelLabel = computed(() => `${node.value}, ${kernelWords[props.cluster.kernel]}`);
-/** What .nvmrc asks for and nothing installed matches, in the button's words. */
-const missing = computed(() => {
-  const wanted = props.cluster.nodeMissing;
-  return wanted === null ? "" : `; ${wanted.file} wants ${wanted.spec}, not installed`;
-});
 
-/** The kernel button's dim tooltip line: the kernel's state and pid, and a Node .nvmrc wants that is missing. */
+/** The kernel button's dim tooltip line: the kernel's state and pid. */
 const kernelDetail = computed(() => {
   const pid = props.cluster.pid === null ? "" : `, pid ${String(props.cluster.pid)}`;
-  return `Kernel ${kernelWords[props.cluster.kernel]}${pid}${missing.value}`;
+  return `Kernel ${kernelWords[props.cluster.kernel]}${pid}`;
 });
 
 const bar = ref<HTMLElement | null>(null);
@@ -532,38 +526,24 @@ watch(
       <TooltipContent side="bottom">{{ tool.tip }}</TooltipContent>
     </Tooltip>
     <span v-if="rules.beforeKernel" :class="rule" aria-hidden="true" />
-    <Tip
-      label="Select Kernel Node"
-      :keys="keysShown('ui.nodePicker.open', props.mac)"
-      :detail="kernelDetail"
-      side="bottom"
-    >
+    <Tip label="Kernel" :detail="kernelDetail" side="bottom">
       <button
         type="button"
         :class="[button, 'ui:font-mono ui:font-normal']"
         data-anchor="restart-button"
         data-tool="kernel"
         data-testid="toolbar-kernel"
-        aria-haspopup="dialog"
-        :aria-expanded="props.model.nodeOpen"
-        :aria-label="`Kernel: ${kernelLabel}${missing}. Select Kernel Node`"
+        aria-haspopup="menu"
+        :aria-expanded="props.model.restartOpen"
+        :aria-label="`Kernel: ${kernelLabel}`"
         :tabindex="tabindex('kernel')"
-        @click="run('ui.nodePicker.open')"
+        @click="run('ui.restartMenu.open', { from: 'button' })"
       >
         <span
           aria-hidden="true"
           :class="['ui:shrink-0 ui:rounded-[1em] ui:block-2 ui:inline-2', dot]"
         />
         {{ node }}
-        <span
-          v-if="props.cluster.nodeMissing !== null"
-          class="ui:inline-flex ui:items-center ui:gap-0.5 ui:text-muted"
-          data-testid="toolbar-node-missing"
-        >
-          <Download class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />{{
-            props.cluster.nodeMissing.spec
-          }}
-        </span>
       </button>
     </Tip>
     <!-- every item in each of its forms, laid out and never seen, so the fit knows each width before it draws -->

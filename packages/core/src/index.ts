@@ -34,7 +34,6 @@ export * from "./model/gitHistory.js";
 export * from "./model/keybinding.js";
 export * from "./model/debug.js";
 export * from "./model/packageQuery.js";
-export * from "./model/nodes.js";
 export * from "./model/update.js";
 
 // errors
@@ -103,7 +102,6 @@ export * from "./commands/realm.js";
 export * from "./commands/packages.js";
 export * from "./commands/sql.js";
 export * from "./commands/update.js";
-export * from "./commands/node.js";
 export * from "./commands/secrets.js";
 export * from "./commands/events.js";
 export * from "./commands/debug.js";

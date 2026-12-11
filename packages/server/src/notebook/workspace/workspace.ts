@@ -27,8 +27,7 @@ import type { HeadlessService } from "../realm/headlessService.js";
 import { createHeadlessService } from "../realm/headlessService.js";
 import { serialClear } from "./cacheClear.js";
 import type { NotebooksOptions } from "./openings.js";
-import type { NodeInfo, NodesOptions, NodesService } from "./nodes.js";
-import { createNodes } from "./nodes.js";
+import { binaryNodeVersion } from "./nodeVersion.js";
 import type { Notebooks } from "./notebooks.js";
 import { createNotebooks } from "./notebooks.js";
 import type { PackagesService } from "./packages.js";
@@ -48,11 +47,11 @@ type DaemonFacts = {
   readonly startedAt: string;
 };
 
-type WorkspaceInfo = DaemonFacts &
-  NodeInfo & {
-    readonly apiVersion: number;
-    readonly notebooks: NotebookList;
-  };
+type WorkspaceInfo = DaemonFacts & {
+  readonly nodeVersion: string;
+  readonly apiVersion: number;
+  readonly notebooks: NotebookList;
+};
 
 export type Workspace = {
   readonly facts: DaemonFacts;
@@ -61,8 +60,6 @@ export type Workspace = {
   readonly keybindings: KeybindingsService;
   readonly secrets: SecretsService;
   readonly packages: PackagesService;
-  /** The kernels' Node, the machine's Nodes and their install. */
-  readonly nodes: NodesService;
   readonly notebooks: Notebooks;
   /** The JSON query engines the notebooks share. */
   readonly engines: JsonEngines;
@@ -105,8 +102,6 @@ export type WorkspaceOptions = {
   readonly moveCheckMs?: number;
   /** How often the notebook list is read again for files created, deleted or renamed outside nimbo; default 5 s. */
   readonly listCheckMs?: number;
-  /** Where the Nodes and the version managers are looked for (the tests give a home of their own). */
-  readonly nodes?: Pick<NodesOptions, "env" | "home" | "homebrew" | "checkMs">;
   /** The debug windows' browser runs headless (the tests'). */
   readonly debugWindowsHeadless?: boolean;
   /** The language worker's options (the tests hear each worker started). */
@@ -258,16 +253,8 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
   const windows = headlessOf(options, settings, { window: true, headed });
   const realm = { secrets: redactor, publicEnv: secrets.publicEnv, headless, windows };
   const debugAdapter = createAdapter({ log });
-  const nodes = createNodes({
-    root: facts.root,
-    bus,
-    log,
-    settings,
-    redact: redactor.view("log"),
-    timeoutMs: options.installTimeoutMs ?? 600_000,
-    ...(options.nodes ?? {}),
-  });
-  await nodes.refresh();
+  const readNodeVersion = binaryNodeVersion();
+  const kernelNodePath = (): string | null => settings.current()["kernel.nodePath"];
   const listChanged = announcer(facts.root, () => notebooks.openRefs(), bus, log); // read once created
   const notebooks = createNotebooks({
     debugAdapter,
@@ -278,7 +265,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     ids: options.ids,
     now: options.now,
     settings: settings.current,
-    nodePath: nodes.kernelPath,
+    nodePath: kernelNodePath,
     port: options.port,
     kernelEntry: options.kernelEntry,
     engines,
@@ -341,7 +328,6 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     keybindings,
     secrets,
     packages,
-    nodes,
     notebooks,
     engines,
     redactor,
@@ -349,11 +335,11 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     git,
     // the daemon's facts, the kernels' Node and every notebook of the workspace, open or not
     info: async () => {
-      const [list, node] = await Promise.all([
+      const [list, nodeVersion] = await Promise.all([
         notebookList(facts.root, notebooks.openRefs()),
-        nodes.info(),
+        readNodeVersion(settings.current()["kernel.nodePath"]),
       ]);
-      return { ...facts, ...node, apiVersion, notebooks: list };
+      return { ...facts, nodeVersion, apiVersion, notebooks: list };
     },
     clearCache: serialClear(jsnb.npmCache, log),
     // js-debug (the kernels' debug sessions end with it), the language worker, the installs, the notebooks, the
@@ -367,7 +353,6 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
       await git.close();
       await language.close();
       await packages.close();
-      await nodes.close();
       await notebooks.closeAll();
       await Promise.all([headless?.stop(), windows?.stop()]);
       await engines.dispose();

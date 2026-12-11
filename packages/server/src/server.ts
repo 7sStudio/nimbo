@@ -99,12 +99,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       installTimeoutMs: resolved.installTimeoutMs,
       requestTimeoutMs: resolved.requestTimeoutMs,
       moveCheckMs: resolved.rootCheckMs,
-      ...(resolved.nodes === undefined ? {} : { nodes: resolved.nodes }),
       debugWindowsHeadless: resolved.debugWindowsHeadless,
       launcher: { node: process.execPath, entry: resolved.cliEntry },
     });
     const requestStop = (): void => void stopper.stop();
-    const about = () => aboutOf(async () => (await workspace.nodes.info()).nodeVersion);
+    const about = () => aboutOf(async () => (await workspace.info()).nodeVersion);
     const duckdbService = { status: () => duckdbStatus(), install: installDuckdb };
     // Open folder's service: this daemon's folder and how it starts another folder's daemon (its own entry and options)
     const folders = createFolders({

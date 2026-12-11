@@ -53,9 +53,6 @@ export type ServerOptions = {
   /** The daemon's own process entry, which workspace.open runs to start another folder's daemon; default the built
    * `dist/main.js` beside this module, when this module is the built one. */
   readonly daemonEntry?: string;
-  /** Where the Nodes and the version managers are looked for: the environment, the home, Homebrew's prefixes, how
-   * often .nvmrc is read again; the daemon's own by default (the tests give a home of their own). */
-  readonly nodes?: WorkspaceOptions["nodes"];
   /** The debug windows' browser runs headless, nothing drawn on a screen (the tests'); default false. */
   readonly debugWindowsHeadless?: boolean;
   /** The CLI entry (`dist/main.js` of the CLI that started this daemon), whose `textconv` git runs with this
@@ -82,7 +79,6 @@ export type ResolvedOptions = {
   readonly requestTimeoutMs: number;
   readonly rootCheckMs: number;
   readonly daemonEntry: string | undefined;
-  readonly nodes: WorkspaceOptions["nodes"];
   readonly debugWindowsHeadless: boolean;
   readonly cliEntry: string | undefined;
   readonly token: string | undefined;
@@ -161,7 +157,6 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     logToStderr: options.logToStderr ?? false,
     ...limitsOf(options),
     daemonEntry: options.daemonEntry ?? builtEntry(),
-    nodes: options.nodes,
     debugWindowsHeadless: options.debugWindowsHeadless ?? false,
     cliEntry: options.cliEntry ?? cliEntryOf(process.env),
     token: options.token,
