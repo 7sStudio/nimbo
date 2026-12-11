@@ -55,7 +55,7 @@ test("the tutorial: started with Enter, the next lesson from the footer, continu
 
   await world.open(page);
   await expect(page.getByTestId("learn")).toHaveCount(0);
-  await expect(row(page, "tutorial/08-agents.jsnb")).toBeVisible();
+  await expect(row(page, "tutorial/08-agents.nimbo.ts")).toBeVisible();
   await expect(page.getByTestId("tutorial-row")).toContainText("Lesson 2 of 7");
   await page.mouse.move(4, 600);
   await homeShot(page, "tutorial-under-way");

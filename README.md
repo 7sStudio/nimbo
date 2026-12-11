@@ -121,7 +121,7 @@ brew install 7sStudio/nimbo/nimbo
 You can also install directly from a GitHub Release tarball (handy in air-gapped or corporate environments):
 
 ```sh
-npm install -g https://github.com/7sStudio/nimbo/releases/latest/download/nimbo-0.4.2.tgz
+npm install -g https://github.com/7sStudio/nimbo/releases/latest/download/nimbo-0.4.3.tgz
 ```
 
 Check your installation and optionally register the MCP server with your coding agents:
@@ -350,8 +350,8 @@ claude-code over MCP"` in `nimbo outputs` and HTML exports.
 ### Plain-text files and exports
 
 - A **`.nimbo.ts`** notebook is a valid plain-text TypeScript file separated by `// %% [server]`, `// %% [client]`, and
-  `// %% [markdown]` markers (legacy `.jsnb` JSON files remain supported). Open notebooks directly in VS Code, Cursor,
-  or Neovim and review clean, line-by-line `git diff`s with zero merge-tool setup.
+  `// %% [markdown]` markers. Open notebooks directly in VS Code, Cursor, or Neovim and review clean, line-by-line
+  `git diff`s with zero merge-tool setup.
 - Secrets never enter the notebook file; transient UI state (collapsed cells, pinned views, agent review diffs) lives in
   gitignored `.nimbo/state/`.
 - `nimbo export` writes a notebook as a standalone single-file HTML page (`nimbo export page.html`), App Mode HTML

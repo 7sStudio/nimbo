@@ -5,6 +5,8 @@
 // starting twice goes on rather than copying again. ui.home.tutorial.show shows the Tutorial in the main area, the
 // tutorial put back on Home when it was hidden; ui.home.tutorial.hide takes it off Home (the setting
 // tutorial.showOnHome). The shipped files are never opened where they ship.
+import { stripNotebookExtension } from "@jsnb/core";
+
 import { nextLesson } from "../store/lessons.js";
 import { notebookPageUrl } from "../store/address.js";
 import type { useHomeStore } from "../store/home.js";
@@ -41,11 +43,13 @@ export const openExample = (home: Home, host: HomeHost): Command => ({
 
 /** The copy of the lesson `name` there is, made when missing: every lesson while none has a copy, else that one. */
 async function lessonCopy(home: Home, name: string): Promise<string | undefined> {
-  const has = (lesson: string) => home.notebooks.some((each) => each.path === `${lesson}.jsnb`);
-  if (has(name)) return `${name}.jsnb`;
-  if (!home.lessons.some((each) => has(each.name))) {
+  const existing = (lesson: string) =>
+    home.notebooks.find((each) => stripNotebookExtension(each.path) === lesson)?.path;
+  const found = existing(name);
+  if (found !== undefined) return found;
+  if (!home.lessons.some((each) => existing(each.name) !== undefined)) {
     const first = await home.copyTutorial();
-    return first === undefined ? undefined : `${name}.jsnb`;
+    return first === undefined ? undefined : `${name}.nimbo.ts`;
   }
   return home.copyExample(name);
 }

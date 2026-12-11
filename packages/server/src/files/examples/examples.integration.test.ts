@@ -26,11 +26,11 @@ const hashOf = async (file: string) =>
 describe("the shipped examples", () => {
   it("are the six, each in the file format's exact form, with a title and a purpose", async () => {
     expect(await files()).toEqual([
-      "01-data.jsnb",
-      "02-client-ui.jsnb",
-      "03-payments.jsnb",
-      "04-routes-and-agents.jsnb",
-      "05-vue.jsnb",
+      "01-data.nimbo.ts",
+      "02-client-ui.nimbo.ts",
+      "03-payments.nimbo.ts",
+      "04-routes-and-agents.nimbo.ts",
+      "05-vue.nimbo.ts",
       "06-app-dashboard.nimbo.ts",
     ]);
     for (const file of await files()) {
@@ -70,23 +70,27 @@ describe("the shipped examples", () => {
 describe("examples.copy", () => {
   it("copies under the example's name, then the next free number, never touching the shipped file", async () => {
     await withDaemon(async (daemon, ws) => {
-      const before = await hashOf("02-client-ui.jsnb");
-      await writeFile(ws.path("02-client-ui-2.jsnb"), "taken\n");
+      const before = await hashOf("02-client-ui.nimbo.ts");
+      await writeFile(ws.path("02-client-ui-2.nimbo.ts"), "taken\n");
       const copies = [];
       for (let at = 0; at < 3; at += 1)
         copies.push((await daemon.client.examples.copy({ name: "02-client-ui" })).path);
-      expect(copies).toEqual(["02-client-ui.jsnb", "02-client-ui-3.jsnb", "02-client-ui-4.jsnb"]);
-      expect((await daemon.client.examples.copy({ name: "05-vue" })).paths).toEqual([
-        "05-vue.jsnb",
+      expect(copies).toEqual([
+        "02-client-ui.nimbo.ts",
+        "02-client-ui-3.nimbo.ts",
+        "02-client-ui-4.nimbo.ts",
       ]);
-      expect(await readFile(ws.path("02-client-ui-2.jsnb"), "utf8")).toBe("taken\n");
-      const shipped = await readFile(join(shippedExamples, "02-client-ui.jsnb"), "utf8");
-      expect(await readFile(ws.path("02-client-ui-3.jsnb"), "utf8")).toBe(shipped);
-      expect(await hashOf("02-client-ui.jsnb")).toBe(before);
+      expect((await daemon.client.examples.copy({ name: "05-vue" })).paths).toEqual([
+        "05-vue.nimbo.ts",
+      ]);
+      expect(await readFile(ws.path("02-client-ui-2.nimbo.ts"), "utf8")).toBe("taken\n");
+      const shipped = await readFile(join(shippedExamples, "02-client-ui.nimbo.ts"), "utf8");
+      expect(await readFile(ws.path("02-client-ui-3.nimbo.ts"), "utf8")).toBe(shipped);
+      expect(await hashOf("02-client-ui.nimbo.ts")).toBe(before);
       const listed = await daemon.events.until("notebooks.changed", (event) =>
-        event.data.notebooks.some((each) => each.path === "02-client-ui-4.jsnb"),
+        event.data.notebooks.some((each) => each.path === "02-client-ui-4.nimbo.ts"),
       );
-      expect(listed.data.notebooks.map((each) => each.path)).toContain("02-client-ui.jsnb");
+      expect(listed.data.notebooks.map((each) => each.path)).toContain("02-client-ui.nimbo.ts");
       await expect(daemon.client.examples.copy({ name: "../package" })).rejects.toMatchObject({
         code: -32602,
       });
@@ -100,18 +104,18 @@ describe("examples.copy of the tutorial", () => {
       const { examples } = await daemon.client.examples.list({});
       const lessons = examples.filter((each) => each.kind === "tutorial").map((each) => each.name);
       const all = await daemon.client.examples.copy({ name: "tutorial" });
-      expect(all.paths).toEqual(lessons.map((name) => `${name}.jsnb`));
+      expect(all.paths).toEqual(lessons.map((name) => `${name}.nimbo.ts`));
       expect(all.path).toBe(all.paths[0]);
-      await writeFile(ws.path("tutorial/03-typescript.jsnb"), "mine\n");
+      await writeFile(ws.path("tutorial/03-typescript.nimbo.ts"), "mine\n");
       const one = await daemon.client.examples.copy({ name: "tutorial/03-typescript" });
       expect(one).toEqual({
-        path: "tutorial/03-typescript-2.jsnb",
-        paths: ["tutorial/03-typescript-2.jsnb"],
+        path: "tutorial/03-typescript-2.nimbo.ts",
+        paths: ["tutorial/03-typescript-2.nimbo.ts"],
       });
-      expect(await readFile(ws.path("tutorial/03-typescript.jsnb"), "utf8")).toBe("mine\n");
+      expect(await readFile(ws.path("tutorial/03-typescript.nimbo.ts"), "utf8")).toBe("mine\n");
       const again = await daemon.client.examples.copy({ name: "tutorial" });
-      expect(again.paths[0]).toBe("tutorial/01-first-steps-2.jsnb");
-      expect(again.paths).toContain("tutorial/03-typescript-3.jsnb");
+      expect(again.paths[0]).toBe("tutorial/01-first-steps-2.nimbo.ts");
+      expect(again.paths).toContain("tutorial/03-typescript-3.nimbo.ts");
     });
   });
 

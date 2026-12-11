@@ -37,7 +37,7 @@ function shortcutBlocks(): Block[] {
 
 /** The first commands a newcomer types, in the order they need them. */
 export const startHere: readonly Row[] = [
-  ["nimbo open demo.jsnb", "open a notebook in the browser, until Ctrl-C"],
+  ["nimbo open demo.nimbo.ts", "open a notebook in the browser, until Ctrl-C"],
   ["nimbo ls", "in another terminal: list its cells"],
   ["nimbo run --all", "run every cell and print the outputs"],
   ["nimbo add lodash", "install a package"],

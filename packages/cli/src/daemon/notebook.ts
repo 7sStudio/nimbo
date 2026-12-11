@@ -34,7 +34,7 @@ export async function notebookArgument(
   throw new InvalidArguments(
     from,
     place.kind === "folder"
-      ? `${said} names no notebook file: give the notebook's path from the workspace root, such as demo.jsnb.`
+      ? `${said} names no notebook file: give the notebook's path from the workspace root, such as demo.nimbo.ts.`
       : place.kind === "linkedOut"
         ? `${said} leads outside the workspace ${workspace}, through a link inside it.`
         : `${said} is not inside the workspace ${workspace}.`,

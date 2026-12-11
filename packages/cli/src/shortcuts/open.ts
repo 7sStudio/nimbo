@@ -47,12 +47,12 @@ uses it and returns.
 
 path is the notebook's path from the workspace root, as -n takes it, whatever the working folder (an absolute path
 inside the workspace works too); without it, the notebook -n would default to (NIMBO_NOTEBOOK, the only open
-notebook, the only .jsnb file); when none of them names one, the Home page, which lists the workspace's notebooks
+notebook, the only .nimbo.ts file); when none of them names one, the Home page, which lists the workspace's notebooks
 and creates, opens, renames and deletes them.
 
 Examples:
-  nimbo open demo.jsnb                open demo.jsnb, created if new
-  nimbo open --background demo.jsnb   the same, the daemon detached: the command returns
+  nimbo open demo.nimbo.ts                open demo.nimbo.ts, created if new
+  nimbo open --background demo.nimbo.ts   the same, the daemon detached: the command returns
 
 Flags:
   --no-browser   print the page's address (it carries the daemon's token) instead of opening it

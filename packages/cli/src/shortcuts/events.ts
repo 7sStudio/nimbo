@@ -26,7 +26,7 @@ Without --follow, prints the stream's current position, { "notebook": …, "seq"
 whole workspace or of -n's notebook, until Ctrl-C (exit 0); a gap in a workspace stream is reported on stderr.
 
 Example:
-  nimbo events --follow -n demo.jsnb   watch one notebook's events as they come
+  nimbo events --follow -n demo.nimbo.ts   watch one notebook's events as they come
 
 Flags:
   -n, --notebook <path>   one notebook's events (no default: without it, the whole workspace)

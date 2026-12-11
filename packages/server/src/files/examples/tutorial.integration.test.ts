@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Execution } from "@jsnb/core";
-import { parse, randomIds, serialize } from "@jsnb/core";
+import { parse, randomIds, serializeForPath } from "@jsnb/core";
 import { buildHeadlessPage, buildRealmPage } from "@jsnb/test-tools/realm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -52,7 +52,7 @@ const quoted: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
 };
 
 const lessons = async () =>
-  (await readdir(lessonsFolder)).filter((file) => file.endsWith(".jsnb")).sort();
+  (await readdir(lessonsFolder)).filter((file) => file.endsWith(".nimbo.ts")).sort();
 
 let uiDir: string;
 beforeAll(async () => {
@@ -75,7 +75,7 @@ describe("the tutorial's lessons", () => {
       if (!parsed.ok) throw parsed.error;
       expect(parsed.value.warnings).toEqual([]);
       expect(parsed.value.doc.outputs).toBeUndefined();
-      expect(serialize(parsed.value.doc)).toBe(text);
+      expect(serializeForPath(parsed.value.doc, file)).toBe(text);
       expect(parsed.value.doc.cells[0]?.source).toMatch(/^# /u);
     }
   });

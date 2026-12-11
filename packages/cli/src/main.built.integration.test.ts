@@ -88,9 +88,9 @@ describe("dist/main.js", () => {
       const copy = await jsnbBin(ws, ["examples", "copy", "--name", "tutorial", "--json"]);
       expect(copy.code).toBe(0);
       const { path, paths } = JSON.parse(copy.out) as { path: string; paths: string[] };
-      expect(path).toBe("tutorial/01-first-steps.jsnb");
-      expect(paths).toHaveLength(9);
-      expect(existsSync(ws.path("tutorial/09-files-and-git.jsnb"))).toBe(true);
+      expect(path).toBe("tutorial/01-first-steps.nimbo.ts");
+      expect(paths).toHaveLength(7);
+      expect(existsSync(ws.path("tutorial/08-agents.nimbo.ts"))).toBe(true);
     });
   });
 });

@@ -9,6 +9,8 @@ import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
+import { isNotebookFile } from "@jsnb/core";
+
 import type { FolderReason } from "./errors.js";
 import { FolderRefused } from "./errors.js";
 
@@ -67,7 +69,7 @@ async function isFolder(folder: string, entry: Dirent): Promise<boolean> {
 }
 
 const isNotebook = (entry: Dirent): boolean =>
-  (entry.isFile() || entry.isSymbolicLink()) && entry.name.endsWith(".jsnb");
+  (entry.isFile() || entry.isSymbolicLink()) && isNotebookFile(entry.name);
 
 /** How many notebooks `folder` holds directly; null when it cannot be read. */
 async function notebooksIn(folder: string): Promise<number | null> {

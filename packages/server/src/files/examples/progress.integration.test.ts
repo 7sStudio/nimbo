@@ -9,7 +9,7 @@ import type { Daemon } from "../../fixtures/daemon.js";
 import { startDaemon, withDaemon } from "../../fixtures/daemon.js";
 
 const first = "tutorial/01-first-steps";
-const copy = `${first}.jsnb`;
+const copy = `${first}.nimbo.ts`;
 /** The server cells of the first lesson, in order. */
 const code = ["c_t10003", "c_t10005", "c_t10008", "c_t10009"];
 
@@ -52,7 +52,7 @@ describe("the tutorial's progress", () => {
 
       // a copy elsewhere is the learner's own notebook: its runs count for nothing
       const other = await daemon.client.examples.copy({ name: first });
-      expect(other.path).toBe(`${first}-2.jsnb`);
+      expect(other.path).toBe(`${first}-2.nimbo.ts`);
       await daemon.client.notebook.open({ path: other.path });
       for (const cell of code) await run(daemon, other.path, cell);
       expect((await lessonOf(daemon)).progress).toMatchObject({ state: "started", ran: 1 });

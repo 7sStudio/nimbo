@@ -9,6 +9,8 @@ import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { stripNotebookExtension } from "@jsnb/core";
+
 import { droppingWriter } from "./drops.js";
 import { defaultFiles, openRotatingFile } from "./rotatingFile.js";
 
@@ -25,9 +27,9 @@ function prefixOf(text: string, bytes: number): string {
   return encodeURIComponent(prefix);
 }
 
-/** `kernel-demo.log` for demo.jsnb, `kernel-sub%2Fdemo.log` for sub/demo.jsnb; a long ref: `kernel-<prefix>-<hash>.log`. */
+/** `kernel-demo.log` for demo.nimbo.ts, `kernel-sub%2Fdemo.log` for sub/demo.nimbo.ts; a long ref: `kernel-<prefix>-<hash>.log`. */
 function kernelLogName(ref: string): string {
-  const name = ref.replace(/\.jsnb$/, "");
+  const name = stripNotebookExtension(ref);
   const encoded = encodeURIComponent(name);
   if (encoded.length <= maxEncodedBytes) return `kernel-${encoded}.log`;
   const hash = createHash("sha256").update(ref).digest("hex").slice(0, 12);

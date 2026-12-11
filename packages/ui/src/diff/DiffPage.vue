@@ -1,6 +1,7 @@
 <!-- DiffPage: conflict compare view (on disk vs. in-memory notebook via notebook.compareDisk). -->
 <script setup lang="ts">
 import type { SocketClient } from "@jsnb/client";
+import { isNotebookFile } from "@jsnb/core";
 import { ArrowDown, ArrowUp, Columns2, GitCompare, Rows2, X } from "@lucide/vue";
 import { computed, ref, shallowRef, watch } from "vue";
 
@@ -69,7 +70,7 @@ watch(
 const title = computed(() =>
   target.value === null ? "" : `${target.value.path} (On Disk ↔ Yours)`,
 );
-const notebook = computed(() => target.value?.path.endsWith(".jsnb") === true);
+const notebook = computed(() => target.value !== null && isNotebookFile(target.value.path));
 const toggleLayout = () =>
   void settings.set("diffEditor.renderSideBySide", !sideBySide.value, "user");
 const icon = "ui:block-3.5 ui:inline-3.5";

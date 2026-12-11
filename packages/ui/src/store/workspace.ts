@@ -202,10 +202,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         .catch(() => undefined);
       lessons.value = answer?.examples.filter((each) => each.kind === "tutorial") ?? [];
     },
-    /** The workspace's copy of the lesson `name` (tutorial/<lesson>.jsnb), copied first when it is not there; undefined
+    /** The workspace's copy of the lesson `name` (tutorial/<lesson>.nimbo.ts), copied first when it is not there; undefined
      * when the copy failed (a toast). */
     lessonCopy: async (name: string): Promise<string | undefined> => {
-      const copy = `${name}.jsnb`;
+      const copy = `${name}.nimbo.ts`;
       if (info.value?.notebooks.some((each) => each.path === copy) === true) return copy;
       return (await attempt(() => client().examples.copy({ name })))?.path;
     },

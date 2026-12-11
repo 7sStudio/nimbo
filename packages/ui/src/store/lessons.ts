@@ -1,6 +1,8 @@
 // The tutorial as Home and a lesson's page show it, from examples.list: where the learner goes on (the lesson the Start
 // or Continue action opens), how far they went in all, a lesson's place, and the durations in words. Pure: the lessons
 // come from the stores.
+import { stripNotebookExtension } from "@jsnb/core";
+
 import type { ShippedExample } from "./homeExamples.js";
 
 export type LessonState = "new" | "started" | "done";
@@ -50,12 +52,13 @@ export function totalText(lessons: readonly ShippedExample[]): string {
   return total === 0 ? "" : minutesText(total);
 }
 
-/** The lesson `path` is the workspace's copy of (`tutorial/<lesson>.jsnb`), with its place in the tutorial. */
+/** The lesson `path` is the workspace's copy of (`tutorial/<lesson>.nimbo.ts`), with its place in the tutorial. */
 export function lessonAt(
   lessons: readonly ShippedExample[],
   path: string,
 ): { readonly lesson: ShippedExample; readonly number: number } | undefined {
-  const at = lessons.findIndex((each) => `${each.name}.jsnb` === path);
+  const stem = stripNotebookExtension(path);
+  const at = lessons.findIndex((each) => each.name === stem);
   const lesson = lessons[at];
   return lesson === undefined ? undefined : { lesson, number: at + 1 };
 }

@@ -106,7 +106,7 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   ),
   "outputs.save": stable(
     "Save outputs",
-    "Store each cell's last run in the .jsnb file: auto keeps them in a file that has them, always in every file, never in none.",
+    "Store each cell's last run in the notebook file: auto keeps them in a file that has them, always in every file, never in none.",
   ),
   "query.timeoutMs": stable(
     "Query timeout",

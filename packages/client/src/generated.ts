@@ -89,7 +89,7 @@ const workspace = (call: Caller) =>
 
 const notebook = (call: Caller) =>
   ({
-    /** Create an empty .jsnb file and open it. Fails if the file exists. */
+    /** Create an empty .nimbo.ts notebook file and open it. Fails if the file exists. */
     create: bind(call, notebookCreate),
     /** Open a notebook: load its file and start its kernel. Opening an open notebook changes nothing. */
     open: bind(call, notebookOpen),
@@ -239,9 +239,9 @@ const keybindings = (call: Caller) =>
 
 const examples = (call: Caller) =>
   ({
-    /** List the tutorial lessons and example notebooks shipped with the app. The tutorial's lessons first (kind "tutorial", named tutorial/<lesson>), then the examples (kind "example"): each one's name, kind, title, what it is for in one line, how many cells it has and the minutes its introduction says it takes. A lesson also says how far this workspace went in it (progress: new, started once its copy at tutorial/<lesson>.jsnb is opened or run in, done once every code cell of the lesson ran there). Read-only; examples.copy puts one, or the whole tutorial, in the workspace. */
+    /** List the tutorial lessons and example notebooks shipped with the app. The tutorial's lessons first (kind "tutorial", named tutorial/<lesson>), then the examples (kind "example"): each one's name, kind, title, what it is for in one line, how many cells it has and the minutes its introduction says it takes. A lesson also says how far this workspace went in it (progress: new, started once its copy at tutorial/<lesson>.nimbo.ts is opened or run in, done once every code cell of the lesson ran there). Read-only; examples.copy puts one, or the whole tutorial, in the workspace. */
     list: bindOptional(call, examplesList, {}),
-    /** Copy a shipped example or lesson into the workspace. At its name: an example as <name>.jsnb, a lesson as tutorial/<lesson>.jsnb, or every lesson with the name "tutorial". A name already taken gets the next free number (<name>-2.jsnb and so on), so no file is ever written over; the shipped files are left as they are. Answers the first copy's path, which notebook.open opens, and every copy's path. */
+    /** Copy a shipped example or lesson into the workspace. At its name: an example as <name>.nimbo.ts, a lesson as tutorial/<lesson>.nimbo.ts, or every lesson with the name "tutorial". A name already taken gets the next free number (<name>-2.nimbo.ts and so on), so no file is ever written over; the shipped files are left as they are. Answers the first copy's path, which notebook.open opens, and every copy's path. */
     copy: bind(call, examplesCopy),
   }) as const;
 

@@ -26,7 +26,7 @@ const state = z.object({ notebook: NotebookState });
 
 export const notebookCreate = defineCommand({
   name: "notebook.create",
-  description: "Create an empty .jsnb file and open it. Fails if the file exists.",
+  description: "Create an empty .nimbo.ts notebook file and open it. Fails if the file exists.",
   input: z.object({ path: NotebookRef }),
   output: state,
   tags: { mutating: true },

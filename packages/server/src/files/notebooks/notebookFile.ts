@@ -44,7 +44,7 @@ class NotebookUnreadable extends JsnbError {
   constructor(data: Where) {
     super({
       name: "NotebookUnreadable",
-      message: `${data.path} cannot be read as a notebook: ${data.reason}. Put a .jsnb file there or pick another path.`,
+      message: `${data.path} cannot be read as a notebook: ${data.reason}. Put a .nimbo.ts file there or pick another path.`,
       data,
     });
   }

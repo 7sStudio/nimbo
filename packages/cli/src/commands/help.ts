@@ -10,7 +10,7 @@ import { flagsOf } from "./flags.js";
 import { commandsByDomain, verbOf, wordsOf } from "./names.js";
 
 const notebookDefault =
-  "the notebook's path from the workspace root, whatever the working folder; defaults to NIMBO_NOTEBOOK, else the only open notebook, else the only .jsnb file";
+  "the notebook's path from the workspace root, whatever the working folder; defaults to NIMBO_NOTEBOOK, else the only open notebook, else the only .nimbo.ts file";
 
 function flagLabel(flag: Flag): string {
   const name = flag.short === undefined ? `--${flag.flag}` : `-${flag.short}, --${flag.flag}`;

@@ -35,7 +35,7 @@ export const notebookOption = { notebook: { type: "string", short: "n" } } as co
 
 /** The help's line for `-n`: a path from the workspace root, as every command takes it, and its default. */
 export const notebookFlagHelp = `  -n, --notebook <path>   the notebook's path from the workspace root, whatever the working folder; defaults to
-                          NIMBO_NOTEBOOK, else the only open notebook, else the only .jsnb file`;
+                          NIMBO_NOTEBOOK, else the only open notebook, else the only .nimbo.ts file`;
 
 /** The shortcut's arguments: its own options and the global ones; positionals only where it takes them. */
 export function readShortcut(

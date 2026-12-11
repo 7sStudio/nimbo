@@ -7,7 +7,7 @@
 import { join } from "node:path";
 
 import type { EventEnvelope, LessonProgress } from "@jsnb/core";
-import { tutorialName } from "@jsnb/core";
+import { isNotebookFile, stripNotebookExtension, tutorialName } from "@jsnb/core";
 import { z } from "zod";
 
 import { writeAtomically } from "../atomicWrite.js";
@@ -31,9 +31,9 @@ const fileSchema = z.object({
 
 type Lesson = { lastActive: string; ran: Set<string> };
 
-/** The lesson `ref` is the copy of: `tutorial/<lesson>.jsnb` for a shipped lesson; undefined for any other path. */
+/** The lesson `ref` is the copy of: `tutorial/<lesson>.nimbo.ts` for a shipped lesson; undefined for any other path. */
 const lessonOf = (ref: string, known: ReadonlyMap<string, Example>): Example | undefined => {
-  const name = ref.endsWith(".jsnb") ? ref.slice(0, -".jsnb".length) : "";
+  const name = isNotebookFile(ref) ? stripNotebookExtension(ref) : "";
   return name.startsWith(`${tutorialName}/`) ? known.get(name) : undefined;
 };
 

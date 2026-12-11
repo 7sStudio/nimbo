@@ -7,7 +7,7 @@ The `nimbo` command-line interface. Every command supports `--json` and talks to
 | Command                                                                                 | Description                                                    |
 | --------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `nimbo`                                                                                 | Open Home (workspace notebook list)                            |
-| `nimbo open [path] [--app] [--no-browser] [--background]`                               | Open or create a `.nimbo.ts` / `.jsnb` notebook in the browser |
+| `nimbo open [path] [--app] [--no-browser] [--background]`                               | Open or create a `.nimbo.ts` notebook in the browser           |
 | `nimbo app [path]`                                                                      | Open a notebook in App Mode (markdown + live outputs only)     |
 | `nimbo ls`                                                                              | List cells with ID, type, status, stale state, and last editor |
 | `nimbo cat <cell>`                                                                      | Print a cell's exact source                                    |
