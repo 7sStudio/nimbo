@@ -12,6 +12,7 @@ import {
   notebookClearOutputs,
   notebookRun,
 } from "@jsnb/core";
+import { formatCode } from "@jsnb/language";
 
 import type { Bound } from "../bind.js";
 import { bind } from "../bind.js";
@@ -49,6 +50,14 @@ export function runHandlers({ workspace }: Services): readonly Bound[] {
       const open = await session(notebook);
       const notice = source === undefined ? undefined : open.diskNotice({ cell, source, base });
       if (source !== undefined) open.update({ cell, source, base }, declaration);
+      const currentSettings = workspace.settings.current();
+      if (currentSettings["editor.formatOnRun"]) {
+        const record = open.cell(cell);
+        if (record.type !== "markdown") {
+          const pretty = formatCode(record.source, currentSettings["editor.tabSize"]);
+          if (pretty !== record.source) open.update({ cell, source: pretty }, declaration);
+        }
+      }
       const ran = await open.runWithDependents(cell, { ...waiting, by: declaration });
       return notice === undefined ? ran : { ...ran, notice };
     }),

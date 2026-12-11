@@ -230,3 +230,11 @@ export const cellSnapshot = defineCommand({
       .optional(),
   }),
 });
+
+export const cellFormat = defineCommand({
+  name: "cell.format",
+  description: "Format one code cell or all code cells in the notebook.",
+  input: z.object({ notebook: NotebookRef, cell: CellId.optional() }),
+  output: z.object({ formatted: z.array(CellId) }),
+  tags: { mutating: true, idempotent: true },
+});

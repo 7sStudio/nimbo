@@ -77,6 +77,7 @@ it("the tags mark the mutating commands", () => {
     ...reviews,
     "cell.move",
     "cell.run",
+    "cell.format",
     "kernel.interrupt",
   ];
   const packages = ["packages.add", "packages.remove", "packages.cancel"];
@@ -127,6 +128,7 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "cell.update",
     ...reviews,
     "cell.move",
+    "cell.format",
     "secrets.flag",
     "secrets.accept",
     "keybindings.set",

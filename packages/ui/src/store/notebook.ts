@@ -333,6 +333,14 @@ export const useNotebookStore = defineStore("notebook", () => {
       if (done !== undefined) undo.remember([done.deleted]);
       return done?.answer;
     },
+    /** Formats one code cell or all code cells in the notebook. */
+    format: (cell?: CellId) =>
+      attempt(() =>
+        client().cell.format({
+          notebook: notebook(),
+          ...(cell === undefined ? {} : { cell }),
+        }),
+      ),
     /** Replaces the mirror's hydrated agent state (before live agent.state events arrive). */
     setAgentState: (state: AgentNotebookState) => {
       mirror.value = { ...mirror.value, agent: state };

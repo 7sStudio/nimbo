@@ -146,6 +146,10 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Line values",
     "After a cell runs, each line that declares or assigns names shows their values at its end, in the cell that last set them.",
   ),
+  "editor.formatOnRun": stable(
+    "Auto-prettify on run",
+    "Format code cells automatically before running them, using editor.tabSize.",
+  ),
   "editor.syntaxTheme": stable(
     "Syntax theme",
     "Code colours, in light and dark: vscode (VS Code's Light+ and Dark+), github, cursor, jetbrains, one, catppuccin, tokyo-night or nimbo.",

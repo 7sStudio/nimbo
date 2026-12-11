@@ -43,6 +43,7 @@ export const settingsKeys = [
   "editor.suggestOnTriggerCharacters",
   "editor.diagnostics",
   "editor.lineValues",
+  "editor.formatOnRun",
   "editor.syntaxTheme",
   "ui.theme",
   "tutorial.showOnHome",

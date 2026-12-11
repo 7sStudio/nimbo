@@ -37,6 +37,7 @@ export const expected: readonly string[] = [
   "cell.bindings",
   "cell.outputQuery",
   "cell.snapshot",
+  "cell.format",
   "kernel.status",
   "kernel.interrupt",
   "kernel.restart",

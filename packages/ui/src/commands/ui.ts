@@ -249,6 +249,23 @@ export function uiCommands(): readonly Command[] {
     ),
     {
       ...ui(
+        "ui.cell.format",
+        "Format / prettify the selected code cell",
+        () => {
+          if (store.selected !== null) void useNotebookStore().format(store.selected);
+        },
+        () => store.selected !== null,
+      ),
+      writes: true,
+    },
+    {
+      ...ui("ui.notebook.format", "Format / prettify all code cells in the notebook", () => {
+        void useNotebookStore().format();
+      }),
+      writes: true,
+    },
+    {
+      ...ui(
         "undo.restore",
         "Undo the last delete",
         () => undo.restore(),

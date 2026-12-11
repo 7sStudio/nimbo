@@ -68,6 +68,7 @@ export const settingsShape = {
   "editor.suggestOnTriggerCharacters": flag("editor.suggestOnTriggerCharacters", true),
   "editor.diagnostics": flag("editor.diagnostics", true),
   "editor.lineValues": flag("editor.lineValues", true),
+  "editor.formatOnRun": flag("editor.formatOnRun", false),
   "editor.syntaxTheme": describe(
     "editor.syntaxTheme",
     z

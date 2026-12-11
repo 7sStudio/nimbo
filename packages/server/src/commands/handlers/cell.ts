@@ -3,6 +3,7 @@
 import {
   cellAdd,
   cellDelete,
+  cellFormat,
   cellGet,
   cellMarkReviewed,
   cellMove,
@@ -10,6 +11,7 @@ import {
   cellUpdate,
   textHash,
 } from "@jsnb/core";
+import { formatCode } from "@jsnb/language";
 
 import type { Session } from "../../notebook/session/session.js";
 import type { Bound } from "../bind.js";
@@ -62,6 +64,21 @@ export function cellHandlers({ workspace }: Services): readonly Bound[] {
     bind(cellDelete, async ({ notebook, cell }) => {
       (await session(notebook)).remove(cell);
       return {};
+    }),
+    bind(cellFormat, async ({ notebook, cell }, { declaration }) => {
+      const open = await session(notebook);
+      const tabSize = workspace.settings.current()["editor.tabSize"];
+      const targets = cell === undefined ? open.state().cells : [open.cell(cell)];
+      const formatted = [];
+      for (const target of targets) {
+        if (target.type === "markdown") continue;
+        const next = formatCode(target.source, tabSize);
+        if (next !== target.source) {
+          open.update({ cell: target.id, source: next }, declaration);
+          formatted.push(target.id);
+        }
+      }
+      return { formatted };
     }),
   ];
 }
