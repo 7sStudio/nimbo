@@ -3,7 +3,7 @@
 import type { Diagnostic } from "@jsnb/core";
 import type { EditorView as View } from "@codemirror/view";
 import { EditorView } from "@codemirror/view";
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import type { Suggest, Word } from "../editor/completion";
 import type { Leave } from "../editor/keymap";
@@ -17,6 +17,7 @@ import { editorActions } from "../editor/comments";
 import type { EditorAction } from "../commands/command";
 import { addTypedEditor } from "../store/typed";
 import { useEditorLanguage } from "./useEditorLanguage";
+import { placeholderMinBlockSize, useEditorRecycling } from "./useEditorRecycling";
 import type { Caret } from "../store/ui";
 
 const props = defineProps<{
@@ -65,7 +66,6 @@ const grammar = ref<EditorLanguage | null>(null);
 let view: View | undefined;
 let parts: Compartments | undefined;
 let unregister: (() => void) | undefined;
-let observer: IntersectionObserver | undefined;
 const language = useEditorLanguage(
   props,
   () => view,
@@ -130,6 +130,7 @@ const handlers = {
   },
   onBlur: () => {
     emit("blur");
+    recycling.tryRecycle();
   },
   onLeave: (edge: Leave) => {
     emit("leave", edge);
@@ -141,8 +142,6 @@ const handlers = {
 
 function ensureMounted(): void {
   if (view !== undefined || cmHost.value === null) return;
-  observer?.disconnect();
-  observer = undefined;
   const made = editorState(props.source, {
     language: props.language,
     wordWrap: props.wordWrap,
@@ -166,6 +165,40 @@ function ensureMounted(): void {
   void applyGrammar(props.language);
 }
 
+function unmountView(): void {
+  if (view === undefined) return;
+  language.unmounted();
+  view.destroy();
+  view = undefined;
+  parts = undefined;
+  ready.value = false;
+  grammar.value = null;
+  underlined = false;
+  marked = false;
+}
+
+const recycling = useEditorRecycling({
+  host,
+  editing: () => props.editing,
+  guard: () => ({
+    mounted: view !== undefined,
+    editing: props.editing,
+    focused: view?.hasFocus === true,
+    pending: props.pending,
+    docText: view === undefined ? props.source : view.state.doc.toString(),
+    source: props.source,
+  }),
+  mount: () => {
+    ensureMounted();
+    if (props.editing) focusAt(props.caret);
+  },
+  unmount: unmountView,
+});
+
+const hostStyle = computed(() =>
+  placeholderMinBlockSize(ready.value, recycling.cachedHeightRem.value),
+);
+
 onMounted(() => {
   if (props.cell !== undefined)
     unregister = addTypedEditor(props.cell, {
@@ -176,22 +209,7 @@ onMounted(() => {
         view?.focus();
       },
     });
-  if (host.value === null) return;
-  if (props.editing || typeof IntersectionObserver === "undefined") {
-    ensureMounted();
-    if (props.editing) focusAt(props.caret);
-    return;
-  }
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        ensureMounted();
-        if (props.editing) focusAt(props.caret);
-      }
-    },
-    { rootMargin: "600px 0px" },
-  );
-  observer.observe(host.value);
+  recycling.observe();
 });
 
 /** Makes the text `text` as if it were typed: in the editor's undo history and sent as the user's edit (a revert of an
@@ -212,21 +230,29 @@ function run(action: EditorAction): boolean {
   return done;
 }
 
-/** Loads the grammar of `language` and gives it to the view, unless the language changed meanwhile. */
-async function applyGrammar(language: EditorLanguage): Promise<void> {
-  const loaded = await grammarOf(language);
-  if (view === undefined || parts === undefined || language !== props.language) return;
-  view.dispatch(reconfigure.language(parts, loaded));
-  grammar.value = language;
+/** Loads the grammar of `language` and gives it to the view, unless the view or language changed meanwhile. */
+async function applyGrammar(nextLanguage: EditorLanguage): Promise<void> {
+  const target = view;
+  const targetParts = parts;
+  if (target === undefined || targetParts === undefined) return;
+  const loaded = await grammarOf(nextLanguage);
+  if (view !== target || parts !== targetParts || nextLanguage !== props.language) return;
+  target.dispatch(reconfigure.language(targetParts, loaded));
+  grammar.value = nextLanguage;
 }
 
 // Side effects: the store's source, the settings and the run's syntax error reach the one view as transactions.
 watch(
   () => [props.source, props.pending] as const,
-  ([source, pending]) => {
-    if (view === undefined || pending) return;
+  ([source, pending], [previousSource]) => {
+    if (view === undefined) {
+      if (source !== previousSource) recycling.clearCachedHeight();
+      return;
+    }
+    if (pending) return;
     const change = replaceWith(view.state, source);
     if (change !== null) view.dispatch(change);
+    recycling.tryRecycle();
   },
 );
 watch(
@@ -281,16 +307,16 @@ watch(
   () => [props.editing, props.caret] as const,
   ([editing, caret]) => {
     if (editing) focusAt(caret);
-    else if (view?.hasFocus === true) view.contentDOM.closest<HTMLElement>("[data-cell]")?.focus();
+    else {
+      if (view?.hasFocus === true) view.contentDOM.closest<HTMLElement>("[data-cell]")?.focus();
+      recycling.tryRecycle();
+    }
   },
 );
 onBeforeUnmount(() => {
-  observer?.disconnect();
-  observer = undefined;
+  recycling.disconnect();
   unregister?.();
-  language.unmounted();
-  view?.destroy();
-  view = undefined;
+  unmountView();
 });
 </script>
 
@@ -299,6 +325,7 @@ onBeforeUnmount(() => {
     ref="host"
     data-part="editor"
     :data-grammar="grammar ?? undefined"
+    :style="hostStyle"
     class="ui:bg-sheet ui:pe-4 ui:pbs-1.75 ui:pbe-2 ui:min-inline-0 ui:group-data-editing/cell:shadow-[inset_0_0_0_1px_var(--nimbo-focus)]"
     @pointerdown="ensureMounted"
   >
