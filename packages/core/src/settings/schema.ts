@@ -128,7 +128,17 @@ export const settingsShape = {
   "agent.provider": describe(
     "agent.provider",
     z
-      .enum(["auto", "claude", "cursor", "codex", "gemini", "opencode", "grok", "http"])
+      .enum([
+        "auto",
+        "claude",
+        "antigravity",
+        "cursor",
+        "codex",
+        "gemini",
+        "opencode",
+        "grok",
+        "http",
+      ])
       .default("auto"),
   ),
   "agent.scope": describe("agent.scope", z.enum(["notebook", "workspace"]).default("notebook")),

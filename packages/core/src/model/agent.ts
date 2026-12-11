@@ -5,6 +5,7 @@ import { CellId } from "./ids.js";
 
 export const AgentProviderId = z.enum([
   "claude",
+  "antigravity",
   "cursor",
   "codex",
   "gemini",

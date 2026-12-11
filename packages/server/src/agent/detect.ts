@@ -1,5 +1,10 @@
-// Auto-detects installed local agent CLIs on PATH and evaluates configured HTTP agent settings.
+// Multi-signal detection for local agent CLIs (skills.sh-style config/env markers + expanded PATH
+// executable probing) plus configured HTTP agent endpoints.
 import { execFile } from "node:child_process";
+import { constants as fsConstants, existsSync } from "node:fs";
+import { access } from "node:fs/promises";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 
 import type { AgentProviderId, AgentProviderInfo, Settings } from "@jsnb/core";
 
@@ -7,62 +12,204 @@ type CliDef = {
   readonly id: Exclude<AgentProviderId, "http">;
   readonly name: string;
   readonly bins: readonly string[];
-  /** Optional version-string substring required when falling back to a generic binary name (like `agent`). */
+  /** Explicit environment variables that may hold the executable path directly. */
+  readonly binEnvVars?: readonly string[];
+  /** Extra directories to check for this agent's binary beyond PATH + common bin dirs. */
+  readonly extraBinDirs?: (home: string) => readonly string[];
+  /** skills.sh-style config/home markers proving the tool is installed on this machine. */
+  readonly configMarkers: (home: string, env: NodeJS.ProcessEnv) => readonly string[];
+  /** Optional version-string pattern required when falling back to a generic binary name (like `agent`). */
   readonly verifyGeneric?: Readonly<Record<string, RegExp>>;
+  /** Hint shown when the tool's config directory/app is detected without a runnable CLI binary. */
+  readonly installHint?: string;
 };
 
 const cliDefs: readonly CliDef[] = [
-  { id: "claude", name: "Claude Code", bins: ["claude"] },
+  {
+    id: "claude",
+    name: "Claude Code",
+    bins: ["claude"],
+    binEnvVars: ["CLAUDE_BIN"],
+    extraBinDirs: (home) => [join(home, ".claude", "local")],
+    configMarkers: (home, env) => [
+      ...(env.CLAUDE_CONFIG_DIR ? [env.CLAUDE_CONFIG_DIR] : []),
+      join(home, ".claude"),
+      "/Applications/Claude.app",
+    ],
+    installHint: "Install Claude Code CLI (`claude`) to run directly from Nimbo",
+  },
+  {
+    id: "antigravity",
+    name: "Antigravity CLI",
+    bins: ["agy", "antigravity"],
+    binEnvVars: ["ANTIGRAVITY_AGENTAPI_EXE"],
+    extraBinDirs: (home) => [join(home, ".gemini", "antigravity-cli", "bin")],
+    configMarkers: (home) => [
+      join(home, ".gemini", "antigravity-cli"),
+      "/Applications/Antigravity.app",
+      "/Applications/Antigravity IDE.app",
+    ],
+    installHint: "Install Antigravity CLI (`agy`) to run directly from Nimbo",
+  },
   {
     id: "cursor",
     name: "Cursor CLI",
     bins: ["cursor-agent", "agent"],
+    extraBinDirs: () => ["/Applications/Cursor.app/Contents/Resources/app/bin"],
+    configMarkers: (home, env) => [
+      ...(env.CURSOR_CONFIG_DIR ? [env.CURSOR_CONFIG_DIR] : []),
+      join(home, ".cursor"),
+      "/Applications/Cursor.app",
+    ],
     verifyGeneric: { agent: /cursor/iu },
+    installHint: "Install Cursor CLI (`cursor-agent`) to run directly from Nimbo",
   },
-  { id: "codex", name: "Codex", bins: ["codex"] },
-  { id: "gemini", name: "Gemini CLI", bins: ["gemini"] },
-  { id: "grok", name: "Grok Build", bins: ["grok-build", "grok"] },
-  { id: "opencode", name: "OpenCode", bins: ["opencode"] },
+  {
+    id: "codex",
+    name: "Codex",
+    bins: ["codex"],
+    configMarkers: (home, env) => [
+      ...(env.CODEX_HOME ? [env.CODEX_HOME] : []),
+      join(home, ".codex"),
+    ],
+  },
+  {
+    id: "gemini",
+    name: "Gemini CLI",
+    bins: ["gemini"],
+    configMarkers: (home, env) => [
+      ...(env.GEMINI_CONFIG_DIR ? [env.GEMINI_CONFIG_DIR] : []),
+      join(home, ".gemini"),
+    ],
+  },
+  {
+    id: "grok",
+    name: "Grok Build",
+    bins: ["grok-build", "grok"],
+    configMarkers: (home, env) => [...(env.GROK_HOME ? [env.GROK_HOME] : []), join(home, ".grok")],
+  },
+  {
+    id: "opencode",
+    name: "OpenCode",
+    bins: ["opencode"],
+    configMarkers: (home, env) => [
+      ...(env.OPENCODE_CONFIG_DIR ? [env.OPENCODE_CONFIG_DIR] : []),
+      join(home, ".config", "opencode"),
+      join(home, ".opencode"),
+    ],
+  },
 ];
 
-const lookupCmd = process.platform === "win32" ? "where" : "which";
+function commonBinDirs(home: string, env: NodeJS.ProcessEnv): readonly string[] {
+  const fromPath = (env.PATH ?? "").split(delimiter).filter((dir) => dir !== "");
+  const defaults = [
+    join(home, ".local", "bin"),
+    join(home, ".claude", "local"),
+    join(home, ".gemini", "antigravity-cli", "bin"),
+    "/opt/homebrew/bin",
+    "/opt/homebrew/sbin",
+    "/usr/local/bin",
+    join(home, ".npm-global", "bin"),
+    join(home, ".bun", "bin"),
+    join(home, ".volta", "bin"),
+    join(home, ".asdf", "shims"),
+    join(home, ".local", "share", "mise", "shims"),
+    join(home, ".cargo", "bin"),
+    join(home, "bin"),
+  ];
+  return [...new Set([...fromPath, ...defaults])];
+}
 
-function execText(cmd: string, args: readonly string[], timeoutMs = 2500): Promise<string | null> {
+async function isExecutable(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function execVersion(cmd: string, timeoutMs = 2000): Promise<string | undefined> {
   return new Promise((resolve) => {
-    execFile(cmd, [...args], { timeout: timeoutMs }, (error, stdout) => {
+    execFile(cmd, ["--version"], { timeout: timeoutMs }, (error, stdout, stderr) => {
       if (error !== null) {
-        resolve(null);
+        resolve(undefined);
         return;
       }
-      const line = stdout.trim().split(/\r?\n/u)[0]?.trim() ?? "";
-      resolve(line === "" ? null : line);
+      const combined = stdout.trim() !== "" ? stdout : stderr;
+      const line = combined.trim().split(/\r?\n/u)[0]?.trim() ?? "";
+      resolve(line === "" ? undefined : line);
     });
   });
 }
 
-async function probeCli(def: CliDef): Promise<AgentProviderInfo & { readonly path?: string }> {
+async function resolveBinPath(
+  def: CliDef,
+  searchDirs: readonly string[],
+  env: NodeJS.ProcessEnv,
+): Promise<{ readonly path: string; readonly bin: string; readonly version?: string } | null> {
+  // 1. Direct executable check across PATH + standard install directories (fast, never depends on `which`).
   for (const bin of def.bins) {
-    const path = await execText(lookupCmd, [bin]);
-    if (path === null) continue;
-    const version = (await execText(bin, ["--version"])) ?? undefined;
-    const guard = def.verifyGeneric?.[bin];
-    if (guard !== undefined && !guard.test(version ?? "")) continue;
+    const names = process.platform === "win32" ? [`${bin}.exe`, `${bin}.cmd`, bin] : [bin];
+    for (const dir of searchDirs) {
+      for (const name of names) {
+        const candidate = join(dir, name);
+        if (!(await isExecutable(candidate))) continue;
+        const guard = def.verifyGeneric?.[bin];
+        const version = await execVersion(candidate);
+        if (guard !== undefined && !guard.test(version ?? "")) continue;
+        return { path: candidate, bin, ...(version === undefined ? {} : { version }) };
+      }
+    }
+  }
+
+  // 2. Fallback to explicit binary env var override (e.g. ANTIGRAVITY_AGENTAPI_EXE, CLAUDE_BIN).
+  for (const envVar of def.binEnvVars ?? []) {
+    const raw = env[envVar]?.trim();
+    if (raw !== undefined && raw !== "" && (await isExecutable(raw))) {
+      const version = await execVersion(raw);
+      return {
+        path: raw,
+        bin: def.bins[0] ?? def.id,
+        ...(version === undefined ? {} : { version }),
+      };
+    }
+  }
+  return null;
+}
+
+async function probeCli(
+  def: CliDef,
+  home: string,
+  baseDirs: readonly string[],
+  env: NodeJS.ProcessEnv,
+): Promise<AgentProviderInfo & { readonly path?: string }> {
+  const extra = def.extraBinDirs?.(home) ?? [];
+  const searchDirs = extra.length === 0 ? baseDirs : [...new Set([...extra, ...baseDirs])];
+  const found = await resolveBinPath(def, searchDirs, env);
+  if (found !== null) {
     return {
       id: def.id,
       name: def.name,
       kind: "cli",
       available: true,
-      ...(version === undefined ? {} : { version }),
-      detail: path,
-      path,
+      ...(found.version === undefined ? {} : { version: found.version }),
+      detail: found.path,
+      path: found.path,
     };
   }
+
+  const detectedMarker = def.configMarkers(home, env).find((marker) => existsSync(marker));
   return {
     id: def.id,
     name: def.name,
     kind: "cli",
     available: false,
-    detail: `${def.bins[0] ?? def.id} not found on PATH`,
+    detail:
+      detectedMarker !== undefined
+        ? (def.installHint ??
+          `Detected ${detectedMarker}, but ${def.bins[0] ?? def.id} CLI was not found`)
+        : `${def.bins[0] ?? def.id} not found`,
   };
 }
 
@@ -88,7 +235,9 @@ export async function detectProviders(
   if (cachedCli !== null && ts - cachedCli.at < cacheTtlMs) {
     cliItems = cachedCli.items;
   } else {
-    cliItems = await Promise.all(cliDefs.map(probeCli));
+    const home = homedir();
+    const baseDirs = commonBinDirs(home, process.env);
+    cliItems = await Promise.all(cliDefs.map((def) => probeCli(def, home, baseDirs, process.env)));
     cachedCli = { at: ts, items: cliItems };
   }
 

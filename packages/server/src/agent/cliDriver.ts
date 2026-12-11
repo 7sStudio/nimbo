@@ -223,6 +223,20 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
         }
         break;
       }
+      case "antigravity": {
+        args = [
+          "-p",
+          combinedPrompt,
+          "--output-format",
+          "stream-json",
+          "--mode",
+          input.scope === "notebook" ? "auto" : "accept-edits",
+        ];
+        if (input.sessionId !== null && input.sessionId !== "") {
+          args.push("--resume", input.sessionId);
+        }
+        break;
+      }
       case "cursor": {
         args = ["-p", "--output-format", "stream-json", "--force", combinedPrompt];
         break;
@@ -287,7 +301,7 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
       const dispatchLine = (line: string): void => {
         const trimmed = line.trim();
         if (trimmed === "") return;
-        if (input.provider === "claude") {
+        if (input.provider === "claude" || input.provider === "antigravity") {
           handleClaudeLine(trimmed, input.callbacks, stepSeq);
         } else {
           handleGenericJsonLine(trimmed, input.callbacks, stepSeq);
