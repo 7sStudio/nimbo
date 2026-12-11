@@ -23,17 +23,19 @@ const memoSize = 500;
  * transform runs in the daemon's thread, so a recompute of a large notebook re-reads only the cells that changed). */
 export function analysisDiagnostics(type: CellType, source: string): Diagnostic[] {
   if (type === "markdown") return [];
-  const known = memo.get(source);
+  const jsx = type === "client";
+  const key = jsx ? `tsx\0${source}` : source;
+  const known = memo.get(key);
   if (known) return known;
-  const found = refusalOf(source);
+  const found = refusalOf(source, jsx);
   if (memo.size >= memoSize) memo.delete(memo.keys().next().value ?? "");
-  memo.set(source, found);
+  memo.set(key, found);
   return found;
 }
 
-function refusalOf(source: string): Diagnostic[] {
+function refusalOf(source: string, jsx: boolean): Diagnostic[] {
   try {
-    analyze(source);
+    analyze(source, { jsx });
     return [];
   } catch (error) {
     if (!isJsnbError(error) || !refusals.has(error.name)) return [];

@@ -6,7 +6,7 @@ export type Mount = (cell: string, container: HTMLElement) => void;
 /** User output inherits `color-scheme` and nothing else; the rest resets to initial, but for the font family, the
  * page's own (a sans-serif where the page names none) rather than the browser's serif. Sizes stay the browser's. */
 const containerStyle =
-  "all: initial; display: block; color-scheme: inherit; font-family: var(--font, system-ui, sans-serif)";
+  "all: initial; display: block; color-scheme: inherit; font-family: var(--nimbo-font, system-ui, sans-serif)";
 
 export type Containers = {
   readonly get: (cell: string) => HTMLElement | undefined;
@@ -21,28 +21,32 @@ export type Containers = {
   readonly removeAll: () => void;
 };
 
-/** The app Vue's `app.mount(el)` leaves on `el`, whose `unmount()` stops its effects and runs its hooks. */
-type VueApp = { readonly unmount: () => void };
+/** A mounted framework root (Vue app, React root, or custom cleanup) exposing `unmount()`. */
+type Unmountable = { readonly unmount: () => void };
 
-const isVueApp = (value: unknown): value is VueApp =>
+const isUnmountable = (value: unknown): value is Unmountable =>
   typeof value === "object" &&
   value !== null &&
   "unmount" in value &&
   typeof value.unmount === "function";
 
+const mountKeys = ["__vue_app__", "__react_root__", "__nimbo_root__"] as const;
+
 /**
- * Unmounts each Vue app mounted on the container or inside it, before its nodes go: an app whose element left the page
- * would keep its watchers and listeners, and a cell's state read by another cell would still drive it. Vue's
- * `unmount()` removes its own mark, so an app a disposer already unmounted is not unmounted twice.
+ * Unmounts each Vue/React/custom root mounted on the container or inside it before its nodes are cleared,
+ * stopping effects, hooks, and subscriptions cleanly.
  */
 function unmountApps(container: HTMLElement): void {
   for (const element of [container, ...container.querySelectorAll("*")]) {
-    const app: unknown = Reflect.get(element, "__vue_app__");
-    if (!isVueApp(app)) continue;
-    try {
-      app.unmount();
-    } catch {
-      // the app's own failure while unmounting; its nodes go regardless
+    for (const key of mountKeys) {
+      const app: unknown = Reflect.get(element, key);
+      if (!isUnmountable(app)) continue;
+      try {
+        app.unmount();
+      } catch {
+        // the app's own failure while unmounting; its nodes go regardless
+      }
+      if (key !== "__vue_app__") Reflect.deleteProperty(element, key);
     }
   }
 }

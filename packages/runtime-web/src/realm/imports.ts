@@ -21,18 +21,22 @@ export function importUrl(specifier: string): string {
   return `/npm/${specifier}`;
 }
 
-let asked = 0;
-
 /**
- * A workspace module is asked for at its latest version, under a URL of its own each time: the daemon answers with a
- * line re-exporting the module under its version, which changes only once a file it reaches changed, so an edited file
- * loads anew when the cell runs again and an unchanged one keeps its instance.
+ * Resolves a workspace module URL to a content-hashed `?v=<hash>` URL via a lightweight `HEAD` request so
+ * unchanged modules reuse the browser's existing ES module record (zero memory leak across re-runs) while
+ * edited modules load fresh immediately.
  */
-const latest = (url: string): string => {
+async function versionedUrl(url: string): Promise<string> {
   if (!url.startsWith("/npm/.")) return url;
-  asked += 1;
-  return `${url}?latest=${String(asked)}`;
-};
+  try {
+    const head = await fetch(`${url}?latest=1`, { method: "HEAD" });
+    const version = head.headers.get("x-nimbo-version");
+    if (head.ok && version !== null && version !== "") return `${url}?v=${version}`;
+  } catch {
+    // fall through to direct import so failureOf reports the real error
+  }
+  return url;
+}
 
 const WireError = z.object({
   error: z.object({
@@ -65,7 +69,7 @@ async function failureOf(url: string): Promise<JsnbError | undefined> {
 
 /** Loads a module by URL: the daemon bundles packages and serves relative files at `/npm/`. */
 export async function loadModule(url: string): Promise<unknown> {
-  const target = latest(url);
+  const target = await versionedUrl(url);
   try {
     const loaded: unknown = await import(/* @vite-ignore */ target);
     return loaded;

@@ -104,6 +104,11 @@ declare module "*.vue" {
   const component: DefineComponent<{}, {}, any>;
   export default component;
 }
+declare module "*.css" {
+  /** A workspace stylesheet injected into the page by the daemon; default export is the raw CSS string. */
+  const css: string;
+  export default css;
+}
 declare module "nimbo:bridge" {
   /** A server export as a client cell receives it: a function answers through a promise, data crosses as it is. */
   export type Remote<T> = T extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : T;

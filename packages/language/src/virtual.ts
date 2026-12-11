@@ -41,8 +41,12 @@ export function notebookKey(ref: string): string {
   return hash.toString(36);
 }
 
-export const cellFileName = (root: string, key: string, cell: CellId): string =>
-  `${root}/__nimbo_${key}_${cell}.ts`;
+export const cellFileName = (
+  root: string,
+  key: string,
+  cell: CellId,
+  realm: Realm = "server",
+): string => `${root}/__nimbo_${key}_${cell}.${realm === "client" ? "tsx" : "ts"}`;
 
 const baseName = (fileName: string): string => fileName.slice(fileName.lastIndexOf("/") + 1);
 

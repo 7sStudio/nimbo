@@ -99,12 +99,15 @@ export function createNotebookFiles(options: {
   ];
   const services = realmServices({ ...options, root, memory, rootFiles });
 
-  const fileOf = (id: CellId): string => cellFileName(root, key, id);
+  const realms = new Map<CellId, Realm>();
+  const fileOf = (id: CellId): string => cellFileName(root, key, id, realms.get(id) ?? "server");
 
   /** Rebuilds the code cells' virtual files in document order, writes them into memory and deletes those of cells
    * gone. */
   const sync = (input: readonly LanguageCell[], env?: EnvNames): void => {
     if (env) setEnv(env);
+    realms.clear();
+    for (const cell of input) realms.set(cell.id, cell.type);
     scanned = input.map((cell) => ({
       id: cell.id,
       realm: cell.type,

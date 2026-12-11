@@ -38,9 +38,21 @@ export function isPropertyKey(id: ts.Identifier): boolean {
   );
 }
 
-/** True when `id` reads or writes a value: not a declared name, a property key, a label or `import.meta`. */
+/** True when `id` is a JSX tag name (`<div />`, `<App>`, `</App>`). */
+function isJsxTag(id: ts.Identifier, parent: ts.Node): boolean {
+  return (
+    (ts.isJsxOpeningElement(parent) ||
+      ts.isJsxSelfClosingElement(parent) ||
+      ts.isJsxClosingElement(parent)) &&
+    parent.tagName === id
+  );
+}
+
+/** True when `id` reads or writes a value: not a declared name, a property key, a label, an intrinsic JSX tag, or `import.meta`. */
 export function isReferencePosition(id: ts.Identifier): boolean {
   const parent: ts.Node = id.parent;
+  if (ts.isJsxNamespacedName(parent)) return false;
+  if (isJsxTag(id, parent)) return !/^[a-z]/u.test(id.text);
   if (slotOf(id, parent) !== undefined) return false;
   return !ts.isShorthandPropertyAssignment(parent) && !ts.isExportSpecifier(parent);
 }

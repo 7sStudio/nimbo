@@ -27,8 +27,11 @@ export const compilerOptions: ts.CompilerOptions = {
   outDir: "/out",
 };
 
-/** Parses `source` as an ESNext TypeScript module without creating a ts.Program or TypeChecker. */
-export function parseCellSource(source: string, name = "cell.ts"): ts.SourceFile {
+export const compilerOptionsFor = (jsx: boolean): ts.CompilerOptions =>
+  jsx ? { ...compilerOptions, jsx: ts.JsxEmit.ReactJSX } : compilerOptions;
+
+/** Parses `source` as an ESNext TypeScript (or TSX) module without creating a ts.Program or TypeChecker. */
+export function parseCellSource(source: string, name = "cell.ts", jsx = false): ts.SourceFile {
   return ts.createSourceFile(
     `/${name}`,
     source,
@@ -39,7 +42,7 @@ export function parseCellSource(source: string, name = "cell.ts"): ts.SourceFile
       },
     },
     true,
-    ts.ScriptKind.TS,
+    jsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
 }
 
@@ -80,8 +83,8 @@ export function checkSyntax(program: ts.Program, file: ts.SourceFile): void {
  * Parses `source` as the TypeScript file `/<name>` of a Program that knows nothing else (`noLib`, `noResolve`),
  * so the binder classifies every identifier and the checker has no library to consult.
  */
-export function createCellProgram(source: string, name: string): CellProgram {
-  const fileName = `/${name}`;
+export function createCellProgram(source: string, name: string, jsx = false): CellProgram {
+  const fileName = `/${jsx && name.endsWith(".ts") ? `${name.slice(0, -3)}.tsx` : name}`;
   const outputs = new Map<string, string>();
   let file: ts.SourceFile | undefined;
   const host: ts.CompilerHost = {
@@ -93,7 +96,7 @@ export function createCellProgram(source: string, name: string): CellProgram {
         source,
         languageVersionOrOptions,
         true,
-        ts.ScriptKind.TS,
+        jsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
       );
       return file;
     },
@@ -110,7 +113,11 @@ export function createCellProgram(source: string, name: string): CellProgram {
     directoryExists: () => true,
     getDirectories: () => [],
   };
-  const program = ts.createProgram({ rootNames: [fileName], options: compilerOptions, host });
+  const program = ts.createProgram({
+    rootNames: [fileName],
+    options: compilerOptionsFor(jsx),
+    host,
+  });
   const parsed = program.getSourceFile(fileName);
   if (!parsed) throw new Error(`the Program did not load ${fileName}`);
   return { program, file: parsed, outputs };

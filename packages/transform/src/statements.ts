@@ -115,6 +115,13 @@ function wrapper(factory: ts.NodeFactory, statements: ts.Statement[]): ts.Statem
   return factory.createExpressionStatement(factory.createParenthesizedExpression(arrow));
 }
 
+function hasJsx(node: ts.Node): boolean {
+  if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
+    return true;
+  }
+  return ts.forEachChild(node, hasJsx) === true;
+}
+
 /** Rewrites the cell into `(async (__scope) => { "use strict"; <hoisted functions> <the rest> });`. */
 export function rewriteStatements(rewrite: Rewrite): ts.SourceFile {
   const visit = createVisitor(rewrite);
@@ -130,6 +137,7 @@ export function rewriteStatements(rewrite: Rewrite): ts.SourceFile {
   for (const statement of statements) {
     (ts.isFunctionDeclaration(statement) ? hoisted : body).push(...convert(statement, tools));
   }
+  if (hasJsx(rewrite.file)) rewrite.recorder.import("react/jsx-runtime");
   const all = [...hoisted, ...body];
   return rewrite.factory.updateSourceFile(rewrite.file, [wrapper(rewrite.factory, all)]);
 }

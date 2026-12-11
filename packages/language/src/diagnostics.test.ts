@@ -156,3 +156,13 @@ test("a .vue import is a component in a client cell, and unknown in a server cel
     ]);
   });
 });
+
+test("a .css import is allowed in a client cell and unknown in a server cell", async () => {
+  const source = 'import styles from "./theme.css";\nstyles.length;';
+  await withProject([client("c_000001", source), server("c_000002", source)], (p) => {
+    expect(messages(p, "c_000001")).toEqual([]);
+    expect(messages(p, "c_000002")).toEqual([
+      "Cannot find module './theme.css' or its corresponding type declarations.",
+    ]);
+  });
+});

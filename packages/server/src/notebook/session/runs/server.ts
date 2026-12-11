@@ -40,6 +40,7 @@ export function compileCell(context: SessionContext, record: CellRecord): Prepar
       ok: true,
       compiled: transform(record.source, {
         filename: cellUrl(context.ref, record.id),
+        jsx: record.type === "client",
       }),
     };
   } catch (error) {

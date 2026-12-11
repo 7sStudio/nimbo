@@ -2,6 +2,7 @@
 // module as JavaScript, a package's file that is no module as it is (revalidated by its ETag, never framed or run as a
 // page of its own, never loaded by another origin), the JSON-RPC error body (with its 4xx/5xx) that names the spec,
 // which the page shows as the import's failure, or the bare 404 of a path the path rule refuses.
+import { createHash } from "node:crypto";
 import type { FileHandle } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
@@ -81,11 +82,13 @@ export async function answerNpm({
     return;
   }
   const body = Buffer.from(found.body);
+  const version = createHash("sha256").update(body).digest("hex").slice(0, 16);
   response.writeHead(200, {
     "content-type": "text/javascript; charset=utf-8",
     "content-length": body.length,
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
+    "x-nimbo-version": version,
   });
   response.end(request.method === "HEAD" ? undefined : body);
 }

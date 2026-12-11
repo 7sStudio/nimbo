@@ -101,7 +101,12 @@ export function compilerOptions(
   };
   return realm === "server"
     ? { ...shared, lib: ["lib.esnext.d.ts"], types: ["node"] }
-    : { ...shared, lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"], types: [] };
+    : {
+        ...shared,
+        jsx: workspace.jsx ?? ts.JsxEmit.ReactJSX,
+        lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+        types: [],
+      };
 }
 
 const insideNodeModules = (fileName: string): boolean => fileName.includes("/node_modules/");

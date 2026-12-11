@@ -3,9 +3,13 @@
 import type { CellAnalysis } from "@jsnb/core";
 import ts from "typescript";
 
-import { checkFileSyntax, compilerOptions, parseCellSource } from "./program.js";
+import { checkFileSyntax, compilerOptionsFor, parseCellSource } from "./program.js";
 import { createRewrite } from "./rewrite.js";
 import { rewriteStatements } from "./statements.js";
+
+export type AnalyzeOptions = {
+  readonly jsx?: boolean;
+};
 
 type CacheEntry =
   | { readonly ok: true; readonly analysis: CellAnalysis }
@@ -14,26 +18,28 @@ type CacheEntry =
 const cache = new Map<string, CacheEntry>();
 const cacheLimit = 512;
 
-function remember(source: string, entry: CacheEntry): void {
+function remember(key: string, entry: CacheEntry): void {
   if (cache.size >= cacheLimit) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
   }
-  cache.set(source, entry);
+  cache.set(key, entry);
 }
 
 /**
  * Parses and classifies one cell and returns its frozen analysis; throws the same errors as `transform` for the
  * same source (`InvalidSyntax`, `DefaultExport`, `UnsupportedSyntax`, `ReservedName`). Nothing is printed or mapped.
  */
-export function analyze(source: string): CellAnalysis {
-  const cached = cache.get(source);
+export function analyze(source: string, options: AnalyzeOptions = {}): CellAnalysis {
+  const jsx = options.jsx === true;
+  const key = jsx ? `tsx\0${source}` : source;
+  const cached = cache.get(key);
   if (cached !== undefined) {
     if (cached.ok) return cached.analysis;
     throw cached.error;
   }
   try {
-    const file = parseCellSource(source, "cell.ts");
+    const file = parseCellSource(source, jsx ? "cell.tsx" : "cell.ts", jsx);
     checkFileSyntax(file);
     let analysis: CellAnalysis | undefined;
     const record: ts.TransformerFactory<ts.SourceFile> = (context) => (sourceFile) => {
@@ -42,12 +48,12 @@ export function analyze(source: string): CellAnalysis {
       analysis = rewrite.recorder.freeze();
       return sourceFile;
     };
-    ts.transform(file, [record], compilerOptions).dispose();
+    ts.transform(file, [record], compilerOptionsFor(jsx)).dispose();
     if (!analysis) throw new Error("the rewrite did not run");
-    remember(source, { ok: true, analysis });
+    remember(key, { ok: true, analysis });
     return analysis;
   } catch (error) {
-    remember(source, { ok: false, error });
+    remember(key, { ok: false, error });
     throw error;
   }
 }

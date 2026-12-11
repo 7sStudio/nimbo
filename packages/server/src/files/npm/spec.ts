@@ -38,6 +38,7 @@ const moduleExtensions: ReadonlySet<string> = new Set([
   ".cts",
   ".tsx",
   ".vue",
+  ".css",
 ]);
 
 /** A chunk's file name as esbuild's `[hash]` makes it. */

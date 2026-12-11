@@ -8,7 +8,7 @@ import { analyze } from "@jsnb/transform";
 export function analysisOf(type: CellType, source: string): CellAnalysis {
   if (type === "markdown") return emptyAnalysis();
   try {
-    return analyze(source);
+    return analyze(source, { jsx: type === "client" });
   } catch (error) {
     // A cell the user is still typing does not parse; it defines and uses nothing until it does.
     if (isJsnbError(error)) return emptyAnalysis();

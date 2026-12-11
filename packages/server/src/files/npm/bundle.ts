@@ -189,6 +189,35 @@ function workspaceVue(root: string, reads: Set<string>): Plugin {
   };
 }
 
+/** Compiles workspace `.css` files into ES modules that upsert a `<style data-nimbo-css>` tag in `<head>`. */
+function workspaceCss(root: string): Plugin {
+  return {
+    name: "nimbo-css",
+    setup(builder) {
+      builder.onLoad({ filter: /\.css$/, namespace: "file" }, async (args) => {
+        const { readFile } = await import("node:fs/promises");
+        const css = await readFile(args.path, "utf8");
+        const id = belowOf(root, args.path).slice("./".length);
+        const contents = [
+          `const id = ${JSON.stringify(id)};`,
+          `const css = ${JSON.stringify(css)};`,
+          'if (typeof document !== "undefined") {',
+          '  let el = document.querySelector(`style[data-nimbo-css="${CSS.escape(id)}"]`);',
+          "  if (!el) {",
+          '    el = document.createElement("style");',
+          "    el.dataset.nimboCss = id;",
+          "    document.head.appendChild(el);",
+          "  }",
+          "  el.textContent = css;",
+          "}",
+          "export default css;",
+        ].join("\n");
+        return { contents, loader: "js" };
+      });
+    },
+  };
+}
+
 /**
  * The workspace module `path` (a real path the rule allows) as a browser module of its own; refused when one of its
  * imports breaks the path rule.
@@ -200,7 +229,11 @@ export async function transformFile(
 ): Promise<Transformed> {
   const seen: Seen = { refused: false, requires: [], links: [] };
   const reads = new Set<string>();
-  const plugins = [externals(resolver, seen), workspaceVue(resolver.root, reads)];
+  const plugins = [
+    externals(resolver, seen),
+    workspaceVue(resolver.root, reads),
+    workspaceCss(resolver.root),
+  ];
   try {
     const options = { entryPoints: [path], absWorkingDir: dirname(path), plugins };
     const made = await buildUnder(options, signal);

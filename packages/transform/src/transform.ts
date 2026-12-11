@@ -11,6 +11,8 @@ import { rewriteStatements } from "./statements.js";
 export type TransformOptions = {
   /** The cell's virtual URL, `jsnb:///<notebook>.jsnb/<cellId>.ts`: the sourceURL and the map's file; its `file:` form is the map's only source. */
   readonly filename: string;
+  /** Enable TSX parsing and automatic JSX runtime transform (client cells). */
+  readonly jsx?: boolean;
 };
 
 export type TransformResult = {
@@ -31,10 +33,11 @@ function output(outputs: ReadonlyMap<string, string>, suffix: string): string {
  * `DefaultExport`, `UnsupportedSyntax`, `ReservedName`), a `JsnbError`; never returns a partial result.
  */
 export function transform(source: string, options: TransformOptions): TransformResult {
-  const { filename } = options;
+  const { filename, jsx = false } = options;
   const { program, file, outputs } = createCellProgram(
     source,
     filename.slice(filename.lastIndexOf("/") + 1),
+    jsx,
   );
   checkSyntax(program, file);
   let analysis: CellAnalysis | undefined;
