@@ -3,7 +3,7 @@
 // start, again after every reconnect, and again when the page is free on a live socket; a refusal with REALM_ATTACHED (1011, another tab has the page) makes this tab
 // view-only; a refusal because the notebook is not open (it closed, and the store follows its
 // reopen) leaves the attach unsettled rather than failed; any other refusal is reported to the store as a failed attach the page shows. The store mirrors realm.status from events; this file only attaches.
-import { bridgeCall, commandByName, isJsnbError, JsnbError } from "@jsnb/core";
+import { bridgeCall, commandByName, dependentsOf, isJsnbError, JsnbError } from "@jsnb/core";
 import type { SocketClient } from "@jsnb/client";
 import { Realm, realmRequestMethods } from "@jsnb/runtime-web";
 import { watch } from "vue";
@@ -151,7 +151,35 @@ export function mountRealm(doc: Document): MountedRealm {
   doc.body.append(host.park);
   containers.connect(host);
   const transport = transportOf(client, useActivityStore());
-  const realm = new Realm({ notebook, transport, mount: host.mount });
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const onControlChange = (cell: string, immediate: boolean): void => {
+    const existing = timers.get(cell);
+    if (existing !== undefined) clearTimeout(existing);
+    const fire = (): void => {
+      timers.delete(cell);
+      const graphCells = store.cellsInOrder.map((each) => {
+        const entry = store.mirror.graph.get(each.id);
+        return {
+          id: each.id,
+          type: each.type,
+          defines: entry?.defines ?? [],
+          uses: entry?.uses ?? [],
+          exports: entry?.exports ?? [],
+          dependsOn: entry?.dependsOn ?? [],
+        };
+      });
+      const dependents = dependentsOf({ cells: graphCells }, cell).filter((id) => id !== cell);
+      if (dependents.length === 0) return;
+      void store.runSelection({ cells: dependents });
+    };
+    if (immediate) {
+      fire();
+      return;
+    }
+    timers.set(cell, setTimeout(fire, 80));
+  };
+
+  const realm = new Realm({ notebook, transport, mount: host.mount, onControlChange });
   answerTheDaemon(client, realm, store);
 
   const attach = attacher(realm, store);

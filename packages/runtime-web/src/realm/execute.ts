@@ -2,6 +2,7 @@
 import type { RealmExecute } from "@jsnb/core";
 import { InvalidParams, RealmNotAttached } from "@jsnb/core";
 
+import { isMountableDom, isReactElement, mountReactElement } from "../display/reactMount.js";
 import { domSnapshot } from "../display/snapshot.js";
 import type { Run } from "./run.js";
 import { createRun } from "./run.js";
@@ -84,21 +85,47 @@ async function evaluate(run: Run, fn: CellFunction): Promise<Outcome> {
   }
 }
 
+/** Auto-mounts a returned React element or detached DOM node into the cell's container. */
+async function tryAutoMount(state: RealmState, run: Run, value: unknown): Promise<boolean> {
+  if (isReactElement(value)) {
+    run.flags.usedContainer = true;
+    const container = state.containers.ensure(run.cell);
+    const slot = document.createElement("div");
+    container.append(slot);
+    await mountReactElement(value, slot, state.context.importModule, (cleanup) => {
+      run.disposers.add(cleanup);
+    });
+    return true;
+  }
+  if (isMountableDom(value)) {
+    run.flags.usedContainer = true;
+    state.containers.ensure(run.cell).append(value);
+    return true;
+  }
+  return false;
+}
+
 /** Pending stream text, the value, the container's DOM, then the status. */
 async function settle(state: RealmState, run: Run, outcome: Outcome): Promise<void> {
   if (run.flags.stale) return;
   run.streams.flush();
+  let finalOutcome = outcome;
   if (outcome.ok && outcome.value !== undefined) {
-    run.report(valueOutput(outcome.value, run.limits.maxValueBytes));
+    try {
+      const mounted = await tryAutoMount(state, run, outcome.value);
+      if (!mounted) run.report(valueOutput(outcome.value, run.limits.maxValueBytes));
+    } catch (error) {
+      finalOutcome = { ok: false, error, durationMs: outcome.durationMs };
+    }
   }
   const container = run.flags.usedContainer ? state.containers.get(run.cell) : undefined;
   if (container) run.report({ kind: "dom", ...domSnapshot(container) });
   await state.reports.status({
     execution: run.execution,
-    status: outcome.ok ? "ok" : "error",
-    durationMs: outcome.durationMs,
+    status: finalOutcome.ok ? "ok" : "error",
+    durationMs: finalOutcome.durationMs,
     defines: [...run.defines].sort(),
-    ...(outcome.ok ? {} : { error: state.context.errorInfo(outcome.error) }),
+    ...(finalOutcome.ok ? {} : { error: state.context.errorInfo(finalOutcome.error) }),
   });
 }
 

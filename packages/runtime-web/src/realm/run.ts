@@ -7,6 +7,7 @@ import { createLayer, install } from "../bridge/layer.js";
 import type { RealmTransport } from "../bridge/transport.js";
 import type { Containers } from "../display/containers.js";
 import { createDisplay } from "../display/display.js";
+import { mountReactElement } from "../display/reactMount.js";
 import { createBuiltins } from "./builtins.js";
 import type { Disposers } from "./disposers.js";
 import { createDisposers } from "./disposers.js";
@@ -35,6 +36,8 @@ export type RunContext = {
   readonly errorInfo: (error: unknown) => ErrorInfo;
   /** The time the server kernel spends paused in the debugger, which a stub's timeout does not count. */
   readonly pauses: PauseClock;
+  /** Called when a reactive UI control changes in `cell`. */
+  readonly onControlChange: ((cell: string, immediate: boolean) => void) | undefined;
 };
 
 type RunFlags = {
@@ -96,7 +99,16 @@ export function createRun(
   const disposers = createDisposers();
   const bridge = createLayer();
   const defines = new Set<string>();
-  const display = createDisplay(containerOf(context, cell, flags));
+  const ensureContainer = containerOf(context, cell, flags);
+  const display = createDisplay(ensureContainer, {
+    onControlChange: (immediate) => {
+      if (!flags.stale) context.onControlChange?.(cell, immediate);
+    },
+    mountReact: (element, target) =>
+      mountReactElement(element, target, context.importModule, (cleanup) => {
+        disposers.add(cleanup);
+      }),
+  });
   const { env, listeners } = context;
   const on = context.events.on({
     disposers,

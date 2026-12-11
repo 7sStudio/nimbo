@@ -12,6 +12,11 @@ import { createCheckbox, createInput, createSelect, createSlider } from "./contr
 import { createFrame } from "./iframe.js";
 import { createMermaid } from "./mermaid.js";
 
+export type DisplayHooks = {
+  readonly onControlChange?: (immediate: boolean) => void;
+  readonly mountReact?: (element: unknown, target: HTMLElement) => Promise<void>;
+};
+
 export type Display = {
   /** The cell's container: the same element on every call, within the run and across runs. */
   readonly div: () => HTMLElement;
@@ -31,10 +36,12 @@ export type Display = {
   readonly checkbox: (options?: CheckboxOptions) => Control<boolean>;
   /** Renders a Mermaid diagram as a themed SVG via Pele. */
   readonly mermaid: (source: string) => HTMLElement;
+  /** Mounts a React element into the cell container and unmounts it cleanly on re-run. */
+  readonly react: (element: unknown) => Promise<HTMLElement>;
 };
 
 /** `container` returns the cell's container and marks it used by the run, so the run reports a `dom` output. */
-export function createDisplay(container: () => HTMLElement): Display {
+export function createDisplay(container: () => HTMLElement, hooks: DisplayHooks = {}): Display {
   return {
     div: () => container(),
     html: (html) => {
@@ -51,10 +58,16 @@ export function createDisplay(container: () => HTMLElement): Display {
       container().append(svg);
       return svg;
     },
-    slider: (options) => createSlider(container(), options),
-    input: (options) => createInput(container(), options),
-    select: (options) => createSelect(container(), options),
-    checkbox: (options) => createCheckbox(container(), options),
+    slider: (options) => createSlider(container(), options, hooks.onControlChange),
+    input: (options) => createInput(container(), options, hooks.onControlChange),
+    select: (options) => createSelect(container(), options, hooks.onControlChange),
+    checkbox: (options) => createCheckbox(container(), options, hooks.onControlChange),
     mermaid: (source) => createMermaid(container(), source),
+    react: async (element) => {
+      const slot = document.createElement("div");
+      container().append(slot);
+      if (hooks.mountReact !== undefined) await hooks.mountReact(element, slot);
+      return slot;
+    },
   };
 }

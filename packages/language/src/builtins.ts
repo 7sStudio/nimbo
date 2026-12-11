@@ -137,38 +137,44 @@ export function clientBuiltins(env: readonly string[]): string {
         readonly color?: string;
       },
     ): SVGSVGElement;
-    /** Renders a reactive range slider control. */
+    /** Renders a reactive range slider control; changing it automatically re-runs downstream dependent cells unless \`reactive: false\`. */
     slider(options?: {
       readonly label?: string;
       readonly min?: number;
       readonly max?: number;
       readonly step?: number;
       readonly value?: number;
+      readonly reactive?: boolean;
       readonly onChange?: (value: number) => void;
     }): DisplayControl<number>;
-    /** Renders a reactive input control. */
+    /** Renders a reactive input control; changing it automatically re-runs downstream dependent cells unless \`reactive: false\`. */
     input(options?: {
       readonly label?: string;
       readonly value?: string;
       readonly placeholder?: string;
       readonly type?: "text" | "number" | "search" | "email" | "url" | "date";
+      readonly reactive?: boolean;
       readonly onChange?: (value: string) => void;
     }): DisplayControl<string>;
-    /** Renders a reactive dropdown select control. */
+    /** Renders a reactive dropdown select control; changing it automatically re-runs downstream dependent cells unless \`reactive: false\`. */
     select(options: {
       readonly label?: string;
       readonly options: readonly string[];
       readonly value?: string;
+      readonly reactive?: boolean;
       readonly onChange?: (value: string) => void;
     }): DisplayControl<string>;
-    /** Renders a reactive checkbox control. */
+    /** Renders a reactive checkbox control; changing it automatically re-runs downstream dependent cells unless \`reactive: false\`. */
     checkbox(options?: {
       readonly label?: string;
       readonly checked?: boolean;
+      readonly reactive?: boolean;
       readonly onChange?: (value: boolean) => void;
     }): DisplayControl<boolean>;
     /** Renders a Mermaid diagram into the cell container as a themed SVG via Pele. */
     mermaid(source: string): HTMLElement;
+    /** Mounts a React element into the cell container (using workspace \`react-dom/client\`) and unmounts it on re-run. */
+    react(element: unknown): Promise<HTMLElement>;
   };
   /** Registers a cleanup that runs before the cell runs again, and when it is deleted. */
   export function dispose(cleanup: () => unknown): void;

@@ -51,6 +51,7 @@ export function createState(options: ResolvedOptions): RealmState {
     reports,
     importModule: (specifier) => loadModule(options.importUrl(specifier)),
     pauses: options.pauses,
+    onControlChange: options.onControlChange,
     errorInfo: (error) =>
       errorInfo(error, {
         frames: (stack) => framesOf(stack, files),

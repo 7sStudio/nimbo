@@ -38,6 +38,8 @@ export type RealmOptions = {
   readonly limits?: Partial<RealmLimits>;
   /** The time the server kernel spends paused in the debugger; default never paused. */
   readonly pauses?: PauseClock;
+  /** Called when a reactive UI control (`display.slider`/`select`/`input`/`checkbox`) changes in `cell`. */
+  readonly onControlChange?: (cell: string, immediate: boolean) => void;
 };
 
 export type ResolvedOptions = {
@@ -50,6 +52,7 @@ export type ResolvedOptions = {
   readonly importUrl: (specifier: string) => string;
   readonly limits: RealmLimits;
   readonly pauses: PauseClock;
+  readonly onControlChange: ((cell: string, immediate: boolean) => void) | undefined;
 };
 
 /** Nothing is swallowed: without a sink, the page's own error reporting shows it. */
@@ -68,5 +71,6 @@ export function resolveOptions(options: RealmOptions): ResolvedOptions {
     importUrl: options.importUrl ?? importUrl,
     limits: { ...defaultLimits, ...options.limits },
     pauses: options.pauses ?? neverPaused,
+    onControlChange: options.onControlChange,
   };
 }

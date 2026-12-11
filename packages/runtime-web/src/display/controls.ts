@@ -14,6 +14,7 @@ export type SliderOptions = {
   readonly max?: number;
   readonly step?: number;
   readonly value?: number;
+  readonly reactive?: boolean;
   readonly onChange?: (value: number) => void;
 };
 
@@ -22,6 +23,7 @@ export type InputOptions = {
   readonly value?: string;
   readonly placeholder?: string;
   readonly type?: "text" | "number" | "search" | "email" | "url" | "date";
+  readonly reactive?: boolean;
   readonly onChange?: (value: string) => void;
 };
 
@@ -29,12 +31,14 @@ export type SelectOptions = {
   readonly label?: string;
   readonly options: readonly string[];
   readonly value?: string;
+  readonly reactive?: boolean;
   readonly onChange?: (value: string) => void;
 };
 
 export type CheckboxOptions = {
   readonly label?: string;
   readonly checked?: boolean;
+  readonly reactive?: boolean;
   readonly onChange?: (value: boolean) => void;
 };
 
@@ -84,7 +88,11 @@ function wrapLabel(text: string | undefined, children: readonly Node[]): HTMLLab
   return wrapper;
 }
 
-export function createSlider(container: HTMLElement, options: SliderOptions = {}): Control<number> {
+export function createSlider(
+  container: HTMLElement,
+  options: SliderOptions = {},
+  onReactive?: (immediate: boolean) => void,
+): Control<number> {
   const min = options.min ?? 0;
   const max = options.max ?? 100;
   const step = options.step ?? 1;
@@ -104,12 +112,17 @@ export function createSlider(container: HTMLElement, options: SliderOptions = {}
     const next = Number(input.value);
     readout.textContent = String(next);
     emit(next);
+    if (options.reactive !== false) onReactive?.(false);
   });
   container.append(wrapper);
   return control;
 }
 
-export function createInput(container: HTMLElement, options: InputOptions = {}): Control<string> {
+export function createInput(
+  container: HTMLElement,
+  options: InputOptions = {},
+  onReactive?: (immediate: boolean) => void,
+): Control<string> {
   const initial = options.value ?? "";
   const input = document.createElement("input");
   input.type = options.type ?? "text";
@@ -120,12 +133,17 @@ export function createInput(container: HTMLElement, options: InputOptions = {}):
   const { control, emit } = makeControl(wrapper, initial, options.onChange);
   input.addEventListener("input", () => {
     emit(input.value);
+    if (options.reactive !== false) onReactive?.(false);
   });
   container.append(wrapper);
   return control;
 }
 
-export function createSelect(container: HTMLElement, options: SelectOptions): Control<string> {
+export function createSelect(
+  container: HTMLElement,
+  options: SelectOptions,
+  onReactive?: (immediate: boolean) => void,
+): Control<string> {
   const initial = options.value ?? options.options[0] ?? "";
   const select = document.createElement("select");
   select.setAttribute("style", fieldStyle);
@@ -140,6 +158,7 @@ export function createSelect(container: HTMLElement, options: SelectOptions): Co
   const { control, emit } = makeControl(wrapper, initial, options.onChange);
   select.addEventListener("change", () => {
     emit(select.value);
+    if (options.reactive !== false) onReactive?.(true);
   });
   container.append(wrapper);
   return control;
@@ -148,6 +167,7 @@ export function createSelect(container: HTMLElement, options: SelectOptions): Co
 export function createCheckbox(
   container: HTMLElement,
   options: CheckboxOptions = {},
+  onReactive?: (immediate: boolean) => void,
 ): Control<boolean> {
   const initial = options.checked ?? false;
   const input = document.createElement("input");
@@ -161,6 +181,7 @@ export function createCheckbox(
   const { control, emit } = makeControl(wrapper, initial, options.onChange);
   input.addEventListener("change", () => {
     emit(input.checked);
+    if (options.reactive !== false) onReactive?.(true);
   });
   container.append(wrapper);
   return control;
