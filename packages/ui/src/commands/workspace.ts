@@ -100,7 +100,7 @@ function downloadFile(name: string, content: string, mime: string): void {
   }, 10_000);
 }
 
-/** File > Export: HTML (full, App Mode, or code-only) and standalone TypeScript (.ts). */
+/** File > Export: HTML (full, App Mode, or code-only), Markdown (.md), and standalone TypeScript (.ts). */
 function exportCommands(): readonly Command[] {
   const session = useSessionStore();
   const store = useUiStore();
@@ -110,7 +110,7 @@ function exportCommands(): readonly Command[] {
     id: string,
     title: string,
     options: {
-      readonly format: "html" | "ts";
+      readonly format: "html" | "htmlApp" | "htmlCode" | "ts" | "markdown";
       readonly outputs: boolean;
       readonly app: boolean;
       readonly suffix: string;
@@ -131,7 +131,12 @@ function exportCommands(): readonly Command[] {
           });
           const stem = stripNotebookExtension(notebook.split("/").pop() ?? "notebook");
           const name = `${stem}${options.suffix}`;
-          const content = options.format === "ts" ? (result.ts ?? "") : result.html;
+          const content =
+            options.format === "ts"
+              ? (result.ts ?? "")
+              : options.format === "markdown"
+                ? (result.markdown ?? "")
+                : result.html;
           downloadFile(name, content, options.mime);
           store.toast({ kind: "success", title: `Exported ${name}` });
         } catch (error) {
@@ -154,18 +159,25 @@ function exportCommands(): readonly Command[] {
       mime: "text/html",
     }),
     make("ui.notebook.exportAppHtml", "Export as HTML (App Mode — Outputs Only)", {
-      format: "html",
+      format: "htmlApp",
       outputs: true,
       app: true,
       suffix: ".app.html",
       mime: "text/html",
     }),
     make("ui.notebook.exportCodeHtml", "Export as HTML (Code Only)", {
-      format: "html",
+      format: "htmlCode",
       outputs: false,
       app: false,
       suffix: ".code.html",
       mime: "text/html",
+    }),
+    make("ui.notebook.exportMarkdown", "Export as Markdown (.md)", {
+      format: "markdown",
+      outputs: true,
+      app: false,
+      suffix: ".md",
+      mime: "text/markdown",
     }),
     make("ui.notebook.exportTs", "Export as TypeScript Script (.ts)", {
       format: "ts",

@@ -51,6 +51,8 @@ export type LanguageProject = {
   readonly signature: (cell: CellId, at: CellPosition) => SignatureHelp | null;
   readonly definition: (cell: CellId, at: CellPosition) => readonly DefinitionTarget[];
   readonly rename: (cell: CellId, at: CellPosition, to: string) => RenameResult;
+  /** Disposes cached language services so workspace tsconfig.json and module resolution reload on next query. */
+  readonly reset: () => void;
   readonly dispose: () => void;
 };
 
@@ -101,6 +103,7 @@ export function createLanguageProject(options: LanguageProjectOptions): Language
     rename: at((where, to: string) => rename(files, where, to), {
       refused: "This cell has no code.",
     }),
+    reset: files.reset,
     dispose: files.dispose,
   };
 }

@@ -6,8 +6,14 @@ import ts from "typescript";
 import { clientBuiltins, serverBuiltins } from "./builtins.js";
 import type { CellDeclarations } from "./declarations.js";
 import { scanDeclarations } from "./declarations.js";
-import type { MemoryFiles } from "./host.js";
-import { compilerOptions, createHost, createMemoryFiles } from "./host.js";
+import type { MemoryFiles, WorkspaceTsConfig } from "./host.js";
+import {
+  compilerOptions,
+  createHost,
+  createMemoryFiles,
+  isWorkspaceConfigCurrent,
+  readWorkspaceConfig,
+} from "./host.js";
 import type { Lookup } from "./lookup.js";
 import type { LanguageCell } from "./types.js";
 import type { VirtualCell } from "./virtual.js";
@@ -20,6 +26,7 @@ export type EnvNames = { readonly server: readonly string[]; readonly client: re
 export type NotebookFiles = Lookup & {
   readonly sync: (cells: readonly LanguageCell[], env?: EnvNames) => void;
   readonly scanned: () => readonly ScannedCell[];
+  readonly reset: () => void;
   readonly dispose: () => void;
 };
 
@@ -52,10 +59,26 @@ function realmServices(options: {
   const registry =
     options.documentRegistry ?? ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root);
   const services = new Map<Realm, ts.LanguageService>();
+  let config: WorkspaceTsConfig | undefined;
+
+  const dispose = (): void => {
+    for (const languageService of services.values()) languageService.dispose();
+    services.clear();
+    config = undefined;
+  };
+
+  const activeConfig = (): WorkspaceTsConfig => {
+    if (config !== undefined && isWorkspaceConfigCurrent(root, config)) return config;
+    dispose();
+    config = readWorkspaceConfig(root);
+    return config;
+  };
+
   const service = (realm: Realm): ts.LanguageService => {
+    const active = activeConfig();
     const existing = services.get(realm);
     if (existing) return existing;
-    const settings = compilerOptions(realm, root, options.fallbackTypeRoots);
+    const settings = compilerOptions(realm, root, options.fallbackTypeRoots, active.options);
     const rootFiles = () => options.rootFiles(realm);
     const created = ts.createLanguageService(
       createHost({ root, compilerOptions: settings, memory, rootFiles }),
@@ -64,11 +87,7 @@ function realmServices(options: {
     services.set(realm, created);
     return created;
   };
-  const dispose = (): void => {
-    for (const languageService of services.values()) languageService.dispose();
-    services.clear();
-  };
-  return { service, dispose };
+  return { service, reset: dispose, dispose };
 }
 
 export function createNotebookFiles(options: {
@@ -139,6 +158,7 @@ export function createNotebookFiles(options: {
     scanned: () => scanned,
     service: services.service,
     sync,
+    reset: services.reset,
     dispose: services.dispose,
   };
 }

@@ -136,6 +136,7 @@ const notebookFile = (theme: string, syntax: string): AppMenuSpec => ({
         item("HTML (App Mode — Outputs Only)", "ui.notebook.exportAppHtml"),
         item("HTML (Code Only)", "ui.notebook.exportCodeHtml"),
         line,
+        item("Markdown (.md)", "ui.notebook.exportMarkdown"),
         item("TypeScript Script (.ts)", "ui.notebook.exportTs"),
       ],
     },

@@ -2,7 +2,7 @@
 // Cell files and the built-in declarations live in memory; everything else is read from disk, versioned by mtime
 // outside node_modules (an edited ./lib/prices.ts is seen) and constant inside it.
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import ts from "typescript";
 
@@ -46,33 +46,153 @@ function workspaceTypeRoots(root: string): string[] {
   }
 }
 
-/** Compiler options read from the workspace's nearest tsconfig.json, if present and valid. */
-function workspaceCompilerOptions(root: string): ts.CompilerOptions {
-  const configPath = ts.findConfigFile(root, (file) => ts.sys.fileExists(file), "tsconfig.json");
-  if (!configPath) return {};
-  const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
-  if (read.error || read.config === undefined) return {};
-  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, dirname(configPath));
+/** Resolved workspace tsconfig.json state with mtime stamp for change detection. */
+export type WorkspaceTsConfig = {
+  readonly configPath: string | undefined;
+  readonly configFiles: readonly string[];
+  readonly stamp: string;
+  readonly options: ts.CompilerOptions;
+};
+
+function configFilesStamp(files: readonly string[]): string {
+  return files
+    .map((file) => `${file}:${String(ts.sys.getModifiedTime?.(file)?.getTime() ?? 0)}`)
+    .join("|");
+}
+
+function resolveExtendedConfig(baseDir: string, specifier: string): string | undefined {
+  const expanded = specifier.replace(/^\$\{configDir\}/u, baseDir);
+  if (expanded.startsWith(".") || expanded.startsWith("/") || /^[A-Za-z]:[\\/]/u.test(expanded)) {
+    const candidate = resolve(baseDir, expanded);
+    if (ts.sys.fileExists(candidate)) return candidate;
+    if (!candidate.endsWith(".json") && ts.sys.fileExists(`${candidate}.json`))
+      return `${candidate}.json`;
+    const inside = join(candidate, "tsconfig.json");
+    if (ts.sys.fileExists(inside)) return inside;
+    return undefined;
+  }
+  for (let dir = baseDir; ; dir = dirname(dir)) {
+    const candidate = join(dir, "node_modules", expanded);
+    if (ts.sys.fileExists(candidate)) return candidate;
+    if (!candidate.endsWith(".json") && ts.sys.fileExists(`${candidate}.json`))
+      return `${candidate}.json`;
+    const inside = join(candidate, "tsconfig.json");
+    if (ts.sys.fileExists(inside)) return inside;
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
+function collectConfigFiles(entry: string): string[] {
+  const visited = new Set<string>();
+  const ordered: string[] = [];
+  const visit = (filePath: string): void => {
+    if (visited.has(filePath)) return;
+    visited.add(filePath);
+    ordered.push(filePath);
+    const read = ts.readConfigFile(filePath, (file) => ts.sys.readFile(file));
+    if (read.error || typeof read.config !== "object" || read.config === null) return;
+    const rawExtends: unknown = Reflect.get(read.config, "extends");
+    const specs =
+      typeof rawExtends === "string"
+        ? [rawExtends]
+        : Array.isArray(rawExtends)
+          ? rawExtends.filter((item): item is string => typeof item === "string")
+          : [];
+    const baseDir = dirname(filePath);
+    for (const spec of specs) {
+      const next = resolveExtendedConfig(baseDir, spec);
+      if (next !== undefined) visit(next);
+    }
+  };
+  visit(entry);
+  return ordered;
+}
+
+/** Extracts workspace compiler options that are safe to merge beneath Nimbo's virtual-file invariants. */
+function pickWorkspaceOptions(src: ts.CompilerOptions, configDir: string): ts.CompilerOptions {
   const allowed: ts.CompilerOptions = {};
-  const src = parsed.options;
-  if (src.paths !== undefined) allowed.paths = src.paths;
+  const baseUrl: unknown = Reflect.get(src, "baseUrl");
+  if (src.paths !== undefined) {
+    allowed.paths = src.paths;
+    if (src.pathsBasePath === undefined && typeof baseUrl !== "string")
+      allowed.pathsBasePath = configDir;
+  }
   if (src.pathsBasePath !== undefined) allowed.pathsBasePath = src.pathsBasePath;
-  if (src.jsx !== undefined) allowed.jsx = src.jsx;
-  if (src.jsxFactory !== undefined) allowed.jsxFactory = src.jsxFactory;
-  if (src.jsxFragmentFactory !== undefined) allowed.jsxFragmentFactory = src.jsxFragmentFactory;
-  if (src.jsxImportSource !== undefined) allowed.jsxImportSource = src.jsxImportSource;
+  if (typeof baseUrl === "string") Reflect.set(allowed, "baseUrl", baseUrl);
+  if (src.rootDirs !== undefined) allowed.rootDirs = src.rootDirs;
+  if (src.customConditions !== undefined) allowed.customConditions = src.customConditions;
+  if (src.moduleSuffixes !== undefined) allowed.moduleSuffixes = src.moduleSuffixes;
+  if (src.strict !== undefined) allowed.strict = src.strict;
+  if (src.noImplicitAny !== undefined) allowed.noImplicitAny = src.noImplicitAny;
+  if (src.strictNullChecks !== undefined) allowed.strictNullChecks = src.strictNullChecks;
+  if (src.strictFunctionTypes !== undefined) allowed.strictFunctionTypes = src.strictFunctionTypes;
+  if (src.strictBindCallApply !== undefined) allowed.strictBindCallApply = src.strictBindCallApply;
+  if (src.strictPropertyInitialization !== undefined)
+    allowed.strictPropertyInitialization = src.strictPropertyInitialization;
+  if (src.noImplicitThis !== undefined) allowed.noImplicitThis = src.noImplicitThis;
+  if (src.alwaysStrict !== undefined) allowed.alwaysStrict = src.alwaysStrict;
+  if (src.useUnknownInCatchVariables !== undefined)
+    allowed.useUnknownInCatchVariables = src.useUnknownInCatchVariables;
+  if (src.noUncheckedIndexedAccess !== undefined)
+    allowed.noUncheckedIndexedAccess = src.noUncheckedIndexedAccess;
+  if (src.exactOptionalPropertyTypes !== undefined)
+    allowed.exactOptionalPropertyTypes = src.exactOptionalPropertyTypes;
+  if (src.noPropertyAccessFromIndexSignature !== undefined)
+    allowed.noPropertyAccessFromIndexSignature = src.noPropertyAccessFromIndexSignature;
+  if (src.noImplicitOverride !== undefined) allowed.noImplicitOverride = src.noImplicitOverride;
+  if (src.noFallthroughCasesInSwitch !== undefined)
+    allowed.noFallthroughCasesInSwitch = src.noFallthroughCasesInSwitch;
+  if (src.allowUnreachableCode !== undefined)
+    allowed.allowUnreachableCode = src.allowUnreachableCode;
+  if (src.allowUnusedLabels !== undefined) allowed.allowUnusedLabels = src.allowUnusedLabels;
   if (src.experimentalDecorators !== undefined)
     allowed.experimentalDecorators = src.experimentalDecorators;
   if (src.emitDecoratorMetadata !== undefined)
     allowed.emitDecoratorMetadata = src.emitDecoratorMetadata;
   if (src.useDefineForClassFields !== undefined)
     allowed.useDefineForClassFields = src.useDefineForClassFields;
-  if (src.noUncheckedIndexedAccess !== undefined)
-    allowed.noUncheckedIndexedAccess = src.noUncheckedIndexedAccess;
-  if (src.exactOptionalPropertyTypes !== undefined)
-    allowed.exactOptionalPropertyTypes = src.exactOptionalPropertyTypes;
-  if (src.strictNullChecks !== undefined) allowed.strictNullChecks = src.strictNullChecks;
+  if (src.lib !== undefined) allowed.lib = src.lib;
+  if (src.jsxImportSource !== undefined) allowed.jsxImportSource = src.jsxImportSource;
+  if (src.jsxFactory !== undefined) allowed.jsxFactory = src.jsxFactory;
+  if (src.jsxFragmentFactory !== undefined) allowed.jsxFragmentFactory = src.jsxFragmentFactory;
+  if (src.types !== undefined) allowed.types = src.types;
+  if (src.typeRoots !== undefined) allowed.typeRoots = src.typeRoots;
+  if (src.allowSyntheticDefaultImports !== undefined)
+    allowed.allowSyntheticDefaultImports = src.allowSyntheticDefaultImports;
   return allowed;
+}
+
+/** Reads the workspace's nearest tsconfig.json (including `extends`), with mtime tracking. */
+export function readWorkspaceConfig(root: string): WorkspaceTsConfig {
+  const configPath = ts.findConfigFile(root, (file) => ts.sys.fileExists(file), "tsconfig.json");
+  if (!configPath) return { configPath: undefined, configFiles: [], stamp: "", options: {} };
+  const configFiles = collectConfigFiles(configPath);
+  const stamp = configFilesStamp(configFiles);
+  const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
+  if (read.error || read.config === undefined)
+    return { configPath, configFiles, stamp, options: {} };
+  const configDir = dirname(configPath);
+  const parsed = ts.parseJsonConfigFileContent(
+    read.config,
+    ts.sys,
+    configDir,
+    undefined,
+    configPath,
+  );
+  return {
+    configPath,
+    configFiles,
+    stamp,
+    options: pickWorkspaceOptions(parsed.options, configDir),
+  };
+}
+
+/** True while the workspace's nearest tsconfig.json and its extended configs are unchanged on disk. */
+export function isWorkspaceConfigCurrent(root: string, current: WorkspaceTsConfig): boolean {
+  const configPath = ts.findConfigFile(root, (file) => ts.sys.fileExists(file), "tsconfig.json");
+  if (configPath !== current.configPath) return false;
+  if (configPath === undefined) return true;
+  return configFilesStamp(current.configFiles) === current.stamp;
 }
 
 /** The compiler options for a realm, merging workspace tsconfig.json settings beneath notebook invariants. */
@@ -80,10 +200,11 @@ export function compilerOptions(
   realm: Realm,
   root: string,
   fallbackTypeRoots: readonly string[],
+  workspace: ts.CompilerOptions = readWorkspaceConfig(root).options,
 ): ts.CompilerOptions {
-  const workspace = workspaceCompilerOptions(root);
   const shared: ts.CompilerOptions = {
-    strict: true,
+    strict: workspace.strict ?? true,
+    noImplicitAny: workspace.noImplicitAny ?? false,
     ...workspace,
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
@@ -91,22 +212,39 @@ export function compilerOptions(
     moduleDetection: ts.ModuleDetectionKind.Force,
     allowImportingTsExtensions: true,
     noEmit: true,
-    noImplicitAny: false,
     skipLibCheck: true,
     allowJs: true,
     checkJs: false,
+    jsx: ts.JsxEmit.ReactJSX,
     resolveJsonModule: true,
     esModuleInterop: true,
-    typeRoots: [...workspaceTypeRoots(root), ...fallbackTypeRoots],
+    typeRoots: [
+      ...new Set([
+        ...(workspace.typeRoots ?? []),
+        ...workspaceTypeRoots(root),
+        ...fallbackTypeRoots,
+      ]),
+    ],
   };
-  return realm === "server"
-    ? { ...shared, lib: ["lib.esnext.d.ts"], types: ["node"] }
-    : {
-        ...shared,
-        jsx: workspace.jsx ?? ts.JsxEmit.ReactJSX,
-        lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
-        types: [],
-      };
+  if (realm === "server") {
+    return {
+      ...shared,
+      lib: [...new Set(["lib.esnext.d.ts", ...(workspace.lib ?? [])])],
+      types: [...new Set(["node", ...(workspace.types ?? [])])],
+    };
+  }
+  return {
+    ...shared,
+    lib: [
+      ...new Set([
+        "lib.esnext.d.ts",
+        "lib.dom.d.ts",
+        "lib.dom.iterable.d.ts",
+        ...(workspace.lib ?? []),
+      ]),
+    ],
+    types: [...new Set((workspace.types ?? []).filter((name) => name !== "node"))],
+  };
 }
 
 const insideNodeModules = (fileName: string): boolean => fileName.includes("/node_modules/");

@@ -1,5 +1,5 @@
-// `nimbo export`: notebook.export's HTML page, written to a file named from the working folder or
-// printed; outputs included unless --no-outputs, redacted by the daemon.
+// `nimbo export`: notebook.export as HTML, Markdown (.md), or a standalone TypeScript script,
+// written to a file named from the working folder or printed; outputs included unless --no-outputs, redacted by the daemon.
 import { rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -14,41 +14,80 @@ import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { notebookFlagHelp, notebookOption, readShortcut, withNotebook } from "./shortcut.js";
 
-const help = `nimbo export [file] [-n <notebook>] [--app] [--ts] [--no-outputs]:
-  export the notebook as HTML or a standalone TypeScript script
+type ExportFormat = "html" | "htmlApp" | "htmlCode" | "ts" | "markdown";
+
+const help = `nimbo export [file] [-n <notebook>] [--format <fmt>] [--app] [--no-outputs]:
+  export the notebook as HTML, Markdown (.md), or a TypeScript script
 
 HTML export is self-contained: markdown and Mermaid diagrams rendered as static
 SVG, code (omitted with --app), and each cell's last outputs with secrets
-redacted; no script runs in it. With --ts, exports server cells as a clean
-runnable standalone TypeScript script. Without a file output goes to stdout.
+redacted; no script runs in it. Markdown export (.md or --format markdown)
+produces GitHub-Flavored Markdown with fenced code blocks, tables, and Mermaid
+blocks. With --ts (or a .ts file), exports server cells as a runnable
+TypeScript script. Without a file, output goes to stdout.
 
 Examples:
   nimbo export report.html               write the full HTML page
   nimbo export --app report.html         App Mode HTML (no code blocks)
+  nimbo export report.md                 auto-detected Markdown export
+  nimbo export --format markdown         Markdown export to stdout
   nimbo export --ts script.ts            standalone runnable TypeScript script
   nimbo export --no-outputs > code.html  HTML with code only
 
 Flags:
 ${notebookFlagHelp}
+  --format <fmt>          html | htmlApp | htmlCode | ts | markdown (or md)
   --html                  HTML export (the default)
+  --markdown              GitHub-Flavored Markdown export (.md)
   --ts                    standalone runnable TypeScript script (server cells)
   --app                   App Mode HTML export: markdown and outputs only
-  --no-outputs            leave the outputs out (HTML only)
-  --theme <light|dark>    pin one theme (default: the reader's)
-  --json                  print { html, ts? } as JSON
+  --no-outputs            leave cell outputs out (HTML and Markdown)
+  --theme <light|dark>    pin one theme for HTML (default: the reader's)
+  --json                  print { html, ts?, markdown? } as JSON
 
 API: notebook.export
 `;
 
 const options = {
   ...notebookOption,
+  format: { type: "string" },
   html: { type: "boolean" },
+  markdown: { type: "boolean" },
   ts: { type: "boolean" },
   app: { type: "boolean" },
   // parseArgs reads --no-outputs as outputs: false (allowNegative)
   outputs: { type: "boolean" },
   theme: { type: "string" },
 } as const;
+
+export function parseExportFormat(
+  raw: string | undefined,
+  flags: { readonly html?: boolean; readonly markdown?: boolean; readonly ts?: boolean },
+  file: string | undefined,
+): ExportFormat {
+  if (raw !== undefined) {
+    if (raw === "md") return "markdown";
+    if (
+      raw === "html" ||
+      raw === "htmlApp" ||
+      raw === "htmlCode" ||
+      raw === "ts" ||
+      raw === "markdown"
+    )
+      return raw;
+    throw new InvalidArguments(
+      { argument: "--format", command: "export" },
+      `--format must be html, htmlApp, htmlCode, ts, or markdown, not ${JSON.stringify(raw)}.`,
+    );
+  }
+  if (flags.markdown === true) return "markdown";
+  if (flags.ts === true) return "ts";
+  if (flags.html === true) return "html";
+  const lower = file?.toLowerCase();
+  if (lower?.endsWith(".md") === true) return "markdown";
+  if (lower?.endsWith(".ts") === true) return "ts";
+  return "html";
+}
 
 /** The page written beside its target, then moved over it: a reader never sees half a page. */
 async function writePage(target: string, content: string): Promise<void> {
@@ -73,7 +112,23 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
       { argument: "--theme", command: "export" },
       `--theme is light or dark, not ${JSON.stringify(theme)}.`,
     );
-  const asTs = args.values.ts === true;
+  const file = args.positionals[0];
+  const rawFormat = typeof args.values.format === "string" ? args.values.format : undefined;
+  const requested = parseExportFormat(
+    rawFormat,
+    {
+      html: args.values.html === true,
+      markdown: args.values.markdown === true,
+      ts: args.values.ts === true,
+    },
+    file,
+  );
+  const format: ExportFormat =
+    requested === "html" && args.values.app === true
+      ? "htmlApp"
+      : requested === "html" && args.values.outputs === false
+        ? "htmlCode"
+        : requested;
   const output = await withNotebook(
     io,
     args,
@@ -81,9 +136,9 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     (session, notebook) =>
       session.call(notebookExport, {
         notebook,
-        format: asTs ? "ts" : "html",
+        format,
         outputs: args.values.outputs !== false,
-        app: args.values.app === true,
+        app: args.values.app === true || format === "htmlApp",
         ...(theme === undefined ? {} : { theme }),
       }),
   );
@@ -91,8 +146,12 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     await write(io.stdout, `${JSON.stringify(output)}\n`);
     return exitCodes.ok;
   }
-  const body = asTs ? (output.ts ?? "") : output.html;
-  const file = args.positionals[0];
+  const body =
+    format === "ts"
+      ? (output.ts ?? "")
+      : format === "markdown"
+        ? (output.markdown ?? "")
+        : output.html;
   if (file === undefined) {
     await write(io.stdout, body);
     return exitCodes.ok;
@@ -105,7 +164,7 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
 
 export const exportShortcut: Shortcut = {
   name: "export",
-  summary: "export the notebook as one HTML page, to a file or stdout",
+  summary: "export the notebook as HTML, Markdown (.md), or a .ts script",
   help,
   run,
 };
