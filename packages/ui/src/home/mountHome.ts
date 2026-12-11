@@ -13,7 +13,6 @@ import { useHomeStore } from "../store/home";
 import { useGitStore } from "../store/git";
 import { useSettingsStore } from "../store/settings";
 import { useKeybindingsStore } from "../store/keybindings";
-import { useUpdateStore } from "../store/update";
 import { openSocket, useSessionStore } from "../store/socket";
 import Home from "./Home.vue";
 
@@ -31,7 +30,6 @@ export async function startHome(address: PageAddress): Promise<boolean> {
     useSettingsStore().start(),
     useKeybindingsStore().start(),
     useHomeStore().start(),
-    useUpdateStore().start(),
   ]);
   void useGitStore().start(); // the Source Control view's status, not waited for
   return true;

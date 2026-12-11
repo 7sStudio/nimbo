@@ -25,7 +25,6 @@
   "dependencies": {
     "@jsnb/client": "workspace:*",
     "@jsnb/core": "workspace:*",
-    "@jsnb/install": "workspace:*",
     "@jsnb/mcp": "workspace:*",
     "@jsnb/output-view": "workspace:*",
     "@jsnb/server": "workspace:*",

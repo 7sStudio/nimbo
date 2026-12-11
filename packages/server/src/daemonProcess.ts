@@ -7,11 +7,10 @@
 // real process.
 import { parseArgs } from "node:util";
 
-import { isJsnbError, JsnbError } from "@jsnb/core";
+import { isJsnbError } from "@jsnb/core";
 
 import type { LogLevel } from "./files/logs/logger.js";
 import type { ServerOptions } from "./options.js";
-import { handOverVariables } from "./restart.js";
 import type { RunningServer } from "./server.js";
 import { startServer } from "./server.js";
 
@@ -27,48 +26,8 @@ type DaemonHost = {
   readonly once: (signal: "SIGINT" | "SIGTERM" | "SIGHUP", listener: () => void) => unknown;
   readonly stdout: HostStream;
   readonly stderr: HostStream;
-  /** The process's environment, from which the hand-over's variables are taken. */
   readonly env?: Record<string, string | undefined>;
 };
-
-/** The exit code of a daemon whose workspace another daemon took over (an update's restart). */
-const handedOverCode = 5;
-
-/** What an update's restart handed this daemon, taken out of `env`. */
-function takeHandOver(env: Record<string, string | undefined>): Partial<ServerOptions> {
-  const token = env[handOverVariables.token];
-  const from = env[handOverVariables.from];
-  const failed = env[handOverVariables.failed];
-  const open = env[handOverVariables.open];
-  for (const name of Object.values(handOverVariables)) Reflect.deleteProperty(env, name);
-  let failure: { version: string; reason: string } | undefined;
-  try {
-    const parsed: unknown = failed === undefined ? undefined : JSON.parse(failed);
-    const version: unknown = Reflect.get(Object(parsed), "version");
-    const reason: unknown = Reflect.get(Object(parsed), "reason");
-    if (typeof version === "string" && typeof reason === "string") failure = { version, reason };
-  } catch {
-    // not the JSON a restart writes: no failure to report
-  }
-  const startedBy = {
-    ...(from === undefined || from === "" ? {} : { from }),
-    ...(failure === undefined ? {} : { failed: failure }),
-  };
-  let reopen: string[] = [];
-  try {
-    const parsed: unknown = open === undefined ? [] : JSON.parse(open);
-    reopen = Array.isArray(parsed)
-      ? parsed.filter((ref): ref is string => typeof ref === "string")
-      : [];
-  } catch {
-    // not the JSON a restart writes: nothing to open again
-  }
-  return {
-    ...(token === undefined || token === "" ? {} : { token }),
-    ...(Object.keys(startedBy).length === 0 ? {} : { startedBy }),
-    ...(reopen.length === 0 ? {} : { reopen }),
-  };
-}
 
 const guarded = new WeakSet<HostStream>();
 
@@ -160,7 +119,7 @@ export async function runDaemon(argv: readonly string[], host: DaemonHost): Prom
     tell(host.stderr, line({ name: "InvalidArguments", message: `${parsed.reason}\n${usage}` }));
     return 2;
   }
-  const starting = startServer({ ...parsed.options, ...takeHandOver(host.env ?? {}) });
+  const starting = startServer(parsed.options);
   // listened for from the start on: server.json names the daemon before the start returns, and a signal the process
   // does not handle yet would end it there and then, server.json left behind
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
@@ -183,12 +142,5 @@ export async function runDaemon(argv: readonly string[], host: DaemonHost): Prom
     line({ event: "listening", url: server.url, port: server.port, workspace: server.workspace }),
   );
   await server.closed;
-  const handed = server.handedOver();
-  if (handed === undefined) return 0;
-  if (handed.ok) return handedOverCode;
-  tell(
-    host.stderr,
-    failureLine(new JsnbError({ name: "UpdateRestartFailed", message: handed.reason, data: {} })),
-  );
-  return 1;
+  return 0;
 }

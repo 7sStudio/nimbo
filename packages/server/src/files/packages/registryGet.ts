@@ -6,7 +6,7 @@ import type { IncomingMessage } from "node:http";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 
-import { trustedByDefault } from "@jsnb/install";
+import { trustedByDefault } from "./network.js";
 
 import type { RegistryAccess } from "./registry.js";
 

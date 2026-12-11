@@ -12,7 +12,6 @@ import { NodeFrom, NodeManager } from "./nodes.js";
 import { KernelStatus, RealmStatus } from "./notebook.js";
 import { Output } from "./output.js";
 import { resolvedValueSchema } from "./settings.js";
-import { UpdateStatus } from "./update.js";
 import { NotebookList } from "./workspace.js";
 
 const path = z.object({ path: z.string() }).readonly();
@@ -56,7 +55,6 @@ export const eventTypes = [
   "git.changed",
   "git.progress",
   "git.running",
-  "update.state",
 ] as const;
 export type EventType = (typeof eventTypes)[number];
 
@@ -187,8 +185,6 @@ export const eventData = {
     .readonly(),
   "git.progress": z.object({ operation: z.string(), line: z.string() }).readonly(),
   "git.running": z.object({ operation: z.string().nullable() }).readonly(),
-  /** The app's update moved: a check, the download's progress, the install, a restart, a failure (workspace-level). */
-  "update.state": UpdateStatus.readonly(),
 } as const satisfies Record<EventType, z.ZodType>;
 
 const envelope = <T extends EventType>(type: T) =>
@@ -240,7 +236,6 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   envelope("git.changed"),
   envelope("git.progress"),
   envelope("git.running"),
-  envelope("update.state"),
 ]);
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 

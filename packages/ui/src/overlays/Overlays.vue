@@ -62,7 +62,6 @@ const views: Readonly<Record<Overlay["kind"], Component>> = {
   confirmSettings: lazy(() => import("./SettingsLeaveDialog.vue")),
   hint: lazy(() => import("./HintDialog.vue")),
   about: lazy(() => import("./AboutDialog.vue")),
-  confirmUpdate: lazy(() => import("./ConfirmUpdate.vue")),
 };
 </script>
 

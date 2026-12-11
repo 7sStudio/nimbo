@@ -4,14 +4,11 @@
 // the launcher's absolute path, which an upgrade keeps, since a GUI agent does not see the shell's PATH. An entry that
 // is there already with another command is replaced only when asked.
 import { execFile } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { productName } from "@jsnb/core";
 
-import { findOwnInstallation } from "../install/own.js";
 import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
@@ -24,7 +21,6 @@ import {
   entrySnippet,
   onPath,
   readConfig,
-  recordRegistrations,
   sameEntry,
   writeEntry,
 } from "../install/agents.js";
@@ -52,26 +48,10 @@ Flags:
   -y, --yes          do not ask: every agent found (or --agent), the default scope
 `;
 
-const real = (path: string): string => {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-};
-
-/** How an agent starts this install's MCP server: the launcher on PATH or the installer's, else Node on the CLI. */
-async function launch(io: Io): Promise<Launch> {
-  const installation = await findOwnInstallation();
-  const own =
-    installation.versionDir === undefined
-      ? undefined
-      : real(join(installation.versionDir, "bin", productName));
+/** How an agent starts this install's MCP server: `nimbo` on PATH, else Node on this CLI. */
+function launch(io: Io): Launch {
   const found = onPath(productName, io.env.PATH ?? "");
-  if (found !== undefined && (own === undefined || real(found) === own))
-    return { command: found, args: ["mcp"] };
-  if (installation.record !== undefined) return { command: installation.record.bin, args: ["mcp"] };
-  if (own !== undefined) return { command: own, args: ["mcp"] };
+  if (found !== undefined) return { command: found, args: ["mcp"] };
   return {
     command: io.execPath,
     args: [fileURLToPath(new URL("../main.js", import.meta.url)), "mcp"],
@@ -350,23 +330,12 @@ type Registered = { readonly agent: AgentId; readonly tone: Result["tone"]; read
 
 /** Registers with each chosen agent and records what was made; what each one gave. */
 async function apply(context: Context, chosen: readonly Agent[]): Promise<Registered[]> {
-  const made: Registration[] = [];
   const results: Registered[] = [];
   for (const agent of chosen) {
     const result = await register(context, agent);
     results.push({ agent: agent.id, tone: result.tone, line: result.line });
     await context.screen.step(result.tone, agent.label, result.line);
-    if (!result.done) continue;
-    made.push({
-      agent: agent.id,
-      command: context.server.command,
-      ...(agent.id === "claude-code" ? { scope: context.scope } : {}),
-      ...(agent.file === undefined || agent.id === "claude-code" ? {} : { file: agent.file }),
-    });
   }
-  const installation = await findOwnInstallation();
-  if (installation.method === "installer" && installation.dataDir !== undefined)
-    await recordRegistrations(installation.dataDir, made);
   return results;
 }
 
@@ -419,7 +388,7 @@ export async function mcpInstall(argv: readonly string[], io: Io): Promise<ExitC
     );
   }
   const only = chosenIds(stringOf(args.values.agent));
-  const server = await launch(io);
+  const server = launch(io);
   if (args.values.print === true) {
     await printOnly(io, server, scope ?? "user", args.json);
     return exitCodes.ok;

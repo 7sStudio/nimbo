@@ -227,8 +227,4 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Extra patterns",
     "Regular expressions whose matches are redacted too.",
   ),
-  "update.mode": userOnly(
-    "Update mode",
-    "auto checks for a new release after the daemon starts and once a day, downloads and installs it in the background, then offers Restart to Update; notify checks and shows the notice, the download waits for you; off never checks. A check reads the releases' manifest and sends nothing about you.",
-  ),
 };

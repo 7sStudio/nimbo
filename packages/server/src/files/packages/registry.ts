@@ -6,7 +6,7 @@
 // does, `_authToken` before `username` with `_password` before `_auth`. Credentials are looked up per request URL, so
 // a registry .npmrc holds none for gets none, whichever registry the setting names. A yarn workspace with a
 // .yarnrc.yml (its own or the user's) reads that in place of .npmrc, as yarn berry does, under the same rule.
-import { bypassesProxy, proxyUrl } from "@jsnb/install";
+import { bypassesProxy, proxyUrl } from "./network.js";
 
 import { readRegularFile } from "../regularFile.js";
 import type { NpmConfigWhere } from "./npmrc.js";

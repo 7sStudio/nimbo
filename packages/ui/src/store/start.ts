@@ -11,7 +11,6 @@ import { openSocket, useSessionStore } from "./socket.js";
 import { useGitStore } from "./git.js";
 import { useSettingsStore } from "./settings.js";
 import { useKeybindingsStore } from "./keybindings.js";
-import { useUpdateStore } from "./update.js";
 import { useWorkspaceStore } from "./workspace.js";
 
 const notOpen = (error: unknown): boolean =>
@@ -65,7 +64,6 @@ export async function startPage(address: PageAddress): Promise<boolean> {
     useWorkspaceStore().start(),
     useSettingsStore().start(),
     useKeybindingsStore().start(),
-    useUpdateStore().start(),
   ]);
   void useGitStore().start(); // the Source Control view's status, not waited for: a slow git never holds the page
   return true;

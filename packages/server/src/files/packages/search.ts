@@ -8,7 +8,7 @@
 // reached, answers an error or something else than the search shape is PackageSearchFailed with a reason the page
 // shows as it is: never a credential, nor a proxy's.
 import { JsnbError } from "@jsnb/core";
-import { connectionFailure } from "@jsnb/install";
+import { connectionFailure } from "./network.js";
 import { z } from "zod";
 
 import { serverVersion } from "../version.js";

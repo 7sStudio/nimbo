@@ -48,10 +48,8 @@ export type Overlay =
       readonly action: "discard" | "commitAll";
       readonly paths: readonly string[];
     }
-  /** Help > About: the version, its Nodes and install, the update's action, Copy. */
+  /** Help > About: the version, its Nodes and platform, Copy. */
   | { readonly kind: "about" }
-  /** Restart to Update while cells run asks first, as VS Code asks before reloading with running tasks. */
-  | { readonly kind: "confirmUpdate" }
   /** Leaving the notebook for Home with changes not on disk asks first: Save, Don't Save or Cancel, as VS Code does. */
   | { readonly kind: "confirmLeave" }
   /** Closing Settings or leaving the page with unsaved Settings (JSON) text asks first: Save, Don't Save or Cancel;

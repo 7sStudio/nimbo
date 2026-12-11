@@ -23,7 +23,6 @@ const help = (tutorial: MenuItem | null): AppMenuSpec => ({
     ...(tutorial === null ? [] : [tutorial, line]),
     item("Show All Commands", "ui.palette.open"),
     line,
-    item("Check for Updates…", "ui.update.check"),
     item("About", "ui.about.open"),
   ],
 });

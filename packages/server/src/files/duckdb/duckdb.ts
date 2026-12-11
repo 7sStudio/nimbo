@@ -12,8 +12,9 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { JsnbError, productDataDir, productName } from "@jsnb/core";
-import { withLock } from "@jsnb/install";
 import { findDuckdb, useDuckdbFolder } from "@jsnb/query-sql/node";
+
+const withLock = async <T>(_dir: string, fn: () => Promise<T>, _meta?: unknown): Promise<T> => fn();
 
 import { duckdbPins } from "./pins.js";
 

@@ -4,7 +4,6 @@ import type { IdGenerator, NotebookDocument, Settings } from "@jsnb/core";
 import { currentVersion, parse, SavedRun, serialize } from "@jsnb/core";
 
 import { redactDeep } from "../../files/secrets/deep.js";
-import type { CarriedCell } from "../../files/update/carriedOutputs.js";
 import { serverVersion } from "../../files/version.js";
 import { analysisOf } from "./analysis.js";
 import type { DocumentHeader } from "./context.js";
@@ -62,22 +61,6 @@ function restoredRun(saved: SavedRun, cell: string, ids: IdGenerator): Execution
   };
 }
 
-/** The loaded cells with the runs an update's restart carried: each onto its cell when the cell's type and code in the
- * file are the ones that ran, and the file saved no run of its own for it. */
-export function withCarried(
-  loaded: LoadedDocument,
-  carried: Readonly<Record<string, CarriedCell>>,
-  ids: IdGenerator,
-): LoadedDocument {
-  const records = loaded.records.map((record): CellRecord => {
-    const cell = Object.hasOwn(carried, record.id) ? carried[record.id] : undefined;
-    if (cell === undefined || record.last !== undefined) return record;
-    if (cell.type !== record.type || cell.source !== record.source) return record;
-    return { ...record, last: restoredRun(cell.run, record.id, ids) };
-  });
-  return { ...loaded, records };
-}
-
 /** The empty notebook notebook.create writes. */
 export const emptyHeader = (): DocumentHeader => ({
   version: currentVersion,
@@ -107,24 +90,6 @@ function savedRunOf(record: CellRecord, redact: (text: string) => string): Saved
     ...(run.error === undefined ? {} : { error: run.error }),
   };
   return SavedRun.parse(redactDeep(saved, redact));
-}
-
-/** The runs an update's restart carries for the cells: each one's last finished run with the type and code that ran it,
- * none for a cell whose run is under way or that ran other code than it holds now. */
-export function carriedOf(
-  records: readonly CellRecord[],
-  redact: (text: string) => string,
-): Record<string, CarriedCell> {
-  return Object.fromEntries(
-    records.flatMap((record) => {
-      const { last } = record;
-      if (last === undefined || !terminalStatuses.has(last.status)) return [];
-      const ran = record.ran ?? { source: record.source, type: record.type };
-      if (ran.source !== record.source || ran.type !== record.type) return [];
-      const run = savedRunOf(record, redact);
-      return run === undefined ? [] : [[record.id, { type: ran.type, source: ran.source, run }]];
-    }),
-  );
 }
 
 export type OutputsForm = {

@@ -75,8 +75,6 @@ export const mutatingCommands = [
   "settings.set",
   "settings.writeFile",
   "sql.install",
-  "update.install",
-  "update.restart",
   "workspace.open",
   "workspace.stop",
 ];

@@ -2,10 +2,8 @@
 // asked for, so it says so and exits 0 instead of 3; it starts no daemon and asks no question (its name is the intent).
 // A daemon that lives but does not answer is DaemonUnresponsive (exit 3), unless --force ends it by its pid.
 import { endSilent } from "@jsnb/client/node";
-import { productVersion, workspaceStop } from "@jsnb/core";
-import { lockHolder, sweepVersions, withLock } from "@jsnb/install";
+import { workspaceStop } from "@jsnb/core";
 
-import { findOwnInstallation } from "../install/own.js";
 import { silentDaemon } from "../daemon/frozen.js";
 import { readServerFile } from "../daemon/serverFile.js";
 import {
@@ -51,30 +49,6 @@ async function exited(pid: number): Promise<void> {
   if (alive(pid)) throw new DaemonStillRunning({ pid });
 }
 
-/**
- * After a daemon of an older installed version stopped: once its process is gone (10 s at most),
- * the versions nothing runs from any more are removed, as an upgrade leaves them for then.
- */
-async function sweepAfter(
-  daemon: { readonly pid: number; readonly version: string },
-  io: Io,
-): Promise<void> {
-  if (daemon.version === productVersion) return;
-  const installation = await findOwnInstallation();
-  if (installation.method !== "installer" || installation.dataDir === undefined) return;
-  for (let waited = 0; waited < 10_000 && alive(daemon.pid); waited += 100) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  const { dataDir } = installation;
-  // Another install or upgrade holding the lock sweeps itself; this one leaves the versions to it.
-  if ((await lockHolder(dataDir)) !== undefined) return;
-  const sweep = await withLock(dataDir, () => sweepVersions(dataDir, productVersion)).catch(() => ({
-    removed: [],
-  }));
-  for (const version of sweep.removed)
-    await write(io.stderr, `Removed ${version}: nothing runs from it any more.\n`);
-}
-
 /** No daemon answered: one that lives but is silent is DaemonUnresponsive, or ended with --force; else nothing to stop. */
 async function noAnswer(workspace: string, args: ShortcutArgs, io: Io): Promise<void> {
   const silent = await silentDaemon(workspace);
@@ -106,7 +80,6 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
       const daemon = await readServerFile(session.workspace);
       await session.call(workspaceStop, {});
       if (daemon !== undefined) await exited(daemon.pid);
-      if (daemon !== undefined) await sweepAfter(daemon, io);
       return session.root; // the folder the stopped daemon served, as it names it
     });
     await write(

@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bypassesProxy } from "@jsnb/install";
+import { bypassesProxy } from "./network.js";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { npmConfig, parseNpmrc } from "./npmrc.js";

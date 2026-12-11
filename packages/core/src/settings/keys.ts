@@ -64,6 +64,5 @@ export const settingsKeys = [
   "secrets.minLength",
   "secrets.publicNames",
   "secrets.patterns",
-  "update.mode",
 ] as const;
 export type SettingsKey = (typeof settingsKeys)[number];

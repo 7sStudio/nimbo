@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import type { SettingsKey } from "./keys.js";
 import { settingsKeys } from "./keys.js";
-import { UpdateMode } from "../model/update.js";
 import { settingsMeta } from "./meta.js";
 import { patternProblem, patternsMax, publicNamePattern } from "./secrets.js";
 
@@ -128,7 +127,6 @@ export const settingsShape = {
       .max(patternsMax, { error: `at most ${String(patternsMax)} patterns` })
       .default([]),
   ),
-  "update.mode": describe("update.mode", UpdateMode.default("auto")),
 };
 
 /** One Zod object with every key; parsing `{}` gives the defaults. */

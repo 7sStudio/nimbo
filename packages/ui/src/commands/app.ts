@@ -6,7 +6,6 @@ import { useGitStore } from "../store/git.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useSessionStore } from "../store/socket.js";
 import { useUiStore } from "../store/ui.js";
-import { updateAction, useUpdateStore } from "../store/update.js";
 import type { Args, Command } from "./command.js";
 import { gitCommands } from "./git.js";
 import { gitBranchCommands } from "./gitBranch.js";
@@ -194,14 +193,7 @@ function diffCommands(store: ReturnType<typeof useUiStore>): readonly Command[] 
 /** About, and the app's update as the gear's item and About's button offer it: check, download, restart, the release
  * notes; `ui.update.next` is whichever of them the state calls for. */
 function updateCommands(store: ReturnType<typeof useUiStore>): readonly Command[] {
-  const update = useUpdateStore();
   const session = useSessionStore();
-  const live = () => session.current !== null;
-  const state = () => update.status?.update.state;
-  const notes = () => {
-    const current = update.status?.update;
-    return current !== undefined && "notes" in current ? current.notes : undefined;
-  };
   return [
     ui(
       "ui.about.open",
@@ -210,47 +202,7 @@ function updateCommands(store: ReturnType<typeof useUiStore>): readonly Command[
         store.closePalette();
         store.overlay = { kind: "about" };
       },
-      live,
-    ),
-    ui(
-      "ui.update.check",
-      "Check for Updates…",
-      () => update.check(),
-      () =>
-        live() && state() !== undefined && state() !== "notApplicable" && state() !== "checking",
-    ),
-    ui(
-      "ui.update.install",
-      "Download Update",
-      () => update.install(),
-      () => live() && (state() === "available" || state() === "failed"),
-    ),
-    ui(
-      "ui.update.restart",
-      "Restart to Update",
-      (args) => update.restart(args?.force === true),
-      () => live() && (state() === "ready" || state() === "failed"),
-    ),
-    ui(
-      "ui.update.notes",
-      "Release Notes",
-      () => {
-        const url = notes();
-        if (url !== undefined) globalThis.open(url, "_blank", "noopener");
-      },
-      () => notes() !== undefined,
-    ),
-    ui(
-      "ui.update.next",
-      "Update",
-      () => {
-        const command = updateAction(update.status)?.command;
-        if (command === "update.check") return update.check();
-        if (command === "update.install") return update.install();
-        if (command === "update.restart") return update.restart();
-        return undefined;
-      },
-      () => live() && updateAction(update.status)?.command != null,
+      () => session.current !== null,
     ),
   ];
 }

@@ -11,12 +11,11 @@ import type { KernelEntry } from "@jsnb/kernel-node";
 import type { Adapter } from "../../kernel/debug/adapter.js";
 import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
-import type { CarriedCell } from "../../files/update/carriedOutputs.js";
 
 import { notebookPath, readNotebook } from "../../files/notebooks/notebookFile.js";
 import type { JsonEngines } from "../query/engines.js";
 import type { RealmDeps } from "../realm/state.js";
-import { emptyHeader, loadDocument, textOf, withCarried } from "../session/fileForm.js";
+import { emptyHeader, loadDocument, textOf } from "../session/fileForm.js";
 import type { Session } from "../session/session.js";
 import { createSession } from "../session/session.js";
 import { NotebookUnwritable } from "./openErrors.js";
@@ -46,8 +45,6 @@ export type NotebooksOptions = {
   /** How often each open notebook's file is checked for a move (moves.ts) and stat'ed for an external edit
    * (watch.ts); 2 s by default, 0 for never. */
   readonly moveCheckMs?: number;
-  /** The runs an update's restart carried for the notebook `ref`, given once. */
-  readonly carried?: (ref: string) => Readonly<Record<string, CarriedCell>> | undefined;
   /** Follows a session's file that left its path (set by createNotebooks for the sessions it opens). */
   readonly follow?: (session: Session) => Promise<void>;
 };
@@ -57,9 +54,7 @@ const codeOf = (error: unknown): unknown =>
 
 /** A session over the text of `ref`, announced with notebook.opened. */
 function start(options: NotebooksOptions, ref: string, path: string, text: string): Session {
-  const read = loadDocument(text, ref, options.ids);
-  const carried = options.carried?.(ref);
-  const loaded = carried === undefined ? read : withCarried(read, carried, options.ids);
+  const loaded = loadDocument(text, ref, options.ids);
   for (const warning of loaded.warnings) options.log.warn({ notebook: ref }, warning);
   const missing = async (): Promise<void> => {
     await options.follow?.(session);

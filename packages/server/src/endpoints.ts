@@ -17,8 +17,6 @@ export type EndpointOptions = {
   readonly routeTimeoutMs: number;
   readonly bundleTimeoutMs: number;
   readonly log: Log;
-  /** The licence files below /ui/notices/ (app.about links to them), or undefined for another path. */
-  readonly notices?: (rest: string) => Promise<{ body: Buffer; type: string } | undefined>;
 };
 
 type NpmModules = PageEndpoints["npm"];
@@ -59,10 +57,7 @@ export const pageEndpoints = (
     const agent = client.client !== "ui" && !policy.reveals("agent");
     return { json: redactDeep(value.json, agent ? redactor.redact : redactor.view("file")) };
   },
-  ui: async (rest) => {
-    const notice = await options.notices?.(rest);
-    return notice === undefined ? uiFile(options.uiDir, rest) : { kind: "file", ...notice };
-  },
+  ui: (rest) => uiFile(options.uiDir, rest),
   routes: async (call, signal) =>
     serveRoute(await workspace.notebooks.sessions(), call, {
       signal,

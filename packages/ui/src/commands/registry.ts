@@ -12,7 +12,6 @@ import { consented } from "./consent.js";
 import { neighbourOf } from "../store/marked.js";
 import { useSessionStore } from "../store/socket.js";
 import { useUiStore } from "../store/ui.js";
-import { useUpdateStore } from "../store/update.js";
 import type { Args, Command } from "./command.js";
 import { titleOf } from "./command.js";
 import { registryTitles } from "./labels.js";
@@ -111,7 +110,6 @@ export function registryCommands(): readonly Command[] {
   const parse = (command: AnyCommand, args: Args = {}) =>
     command.input.safeParse(filled(command, args, page()));
   const call = caller(session, ui, report);
-  const update = useUpdateStore();
 
   return publicCommands().map((command): Command => ({
     id: command.name,
@@ -132,10 +130,6 @@ export function registryCommands(): readonly Command[] {
         askedToRestart(notebook, ui, args, data.all === true)
       )
         return undefined;
-      // the update's steps go through its store, so the gear, About and the confirm of running cells follow them
-      if (command.name === "update.check") return update.check();
-      if (command.name === "update.install") return update.install();
-      if (command.name === "update.restart") return update.restart(data.force === true);
       return call(command, data);
     },
   }));

@@ -19,7 +19,6 @@ import {
 import { checkedInput } from "../commands/parse.js";
 import { findWorkspace } from "../daemon/workspace.js";
 import { InvalidArguments } from "../errors/cli.js";
-import { withLegacyConfigMoved } from "@jsnb/install";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import { writeHelp } from "../io/helpPage.js";
@@ -62,7 +61,7 @@ API: settings.get, settings.set, settings.schema
 function userSettingsPath(io: Io): string {
   const folder = productConfigDir(io.env, io.env.HOME ?? homedir(), io.platform);
   if (io.platform === "win32") return win32.join(folder, settingsFileName);
-  return join(withLegacyConfigMoved(folder), settingsFileName);
+  return join(folder, settingsFileName);
 }
 
 /** The positionals' names in an issue, where a generated command names its flags. */

@@ -106,8 +106,7 @@ const areaSummaries: Readonly<Record<string, string>> = {
   cache: "clear the cache of package bundles",
   sql: "check or install DuckDB, for SQL queries from the CLI and agents",
   language: "rename a name across the notebook's cells",
-  app: "which nimbo runs, on what and where it was installed",
-  update: "the running app's update: status, check, download and install, restart on it",
+  app: "which nimbo runs and on what",
 };
 
 /** What follows an area's commands: how code reads what they manage, and examples. */
