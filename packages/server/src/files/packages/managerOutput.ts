@@ -92,8 +92,16 @@ const remedies: readonly (readonly [RegExp, string])[] = [
     "No published version matches: check the version or tag after the @.",
   ],
   [
-    /\bE40[13]\b|FETCH_40[13]|\b40[13] (?:Unauthorized|Forbidden)\b/iu,
+    /\bE40[13]\b|FETCH_40[13]|\b40[13] (?:Unauthorized|Forbidden)\b|Unable to authenticate|need auth/iu,
     "The registry refused access: check the login or token for it in .npmrc.",
+  ],
+  [
+    /\bE407\b|FETCH_407|\b407\b.*Proxy|Proxy Authentication Required|ERR_PROXY_TUNNEL/iu,
+    "The proxy refused the connection: check https-proxy / proxy credentials in .npmrc or HTTPS_PROXY.",
+  ],
+  [
+    /UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT|SELF_SIGNED_CERT_IN_CHAIN|DEPTH_ZERO_SELF_SIGNED_CERT|CERT_UNTRUSTED|ERR_TLS_CERT_ALTNAME_INVALID/iu,
+    "The registry's TLS certificate is not trusted: configure cafile in .npmrc or set NODE_EXTRA_CA_CERTS.",
   ],
   [
     /\bE404\b|FETCH_404|\b404\b|Package not found|\bnot (?:found|in this registry)\b/iu,

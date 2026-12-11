@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { npmPage } from "../../fixtures/npmPage.js";
 import { body, modulesOf } from "../../fixtures/npmSplit.js";
 import { writeFiles } from "../../fixtures/packages.js";
-import { compilerFor } from "./vueFile.js";
+import { compilerFor } from "./bundle.js";
 
 const vueFolder = dirname(
   createRequire(new URL("../../../../ui/package.json", import.meta.url)).resolve(

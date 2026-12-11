@@ -2,6 +2,7 @@
 // quotes, lists, sections, `${NAME}`), the order of the environment, the workspace and the user, the registry and the
 // setting that overrides it, the credentials of the `//host/path/:` key nearest to a URL and of no other host, the
 // certificates of cafile and ca, and the proxy each URL goes through.
+import { createServer } from "node:http";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,8 +10,10 @@ import { join } from "node:path";
 import { bypassesProxy } from "./network.js";
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { remedyFor } from "./managerOutput.js";
 import { npmConfig, parseNpmrc } from "./npmrc.js";
 import { registryAccess } from "./registry.js";
+import { searchPackages } from "./search.js";
 
 async function folder(): Promise<string> {
   const path = await mkdtemp(join(tmpdir(), "nimbo-npmrc-"));
@@ -265,5 +268,91 @@ describe("the proxy of a URL", () => {
     ];
     for (const [url, list, bypassed] of cases)
       expect(bypassesProxy(new URL(url), list), `${url} ${list}`).toBe(bypassed);
+  });
+});
+
+describe("corporate Artifactory scoped registry, searchless fallback & remedies", () => {
+  it("routes scoped @corp queries to @corp:registry with path-scoped Artifactory token and falls back on 501", async () => {
+    const seen: { url: string; auth: string | undefined }[] = [];
+    const server = createServer((req, res) => {
+      seen.push({ url: req.url ?? "", auth: req.headers.authorization });
+      if (req.url?.includes("/-/v1/search")) {
+        res.statusCode = 501;
+        res.end();
+        return;
+      }
+      if (req.url === "/artifactory/api/npm/corp-npm/@corp%2Fwidgets") {
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            name: "@corp/widgets",
+            description: "Internal widgets",
+            "dist-tags": { latest: "2.1.0" },
+          }),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end();
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+    onTestFinished(
+      () =>
+        new Promise<void>((resolve) => {
+          server.close(() => {
+            resolve();
+          });
+        }),
+    );
+    const addr = server.address();
+    const port = addr !== null && typeof addr === "object" ? addr.port : 0;
+    const basePath = `//127.0.0.1:${String(port)}/artifactory/api/npm/corp-npm/`;
+    const npmrc = [
+      "registry=https://registry.npmjs.org/",
+      `@corp:registry=http:${basePath}`,
+      `${basePath}:_authToken=\${CORP_NPM_TOKEN}`,
+    ].join("\n");
+
+    const { access } = await world({ workspace: npmrc }, { CORP_NPM_TOKEN: "art-secret-tok" });
+    expect(access.registry).toBe("https://registry.npmjs.org");
+    expect(access.scopeRegistry?.("@corp")).toBe(
+      `http://127.0.0.1:${String(port)}/artifactory/api/npm/corp-npm`,
+    );
+
+    const answer = await searchPackages({
+      access,
+      query: "@corp/widgets",
+      limit: 5,
+      from: 0,
+    });
+    expect(answer.exactOnly).toBe(true);
+    expect(answer.results).toHaveLength(1);
+    expect(answer.results[0]).toMatchObject({
+      name: "@corp/widgets",
+      version: "2.1.0",
+      description: "Internal widgets",
+    });
+    expect(seen).toEqual([
+      {
+        url: "/artifactory/api/npm/corp-npm/-/v1/search?text=%40corp%2Fwidgets&size=5&from=0",
+        auth: "Bearer art-secret-tok",
+      },
+      {
+        url: "/artifactory/api/npm/corp-npm/@corp%2Fwidgets",
+        auth: "Bearer art-secret-tok",
+      },
+    ]);
+  });
+
+  it("provides actionable remedies for corporate TLS, proxy 407, and registry 401/403 failures", () => {
+    expect(remedyFor("Error: UNABLE_TO_VERIFY_LEAF_SIGNATURE")).toMatch(
+      /cafile|NODE_EXTRA_CA_CERTS/u,
+    );
+    expect(remedyFor("ERR_PNPM_FETCH_407 Proxy Authentication Required")).toMatch(/proxy/iu);
+    expect(remedyFor("npm error code E401 Unable to authenticate")).toMatch(/\.npmrc/u);
   });
 });

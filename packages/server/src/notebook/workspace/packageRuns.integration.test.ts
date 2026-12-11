@@ -154,3 +154,52 @@ describe("packages.cancel among runs of the same names", () => {
     });
   });
 });
+
+describe("post-install language service reset", () => {
+  it("clears TS2307 module diagnostics right after packages.add installs a typed package", async () => {
+    const typedPkg = {
+      name: "typed-pkg",
+      version: "1.0.0",
+      files: {
+        "package.json": JSON.stringify({
+          name: "typed-pkg",
+          version: "1.0.0",
+          type: "module",
+          types: "./index.d.ts",
+          exports: { ".": { types: "./index.d.ts", import: "./index.js" } },
+        }),
+        "index.js": "export const answer = 42;\n",
+        "index.d.ts": "export declare const answer: number;\n",
+      },
+    };
+    await withDaemon(async (daemon, ws) => {
+      const registry = await startRegistry(ws, [typedPkg]);
+      try {
+        await daemon.client.settings.set({ key: "packages.manager", value: "npm" });
+        await daemon.client.notebook.create({ path: "diag.nimbo.ts" });
+        const { cell } = await daemon.client.cell.add({
+          notebook: "diag.nimbo.ts",
+          type: "server",
+          source:
+            'import { answer } from "typed-pkg";\nconst doubled: number = answer * 2;\ndoubled;',
+        });
+
+        const before = await daemon.client.notebook.diagnostics({ notebook: "diag.nimbo.ts" });
+        const beforeCodes =
+          before.cells.find((c) => c.cell === cell.id)?.diagnostics.map((d) => d.code) ?? [];
+        expect(beforeCodes).toContain(2307);
+
+        await daemon.client.packages.add({ names: ["typed-pkg"] });
+
+        await expect
+          .poll(async () => {
+            const after = await daemon.client.notebook.diagnostics({ notebook: "diag.nimbo.ts" });
+            return after.cells.find((c) => c.cell === cell.id)?.diagnostics ?? [];
+          })
+          .toEqual([]);
+      } finally {
+        await registry.close();
+      }
+    });
+  });
+});

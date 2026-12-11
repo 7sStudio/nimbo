@@ -28,6 +28,8 @@ export type RegistryAnswer =
 
 export type RegistryGet = {
   readonly access: RegistryAccess;
+  /** Active target registry base URL (defaults to `access.registry`, overridden for scoped `@scope:registry` lookups). */
+  readonly registry?: string;
   readonly url: URL;
   readonly accept: string;
   readonly userAgent: string;
@@ -57,7 +59,8 @@ async function cappedBody(
 /** GETs `url`, which must be under the registry: its credentials never go anywhere else. */
 export async function registryGet(get: RegistryGet): Promise<RegistryAnswer> {
   const { access, url } = get;
-  const within = url.href.startsWith(`${access.registry}/`);
+  const targetRegistry = get.registry ?? access.registry;
+  const within = url.href.startsWith(`${targetRegistry}/`);
   const authorization = within ? access.authorization(url) : undefined;
   const proxy = access.proxy(url);
   const secure = url.protocol === "https:";

@@ -19,22 +19,28 @@ import { resolve } from "node:path";
 
 import { JsnbError, MissingPackage } from "@jsnb/core";
 
-import type { Resolver } from "./bareImport.js";
 import type { Built, Transformed } from "./bundle.js";
-import { buildFailure, transformFile } from "./bundle.js";
-import { BuildTimedOut, createBuildQueue, createTurns, defaultConcurrency } from "./buildQueue.js";
-import type { CachedSpec, NoteLog, Where } from "./cache.js";
-import type { Asset } from "./assets.js";
-import { isAssetPath, packageAsset } from "./assets.js";
-import { cachedBundle, heldBundle } from "./cache.js";
-import { createFailures, timedOutMs } from "./groupMemory.js";
-import { createFreshness, latestModule } from "./freshness.js";
-import { createGroups } from "./groups.js";
-import { installedAs, subpathAsWritten } from "./spelling.js";
-import { createPackageIndex } from "./packageIndex.js";
-import { findPackage } from "./resolve.js";
-import type { NpmSpec } from "./spec.js";
-import { isWorkspaceModule, parseNpmSpec } from "./spec.js";
+import { buildFailure, createFreshness, latestModule, transformFile } from "./bundle.js";
+import type { CachedSpec, NoteLog, Resolver, Where } from "./cache.js";
+import {
+  BuildTimedOut,
+  createBuildQueue,
+  createPackageIndex,
+  createTurns,
+  defaultConcurrency,
+  heldBundle,
+} from "./cache.js";
+import { cachedBundle, createFailures, createGroups, timedOutMs } from "./groups.js";
+import type { Asset, NpmSpec } from "./resolve.js";
+import {
+  findPackage,
+  installedAs,
+  isAssetPath,
+  isWorkspaceModule,
+  packageAsset,
+  parseNpmSpec,
+  subpathAsWritten,
+} from "./resolve.js";
 
 type Failure = { readonly spec: string; readonly reason: string };
 

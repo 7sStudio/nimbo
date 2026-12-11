@@ -2,7 +2,7 @@
 // waits for leaving the line or cancelled, and the limit measured from a build's start, not from the request.
 import { describe, expect, it } from "vitest";
 
-import { BuildTimedOut, createBuildQueue, createTurns, reasonOf } from "./buildQueue.js";
+import { BuildTimedOut, createBuildQueue, createTurns, reasonOf } from "./cache.js";
 
 type Seen = { running: number; most: number; readonly cancelled: string[] };
 

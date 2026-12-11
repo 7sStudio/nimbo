@@ -231,7 +231,11 @@ const ok = (status: number) => status >= 200 && status <= 299;
  * exactly as the query. */
 export async function searchPackages(search: SearchQuery): Promise<SearchAnswer> {
   const { access } = search;
-  const { registry } = access;
+  const scopeMatch = /^(@[a-z0-9~][a-z0-9-._~]*)(?:\/|$)/iu.exec(search.query.trim());
+  const registry =
+    (scopeMatch?.[1] !== undefined
+      ? access.scopeRegistry?.(scopeMatch[1].toLowerCase())
+      : undefined) ?? access.registry;
   const timeoutMs = search.timeoutMs ?? searchLimits.timeoutMs;
   const maxBytes = search.maxBytes ?? searchLimits.maxBytes;
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -241,6 +245,7 @@ export async function searchPackages(search: SearchQuery): Promise<SearchAnswer>
   const get = async (url: URL, accept: string) => {
     const answer = await registryGet({
       access,
+      registry,
       url,
       accept,
       userAgent: searchUserAgent,

@@ -29,6 +29,8 @@ function registryOf(value: string | null | undefined): string | undefined {
 export type RegistryAccess = {
   /** The registry's origin and path, without a trailing slash. */
   readonly registry: string;
+  /** Optional scoped registry (e.g. `@corp:registry` in `.npmrc`) without a trailing slash. */
+  readonly scopeRegistry?: (scope: string) => string | undefined;
   /** The Authorization header .npmrc gives `url`, or undefined. */
   readonly authorization: (url: URL) => string | undefined;
   /** Certificates trusted beside Node's own and the system's (`cafile`, `ca`, NODE_EXTRA_CA_CERTS). */
@@ -142,8 +144,13 @@ export async function registryAccess(where: RegistryWhere): Promise<RegistryAcce
   }
   const config = await npmConfig(where);
   const { env } = config;
-  const registry =
-    registryOf(where.setting) ?? registryOf(config.get("registry")) ?? publicRegistry;
+  const settingRegistry = registryOf(where.setting);
+  const registry = settingRegistry ?? registryOf(config.get("registry")) ?? publicRegistry;
+  const scopeRegistry = (scope: string): string | undefined => {
+    if (settingRegistry !== undefined) return undefined;
+    const normalized = scope.startsWith("@") ? scope.toLowerCase() : `@${scope.toLowerCase()}`;
+    return registryOf(config.get(`${normalized}:registry`));
+  };
   const cafile = firstSet(config.get("cafile"));
   const extra = firstSet(env.NODE_EXTRA_CA_CERTS);
   const ca = [
@@ -165,6 +172,7 @@ export async function registryAccess(where: RegistryWhere): Promise<RegistryAcce
   const noProxy = firstSet(config.get("noproxy"), env.NO_PROXY, env.no_proxy);
   return {
     registry,
+    scopeRegistry,
     authorization: (url) => authorizationOf(config.get, url),
     ca,
     strictSsl: config.get("strict-ssl") !== "false",
