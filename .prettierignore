@@ -1,4 +1,5 @@
-# Paths Prettier never touches: build output, lockfile, worktrees.
+# Paths Prettier never touches: build output, lockfile, worktrees, canonical notebook files.
+*.nimbo.ts
 dist
 coverage
 pnpm-lock.yaml

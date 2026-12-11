@@ -19,6 +19,7 @@ Click into the code of the cell below and press **Shift+Enter**. The cell runs, 
 // %% [server] id=c_t10003
 const greeting = "Hello from Node";
 greeting.toUpperCase()
+
 // %% [markdown] id=c_t10004
 /*
 The value of the **last expression** is the cell's result, shown under it. The cell's header shows a tick, how long the run took and `[1]`: this was the kernel's first run.

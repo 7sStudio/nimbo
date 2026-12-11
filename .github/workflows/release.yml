@@ -83,6 +83,7 @@ jobs:
       - name: Update Homebrew tap (7sStudio/homebrew-nimbo)
         env:
           TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -92,7 +93,7 @@ jobs:
           fi
           install -m 700 -d "$RUNNER_TEMP/ssh"
           (umask 077 && printf '%s\n' "$TAP_DEPLOY_KEY" > "$RUNNER_TEMP/ssh/key")
-          curl -fsSL https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com \(.)"' > "$RUNNER_TEMP/ssh/known_hosts"
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com \(.)"' > "$RUNNER_TEMP/ssh/known_hosts"
           export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/ssh/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts -o StrictHostKeyChecking=yes"
           git clone -q --depth 1 git@github.com:7sStudio/homebrew-nimbo.git tap
           mkdir -p tap/Formula

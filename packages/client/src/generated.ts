@@ -89,7 +89,7 @@ const workspace = (call: Caller) =>
 
 const notebook = (call: Caller) =>
   ({
-    /** Create an empty .nimbo.ts notebook file and open it. Fails if the file exists. */
+    /** Create an empty notebook file and open it. Fails if the file exists. */
     create: bind(call, notebookCreate),
     /** Open a notebook: load its file and start its kernel. Opening an open notebook changes nothing. */
     open: bind(call, notebookOpen),
