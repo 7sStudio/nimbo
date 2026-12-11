@@ -7,9 +7,14 @@ import type { RendererRegistry } from "../vue/renderers.js";
 import { mergeRegistries } from "../vue/renderers.js";
 import HtmlRenderer from "./HtmlRenderer.vue";
 import ImageRenderer from "./ImageRenderer.vue";
+import MermaidRenderer from "./MermaidRenderer.vue";
 
 export const defaultRenderers: RendererRegistry = {
-  mimes: { "text/html": HtmlRenderer, "image/*": ImageRenderer },
+  mimes: {
+    "text/html": HtmlRenderer,
+    "image/*": ImageRenderer,
+    "text/vnd.mermaid": MermaidRenderer,
+  },
   kinds: {},
 };
 

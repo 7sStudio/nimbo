@@ -36,6 +36,8 @@ const serverDisplay = `  export const display: {
     table(rows: readonly unknown[] | Readonly<Record<string, unknown>> | Map<unknown, unknown>, options?: { readonly columns?: readonly string[] }): void;
     /** Shows an image: bytes (a Buffer), a data: or https URL, SVG markup, or a file path in the workspace. */
     image(source: Uint8Array | ArrayBuffer | string, options?: { readonly mime?: string }): void;
+    /** Renders a Mermaid diagram as a themed SVG via Pele. */
+    mermaid(source: string): void;
   };`;
 
 /** The declaration file of the server realm's built-ins. */
@@ -135,6 +137,8 @@ export function clientBuiltins(env: readonly string[]): string {
       readonly checked?: boolean;
       readonly onChange?: (value: boolean) => void;
     }): DisplayControl<boolean>;
+    /** Renders a Mermaid diagram into the cell container as a themed SVG via Pele. */
+    mermaid(source: string): HTMLElement;
   };
   /** Registers a cleanup that runs before the cell runs again, and when it is deleted. */
   export function dispose(cleanup: () => unknown): void;

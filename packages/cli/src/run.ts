@@ -83,6 +83,11 @@ async function dispatch(argv: readonly string[], io: Io): Promise<ExitCode> {
     await write(io.stdout, await versionText());
     return exitCodes.ok;
   }
+  const [second] = rest;
+  if (second !== undefined && !second.startsWith("-") && findCommand(first, second) !== undefined) {
+    const code = await domain(first, rest, io);
+    if (code !== undefined) return code;
+  }
   const shortcut = shortcutNamed(first);
   if (shortcut !== undefined) return shortcut.run(rest, io);
   const code = await domain(first, rest, io);
@@ -97,7 +102,9 @@ function reordered(argv: readonly string[]): readonly string[] {
   const words = argv.slice(front);
   const [first, second] = words;
   const domainWords =
-    second !== undefined && !second.startsWith("-") && shortcutNamed(first ?? "") === undefined
+    second !== undefined &&
+    !second.startsWith("-") &&
+    (shortcutNamed(first ?? "") === undefined || findCommand(first ?? "", second) !== undefined)
       ? 2
       : 1;
   return [...words.slice(0, domainWords), ...argv.slice(0, front), ...words.slice(domainWords)];

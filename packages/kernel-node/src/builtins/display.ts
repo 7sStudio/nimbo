@@ -23,6 +23,7 @@ export type Display = {
   readonly json: (value: unknown) => void;
   readonly table: (rows: unknown, options?: TableOptions) => void;
   readonly image: (source: unknown, options?: ImageOptions) => void;
+  readonly mermaid: (source: unknown) => void;
 };
 
 /** The mime of display.table: the rows' JSON, shown as a grid. */
@@ -150,6 +151,10 @@ export function createDisplay(options: DisplayOptions): Display {
       // base64 bytes carry no text to redact; SVG markup and a URL do
       const text = output.mime === "image/svg+xml" || /^https?:/iu.test(output.data);
       options.emit(text ? { ...output, data: options.redact(output.data) } : output);
+    },
+    mermaid: (source: unknown) => {
+      const data = options.redact(typeof source === "string" ? source : String(source));
+      options.emit({ kind: "display", mime: "text/vnd.mermaid", data });
     },
   });
 }

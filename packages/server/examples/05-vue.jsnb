@@ -20,7 +20,7 @@
       "source": [
         "## Step 1: state in a cell of its own",
         "",
-        "`import` from `\"vue\"` works as in any Vue project, with its types and completions. The page gets Vue's full build, so components can use `template` strings; a `.vue` file is compiled by nimbo when a cell imports it (step 7). JSX is not supported.",
+        "`import` from `\"vue\"` works as in any Vue project, with its types and completions. The page gets Vue's full build, so components can use `template` strings; a `.vue` file is compiled by nimbo when a cell imports it (step 7).",
         "",
         "`store` is reactive state. It lives in this cell, not in a component, so the components below can be run again without losing it, as Vue's hot reload keeps state."
       ]

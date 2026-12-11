@@ -57,5 +57,8 @@
     "vite": "^8.4.1",
     "vue": "^3.5.47"
   },
-  "// devDependencies": "Everything here is a build input: the page ships as dist/, which bundles it, so a deployed app installs none of it."
+  "// devDependencies": "Everything here is a build input: the page ships as dist/, which bundles it, so a deployed app installs none of it.",
+  "dependencies": {
+    "pele": "^1.13.0"
+  }
 }

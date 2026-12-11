@@ -235,7 +235,12 @@ export async function transformFile(
     workspaceCss(resolver.root),
   ];
   try {
-    const options = { entryPoints: [path], absWorkingDir: dirname(path), plugins };
+    const options = {
+      entryPoints: [path],
+      absWorkingDir: dirname(path),
+      jsx: "automatic" as const,
+      plugins,
+    };
     const made = await buildUnder(options, signal);
     const commonJs = fromCommonJs(made);
     const text = commonJs ? withNamedExports(made.text, await commonJsNames(path)) : made.text;

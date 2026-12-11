@@ -1,7 +1,7 @@
 <!-- MarkdownBlock: a markdown cell rendered: the same block as a code cell, its header row saying "rendered", then the sanitized prose on white, its text starting on the same edge as the code. On hover, focus or selection its header row shows Edit, move up, move down and more; its fold arrow is always there, and folded (W) the cell is its header row alone, which says how many lines it holds. Enter, a double click or Edit opens its editor. -->
 <script setup lang="ts">
 import { ChevronDown, ChevronRight } from "@lucide/vue";
-import { computed, shallowRef } from "vue";
+import { computed, nextTick, ref, shallowRef, watch } from "vue";
 
 import { loadMarkdown } from "../editor/markdown";
 import type { CardPage, CardState } from "./card";
@@ -26,6 +26,59 @@ void loadMarkdown().then((loaded) => {
   render.value = loaded;
 });
 const html = computed(() => render.value?.(props.source) ?? "");
+const prose = ref<HTMLElement | null>(null);
+const peleVars: readonly (readonly [string, string])[] = [
+  ["--pele-bg", "var(--nimbo-code)"],
+  ["--pele-fg", "var(--nimbo-fg)"],
+  ["--pele-muted", "var(--nimbo-muted)"],
+  ["--pele-line", "var(--nimbo-fg-2)"],
+  ["--pele-surface", "var(--nimbo-head)"],
+  ["--pele-surface-alt", "var(--nimbo-well)"],
+  ["--pele-border", "var(--nimbo-grip)"],
+  ["--pele-accent", "var(--nimbo-client)"],
+  ["--pele-font", "var(--nimbo-font)"],
+  ["--pele-font-mono", "var(--nimbo-mono)"],
+  ["--pele-radius", "var(--nimbo-radius-control)"],
+];
+let mermaidRun = 0;
+
+async function renderMermaidBlocks(): Promise<void> {
+  const container = prose.value;
+  if (container === null) return;
+  const blocks = [...container.querySelectorAll<HTMLElement>('pre[data-lang="mermaid"]')];
+  if (blocks.length === 0) return;
+  const run = ++mermaidRun;
+  const { renderAsync } = await import("pele/lazy");
+  if (run !== mermaidRun) return;
+  for (const pre of blocks) {
+    const code = pre.textContent;
+    if (code.trim() === "") continue;
+    try {
+      const { svg } = await renderAsync(code);
+      if (run !== mermaidRun) return;
+      const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+      const root = parsed.documentElement;
+      if (root.tagName.toLowerCase() !== "svg") continue;
+      const wrap = document.createElement("div");
+      wrap.dataset.part = "mermaid-diagram";
+      wrap.style.overflowX = "auto";
+      wrap.style.paddingBlock = "0.25rem";
+      for (const [k, v] of peleVars) wrap.style.setProperty(k, v);
+      wrap.replaceChildren(document.importNode(root, true));
+      pre.replaceWith(wrap);
+    } catch {
+      // Keep the fallback <pre> block on syntax errors while editing.
+    }
+  }
+}
+
+watch(
+  [html, prose],
+  () => {
+    void nextTick(() => void renderMermaidBlocks());
+  },
+  { immediate: true },
+);
 const folded = computed(() => props.cell.folded);
 /** Folded, the name column says what is inside. */
 const about = computed(() => (folded.value ? props.cell.inside : props.cell.about));
@@ -87,6 +140,7 @@ const toggleSection = () => {
       </Tip>
       <div
         v-if="props.source.trim() !== ''"
+        ref="prose"
         class="ui:prose"
         :data-rendered="render !== null ? '' : undefined"
         v-html="html"

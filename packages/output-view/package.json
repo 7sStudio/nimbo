@@ -60,6 +60,7 @@
     "@lezer/highlight": "^1.2.5",
     "@tanstack/vue-table": "^9.3.1",
     "@tanstack/vue-virtual": "^3.13.58",
+    "pele": "^1.13.0",
     "reka-ui": "~2.11.0",
     "zod": "^4.6.7"
   },

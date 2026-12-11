@@ -10,6 +10,7 @@ import type {
 } from "./controls.js";
 import { createCheckbox, createInput, createSelect, createSlider } from "./controls.js";
 import { createFrame } from "./iframe.js";
+import { createMermaid } from "./mermaid.js";
 
 export type Display = {
   /** The cell's container: the same element on every call, within the run and across runs. */
@@ -28,6 +29,8 @@ export type Display = {
   readonly select: (options: SelectOptions) => Control<string>;
   /** Appends a reactive checkbox control. */
   readonly checkbox: (options?: CheckboxOptions) => Control<boolean>;
+  /** Renders a Mermaid diagram as a themed SVG via Pele. */
+  readonly mermaid: (source: string) => HTMLElement;
 };
 
 /** `container` returns the cell's container and marks it used by the run, so the run reports a `dom` output. */
@@ -52,5 +55,6 @@ export function createDisplay(container: () => HTMLElement): Display {
     input: (options) => createInput(container(), options),
     select: (options) => createSelect(container(), options),
     checkbox: (options) => createCheckbox(container(), options),
+    mermaid: (source) => createMermaid(container(), source),
   };
 }
