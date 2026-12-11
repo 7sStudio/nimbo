@@ -10,9 +10,9 @@ type Cause = { readonly cause?: unknown };
 
 type NodeFound = { readonly path: string; readonly version: string };
 const unsupportedNodeMessage = ({ path, version }: NodeFound): string =>
-  `Kernels need Node 22 or later, but ${path} is ${version === "unknown" ? "not a Node that reports its version" : `Node ${version}`}. Point kernel.nodePath at a Node 22+ binary.`;
+  `Kernels need Node 24 or later, but ${path} is ${version === "unknown" ? "not a Node that reports its version" : `Node ${version}`}. Point kernel.nodePath at a Node 24+ binary.`;
 
-/** The Node that would run the kernel (kernel.nodePath, else the daemon's) is older than 22. */
+/** The Node that would run the kernel (kernel.nodePath, else the daemon's) is older than 24. */
 export class UnsupportedNode extends JsnbError {
   declare readonly data: NodeFound;
   constructor(data: NodeFound, options: Cause = {}) {

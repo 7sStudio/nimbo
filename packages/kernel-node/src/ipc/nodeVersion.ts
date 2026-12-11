@@ -1,11 +1,11 @@
-// The Node check: kernels run on Node 22 or later; the version of kernel.nodePath is asked of that
+// The Node check: kernels run on Node 24 or later; the version of kernel.nodePath is asked of that
 // binary itself, the daemon's own is read in place.
 import { execFile } from "node:child_process";
 
 import { UnsupportedNode } from "./errors.js";
 
 /** The oldest Node major kernels run on. */
-export const minimumNodeMajor = 22;
+export const minimumNodeMajor = 24;
 
 type Found = { readonly version: string; readonly cause?: unknown };
 

@@ -62,7 +62,7 @@ export function buildSystemPrompt(context: PromptContext): string {
     scopeNote,
     "",
     "NIMBO RUNTIME & BUILT-INS (use these idiomatically):",
-    '- Server cells (`type: "server"`) run in Node 22+ with TypeScript and top-level `await`.',
+    '- Server cells (`type: "server"`) run in Node 24+ with TypeScript and top-level `await`.',
     '  - Built-in zero-dependency SQLite helper: `sql.from("table", rows)`, `sql.load("table", "data.csv" | "data.json")`, `` sql`SELECT ... WHERE x >= ${val}` ``, `sql.tables()`.',
     '  - Built-in server display: `display.table(rows)`, `display.chart(rows, { type: "bar"|"line"|"scatter", x, y, title })`, `display.http(responseOrObj)`, `display.mermaid(diagram)`, `display.html(html)`, `display.json(val)`.',
     "  - Typed RPC bridge: `export function foo(...)` or `export const data = ...` in a server cell automatically makes `foo` / `data` available in client cells (`await foo(...)`).",

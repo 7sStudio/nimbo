@@ -121,7 +121,7 @@ brew install 7sStudio/nimbo/nimbo
 You can also install directly from a GitHub Release tarball (handy in air-gapped or corporate environments):
 
 ```sh
-npm install -g https://github.com/7sStudio/nimbo/releases/latest/download/nimbo-0.4.1.tgz
+npm install -g https://github.com/7sStudio/nimbo/releases/latest/download/nimbo-0.4.2.tgz
 ```
 
 Check your installation and optionally register the MCP server with your coding agents:
@@ -329,9 +329,9 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 - **Live In-UI Agent** (`Cmd/Ctrl+L` floating bar, `Cmd/Ctrl+Shift+K` inline cell prompt, empty-notebook starter hero,
   and one-click **Fix with Agent** on cell errors): describe what you want and watch cells appear, packages install, and
   code run and self-debug with full error stacks right in front of you.
-- **Zero API keys required**: nimbo auto-detects local authenticated coding CLIs (**Claude Code**, **Cursor CLI / Grok
-  Build**, **Codex**, **Gemini CLI**, **OpenCode**) and wires them straight to `nimbo mcp`, or connects via HTTP to
-  OpenAI-compatible / Ollama / corporate gateways and Anthropic endpoints.
+- **Zero API keys required**: nimbo auto-detects local authenticated coding CLIs (**Claude Code**, **Antigravity CLI
+  (`agy`)**, **Cursor CLI / Grok Build**, **Codex**, **Gemini CLI**, **OpenCode**) and wires them straight to
+  `nimbo mcp`, or connects via HTTP to OpenAI-compatible / Ollama / corporate gateways and Anthropic endpoints.
 - Every operation goes through one command registry exposed as a `nimbo` subcommand and a curated **26-tool MCP server**
   (`--tools=all` opts into the full registry): add, edit, move, format, and run cells, read outputs as JSON, query them,
   type-check, rename, install packages, and check secrets.
@@ -367,6 +367,8 @@ claude-code over MCP"` in `nimbo outputs` and HTML exports.
 - Drag cells to reorder them, give them titles, fold them (Fold All Cells, Unfold All Cells, Fold All Other Cells), and
   collapse a heading's whole section.
 - Find in a cell's editor and in any output, with the match count in the field; every icon names itself in a tooltip.
+- **Help search & Command Palette**: search across **Settings**, **Commands**, **Keyboard Shortcuts**, and **Cells**
+  directly from the **Help** menu or `Cmd/Ctrl+Shift+P` and jump straight to any option.
 - Light and dark themes, several code colour themes, and settings at user and workspace scope, as in VS Code (a
   Settings page, or `nimbo config`).
 - **Home** lists the workspace's notebooks with search and a preview, and opens the tutorial and the examples.

@@ -130,7 +130,7 @@ async function cliSide(io: Io): Promise<Check[]> {
     {
       group: "Runtime",
       name: "node",
-      level: level(nodeMajor >= 22),
+      level: level(nodeMajor >= 24),
       detail: `${process.versions.node} (${io.execPath})`,
     },
     {

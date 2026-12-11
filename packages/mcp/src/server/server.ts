@@ -40,7 +40,7 @@ function agentName(name: string | undefined): string | undefined {
 /** What the server tells the agent once, in its `initialize` answer. */
 const instructions =
   "nimbo notebook tools (cell.run is cell_run). Paths are relative to the workspace root (nearest ancestor with .nimbo/); " +
-  "mutating tools start the daemon and open the notebook automatically. Server cells run in Node 22+ with built-in sql`...` / " +
+  "mutating tools start the daemon and open the notebook automatically. Server cells run in Node 24+ with built-in sql`...` / " +
   "sql.from(table, rows) / sql.load(table, csvOrJsonPath) (node:sqlite) and display.table/chart/http/mermaid/html/json; " +
   "export functions/values from server cells to expose them as typed RPCs/constants in client cells. Client cells run in the " +
   "browser with TSX/JSX auto-mount (return a JSX or DOM element directly, or display.react/div/chart/mermaid) and reactive " +

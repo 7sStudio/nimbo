@@ -77,9 +77,17 @@ const heavy = {
   expect: { poll: { timeout: 10_000, interval: 100 } },
 };
 
-/** Pure Node projects (no IO, no globals written) whose files share a worker instead of a fresh module graph each:
- * starting workers was about half of the unit stage. */
-const sharedWorker = new Set(["core", "transform", "query-json"]);
+/** Pure Node projects (no global process mutation) whose files share a worker instead of spawning a fresh
+ * module graph per file, cutting worker startup overhead significantly both locally and in CI. */
+const sharedWorker = new Set([
+  "core",
+  "tokens",
+  "transform",
+  "language",
+  "query-json",
+  "output-view-model",
+  "style-gate",
+]);
 
 const baseOf = (p: Project) => ({
   name: p.name,

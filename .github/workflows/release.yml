@@ -24,11 +24,22 @@ jobs:
           cache: pnpm
           registry-url: "https://registry.npmjs.org"
       - run: pnpm install --frozen-lockfile
+      - name: Restore ESLint cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'pnpm-lock.yaml') }}-
       - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm depcruise
-      - run: pnpm size
+      - name: Verify types, lint, boundaries, and bundle size in parallel
+        run: |
+          set -euo pipefail
+          pnpm typecheck & p1=$!
+          pnpm lint & p2=$!
+          pnpm depcruise & p3=$!
+          pnpm size & p4=$!
+          wait $p1 && wait $p2 && wait $p3 && wait $p4
       - run: pnpm pack:npm
       - name: Verify release tag, formula, and global install
         env:
