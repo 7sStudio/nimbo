@@ -2,6 +2,7 @@
 import {
   agentAcceptTurn,
   agentCancel,
+  agentInstallMcp,
   agentModels,
   agentPrompt,
   agentProviders,
@@ -40,5 +41,6 @@ export function agentHandlers({ agent }: Services): readonly Bound[] {
     bind(agentReset, ({ notebook }) => agent.reset(notebook)),
     bind(agentRevertTurn, ({ notebook, runId }) => agent.revertTurn(notebook, runId)),
     bind(agentAcceptTurn, ({ notebook, runId }) => agent.acceptTurn(notebook, runId)),
+    bind(agentInstallMcp, ({ provider }) => agent.installMcp(provider)),
   ];
 }

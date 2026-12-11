@@ -26,6 +26,8 @@ export const AgentProviderInfo = z
     available: z.boolean(),
     version: z.string().optional(),
     detail: z.string().optional(),
+    transport: z.enum(["mcp", "cli"]).optional(),
+    mcpConfigured: z.boolean().optional(),
   })
   .readonly();
 export type AgentProviderInfo = z.infer<typeof AgentProviderInfo>;

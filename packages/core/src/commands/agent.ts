@@ -101,3 +101,11 @@ export const agentAcceptTurn = defineCommand({
   output: z.object({ accepted: z.number().int().nonnegative() }),
   tags: { mutating: true, internal: true },
 });
+
+export const agentInstallMcp = defineCommand({
+  name: "agent.installMcp",
+  description: "Configure the Nimbo MCP server entry for a local agent CLI.",
+  input: z.object({ provider: AgentProviderId }),
+  output: z.object({ ok: z.boolean(), detail: z.string() }),
+  tags: { mutating: true, internal: true },
+});

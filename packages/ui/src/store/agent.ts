@@ -11,6 +11,7 @@ import type {
 import {
   agentAcceptTurn,
   agentCancel,
+  agentInstallMcp,
   agentModels,
   agentPrompt,
   agentProviders,
@@ -46,6 +47,7 @@ export const useAgentStore = defineStore("agent", () => {
   const selectedModel = ref<string | null>(null);
   const loadingProviders = ref(false);
   const loadingModels = ref(false);
+  const installingMcp = ref(false);
   const sending = ref(false);
   const inlineCell = ref<CellId | null>(null);
   const focusNonce = ref(0);
@@ -272,6 +274,28 @@ export const useAgentStore = defineStore("agent", () => {
     }
   }
 
+  async function installMcp(provider: AgentProviderId): Promise<boolean> {
+    const current = session.current;
+    if (current === null || installingMcp.value) return false;
+    installingMcp.value = true;
+    try {
+      const res = await current.client.call(agentInstallMcp, { provider });
+      if (res.ok) {
+        await refreshProviders();
+        ui.toast({ kind: "success", title: "Connected Nimbo MCP", text: res.detail });
+        return true;
+      }
+      ui.toast({ kind: "error", title: "Could not connect Nimbo MCP", text: res.detail });
+      return false;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      ui.toast({ kind: "error", title: "Could not connect Nimbo MCP", text: msg });
+      return false;
+    } finally {
+      installingMcp.value = false;
+    }
+  }
+
   async function cancel(): Promise<void> {
     const current = session.current;
     const path = notebook.mirror.notebook?.path;
@@ -322,6 +346,7 @@ export const useAgentStore = defineStore("agent", () => {
     selectedModel,
     loadingProviders,
     loadingModels,
+    installingMcp,
     sending,
     inlineCell,
     panelOpen,
@@ -330,6 +355,7 @@ export const useAgentStore = defineStore("agent", () => {
     refreshProviders,
     refreshState,
     loadModels,
+    installMcp,
     send,
     acceptTurn,
     revertTurn,

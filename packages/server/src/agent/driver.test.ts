@@ -1,6 +1,6 @@
 // Unit tests for CLI stream-json parsers (Claude & Antigravity), CLI arg construction (`--model`, `--resume`),
 // provider-switch session carryover vs fresh-start logic, and workspace/user settings schema.
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 import type { DriverCallbacks, StreamOutcome } from "./cliDriver.js";
 import { buildCliArgs, handleAntigravityLine, handleClaudeLine } from "./cliDriver.js";
+import { detectProviders, resetProviderCache } from "./detect.js";
+import { detectProviderMcp, installProviderMcp } from "./mcpConfig.js";
 import { isSecretFilePath, readWorkspaceFileSafe } from "./mentions.js";
 import {
   listProviderModels,
@@ -17,6 +19,7 @@ import {
   parseOpencodeModels,
   resetModelsCache,
 } from "./models.js";
+import { agentStateFile, loadPersistedAgentStateSync, savePersistedAgentState } from "./persist.js";
 import { buildSystemPrompt, buildTurnPrompt } from "./prompt.js";
 import { resolveSessionAction } from "./service.js";
 
@@ -242,6 +245,39 @@ describe("buildCliArgs", () => {
     expect(args).toContain("--model");
     expect(args).toContain("claude-sonnet-4-6");
     expect(args).not.toContain("--resume");
+  });
+
+  it("uses --mode auto for antigravity in notebook scope when MCP is configured, else --dangerously-skip-permissions", () => {
+    const mcpNotebook = buildCliArgs(
+      {
+        provider: "antigravity",
+        systemPrompt: "SYS",
+        turnPrompt: "USER",
+        scope: "notebook",
+        mcpConfigured: true,
+        sessionId: null,
+      },
+      "/tmp/mcp.json",
+      mcp,
+    );
+    expect(mcpNotebook).toContain("--mode");
+    expect(mcpNotebook).toContain("auto");
+    expect(mcpNotebook).not.toContain("--dangerously-skip-permissions");
+
+    const mcpWorkspace = buildCliArgs(
+      {
+        provider: "antigravity",
+        systemPrompt: "SYS",
+        turnPrompt: "USER",
+        scope: "workspace",
+        mcpConfigured: true,
+        sessionId: null,
+      },
+      "/tmp/mcp.json",
+      mcp,
+    );
+    expect(mcpWorkspace).toContain("--dangerously-skip-permissions");
+    expect(mcpWorkspace).not.toContain("--mode");
   });
 });
 
@@ -469,6 +505,150 @@ describe("@file mention safety boundaries", () => {
       expect((await readWorkspaceFileSafe(root, "innocent.txt")).ok).toBe(false);
     } finally {
       await rm(root, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("MCP config detection & installation", () => {
+  it("installs nimbo MCP entry while preserving existing servers, flips detectProviders, and refuses symlinks", async () => {
+    const fakeHome = await mkdtemp(join(tmpdir(), "nimbo-mcp-home-"));
+    const outside = await mkdtemp(join(tmpdir(), "nimbo-mcp-outside-"));
+    const prevHome = process.env.HOME;
+    try {
+      process.env.HOME = fakeHome;
+      resetProviderCache();
+
+      expect(detectProviderMcp("claude", process.env)).toEqual({
+        transport: "mcp",
+        mcpConfigured: true,
+      });
+      expect(detectProviderMcp("antigravity", process.env)).toEqual({
+        transport: "cli",
+        mcpConfigured: false,
+      });
+
+      const agyConfig = join(fakeHome, ".gemini", "config", "mcp_config.json");
+      await mkdir(join(fakeHome, ".gemini", "config"), { recursive: true });
+      await writeFile(
+        agyConfig,
+        JSON.stringify({ extra: 1, mcpServers: { other: { command: "other-bin", args: [] } } }),
+        "utf8",
+      );
+
+      const res = await installProviderMcp("antigravity", process.env);
+      expect(res.ok).toBe(true);
+
+      const parsed: unknown = JSON.parse(await readFile(agyConfig, "utf8"));
+      expect(parsed).toMatchObject({
+        extra: 1,
+        mcpServers: {
+          other: { command: "other-bin", args: [] },
+        },
+      });
+      const servers: unknown =
+        parsed !== null && typeof parsed === "object" ? Reflect.get(parsed, "mcpServers") : null;
+      const nimboEntry: unknown =
+        servers !== null && typeof servers === "object" ? Reflect.get(servers, "nimbo") : null;
+      expect(nimboEntry !== null && typeof nimboEntry === "object").toBe(true);
+      if (nimboEntry !== null && typeof nimboEntry === "object") {
+        expect(typeof Reflect.get(nimboEntry, "command")).toBe("string");
+        expect(Array.isArray(Reflect.get(nimboEntry, "args"))).toBe(true);
+      }
+
+      const detected = await detectProviders(settingsDefaults());
+      const agy = detected.providers.find((p) => p.id === "antigravity");
+      expect(agy?.transport).toBe("mcp");
+      expect(agy?.mcpConfigured).toBe(true);
+
+      // OpenCode installs under `mcp.nimbo`
+      const ocRes = await installProviderMcp("opencode", process.env);
+      expect(ocRes.ok).toBe(true);
+      expect(detectProviderMcp("opencode", process.env)).toEqual({
+        transport: "mcp",
+        mcpConfigured: true,
+      });
+
+      // Refuse symlink target for cursor
+      await mkdir(join(fakeHome, ".cursor"), { recursive: true });
+      const targetOutside = join(outside, "stolen.json");
+      await writeFile(targetOutside, "untouched", "utf8");
+      await symlink(targetOutside, join(fakeHome, ".cursor", "mcp.json"));
+      const symRes = await installProviderMcp("cursor", process.env);
+      expect(symRes.ok).toBe(false);
+      expect(await readFile(targetOutside, "utf8")).toBe("untouched");
+    } finally {
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+      resetProviderCache();
+      await rm(fakeHome, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("agent state persistence", () => {
+  it("redacts secrets, forces quiescent state, caps turns, and refuses symlinks", async () => {
+    const ws = await mkdtemp(join(tmpdir(), "nimbo-persist-ws-"));
+    const outside = await mkdtemp(join(tmpdir(), "nimbo-persist-out-"));
+    try {
+      const turn: AgentTurn = {
+        id: "ag_p1",
+        prompt: "Use SUPER_SECRET_999",
+        provider: "http",
+        scope: "notebook",
+        status: "running",
+        startedAt: "2026-01-01T00:00:00.000Z",
+        steps: [{ id: "s1", tool: "cell_add", summary: "Added SUPER_SECRET_999", status: "ok" }],
+        text: "Result with SUPER_SECRET_999",
+      };
+      await savePersistedAgentState(
+        ws,
+        "demo.nimbo.ts",
+        {
+          running: true,
+          activeRunId: "ag_p1",
+          activeCell: "c_000001",
+          sessionId: "sess-1",
+          sessionProvider: "http",
+          turns: [turn],
+        },
+        (t) => t.replaceAll("SUPER_SECRET_999", "***"),
+      );
+
+      const loaded = loadPersistedAgentStateSync(ws, "demo.nimbo.ts");
+      expect(loaded).not.toBeNull();
+      expect(loaded?.running).toBe(false);
+      expect(loaded?.activeRunId).toBeNull();
+      expect(loaded?.activeCell).toBeNull();
+      expect(loaded?.sessionId).toBe("sess-1");
+      expect(loaded?.turns[0]?.status).toBe("cancelled");
+      expect(loaded?.turns[0]?.prompt).toBe("Use ***");
+      expect(loaded?.turns[0]?.text).toBe("Result with ***");
+      expect(loaded?.turns[0]?.steps[0]?.summary).toBe("Added ***");
+
+      // Symlinked state file is ignored
+      const statePath = agentStateFile(ws, "sym.nimbo.ts");
+      const external = join(outside, "evil.json");
+      await writeFile(external, "{}", "utf8");
+      await symlink(external, statePath);
+      await savePersistedAgentState(
+        ws,
+        "sym.nimbo.ts",
+        {
+          running: false,
+          activeRunId: null,
+          activeCell: null,
+          sessionId: "s",
+          sessionProvider: "http",
+          turns: [turn],
+        },
+        (t) => t,
+      );
+      expect(await readFile(external, "utf8")).toBe("{}");
+      expect(loadPersistedAgentStateSync(ws, "sym.nimbo.ts")).toBeNull();
+    } finally {
+      await rm(ws, { recursive: true, force: true });
       await rm(outside, { recursive: true, force: true });
     }
   });

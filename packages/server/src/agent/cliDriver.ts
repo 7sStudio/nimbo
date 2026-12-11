@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import type { AgentProviderId, AgentScope, AgentStep, CellId } from "@jsnb/core";
 
 import { extractCellId, normalizeToolName, summarizeToolCall } from "./steps.js";
+import type { McpCommand } from "./mcpConfig.js";
+import { resolveMcpCommand } from "./mcpConfig.js";
 
 export type DriverCallbacks = {
   readonly onSessionId: (id: string) => void;
@@ -27,29 +29,12 @@ export type CliRunInput = {
   readonly systemPrompt: string;
   readonly turnPrompt: string;
   readonly scope: AgentScope;
+  readonly mcpConfigured?: boolean;
   readonly model?: string | null;
   readonly sessionId: string | null;
   readonly signal: AbortSignal;
   readonly callbacks: DriverCallbacks;
 };
-
-type McpCommand = { readonly command: string; readonly args: readonly string[] };
-
-/** Resolves the MCP stdio command: sibling built @jsnb/mcp (monorepo or bundled npm tarball), else `nimbo mcp`. */
-function resolveMcpCommand(): McpCommand {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    resolve(here, "../../../mcp/dist/main.js"),
-    resolve(here, "../../../../mcp/dist/main.js"),
-    resolve(here, "../../../../@jsnb/mcp/dist/main.js"),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      return { command: process.execPath, args: [candidate] };
-    }
-  }
-  return { command: "nimbo", args: ["mcp"] };
-}
 
 /** Resolves a shell-invocable `nimbo` CLI command for agents without per-invocation MCP config flags. */
 export function resolveNimboCliCommand(): string {
@@ -392,7 +377,7 @@ function handleGenericJsonLine(
 export function buildCliArgs(
   input: Pick<
     CliRunInput,
-    "provider" | "systemPrompt" | "turnPrompt" | "scope" | "model" | "sessionId"
+    "provider" | "systemPrompt" | "turnPrompt" | "scope" | "mcpConfigured" | "model" | "sessionId"
   >,
   mcpConfigPath: string,
   mcp: McpCommand,
@@ -428,12 +413,13 @@ export function buildCliArgs(
       return args;
     }
     case "antigravity": {
+      const useMcpMode = input.mcpConfigured === true && input.scope === "notebook";
       const args = [
         "-p",
         combinedPrompt,
         "--output-format",
         "stream-json",
-        "--dangerously-skip-permissions",
+        ...(useMcpMode ? ["--mode", "auto"] : ["--dangerously-skip-permissions"]),
       ];
       if (hasModel) args.push("--model", model);
       if (sessionId !== "") {

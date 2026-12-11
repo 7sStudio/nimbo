@@ -2,6 +2,7 @@
 import {
   agentAcceptTurn,
   agentCancel,
+  agentInstallMcp,
   agentModels,
   agentPrompt,
   agentProviders,
@@ -177,6 +178,7 @@ export const commands: readonly AnyCommand[] = [
   agentReset,
   agentRevertTurn,
   agentAcceptTurn,
+  agentInstallMcp,
   bridgeCall,
 ];
 

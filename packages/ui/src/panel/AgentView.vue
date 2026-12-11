@@ -8,6 +8,7 @@ import {
   Check,
   KeyRound,
   LoaderCircle,
+  Plug,
   RotateCcw,
   Settings,
   ShieldCheck,
@@ -103,11 +104,36 @@ const defaultModelLabel = computed(() => {
   if (agent.loadingModels && providerModels.value.length === 0) return "Default (loading…)";
   return "Default";
 });
-const scopeTip = computed(() =>
-  agent.selectedScope === "notebook"
-    ? "Notebook-scoped: focus on this notebook and its dependencies"
-    : "Workspace scope: allow broader workspace edits and shell commands",
+const selectedProviderInfo = computed(
+  () => agent.availableProviders.find((p) => p.id === agent.selectedProvider) ?? null,
 );
+const isCliFallback = computed(
+  () =>
+    selectedProviderInfo.value?.transport === "cli" &&
+    selectedProviderInfo.value.mcpConfigured === false,
+);
+const mcpConnected = computed(() => selectedProviderInfo.value?.mcpConfigured === true);
+const canAutoInstallMcp = computed(() => {
+  if (!isCliFallback.value) return false;
+  const id = selectedProviderInfo.value?.id;
+  return id === "antigravity" || id === "cursor" || id === "opencode";
+});
+const scopeLabel = computed(() => {
+  if (agent.selectedScope === "workspace") return "Workspace";
+  if (isCliFallback.value) return "CLI mode";
+  return mcpConnected.value ? "Notebook · MCP" : "Notebook";
+});
+const scopeTip = computed(() => {
+  if (agent.selectedScope === "workspace") {
+    return "Workspace scope: allow broader workspace edits and shell commands";
+  }
+  if (isCliFallback.value) {
+    return "Running via Nimbo CLI (shell access); connect MCP for notebook-only sandboxing";
+  }
+  return mcpConnected.value
+    ? "Notebook-scoped via Nimbo MCP: focus on this notebook and its dependencies"
+    : "Notebook-scoped: focus on this notebook and its dependencies";
+});
 
 const mentionOpen = computed(
   () =>
@@ -503,6 +529,11 @@ function onModelChange(event: Event): void {
 
 function toggleScope(): void {
   agent.selectedScope = agent.selectedScope === "notebook" ? "workspace" : "notebook";
+}
+
+function onInstallMcp(): void {
+  const provider = agent.selectedProvider;
+  if (provider !== null) void agent.installMcp(provider);
 }
 
 function openSettings(): void {
@@ -946,17 +977,40 @@ function openSecrets(): void {
             <button
               type="button"
               data-part="agent-scope-toggle"
+              :data-transport="selectedProviderInfo?.transport"
+              :data-mcp="mcpConnected ? 'true' : 'false'"
               :disabled="running"
               class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg-2 ui:hover:text-fg"
               @click="toggleScope"
             >
               <ShieldCheck
-                v-if="agent.selectedScope === 'notebook'"
+                v-if="agent.selectedScope === 'notebook' && !isCliFallback"
                 class="ui:text-ok ui:block-3 ui:inline-3"
                 aria-hidden="true"
               />
               <Terminal v-else class="ui:text-warn ui:block-3 ui:inline-3" aria-hidden="true" />
-              {{ agent.selectedScope === "notebook" ? "Notebook" : "Workspace" }}
+              {{ scopeLabel }}
+            </button>
+          </Tip>
+          <Tip
+            v-if="canAutoInstallMcp && agent.selectedProvider !== null"
+            label="Configure Nimbo MCP server for this CLI"
+            side="top"
+          >
+            <button
+              type="button"
+              data-part="agent-install-mcp"
+              :disabled="running || agent.installingMcp"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent-soft ui:px-1.5 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg ui:hover:border-agent ui:disabled:cursor-default ui:disabled:opacity-50"
+              @click="onInstallMcp"
+            >
+              <LoaderCircle
+                v-if="agent.installingMcp"
+                class="ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+                aria-hidden="true"
+              />
+              <Plug v-else class="ui:text-agent ui:block-3 ui:inline-3" aria-hidden="true" />
+              {{ agent.installingMcp ? "Connecting…" : "Connect MCP" }}
             </button>
           </Tip>
         </template>

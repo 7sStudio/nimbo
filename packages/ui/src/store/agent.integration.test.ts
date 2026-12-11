@@ -2,6 +2,10 @@
 // Regression guard for the agent store on a real daemon: hydrating agent.providers and agent.state
 // must fire once per session / notebook and never re-trigger when setAgentState or cell edits
 // replace notebook.mirror.
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import type { SocketDeclaration } from "@jsnb/test-daemon";
 import { withDaemon } from "@jsnb/test-daemon";
 import { describe, expect, it } from "vitest";
@@ -99,6 +103,56 @@ describe("the agent store", () => {
       });
       await whenTrue(() => agent.selectedScope === "workspace");
       expect(countMethod(sent, "agent.providers")).toBe(1);
+    });
+  });
+
+  it("hydrates persisted agent turns on connect without extra RPC loops", async () => {
+    await withDaemon(async (daemon) => {
+      const notebook = "agent-persisted.nimbo.ts";
+      const info = await daemon.client.workspace.info({});
+      const digest = createHash("sha256").update(notebook).digest("hex").slice(0, 16);
+      const stateDir = join(info.root, ".nimbo", "state");
+      await mkdir(stateDir, { recursive: true });
+      await writeFile(
+        join(stateDir, `agent-${digest}.json`),
+        JSON.stringify({
+          running: false,
+          activeRunId: null,
+          activeCell: null,
+          sessionId: "sess_persisted",
+          sessionProvider: "claude",
+          turns: [
+            {
+              id: "turn_persisted_1",
+              prompt: "hello from before restart",
+              provider: "claude",
+              scope: "notebook",
+              status: "ok",
+              startedAt: "2026-01-01T00:00:00.000Z",
+              endedAt: "2026-01-01T00:00:01.000Z",
+              steps: [],
+              text: "restored answer",
+            },
+          ],
+        }),
+        "utf8",
+      );
+
+      const sent: string[] = [];
+      await startPage(daemon, notebook, { openSocket: countingSocket(sent) });
+
+      const agent = useAgentStore();
+      await whenTrue(
+        () =>
+          !agent.loadingProviders && agent.providers.length > 0 && agent.state.turns.length === 1,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 250));
+
+      expect(agent.state.turns[0]?.prompt).toBe("hello from before restart");
+      expect(agent.state.turns[0]?.text).toBe("restored answer");
+      expect(countMethod(sent, "agent.providers")).toBe(1);
+      expect(countMethod(sent, "agent.state")).toBe(1);
+      expect(countMethod(sent, "agent.models")).toBe(0);
     });
   });
 });

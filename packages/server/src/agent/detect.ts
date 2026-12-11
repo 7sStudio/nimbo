@@ -8,6 +8,8 @@ import { delimiter, join } from "node:path";
 
 import type { AgentProviderId, AgentProviderInfo, Settings } from "@jsnb/core";
 
+import { detectProviderMcp } from "./mcpConfig.js";
+
 type CliDef = {
   readonly id: Exclude<AgentProviderId, "http">;
   readonly name: string;
@@ -237,7 +239,8 @@ export async function detectProviders(
     cliItems = cachedCli.items;
   } else {
     if (inflightCli === null) {
-      const home = homedir();
+      const envHome = process.env.HOME?.trim();
+      const home = envHome !== undefined && envHome !== "" ? envHome : homedir();
       const baseDirs = commonBinDirs(home, process.env);
       inflightCli = Promise.all(
         cliDefs.map((def) => probeCli(def, home, baseDirs, process.env)),
@@ -252,6 +255,7 @@ export async function detectProviders(
   const baseUrl = settings["agent.http.baseUrl"];
   const model = settings["agent.model"] ?? settings["agent.http.model"];
   const format = settings["agent.http.format"];
+  const httpMcp = detectProviderMcp("http", process.env);
   const httpInfo: AgentProviderInfo =
     baseUrl !== null && baseUrl !== ""
       ? {
@@ -260,6 +264,8 @@ export async function detectProviders(
           kind: "http",
           available: true,
           detail: `${format} · ${baseUrl}`,
+          transport: httpMcp.transport,
+          mcpConfigured: httpMcp.mcpConfigured,
         }
       : {
           id: "http",
@@ -267,17 +273,24 @@ export async function detectProviders(
           kind: "http",
           available: false,
           detail: "Set agent.http.baseUrl in User Settings",
+          transport: httpMcp.transport,
+          mcpConfigured: httpMcp.mcpConfigured,
         };
 
   const providers: AgentProviderInfo[] = [
-    ...cliItems.map((item): AgentProviderInfo => ({
-      id: item.id,
-      name: item.name,
-      kind: item.kind,
-      available: item.available,
-      ...(item.version === undefined ? {} : { version: item.version }),
-      ...(item.detail === undefined ? {} : { detail: item.detail }),
-    })),
+    ...cliItems.map((item): AgentProviderInfo => {
+      const mcp = detectProviderMcp(item.id, process.env);
+      return {
+        id: item.id,
+        name: item.name,
+        kind: item.kind,
+        available: item.available,
+        ...(item.version === undefined ? {} : { version: item.version }),
+        ...(item.detail === undefined ? {} : { detail: item.detail }),
+        transport: mcp.transport,
+        mcpConfigured: mcp.mcpConfigured,
+      };
+    }),
     httpInfo,
   ];
   const binaries = new Map<AgentProviderId, string>();

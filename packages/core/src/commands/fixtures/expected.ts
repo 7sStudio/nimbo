@@ -85,5 +85,6 @@ export const expected: readonly string[] = [
   "agent.reset",
   "agent.revertTurn",
   "agent.acceptTurn",
+  "agent.installMcp",
   "bridge.call",
 ];

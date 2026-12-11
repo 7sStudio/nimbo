@@ -699,4 +699,87 @@ describe("live HTTP agent driver", () => {
       });
     }
   });
+
+  it("persists agent chat turns across a daemon restart and clears them on agent.reset", async () => {
+    const mockLlm = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  role: "assistant",
+                  content: "Persisted reply across restart.",
+                },
+              },
+            ],
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      mockLlm.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+    const addr = mockLlm.address();
+    const port = addr !== null && typeof addr === "object" ? addr.port : 0;
+
+    try {
+      await withWorkspace(async (ws) => {
+        const daemon1 = await startDaemon(ws);
+        await daemon1.client.settings.set({
+          key: "agent.http.baseUrl",
+          value: `http://127.0.0.1:${String(port)}/v1`,
+          scope: "user",
+        });
+        await daemon1.client.notebook.create({ path: "persist-test.nimbo.ts" });
+
+        const started = await daemon1.client.call(agentPrompt, {
+          notebook: "persist-test.nimbo.ts",
+          prompt: "Remember this turn",
+          provider: "http",
+        });
+
+        let st1 = await daemon1.client.call(agentState, { notebook: "persist-test.nimbo.ts" });
+        const deadline = Date.now() + 10_000;
+        while (st1.running && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 30));
+          st1 = await daemon1.client.call(agentState, { notebook: "persist-test.nimbo.ts" });
+        }
+        expect(st1.turns).toHaveLength(1);
+        expect(st1.turns[0]?.id).toBe(started.runId);
+        await daemon1.stop();
+
+        // Start a brand-new daemon against the same workspace and verify turns hydrate immediately
+        const daemon2 = await startDaemon(ws);
+        const st2 = await daemon2.client.call(agentState, { notebook: "persist-test.nimbo.ts" });
+        expect(st2.running).toBe(false);
+        expect(st2.turns).toHaveLength(1);
+        expect(st2.turns[0]?.id).toBe(started.runId);
+        expect(st2.turns[0]?.prompt).toBe("Remember this turn");
+        expect(st2.turns[0]?.text).toBe("Persisted reply across restart.");
+        expect(st2.sessionProvider).toBe("http");
+
+        // Reset deletes persisted state so a subsequent restart starts clean
+        await daemon2.client.call(agentReset, { notebook: "persist-test.nimbo.ts" });
+        await daemon2.stop();
+
+        const daemon3 = await startDaemon(ws);
+        const st3 = await daemon3.client.call(agentState, { notebook: "persist-test.nimbo.ts" });
+        expect(st3.turns).toHaveLength(0);
+        await daemon3.stop();
+      });
+    } finally {
+      await new Promise<void>((resolve) => {
+        mockLlm.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
 });

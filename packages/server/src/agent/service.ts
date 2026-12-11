@@ -23,11 +23,17 @@ import type { EventBus } from "../events/bus.js";
 import type { Log } from "../events/log.js";
 import type { Workspace } from "../notebook/workspace/workspace.js";
 import { resolveNimboCliCommand, runCliAgent } from "./cliDriver.js";
-import { detectProviders } from "./detect.js";
+import { detectProviders, resetProviderCache } from "./detect.js";
 import type { HttpConversation } from "./httpDriver.js";
 import { runHttpAgent } from "./httpDriver.js";
+import { installProviderMcp } from "./mcpConfig.js";
 import { hydrateMentions } from "./mentions.js";
 import { listProviderModels } from "./models.js";
+import {
+  deletePersistedAgentState,
+  loadPersistedAgentStateSync,
+  savePersistedAgentState,
+} from "./persist.js";
 import { buildSystemPrompt, buildTurnPrompt, extractMissingSecrets } from "./prompt.js";
 
 type PromptRequest = {
@@ -56,9 +62,12 @@ export type AgentService = {
     readonly scope: AgentScope;
   }>;
   readonly cancel: (notebook: string) => { readonly cancelled: boolean };
-  readonly reset: (notebook: string) => { readonly ok: true };
+  readonly reset: (notebook: string) => Promise<{ readonly ok: true }>;
   readonly revertTurn: (notebook: string, runId: string) => Promise<{ readonly reverted: number }>;
   readonly acceptTurn: (notebook: string, runId: string) => Promise<{ readonly accepted: number }>;
+  readonly installMcp: (
+    provider: AgentProviderId,
+  ) => Promise<{ readonly ok: boolean; readonly detail: string }>;
   readonly close: () => void;
 };
 
@@ -81,6 +90,8 @@ type NotebookSlot = {
   abort: AbortController | null;
   httpConversation: HttpConversation;
   checkpoints: Map<string, TurnCheckpoint>;
+  saveGen: number;
+  saveQueue: Promise<void>;
 };
 
 const maxTurnsPerNotebook = 30;
@@ -194,14 +205,35 @@ export function createAgentService(options: {
   const slotOf = (notebook: string): NotebookSlot => {
     const existing = slots.get(notebook);
     if (existing !== undefined) return existing;
+    const restored = loadPersistedAgentStateSync(options.workspace.facts.root, notebook);
     const created: NotebookSlot = {
-      state: emptyAgentState,
+      state: restored ?? emptyAgentState,
       abort: null,
       httpConversation: { messages: [] },
       checkpoints: new Map(),
+      saveGen: 0,
+      saveQueue: Promise.resolve(),
     };
     slots.set(notebook, created);
     return created;
+  };
+
+  const persistState = (
+    notebook: string,
+    slot: NotebookSlot,
+    snapshot: AgentNotebookState,
+  ): Promise<void> => {
+    const gen = ++slot.saveGen;
+    const redact = options.workspace.redactor.view("file");
+    slot.saveQueue = slot.saveQueue
+      .then(async () => {
+        if (slot.saveGen !== gen) return;
+        await savePersistedAgentState(options.workspace.facts.root, notebook, snapshot, redact);
+      })
+      .catch((error: unknown) => {
+        options.log.warn({ err: error, notebook }, "could not persist agent state");
+      });
+    return slot.saveQueue;
   };
 
   const publish = (notebook: string, slot: NotebookSlot): void => {
@@ -249,7 +281,22 @@ export function createAgentService(options: {
       return { models };
     },
 
-    state: (notebook) => slots.get(notebook)?.state ?? emptyAgentState,
+    state: (notebook) => {
+      const existing = slots.get(notebook);
+      if (existing !== undefined) return existing.state;
+      const restored = loadPersistedAgentStateSync(options.workspace.facts.root, notebook);
+      if (restored === null) return emptyAgentState;
+      const created: NotebookSlot = {
+        state: restored,
+        abort: null,
+        httpConversation: { messages: [] },
+        checkpoints: new Map(),
+        saveGen: 0,
+        saveQueue: Promise.resolve(),
+      };
+      slots.set(notebook, created);
+      return restored;
+    },
 
     prompt: async (request) => {
       const session = await options.workspace.notebooks.require(request.notebook);
@@ -440,6 +487,7 @@ export function createAgentService(options: {
           return;
         }
         const binary = detected.binaries.get(provider) ?? provider;
+        const mcpConfigured = providerInfo.mcpConfigured === true;
         try {
           await runCliAgent({
             provider,
@@ -449,6 +497,7 @@ export function createAgentService(options: {
             systemPrompt,
             turnPrompt,
             scope,
+            mcpConfigured,
             model: overrideModel ?? null,
             sessionId: sessionPlan.resumeSessionId,
             signal: abort.signal,
@@ -471,6 +520,7 @@ export function createAgentService(options: {
               systemPrompt: retryPrompts.systemPrompt,
               turnPrompt: retryPrompts.turnPrompt,
               scope,
+              mcpConfigured,
               model: overrideModel ?? null,
               sessionId: null,
               signal: abort.signal,
@@ -483,9 +533,8 @@ export function createAgentService(options: {
       };
 
       void execute().then(
-        () => {
+        async () => {
           if (!isActiveRun()) return;
-          slot.abort = null;
           const finishedAt = options.now().toISOString();
           const changedCells = recordCheckpoint();
           const turns = slot.state.turns.map((t) => {
@@ -503,7 +552,7 @@ export function createAgentService(options: {
               ...(changedCells.length > 0 ? { changedCells } : {}),
             };
           });
-          slot.state = {
+          const nextState: AgentNotebookState = {
             ...slot.state,
             running: false,
             activeRunId: null,
@@ -512,11 +561,14 @@ export function createAgentService(options: {
             sessionProvider: capturedSessionId !== null || provider === "http" ? provider : null,
             turns,
           };
-          publish(nbRef, slot);
-        },
-        (error: unknown) => {
+          await persistState(nbRef, slot, nextState);
           if (!isActiveRun()) return;
           slot.abort = null;
+          slot.state = nextState;
+          publish(nbRef, slot);
+        },
+        async (error: unknown) => {
+          if (!isActiveRun()) return;
           const cancelled = abort.signal.aborted;
           const message = error instanceof Error ? error.message : String(error);
           if (!cancelled)
@@ -541,7 +593,7 @@ export function createAgentService(options: {
               ...(changedCells.length > 0 ? { changedCells } : {}),
             };
           });
-          slot.state = {
+          const nextState: AgentNotebookState = {
             ...slot.state,
             running: false,
             activeRunId: null,
@@ -549,6 +601,10 @@ export function createAgentService(options: {
             ...(clearStaleSession ? { sessionId: null, sessionProvider: null } : {}),
             turns,
           };
+          await persistState(nbRef, slot, nextState);
+          if (!isActiveRun()) return;
+          slot.abort = null;
+          slot.state = nextState;
           publish(nbRef, slot);
         },
       );
@@ -563,15 +619,22 @@ export function createAgentService(options: {
       return { cancelled: true };
     },
 
-    reset: (notebook) => {
+    reset: async (notebook) => {
       const slot = slots.get(notebook);
       if (slot !== undefined) {
         slot.abort?.abort();
         slot.abort = null;
         slot.httpConversation = { messages: [] };
         slot.checkpoints.clear();
+        slot.saveGen += 1;
         slot.state = emptyAgentState;
         publish(notebook, slot);
+        slot.saveQueue = slot.saveQueue
+          .then(() => deletePersistedAgentState(options.workspace.facts.root, notebook))
+          .catch(() => undefined);
+        await slot.saveQueue;
+      } else {
+        await deletePersistedAgentState(options.workspace.facts.root, notebook);
       }
       return { ok: true };
     },
@@ -650,6 +713,7 @@ export function createAgentService(options: {
       }
 
       updateTurn(nbRef, slot, runId, (t) => ({ ...t, reverted: true }));
+      await persistState(nbRef, slot, slot.state);
       return { reverted };
     },
 
@@ -674,7 +738,16 @@ export function createAgentService(options: {
           accepted += 1;
         }
       }
+      if (accepted > 0) {
+        await persistState(nbRef, slot, slot.state);
+      }
       return { accepted };
+    },
+
+    installMcp: async (provider) => {
+      const result = await installProviderMcp(provider);
+      if (result.ok) resetProviderCache();
+      return result;
     },
 
     close: () => {
