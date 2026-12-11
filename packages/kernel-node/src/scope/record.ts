@@ -21,6 +21,8 @@ export type Scope = {
   readonly peek: (name: string) => unknown;
   /** The record's own enumerable names in creation order: what `kernel.scope` lists. */
   readonly names: () => readonly string[];
+  /** Replaces one built-in value on the prototype layer (e.g. frozen `params` before a parameterized run). */
+  readonly setBuiltin: (name: string, value: unknown) => void;
 };
 
 const fixed = (value: unknown): PropertyDescriptor => ({
@@ -84,7 +86,15 @@ export function createScope(options: ScopeOptions): Scope {
   Object.defineProperty(record, "__import", fixed(options.plumbing.__import));
   Object.defineProperty(record, "__export", fixed(options.plumbing.__export));
   Object.defineProperty(record, "$peek", fixed(peek));
-  return { record, peek, names: () => Object.keys(record) };
+  const setBuiltin = (name: string, value: unknown): void => {
+    Object.defineProperty(layer, name, {
+      value,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+  };
+  return { record, peek, names: () => Object.keys(record), setBuiltin };
 }
 
 /** The registry key of the symbol under which the kernel's `process` holds the scope record: a debugger's

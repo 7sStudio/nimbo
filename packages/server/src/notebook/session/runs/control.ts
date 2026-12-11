@@ -3,7 +3,7 @@
 // queues the selected cells in notebook order (markdown left out, client cells with no page listed as skipped) and
 // stops after an error when asked. A client cell run with no page (and none the headless realm can open) is the call
 // failure REALM_NOT_ATTACHED.
-import type { AutoRunReport, CellId, Execution, Selection } from "@jsnb/core";
+import type { AutoRunReport, CellId, Execution, RunParams, Selection } from "@jsnb/core";
 import { resolveSelection } from "@jsnb/core";
 
 import type { SessionContext } from "../context.js";
@@ -23,6 +23,8 @@ export type Waiting = {
   readonly by?: Editor;
   /** cell.run: the answer waits for the dependents the run started too (execution.autoRunDependents). */
   readonly waitAutoRun?: boolean;
+  /** Optional run parameters exposed as the frozen `params` built-in in server cells. */
+  readonly params?: RunParams | undefined;
 };
 
 export type Runs = {
@@ -77,13 +79,14 @@ function enqueue(
     readonly batch?: Batch | undefined;
     readonly by?: Editor | undefined;
     readonly trigger?: boolean;
+    readonly params?: RunParams | undefined;
   } = {},
 ) {
   const record = context.cells.require(cell);
   const execution = createExecution(context, cell, record.analysis.defines, {
     requestedBy: requester(options.by),
   });
-  const run = queuedRun(execution, options.batch, options.trigger);
+  const run = queuedRun(execution, options.batch, options.trigger, options.params);
   runs.queue.push(run);
   return run;
 }
@@ -100,7 +103,11 @@ export async function runCell(
 ): Promise<CellRunAnswer> {
   const record = context.cells.require(cell);
   if (record.type === "client") await runs.realmReady();
-  const run = enqueue(context, runs, cell, { by: waiting.by, trigger: waiting.trigger ?? true });
+  const run = enqueue(context, runs, cell, {
+    by: waiting.by,
+    trigger: waiting.trigger ?? true,
+    params: waiting.params,
+  });
   if (!waiting.wait) return { execution: toExecution(run.execution) };
   const all =
     waiting.waitAutoRun === true ? run.done.then(() => runs.autoRun.ticket(run)?.done) : run.done;
@@ -158,7 +165,11 @@ export async function runNotebook(
       });
     else
       queued.push(
-        enqueue(context, runs, id, { batch: input.stopOnError ? batch : undefined, by: input.by }),
+        enqueue(context, runs, id, {
+          batch: input.stopOnError ? batch : undefined,
+          by: input.by,
+          params: input.params,
+        }),
       );
   }
   const all = Promise.all(queued.map((run) => run.done)).then(() => undefined);

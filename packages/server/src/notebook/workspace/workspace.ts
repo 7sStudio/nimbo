@@ -14,6 +14,8 @@ import type { SecretsMeta } from "../../files/secrets/meta.js";
 import type { DaemonRedactor } from "../../files/secrets/redactor.js";
 import { watchNotebookList } from "./listWatch.js";
 import { notebookList } from "../../files/notebooks/list.js";
+import type { UploadInput, UploadResult } from "../../files/upload.js";
+import { saveUploadedFile } from "../../files/upload.js";
 import type { JsnbDir } from "../../files/workspaceDir.js";
 import type { Language, LanguageOptions } from "../language/language.js";
 import { createLanguage } from "../language/language.js";
@@ -65,6 +67,8 @@ export type Workspace = {
   readonly info: () => Promise<WorkspaceInfo>;
   /** cache.clear: empties `.nimbo/cache/npm/` while the daemon runs; one clear at a time. */
   readonly clearCache: () => Promise<{ readonly entries: number; readonly bytes: number }>;
+  /** workspace.uploadFile: saves an uploaded data file into the workspace without overwriting. */
+  readonly uploadFile: (input: UploadInput) => Promise<UploadResult>;
   readonly close: () => Promise<void>;
 };
 
@@ -297,6 +301,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
       return { ...facts, nodeVersion, apiVersion, notebooks: list };
     },
     clearCache: serialClear(jsnb.npmCache, log),
+    uploadFile: (input) => saveUploadedFile(facts.root, input),
     // js-debug (the kernels' debug sessions end with it), the language worker, the installs, the notebooks, the
     // headless browser, the engines; the watches first
     close: async () => {

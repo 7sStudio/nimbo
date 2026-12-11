@@ -50,8 +50,8 @@ function toPlainRow(raw: unknown): SqlRow {
   return out;
 }
 
-/** Lightweight RFC 4180 CSV parser for `sql.load(table, "data.csv")`. */
-function parseCsv(text: string): SqlRow[] {
+/** Lightweight RFC 4180 delimited parser for `sql.load(table, "data.csv" | "data.tsv")`. */
+function parseDelimited(text: string, delimiter: "," | "\t" = ","): SqlRow[] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -69,7 +69,7 @@ function parseCsv(text: string): SqlRow[] {
       }
     } else if (ch === '"') {
       inQuotes = true;
-    } else if (ch === ",") {
+    } else if (ch === delimiter) {
       row.push(field);
       field = "";
     } else if (ch === "\n" || ch === "\r") {
@@ -190,7 +190,16 @@ export function createSql(cwd: string): SqlFunction {
     const full = resolve(cwd, filePath);
     const raw = readFileSync(full, "utf8");
     const ext = extname(full).toLowerCase();
-    if (ext === ".csv") return from(table, parseCsv(raw));
+    if (ext === ".csv") return from(table, parseDelimited(raw, ","));
+    if (ext === ".tsv") return from(table, parseDelimited(raw, "\t"));
+    if (ext === ".ndjson") {
+      const items = raw
+        .split(/\r?\n/u)
+        .map((line) => line.trim())
+        .filter((line) => line !== "")
+        .map((line): unknown => JSON.parse(line));
+      return from(table, items);
+    }
     const parsed: unknown = JSON.parse(raw);
     return from(table, Array.isArray(parsed) ? parsed : [parsed]);
   };

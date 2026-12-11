@@ -5,6 +5,7 @@ export const expected: readonly string[] = [
   "workspace.listFolders",
   "workspace.recentFolders",
   "workspace.open",
+  "workspace.uploadFile",
   "notebook.create",
   "notebook.open",
   "notebook.get",

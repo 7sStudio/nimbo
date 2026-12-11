@@ -1,8 +1,8 @@
 // `nimbo run <cell...>` (cell.run for each, waiting, in order) and `nimbo run --all | --above <cell> | --deps <cell> |
 // --stale` (notebook.run with that selection); exit 1 when a run ended in error,
 // a dependent execution.autoRunDependents ran included.
-import type { AutoRunReport, Execution, Selection } from "@jsnb/core";
-import { cellRun, notebookRun } from "@jsnb/core";
+import type { AutoRunReport, Execution, RunParams, RunParamValue, Selection } from "@jsnb/core";
+import { cellRun, isNotebookFile, notebookRun } from "@jsnb/core";
 
 import { openedByStart } from "../daemon/notebook.js";
 import { InvalidArguments } from "../errors/cli.js";
@@ -32,6 +32,7 @@ const options = {
   "timeout-ms": { type: "string" },
   // --no-wait-auto, read by parseArgs as wait-auto: false (allowNegative)
   "wait-auto": { type: "boolean" },
+  param: { type: "string", short: "p", multiple: true },
 } as const;
 
 const help = `nimbo run <cell...> | --all | --above <cell> | --deps <cell> | --stale: run cells and wait for them
@@ -45,9 +46,11 @@ ran (auto-run:), waiting for them in the same timeout unless --no-wait-auto.
 Examples:
   nimbo run c_a1b2c3 c_d4e5f6   run two cells, in that order
   nimbo run --stale             run the cells edited, or using a name that changed, since their last run
+  nimbo run --all -p region=EU  run all cells with params.region === "EU"
 
 Flags:
 ${notebookFlagHelp}
+  -p, --param <key=val>   set a value on the frozen params global (repeatable); booleans and finite numbers coerce unless quoted
   --timeout-ms <n>        how long to wait for each run (default 30000); a run still going is reported, not stopped
   --no-wait-auto          answer once each cell's own run ended; the dependents it started go on
   --json                  print { executions, autoRun? } (cells) or { executions, skipped } (a selection) as JSON
@@ -55,8 +58,72 @@ ${notebookFlagHelp}
 API: cell.run (cells), notebook.run (a selection)
 `;
 
+const numericLiteral = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/u;
+
+/** Coerces a single `--param` value: quoted strings stay strings; booleans and finite numbers coerce. */
+export function coerceParamValue(raw: string): RunParamValue {
+  if (
+    raw.length >= 2 &&
+    ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")))
+  ) {
+    return raw.slice(1, -1);
+  }
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  if (numericLiteral.test(raw)) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return raw;
+}
+
+/** Parses repeatable `--param key=value` / `-p key=value` arguments into a `RunParams` record. */
+export function parseParams(entries: readonly string[]): RunParams {
+  const result: Record<string, RunParamValue> = {};
+  for (const entry of entries) {
+    const eq = entry.indexOf("=");
+    const key = eq < 0 ? "" : entry.slice(0, eq).trim();
+    if (eq < 0 || key === "") {
+      throw new InvalidArguments(
+        { argument: "--param", command: "run" },
+        `--param takes key=value; ${JSON.stringify(entry)} has no key=value pair.`,
+      );
+    }
+    result[key] = coerceParamValue(entry.slice(eq + 1));
+  }
+  return result;
+}
+
+function paramsOf(args: ShortcutArgs): { readonly params?: RunParams } {
+  const raw = args.values.param;
+  if (raw === undefined) return {};
+  const list = Array.isArray(raw) ? raw : [raw];
+  const strings = list.filter((item): item is string => typeof item === "string");
+  if (strings.length === 0) return {};
+  return { params: parseParams(strings) };
+}
+
+/** Extracts an optional leading notebook path positional (e.g. `nimbo run report.nimbo.ts --param k=v`). */
+function extractLeadingNotebook(args: ShortcutArgs): {
+  readonly args: ShortcutArgs;
+  readonly hadNotebookPositional: boolean;
+} {
+  const [first, ...rest] = args.positionals;
+  if (args.values.notebook === undefined && first !== undefined && isNotebookFile(first)) {
+    return {
+      args: {
+        ...args,
+        values: { ...args.values, notebook: first },
+        positionals: rest,
+      },
+      hadNotebookPositional: true,
+    };
+  }
+  return { args, hadNotebookPositional: false };
+}
+
 /** The selection the flags ask for, or undefined for cells given by id; more than one is a usage error. */
-function selectionOf(args: ShortcutArgs): Selection | undefined {
+function selectionOf(args: ShortcutArgs, defaultAll = false): Selection | undefined {
   const above = stringOf(args.values.above);
   const deps = stringOf(args.values.deps);
   const chosen: Selection[] = [
@@ -72,6 +139,7 @@ function selectionOf(args: ShortcutArgs): Selection | undefined {
     );
   }
   if (chosen.length === 0 && args.positionals.length === 0) {
+    if (defaultAll) return "all";
     throw new InvalidArguments(
       { argument: "run", command: "run" },
       "Name the cells to run, or give --all, --above, --deps or --stale.",
@@ -94,13 +162,14 @@ function timeoutOf(args: ShortcutArgs): { readonly timeoutMs?: number } {
 }
 
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
-  const args = readShortcut("run", argv, options, { min: 0, max: Number.POSITIVE_INFINITY });
-  if (args.help) {
+  const rawArgs = readShortcut("run", argv, options, { min: 0, max: Number.POSITIVE_INFINITY });
+  if (rawArgs.help) {
     await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
-  const select = selectionOf(args);
-  const wait = { wait: true, ...timeoutOf(args) };
+  const { args, hadNotebookPositional } = extractLeadingNotebook(rawArgs);
+  const select = selectionOf(args, hadNotebookPositional);
+  const wait = { wait: true, ...timeoutOf(args), ...paramsOf(args) };
   // -n read before the start: a path outside the workspace starts nothing.
   return withNotebook(io, args, { start: true, command: "run" }, async (session, named) => {
     const notebook = await openedByStart(session, named);

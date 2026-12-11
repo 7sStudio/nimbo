@@ -5,7 +5,7 @@
 // (`kernel.nodePath`, the output limits), and its callbacks are passed on only while it is the supervisor's current
 // kernel, so a replaced kernel's late messages reach nobody. The daemon's long-lived handle on the notebook's Kernel,
 // hence a class.
-import type { CellId, KernelState, KernelStatus, Route } from "@jsnb/core";
+import type { CellId, KernelState, KernelStatus, Route, RunParams } from "@jsnb/core";
 import { KernelDead } from "@jsnb/core";
 import type {
   EventBatch,
@@ -201,6 +201,11 @@ export class KernelSupervisor {
   /** Workspace-local module version stamps for the kernel started or starting. */
   moduleVersions(versions: ModuleVersions): void {
     this.#current?.kernel.moduleVersions(versions);
+  }
+
+  /** Run parameters exposed as the frozen `params` built-in on the kernel started or starting. */
+  params(params: RunParams): void {
+    this.#current?.kernel.params(params);
   }
 
   /** The cell whose run the kernel executes now (busy), or null (idle). */

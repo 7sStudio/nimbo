@@ -89,6 +89,7 @@ import {
   workspaceOpen,
   workspaceRecentFolders,
   workspaceStop,
+  workspaceUpload,
 } from "./workspace.js";
 
 /** Every command, by domain, with bridge.call last. */
@@ -98,6 +99,7 @@ export const commands: readonly AnyCommand[] = [
   workspaceListFolders,
   workspaceRecentFolders,
   workspaceOpen,
+  workspaceUpload,
   notebookCreate,
   notebookOpen,
   notebookGet,

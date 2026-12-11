@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BindingValue } from "../model/binding.js";
 import { Cell, CellType, editableMetaShape, QueryMode } from "../model/cell.js";
 import { Chip } from "../model/chip.js";
-import { AutoRunReport, Execution } from "../model/execution.js";
+import { AutoRunReport, Execution, RunParams } from "../model/execution.js";
 import { CellId, ExecutionId, NotebookRef } from "../model/ids.js";
 import { defineCommand } from "./define.js";
 import { RunComparisonSchema } from "../model/runComparison.js";
@@ -112,6 +112,7 @@ export const cellRun = defineCommand({
     wait: z.boolean().default(true),
     timeoutMs: z.number().int().positive().default(30_000),
     waitAutoRun: z.boolean().default(true),
+    params: RunParams.optional(),
   }),
   output: z.object({
     execution: Execution,

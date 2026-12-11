@@ -3,7 +3,7 @@
 // whose cell was deleted before it started, or whose notebook.run stopped on an error, ends `interrupted` without
 // running, the latter naming the cell whose run failed (`stoppedBy`). Every other queued run executes in call
 // order, a cell run twice included.
-import type { CellId } from "@jsnb/core";
+import type { CellId, RunParams } from "@jsnb/core";
 
 import type { SessionContext } from "../context.js";
 import { restale } from "../edits.js";
@@ -35,10 +35,11 @@ async function runIn(
   execution: ExecutionRecord,
   record: CellRecord,
   client: ClientRunner,
+  params?: RunParams,
 ): Promise<void> {
   const code = { source: record.source, type: record.type };
   if (record.type === "markdown") finish(context, execution, { status: "ok", durationMs: 0 });
-  else if (record.type === "server") await runServerCell(context, execution, record);
+  else if (record.type === "server") await runServerCell(context, execution, record, params);
   else await client(execution);
   if (execution.count === undefined) return;
   record.ran = code;
@@ -57,7 +58,7 @@ export async function executeRun(
     cancel(context, execution, run.batch?.stopped === true ? run.batch.stoppedBy : undefined);
     return;
   }
-  await runIn(context, execution, record, client);
+  await runIn(context, execution, record, client, run.params);
   if (run.batch && execution.status === "error") {
     run.batch.stopped = true;
     run.batch.stoppedBy = execution.cell;

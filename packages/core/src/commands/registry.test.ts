@@ -62,6 +62,7 @@ describe("commands", () => {
 // the tags
 it("the tags mark the mutating commands", () => {
   const base = [
+    "workspace.uploadFile",
     "notebook.create",
     "notebook.open",
     "notebook.save",
@@ -107,7 +108,13 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
   const destructive = [...workspace, "notebook.close", "notebook.delete", "cell.delete"];
   const restarts = ["kernel.restart", "realm.restart"];
   expect(tagged("destructive")).toEqual([...destructive, ...restarts, "secrets.remove"]);
-  const internal = ["realm.attach", "realm.detach", "realm.report", "events.subscribe"];
+  const internal = [
+    "workspace.uploadFile",
+    "realm.attach",
+    "realm.detach",
+    "realm.report",
+    "events.subscribe",
+  ];
   expect(tagged("internal")).toEqual([
     ...internal,
     "settings.file",

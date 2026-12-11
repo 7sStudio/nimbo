@@ -97,3 +97,19 @@ export const workspaceOpen = defineCommand({
   output: z.object({ root: z.string(), url: z.string() }),
   tags: { destructive: true },
 });
+
+export const workspaceUpload = defineCommand({
+  name: "workspace.uploadFile",
+  description:
+    "Save an uploaded data file into the workspace without overwriting. Writes a base64-encoded CSV, TSV, JSON, NDJSON, or SQLite file into data/ (or folder) with a numbered suffix if the name is already taken.",
+  input: z.object({
+    name: z.string().min(1).max(255),
+    contentBase64: z.string(),
+    folder: z.string().min(1).max(255).optional(),
+  }),
+  output: z.object({
+    path: z.string(),
+    bytes: z.number().int().nonnegative(),
+  }),
+  tags: { mutating: true, internal: true },
+});

@@ -2,7 +2,7 @@
 // pre-flight that ends a run importing an uninstalled package with MissingPackage before anything executes,
 // then `execute` on the started kernel, its outputs and statuses streamed as events, and the stale flags after a
 // successful run. A kernel the daemon itself ends (restart, close) interrupts the run; any other death fails it.
-import type { CellAnalysis } from "@jsnb/core";
+import type { CellAnalysis, RunParams } from "@jsnb/core";
 import { afterRun, cellUrl, isJsnbError, MissingPackage } from "@jsnb/core";
 import type { NodeKernel } from "@jsnb/kernel-node";
 import { missingPackages } from "@jsnb/kernel-node";
@@ -96,6 +96,7 @@ export async function runServerCell(
   context: SessionContext,
   execution: ExecutionRecord,
   record: CellRecord,
+  params?: RunParams,
 ): Promise<void> {
   const prepared = prepare(context, record);
   if (!prepared.ok) {
@@ -107,6 +108,7 @@ export async function runServerCell(
     const kernel = await context.kernel.ready();
     await context.hooks.beforeServerRun(record.id);
     if (terminalStatuses.has(execution.status)) return; // interrupted while the kernel started
+    if (params !== undefined) kernel.params(params);
     context.kernel.executing(execution.cell);
     await stream(context, kernel, execution, prepared.compiled);
   } catch (error) {

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { NotebookDiff, TextDiff } from "../model/gitDiff.js";
 import { CellId, ExecutionId, NotebookRef } from "../model/ids.js";
-import { Execution } from "../model/execution.js";
+import { Execution, RunParams } from "../model/execution.js";
 import { NotebookState } from "../model/notebook.js";
 import { ErrorInfo } from "../model/output.js";
 import { Selection } from "../model/selection.js";
@@ -119,6 +119,7 @@ export const notebookRun = defineCommand({
     wait: z.boolean().default(true),
     timeoutMs: z.number().int().positive().default(30_000),
     stopOnError: z.boolean().default(true),
+    params: RunParams.optional(),
   }),
   output: z.object({
     executions: z.array(Execution),

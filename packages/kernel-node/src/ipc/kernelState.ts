@@ -1,7 +1,7 @@
 // What a NodeKernel knows about its child: the fork, the started session, the death, the export
 // and route tables, the sends held back while an interrupt is pending (interrupting.ts sends the interrupts); the
 // kernel's messages routed to executions, requests and callbacks; the exit failing them all.
-import type { ExecutionId, Route } from "@jsnb/core";
+import type { ExecutionId, Route, RunParams } from "@jsnb/core";
 import { InvalidParams, KernelDead } from "@jsnb/core";
 
 import type { Exit, Forked } from "./childProcess.js";
@@ -83,6 +83,8 @@ export type Context = {
   secrets: KernelSecrets;
   /** Monotonic workspace-local module versions sent to this kernel. */
   moduleVersions: ModuleVersions;
+  /** The latest run parameters sent to this kernel (default `{}`). */
+  params: RunParams;
   /** Applies new secrets.* settings to the log's redaction. */
   readonly secretsChanged: (secrets: KernelSecrets) => void;
 };
@@ -127,6 +129,7 @@ export function createContext(
     refresh,
     secrets,
     moduleVersions: {},
+    params: {},
     secretsChanged: logFilter.configure,
   };
 }

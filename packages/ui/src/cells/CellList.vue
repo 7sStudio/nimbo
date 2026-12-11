@@ -27,6 +27,7 @@ import { useCellDrag } from "./useCellDrag";
 import { useCells } from "./useCells";
 import { blockEnd } from "../store/sections";
 import { useDrafts } from "./useDrafts";
+import { useFileDrop } from "./useFileDrop";
 import { useFocusFollow } from "./useFocusFollow";
 import { useLanguage } from "./useLanguage";
 import { useValues } from "./useValues";
@@ -173,76 +174,122 @@ function press(cell: CellId, event: PointerEvent): void {
 /** The drop line before `cell` (null: after the last cell) while a drag would land there. */
 const lineBefore = (cell: CellId | null) =>
   drag.dragging.value !== null && drag.drop.value?.before === cell;
+
+const fileDrop = useFileDrop({
+  off: () => off.value,
+  uploadFile: (input) => store.uploadFile(input),
+  addServerCell: async (source) => {
+    const last = shown.value.at(-1)?.id;
+    const after =
+      last === undefined ? undefined : blockEnd(store.cellsInOrder, store.sections, last);
+    const created = await store.add("server", after, source);
+    return created?.id;
+  },
+  runCell: (cell) => store.run(cell),
+  selectCell: (cell) => {
+    ui.select(cell);
+    scrollCellIntoView(cell);
+  },
+  toast: (toast) => {
+    ui.toast(toast);
+  },
+});
 </script>
 
 <template>
-  <ol
-    ref="list"
-    aria-label="Cells"
-    class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0 ui:ps-(--nimbo-cell-margin) ui:pe-2 ui:pbs-(--nimbo-cell-gap) ui:empty:pbs-0"
-    data-testid="cell-list"
+  <div
+    class="ui:min-bs-full ui:relative"
+    data-testid="notebook-dropzone"
+    @dragenter="fileDrop.onDragEnter"
+    @dragover="fileDrop.onDragOver"
+    @dragleave="fileDrop.onDragLeave"
+    @drop="fileDrop.onDrop"
   >
-    <template v-for="(cell, at) in shown" :key="cell.id">
-      <li
-        :data-cell="cell.id"
-        :aria-label="cellLabel(cell)"
-        :tabindex="tabStop === cell.id ? 0 : -1"
-        :data-selected="cell.selected ? '' : undefined"
-        :data-dragged="drag.dragging.value === cell.id ? '' : undefined"
-        class="ui:group/item ui:relative ui:rounded-none ui:data-dragged:opacity-40"
-        :class="cell.current ? 'ui:focus-visible:outline-transparent' : ''"
-        @mousedown="point(cell.id)"
-        @pointerdown="(event: PointerEvent) => press(cell.id, event)"
+    <div
+      v-if="fileDrop.dragging.value"
+      data-testid="file-drop-overlay"
+      aria-live="polite"
+      class="ui:pointer-events-none ui:fixed ui:inset-4 ui:z-(--nimbo-z-overlay) ui:flex ui:items-center ui:justify-center"
+    >
+      <div
+        class="ui:flex ui:flex-col ui:items-center ui:gap-1.5 ui:rounded-card ui:border-2 ui:border-dashed ui:border-accent ui:bg-bg/95 ui:px-8 ui:py-6 ui:text-center ui:shadow-pop"
       >
-        <div
-          v-if="lineBefore(cell.id)"
-          data-part="drop-line"
-          aria-hidden="true"
-          class="ui:pointer-events-none ui:absolute ui:inset-x-0 ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:bg-accent ui:block-0.5"
-        />
-        <AddCellRow
-          v-if="at > 0"
-          place="gap"
-          :off="off"
-          :tight="cell.folded && shown[at - 1]?.folded === true"
-          @add="(type) => addAfter(type, shown[at - 1]?.id)"
-        />
-        <MarkdownCard
-          v-if="cell.type === 'markdown' && cell.editing"
-          :cell="cell"
-          :page="page"
-          :state="stateOf(cell, undefined)"
-          v-on="on(cell.id)"
-        />
-        <MarkdownBlock
-          v-else-if="cell.type === 'markdown'"
-          :cell="cell"
-          :source="ui.draftOf(cell.id) ?? cell.source"
-          :page="page"
-          :menu="stateOf(cell, undefined).menu"
-          :section="store.sections.heads.has(cell.id)"
-          :hidden="hiddenCount(cell.id)"
-          @edit="edit(cell.id)"
-          @command="on(cell.id).command"
-        />
-        <CellCard
-          v-else
-          :cell="cell"
-          :page="page"
-          :state="stateOf(cell, valuesOf(cell.id, cell.meta))"
-          :line-values="lineValues(cell)"
-          v-on="on(cell.id)"
-        />
-      </li>
-    </template>
-    <li
-      v-if="lineBefore(null)"
-      data-part="drop-line"
-      aria-hidden="true"
-      class="ui:pointer-events-none ui:mbs-1 ui:bg-accent ui:block-0.5"
-    />
-  </ol>
-  <AddCellRow place="last" :off="off" @add="(type) => addAfter(type, shown.at(-1)?.id)" />
-  <EmptyNotebookHero v-if="isEmptyNotebook && !off" />
-  <div aria-hidden="true" class="ui:block-20" />
+        <p class="ui:m-0 ui:text-ui ui:font-medium ui:text-fg">
+          Drop .csv, .json, or .sqlite to load it in a cell
+        </p>
+        <p class="ui:m-0 ui:text-tiny ui:text-muted">
+          Saved into data/ without overwriting existing files
+        </p>
+      </div>
+    </div>
+    <ol
+      ref="list"
+      aria-label="Cells"
+      class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0 ui:ps-(--nimbo-cell-margin) ui:pe-2 ui:pbs-(--nimbo-cell-gap) ui:empty:pbs-0"
+      data-testid="cell-list"
+    >
+      <template v-for="(cell, at) in shown" :key="cell.id">
+        <li
+          :data-cell="cell.id"
+          :aria-label="cellLabel(cell)"
+          :tabindex="tabStop === cell.id ? 0 : -1"
+          :data-selected="cell.selected ? '' : undefined"
+          :data-dragged="drag.dragging.value === cell.id ? '' : undefined"
+          class="ui:group/item ui:relative ui:rounded-none ui:data-dragged:opacity-40"
+          :class="cell.current ? 'ui:focus-visible:outline-transparent' : ''"
+          @mousedown="point(cell.id)"
+          @pointerdown="(event: PointerEvent) => press(cell.id, event)"
+        >
+          <div
+            v-if="lineBefore(cell.id)"
+            data-part="drop-line"
+            aria-hidden="true"
+            class="ui:pointer-events-none ui:absolute ui:inset-x-0 ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:bg-accent ui:block-0.5"
+          />
+          <AddCellRow
+            v-if="at > 0"
+            place="gap"
+            :off="off"
+            :tight="cell.folded && shown[at - 1]?.folded === true"
+            @add="(type) => addAfter(type, shown[at - 1]?.id)"
+          />
+          <MarkdownCard
+            v-if="cell.type === 'markdown' && cell.editing"
+            :cell="cell"
+            :page="page"
+            :state="stateOf(cell, undefined)"
+            v-on="on(cell.id)"
+          />
+          <MarkdownBlock
+            v-else-if="cell.type === 'markdown'"
+            :cell="cell"
+            :source="ui.draftOf(cell.id) ?? cell.source"
+            :page="page"
+            :menu="stateOf(cell, undefined).menu"
+            :section="store.sections.heads.has(cell.id)"
+            :hidden="hiddenCount(cell.id)"
+            @edit="edit(cell.id)"
+            @command="on(cell.id).command"
+          />
+          <CellCard
+            v-else
+            :cell="cell"
+            :page="page"
+            :state="stateOf(cell, valuesOf(cell.id, cell.meta))"
+            :line-values="lineValues(cell)"
+            v-on="on(cell.id)"
+          />
+        </li>
+      </template>
+      <li
+        v-if="lineBefore(null)"
+        data-part="drop-line"
+        aria-hidden="true"
+        class="ui:pointer-events-none ui:mbs-1 ui:bg-accent ui:block-0.5"
+      />
+    </ol>
+    <AddCellRow place="last" :off="off" @add="(type) => addAfter(type, shown.at(-1)?.id)" />
+    <EmptyNotebookHero v-if="isEmptyNotebook && !off" />
+    <div aria-hidden="true" class="ui:block-20" />
+  </div>
 </template>

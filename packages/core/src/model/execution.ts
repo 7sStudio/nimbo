@@ -8,6 +8,14 @@ import { Requester } from "./requester.js";
 export const ExecStatus = z.enum(["idle", "queued", "running", "ok", "error", "interrupted"]);
 export type ExecStatus = z.infer<typeof ExecStatus>;
 
+/** A primitive parameter value passed into a notebook or cell run (`--param key=value`). */
+export const RunParamValue = z.union([z.string(), z.number(), z.boolean()]);
+export type RunParamValue = z.infer<typeof RunParamValue>;
+
+/** Parameter values exposed to server cells as the frozen `params` built-in for a run. */
+export const RunParams = z.record(z.string(), RunParamValue).readonly();
+export type RunParams = z.infer<typeof RunParams>;
+
 export const Execution = z
   .object({
     id: ExecutionId,

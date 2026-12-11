@@ -6,6 +6,7 @@ import {
   workspaceOpen,
   workspaceRecentFolders,
   workspaceStop,
+  workspaceUpload,
 } from "@jsnb/core";
 
 import type { Bound } from "../bind.js";
@@ -26,5 +27,8 @@ export function workspaceHandlers(services: Services): readonly Bound[] {
       context.afterAnswer(services.requestStop);
       return opened;
     }),
+    bind(workspaceUpload, ({ name, contentBase64, folder }) =>
+      services.workspace.uploadFile({ name, contentBase64, folder }),
+    ),
   ];
 }

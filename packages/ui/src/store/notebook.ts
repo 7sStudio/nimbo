@@ -11,7 +11,14 @@ import type {
   Execution,
   Selection,
 } from "@jsnb/core";
-import { bridgeEvents, isJsnbError, languageLsp, languageRename, notebookBridge } from "@jsnb/core";
+import {
+  bridgeEvents,
+  isJsnbError,
+  languageLsp,
+  languageRename,
+  notebookBridge,
+  workspaceUpload,
+} from "@jsnb/core";
 import type { ConnectionStatus, SocketClient } from "@jsnb/client";
 import { defineStore } from "pinia";
 import { computed, shallowRef, watch } from "vue";
@@ -341,6 +348,12 @@ export const useNotebookStore = defineStore("notebook", () => {
           ...(cell === undefined ? {} : { cell }),
         }),
       ),
+    /** Uploads a data file (.csv/.tsv/.json/.ndjson/.sqlite/.db) into the workspace without overwriting. */
+    uploadFile: (input: {
+      readonly name: string;
+      readonly contentBase64: string;
+      readonly folder?: string;
+    }) => attempt(() => client().call(workspaceUpload, input)),
     /** Replaces the mirror's hydrated agent state (before live agent.state events arrive). */
     setAgentState: (state: AgentNotebookState) => {
       mirror.value = { ...mirror.value, agent: state };

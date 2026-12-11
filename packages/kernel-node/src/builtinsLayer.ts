@@ -9,6 +9,7 @@ import { createDispose } from "./builtins/disposers.js";
 import type { EventsMessage } from "./builtins/emit.js";
 import { createEmit } from "./builtins/emit.js";
 import { createWorkspaceRequire } from "./builtins/imports.js";
+import type { ParamsBuiltin } from "./builtins/params.js";
 import type { RouteTable } from "./builtins/routes.js";
 import { createSql } from "./builtins/sql.js";
 import { createTimers } from "./builtins/timers.js";
@@ -22,6 +23,7 @@ type BuiltinsDeps = {
   readonly stores: Stores;
   readonly sink: Sink;
   readonly environment: Environment;
+  readonly params: ParamsBuiltin;
   readonly routes: RouteTable;
   readonly disposers: Disposers;
   /** Writes to the daemon's kernel log: text with no store to own it. */
@@ -88,6 +90,7 @@ export function createBuiltins(deps: BuiltinsDeps): Builtins {
       if (!write(stream, text)) deps.log(stream, text);
     }),
     env: deps.environment.env,
+    params: deps.params.current(),
     display: createDisplay({
       emit: emitHere,
       encode: deps.encode,

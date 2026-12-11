@@ -1,6 +1,6 @@
 // The kernel's realm: the scope and its built-ins layer, the sink, the disposers, the
 // export and route tables and the compile cache, composed from the four layers by passing functions in.
-import type { CellId, ErrorInfo, ExecutionId } from "@jsnb/core";
+import type { CellId, ErrorInfo, ExecutionId, RunParams } from "@jsnb/core";
 import { encode } from "@jsnb/core";
 
 import type { Disposers } from "./builtins/disposers.js";
@@ -8,6 +8,7 @@ import { createDisposers } from "./builtins/disposers.js";
 import { createImport } from "./builtins/imports.js";
 import type { ModuleVersionStore } from "./builtins/moduleVersions.js";
 import { createModuleVersions } from "./builtins/moduleVersions.js";
+import { createParams } from "./builtins/params.js";
 import type { RouteTable } from "./builtins/routes.js";
 import { createRoutes } from "./builtins/routes.js";
 import type { Builtins } from "./builtinsLayer.js";
@@ -66,6 +67,8 @@ export type Realm = RealmDeps & {
   readonly environment: Environment;
   readonly scope: Scope;
   readonly builtins: Builtins;
+  /** Updates the frozen `params` built-in exposed to server cells. */
+  readonly setParams: (next: RunParams) => void;
   readonly names: Names;
   readonly exports: Exports;
   readonly disposers: Disposers;
@@ -161,11 +164,13 @@ export function createRealm(deps: RealmDeps): Realm {
     sink,
     errorInfo,
   });
+  const params = createParams();
   const builtins = createBuiltins({
     workspace,
     stores,
     sink,
     environment,
+    params,
     routes,
     disposers,
     log,
@@ -215,6 +220,9 @@ export function createRealm(deps: RealmDeps): Realm {
     routes,
     scope,
     builtins,
+    setParams: (next) => {
+      scope.setBuiltin("params", params.replace(next));
+    },
     checkHooks,
     recheckHooks,
     lastExecution: new Map(),

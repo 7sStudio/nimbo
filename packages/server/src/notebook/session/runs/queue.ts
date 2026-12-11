@@ -1,6 +1,6 @@
 // The run queue: one per notebook, first in first out, one run at a time (server, client and
 // markdown cells alike: the notebook runs in order); a queued run can be taken off before it starts.
-import type { CellId } from "@jsnb/core";
+import type { CellId, RunParams } from "@jsnb/core";
 
 import type { ExecutionRecord } from "../records.js";
 
@@ -16,6 +16,8 @@ export type QueuedRun = {
   readonly batch?: Batch;
   /** A cell.run's run: ending well, it may start execution.autoRunDependents. */
   readonly trigger?: true;
+  /** Optional parameters exposed as the frozen `params` built-in when this run starts. */
+  readonly params?: RunParams;
 };
 
 export type RunQueue = {
@@ -27,7 +29,12 @@ export type RunQueue = {
 };
 
 /** A run of `execution` not queued yet, with its terminal promise. */
-export function queuedRun(execution: ExecutionRecord, batch?: Batch, trigger?: boolean): QueuedRun {
+export function queuedRun(
+  execution: ExecutionRecord,
+  batch?: Batch,
+  trigger?: boolean,
+  params?: RunParams,
+): QueuedRun {
   let settle = (): void => undefined;
   const done = new Promise<void>((resolve) => {
     settle = resolve;
@@ -38,6 +45,7 @@ export function queuedRun(execution: ExecutionRecord, batch?: Batch, trigger?: b
     settle,
     ...(batch === undefined ? {} : { batch }),
     ...(trigger === true ? { trigger: true as const } : {}),
+    ...(params === undefined ? {} : { params }),
   };
 }
 

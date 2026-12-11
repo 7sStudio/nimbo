@@ -1,6 +1,6 @@
 // The daemon's handle on a server-realm kernel: createNodeKernel starts the child once,
 // feeds execute() iterations from its messages, answers requests by id, interrupts through the inspector, stops it.
-import type { Kernel, Route } from "@jsnb/core";
+import type { Kernel, Route, RunParams } from "@jsnb/core";
 import { InterruptRefused } from "@jsnb/core";
 
 import type { Exit } from "./childProcess.js";
@@ -36,6 +36,8 @@ export type NodeKernel = Kernel &
     readonly secrets: (secrets: KernelSecrets) => void;
     /** Workspace-local module versions changed: the next import busts Node's ESM cache without restart. */
     readonly moduleVersions: (versions: ModuleVersions) => void;
+    /** Updates the frozen `params` global exposed to server cells. */
+    readonly params: (params: RunParams) => void;
     /** SIGKILL now; like stop(), idempotent and never reported to onExit. */
     readonly kill: () => Promise<void>;
   };
@@ -69,6 +71,9 @@ async function begin(
   send(context, session, { type: "secrets", secrets: context.secrets });
   if (Object.keys(context.moduleVersions).length > 0) {
     send(context, session, { type: "moduleVersions", versions: context.moduleVersions });
+  }
+  if (Object.keys(context.params).length > 0) {
+    send(context, session, { type: "params", params: context.params });
   }
   const { inspectorUrl } = session.ready;
   return inspectorUrl === undefined ? {} : { inspectorUrl };
@@ -146,6 +151,11 @@ export function createKernel(options: NodeKernelOptions, logFilter: LogFilter): 
       if (session && Object.keys(versions).length > 0) {
         send(context, session, { type: "moduleVersions", versions });
       }
+    },
+    params: (next) => {
+      context.params = { ...next };
+      const { session } = context.state;
+      if (session) send(context, session, { type: "params", params: context.params });
     },
   };
 }

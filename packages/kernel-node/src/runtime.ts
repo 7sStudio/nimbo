@@ -72,7 +72,7 @@ function keep(realm: Realm, type: string, flow: () => Promise<void> | void): voi
 
 type Request = Exclude<
   DaemonMessage,
-  { type: "shutdown" | "cancel" | "page" | "secrets" | "moduleVersions" }
+  { type: "shutdown" | "cancel" | "page" | "secrets" | "moduleVersions" | "params" }
 >;
 
 /** How many abandoned requests are remembered, as for interrupted executions. */
@@ -177,6 +177,10 @@ function createInbox(realm: Realm, deps: RuntimeDeps): (raw: unknown) => void {
     }
     if (message.type === "moduleVersions") {
       realm.moduleVersions.apply(message.versions);
+      return;
+    }
+    if (message.type === "params") {
+      realm.setParams(message.params);
       return;
     }
     inbox.push(message);

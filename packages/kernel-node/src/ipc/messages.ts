@@ -11,6 +11,7 @@ import {
   Output,
   Route,
   RouteRequest,
+  RunParams,
   secretsPolicy,
   settingsDefaults,
 } from "@jsnb/core";
@@ -137,6 +138,8 @@ export const DaemonMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("secrets"), secrets: KernelSecrets }),
   /** Updated version stamps for workspace-local modules so the next import busts Node's ESM cache. */
   z.object({ type: z.literal("moduleVersions"), versions: ModuleVersions }),
+  /** Updated frozen `params` object exposed to server cells. */
+  z.object({ type: z.literal("params"), params: RunParams }),
   /** Requests whose signal aborted before their result: the kernel starts none of them. */
   z.object({ type: z.literal("cancel"), ids: z.array(RequestId).readonly() }),
   z.object({ type: z.literal("shutdown") }),
