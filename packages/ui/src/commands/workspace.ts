@@ -3,7 +3,7 @@
 // from the click and the secret names are read again after a set. All write: a view-only or closed tab refuses them
 // (nothing writes there).
 import { settingsKeys } from "@jsnb/core";
-import { notebookExport } from "@jsnb/core";
+import { notebookExport, stripNotebookExtension } from "@jsnb/core";
 
 import { useSettingsStore } from "../store/settings.js";
 import { useSessionStore } from "../store/socket.js";
@@ -91,32 +91,101 @@ function secretCommands(workspace: ReturnType<typeof useWorkspaceStore>): readon
   ].map((command) => ({ ...command, writes: true }));
 }
 
-/** File > Export as HTML: notebook.export's page, saved by the browser as `<name>.html`. */
-function exportCommand(): Command {
+function downloadFile(name: string, content: string, mime: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 10_000);
+}
+
+/** File > Export: HTML (full, App Mode, or code-only) and standalone TypeScript (.ts). */
+function exportCommands(): readonly Command[] {
   const session = useSessionStore();
   const store = useUiStore();
+  const enabled = () => session.current !== null;
+
+  const make = (
+    id: string,
+    title: string,
+    options: {
+      readonly format: "html" | "ts";
+      readonly outputs: boolean;
+      readonly app: boolean;
+      readonly suffix: string;
+      readonly mime: string;
+    },
+  ): Command =>
+    ui(
+      id,
+      title,
+      async () => {
+        const { client, notebook } = session.session();
+        try {
+          const result = await client.call(notebookExport, {
+            notebook,
+            format: options.format,
+            outputs: options.outputs,
+            app: options.app,
+          });
+          const stem = stripNotebookExtension(notebook.split("/").pop() ?? "notebook");
+          const name = `${stem}${options.suffix}`;
+          const content = options.format === "ts" ? (result.ts ?? "") : result.html;
+          downloadFile(name, content, options.mime);
+          store.toast({ kind: "success", title: `Exported ${name}` });
+        } catch (error) {
+          store.toast({
+            kind: "error",
+            title: "Export failed",
+            text: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+      enabled,
+    );
+
+  return [
+    make("ui.notebook.exportHtml", "Export as HTML (Full Notebook)", {
+      format: "html",
+      outputs: true,
+      app: false,
+      suffix: ".html",
+      mime: "text/html",
+    }),
+    make("ui.notebook.exportAppHtml", "Export as HTML (App Mode — Outputs Only)", {
+      format: "html",
+      outputs: true,
+      app: true,
+      suffix: ".app.html",
+      mime: "text/html",
+    }),
+    make("ui.notebook.exportCodeHtml", "Export as HTML (Code Only)", {
+      format: "html",
+      outputs: false,
+      app: false,
+      suffix: ".code.html",
+      mime: "text/html",
+    }),
+    make("ui.notebook.exportTs", "Export as TypeScript Script (.ts)", {
+      format: "ts",
+      outputs: false,
+      app: false,
+      suffix: ".ts",
+      mime: "text/typescript",
+    }),
+  ];
+}
+
+function appModeCommand(): Command {
+  const session = useSessionStore();
   return ui(
-    "ui.notebook.exportHtml",
-    "Export the notebook as an HTML page",
-    async () => {
-      const { client, notebook } = session.session();
-      try {
-        const { html } = await client.call(notebookExport, { notebook });
-        const name = `${(notebook.split("/").pop() ?? "notebook").replace(/\.jsnb$/u, "")}.html`;
-        const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-        const link = Object.assign(document.createElement("a"), { href: url, download: name });
-        link.click();
-        setTimeout(() => {
-          URL.revokeObjectURL(url);
-        }, 10_000);
-        store.toast({ kind: "success", title: `Exported ${name}` });
-      } catch (error) {
-        store.toast({
-          kind: "error",
-          title: "Export failed",
-          text: error instanceof Error ? error.message : String(error),
-        });
-      }
+    "ui.appMode.open",
+    "Open notebook in App Mode (markdown and live outputs only)",
+    () => {
+      const params = new URLSearchParams(location.search);
+      params.set("app", "1");
+      location.assign(`${location.pathname}?${params.toString()}`);
     },
     () => session.current !== null,
   );
@@ -126,7 +195,8 @@ export function workspaceCommands(): readonly Command[] {
   const workspace = useWorkspaceStore();
   const settings = useSettingsStore();
   return [
-    exportCommand(),
+    ...exportCommands(),
+    appModeCommand(),
     {
       ...ui(
         "ui.settings.set",

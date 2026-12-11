@@ -128,7 +128,17 @@ const notebookFile = (theme: string, syntax: string): AppMenuSpec => ({
     line,
     item("Save", "notebook.save"),
     item("Reload from Disk", "notebook.reload"),
-    item("Export as HTML…", "ui.notebook.exportHtml"),
+    {
+      kind: "sub",
+      label: "Export",
+      items: [
+        item("HTML (Full Notebook)", "ui.notebook.exportHtml"),
+        item("HTML (App Mode — Outputs Only)", "ui.notebook.exportAppHtml"),
+        item("HTML (Code Only)", "ui.notebook.exportCodeHtml"),
+        line,
+        item("TypeScript Script (.ts)", "ui.notebook.exportTs"),
+      ],
+    },
     line,
     preferences(theme, syntax),
     line,
@@ -159,6 +169,7 @@ const notebookView = (): AppMenuSpec => ({
   label: "View",
   items: [
     item("Command Palette", "ui.palette.open"),
+    item("App Mode", "ui.appMode.open"),
     line,
     // VS Code's View > Explorer and Search show the view, as Cmd Shift E and F do
     ...(["Explorer", "Search", "Environment", "Agent"] as const).map((view) =>

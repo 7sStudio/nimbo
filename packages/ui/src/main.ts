@@ -104,15 +104,21 @@ function mountNotebook(page: PageAddress): void {
     .mount("#app");
   void startPage(page).then((started) => {
     if (!started) return;
-    if (page.watch === true) {
-      useNotebookStore().setAttach({ state: "watching" });
-    } else mountRealm(document);
+    const mounted = page.watch === true ? null : mountRealm(document);
+    if (page.watch === true) useNotebookStore().setAttach({ state: "watching" });
     if (page.app === true) {
-      const store = useNotebookStore();
-      const hasUnrunCode = store.cellsInOrder.some(
-        (cell) => cell.type !== "markdown" && cell.lastExecution === null,
-      );
-      if (hasUnrunCode) void dispatcher.dispatch("notebook.runAll");
+      void (async () => {
+        if (mounted !== null) {
+          const attached = await mounted.attached();
+          if (!attached.ok) return;
+        }
+        const store = useNotebookStore();
+        const needsRun = store.cellsInOrder.some(
+          (cell) =>
+            cell.type === "client" || (cell.type === "server" && cell.lastExecution === null),
+        );
+        if (needsRun) void dispatcher.dispatch("notebook.run", { select: "all" });
+      })();
     } else {
       selectLinkedCell();
     }

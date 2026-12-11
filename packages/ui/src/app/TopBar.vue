@@ -1,6 +1,6 @@
 <!-- TopBar: the notebook page's title bar (TitleBar): the menus, the command center naming the notebook, and the compact Agent toggle button on the right. -->
 <script setup lang="ts">
-import { Sparkles } from "@lucide/vue";
+import { LayoutDashboard, Sparkles } from "@lucide/vue";
 import { computed } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
@@ -34,6 +34,18 @@ const run = (id: string, args?: Record<string, unknown>) => {
     :dirty="props.model.save !== 'saved'"
     @command="run"
   >
+    <Tip label="Open in App Mode" detail="Show markdown and live outputs only" side="bottom">
+      <button
+        type="button"
+        data-testid="topbar-app-mode"
+        aria-label="Open in App Mode"
+        class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1.75 ui:text-tiny ui:font-medium ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg"
+        @click="run('ui.appMode.open')"
+      >
+        <LayoutDashboard class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        <span>App</span>
+      </button>
+    </Tip>
     <Tip label="Toggle Nimbo Agent" :keys="agentKeys" side="bottom">
       <button
         type="button"

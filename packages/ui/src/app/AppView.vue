@@ -14,6 +14,7 @@ import { useContainersStore } from "../store/containers";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
+import Toasts from "./Toasts.vue";
 import { usePageTheme } from "./usePageTheme";
 
 const dispatcher = useDispatcher();
@@ -52,7 +53,15 @@ const editUrl = computed(() => {
 });
 
 const rerunAll = () => {
-  void dispatcher.dispatch("notebook.runAll");
+  void dispatcher.dispatch("notebook.run", { select: "all" });
+};
+
+const exportApp = () => {
+  void dispatcher.dispatch("ui.notebook.exportAppHtml");
+};
+
+const runCommand = (id: string, args?: Record<string, unknown>) => {
+  void dispatcher.dispatch(id, args);
 };
 
 const showResult = (cell: (typeof cells.value)[number]): boolean => {
@@ -76,13 +85,23 @@ const showResult = (cell: (typeof cells.value)[number]): boolean => {
         <div class="ui:flex ui:items-center ui:gap-2">
           <button
             type="button"
+            data-testid="app-rerun"
             class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:hover:bg-well"
             @click="rerunAll"
           >
             Re-run
           </button>
+          <button
+            type="button"
+            data-testid="app-export"
+            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:hover:bg-well"
+            @click="exportApp"
+          >
+            Export HTML
+          </button>
           <a
             :href="editUrl"
+            data-testid="app-edit"
             class="ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:no-underline ui:hover:bg-well"
           >
             Edit notebook
@@ -105,6 +124,13 @@ const showResult = (cell: (typeof cells.value)[number]): boolean => {
           </section>
         </template>
       </main>
+      <Toasts
+        :toasts="ui.toasts"
+        @command="runCommand"
+        @dismiss="ui.dismiss"
+        @pause="ui.pause"
+        @resume="ui.resume"
+      />
     </TooltipProvider>
   </div>
 </template>
