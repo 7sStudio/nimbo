@@ -36,7 +36,7 @@ jobs:
       - name: Smoke-test global npm install (Homebrew-compatible flags)
         run: |
           set -euo pipefail
-          npm install --global --ignore-scripts --prefix /tmp/nimbo-ci dist-npm/nimbo-*.tgz
+          npm install --global --ignore-scripts --prefix /tmp/nimbo-ci ./dist-npm/nimbo-*.tgz
           /tmp/nimbo-ci/bin/nimbo --version
           /tmp/nimbo-ci/bin/nimbo doctor --json
           rm -rf /tmp/nimbo-ci

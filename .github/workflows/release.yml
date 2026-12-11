@@ -39,7 +39,7 @@ jobs:
           test -f "dist-npm/nimbo-${VER}.tgz"
           grep -q "releases/download/${TAG}/nimbo-${VER}.tgz" dist-npm/nimbo.rb
           ruby -c dist-npm/nimbo.rb
-          npm install --global --ignore-scripts --prefix /tmp/nimbo-release "dist-npm/nimbo-${VER}.tgz"
+          npm install --global --ignore-scripts --prefix /tmp/nimbo-release "./dist-npm/nimbo-${VER}.tgz"
           /tmp/nimbo-release/bin/nimbo --version | grep -q "${VER}"
           /tmp/nimbo-release/bin/nimbo doctor --json | grep -q '"ok":true'
           rm -rf /tmp/nimbo-release
