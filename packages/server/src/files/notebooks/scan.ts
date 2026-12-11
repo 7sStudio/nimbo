@@ -6,11 +6,13 @@ import type { Dirent } from "node:fs";
 import { readdir, unlink } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
+import { isNotebookFile } from "@jsnb/core";
+
 /** How deep and how wide the walk goes: a workspace is a project folder, not a home directory. */
 const maxDepth = 8;
 const maxEntries = 20_000;
 
-const temp = /\.jsnb\.tmp-\d+(?:-[0-9a-f]+)?$/;
+const temp = /(?:\.nimbo\.ts|\.jsnb)\.tmp-\d+(?:-[0-9a-f]+)?$/;
 
 export type ScanResult = {
   /** Notebook refs, relative with `/`, sorted. */
@@ -27,7 +29,7 @@ type Walk = { readonly root: string; seen: number; notebooks: string[]; leftover
 /** Notes `entry` (in `dir`): a notebook, or a leftover temp file or a link at a temp file's name. */
 function note(walk: Walk, dir: string, entry: Dirent): void {
   const path = join(dir, entry.name);
-  if (entry.isFile() && entry.name.endsWith(".jsnb"))
+  if (entry.isFile() && isNotebookFile(entry.name))
     walk.notebooks.push(relative(walk.root, path).split(sep).join("/"));
   else if ((entry.isFile() || entry.isSymbolicLink()) && temp.test(entry.name))
     walk.leftovers.push(path); // a link itself, never what it points to

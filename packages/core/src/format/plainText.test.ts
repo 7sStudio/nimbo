@@ -1,0 +1,132 @@
+// Tests plain-text `.nimbo.ts` serialization, parsing, escaping, and round-trips.
+import { describe, expect, it } from "vitest";
+
+import { createIdGenerator } from "../model/ids.js";
+import { notebookName, notebookPageName } from "../model/notebookName.js";
+import { parse } from "./parse.js";
+import { parsePlainText, serializePlainText } from "./plainText.js";
+import type { NotebookDocument } from "./schema.js";
+import { serializeForPath } from "./serialize.js";
+
+const sequenceIds = () => {
+  let k = 0;
+  return createIdGenerator(() => {
+    k = (k + 1) % 36;
+    return k / 36;
+  });
+};
+
+const doc: NotebookDocument = {
+  version: 1,
+  cells: [
+    {
+      id: "c_000001",
+      type: "markdown",
+      source: "# Demo\n\nCode example with `/* comment */` inside.",
+      meta: { collapsed: true },
+      extra: {},
+    },
+    {
+      id: "c_000002",
+      type: "server",
+      source: 'export const greeting = "hello";\n// %% [client] literal comment in code',
+      meta: { title: 'Load "data"', manual: true, showBindings: true },
+      extra: {},
+    },
+    {
+      id: "c_000003",
+      type: "client",
+      source: "display.text(await greeting);",
+      meta: {},
+      extra: {},
+    },
+    {
+      id: "c_000004",
+      type: "server",
+      source: "",
+      meta: {},
+      extra: {},
+    },
+  ],
+  extra: {},
+};
+
+describe("plain-text .nimbo.ts format", () => {
+  it("serializes cleanly as valid TypeScript and drops transient UI chrome", () => {
+    const text = serializePlainText(doc);
+    expect(text).toContain("// %% [markdown] id=c_000001");
+    expect(text).toContain('title="Load \\"data\\""');
+    expect(text).toContain("manual");
+    expect(text).not.toContain("collapsed");
+    expect(text).not.toContain("showBindings");
+    expect(text).toContain("/* comment *\\/");
+    expect(text).toContain("// \\%% [client] literal comment in code");
+  });
+
+  it("round-trips cells, durable metadata, and escaped markers losslessly", () => {
+    const text = serializeForPath(doc, "demo.nimbo.ts");
+    const parsed = parse(text, { ids: sequenceIds(), path: "demo.nimbo.ts" });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.assignedIds).toBe(false);
+    expect(
+      parsed.value.doc.cells.map((c) => ({ id: c.id, type: c.type, source: c.source })),
+    ).toEqual(doc.cells.map((c) => ({ id: c.id, type: c.type, source: c.source })));
+    expect(parsed.value.doc.cells[1]?.meta).toEqual({ title: 'Load "data"', manual: true });
+    expect(parsed.value.doc.cells[0]?.meta).toEqual({});
+  });
+
+  it("round-trips an empty notebook", () => {
+    const empty: NotebookDocument = { version: 1, cells: [], extra: {} };
+    const text = serializePlainText(empty);
+    expect(text).toBe("// nimbo notebook\n");
+    const parsed = parse(text, { ids: sequenceIds(), path: "empty.nimbo.ts" });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.doc.cells).toEqual([]);
+  });
+
+  it("assigns fresh IDs when hand-authored markers omit id", () => {
+    const hand = [
+      "// %% [markdown]",
+      "/*\n# Title\n*/",
+      "",
+      '// %% [server] title="Step 1"',
+      "const x = 42;",
+      "",
+    ].join("\n");
+    const parsed = parsePlainText(hand, { ids: sequenceIds(), path: "hand.nimbo.ts" });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.assignedIds).toBe(true);
+    expect(parsed.value.doc.cells).toHaveLength(2);
+    expect(parsed.value.doc.cells[0]?.source).toBe("# Title");
+    expect(parsed.value.doc.cells[1]?.meta).toEqual({ title: "Step 1" });
+  });
+
+  it("imports a plain .ts file without markers as one server cell", () => {
+    const plain = "const n = 1;\nn + 2;\n";
+    const parsed = parse(plain, { ids: sequenceIds(), path: "script.nimbo.ts" });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.assignedIds).toBe(true);
+    expect(parsed.value.doc.cells).toHaveLength(1);
+    expect(parsed.value.doc.cells[0]?.type).toBe("server");
+    expect(parsed.value.doc.cells[0]?.source).toBe("const n = 1;\nn + 2;");
+  });
+
+  it("rejects duplicate explicit cell IDs", () => {
+    const dup = "// %% [server] id=c_000001\n1\n\n// %% [client] id=c_000001\n2\n";
+    const parsed = parsePlainText(dup, { ids: sequenceIds(), path: "dup.nimbo.ts" });
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.error.name).toBe("DuplicateCellId");
+  });
+
+  it("maps .nimbo.ts and .jsnb URLs cleanly", () => {
+    expect(notebookName("sub/demo.nimbo.ts")).toBe("sub/demo");
+    expect(notebookName("sub/demo.jsnb")).toBe("sub/demo");
+    expect(notebookPageName("sub/demo.nimbo.ts")).toBe("sub/demo.nimbo.ts");
+    expect(notebookPageName("sub/demo.jsnb")).toBe("sub/demo");
+  });
+});

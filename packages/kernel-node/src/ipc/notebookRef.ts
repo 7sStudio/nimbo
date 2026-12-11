@@ -21,7 +21,10 @@ const rules: readonly Rule[] = [
     (_ref, segments) => segments.some((s) => s === "" || s === "."),
     "must not contain an empty or . segment",
   ],
-  [(_ref, segments) => !/.\.jsnb$/.test(segments.at(-1) ?? ""), "must name a .jsnb file"],
+  [
+    (_ref, segments) => !/.\.(?:jsnb|nimbo\.ts)$/.test(segments.at(-1) ?? ""),
+    "must name a .nimbo.ts or .jsnb file",
+  ],
 ];
 
 /** Why `ref` cannot name a notebook, or undefined when it can. */

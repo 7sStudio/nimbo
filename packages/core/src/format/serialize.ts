@@ -1,6 +1,8 @@
-// serialize: the deterministic .jsnb layout, written by hand so source arrays are one line each.
+// serialize: the deterministic .jsnb (JSON) and .nimbo.ts (plain TypeScript) layouts.
 import { cellMetaKeys } from "../model/cell.js";
+import { isPlainTextNotebook } from "../model/notebookName.js";
 import { toLines } from "./lines.js";
+import { serializePlainText } from "./plainText.js";
 import type { DocumentCell, NotebookDocument } from "./schema.js";
 
 const indentUnit = "  ";
@@ -73,3 +75,7 @@ export function serialize(doc: NotebookDocument): string {
   for (const [key, extra] of Object.entries(doc.extra)) pairs.push([key, standard(extra, 1)]);
   return `${object(pairs, 0)}\n`;
 }
+
+/** Serializes as plain-text `.nimbo.ts` when `path` ends with `.nimbo.ts`, else JSON `.jsnb`. */
+export const serializeForPath = (doc: NotebookDocument, path?: string): string =>
+  isPlainTextNotebook(path) ? serializePlainText(doc) : serialize(doc);

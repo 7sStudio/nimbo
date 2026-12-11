@@ -33,7 +33,9 @@ function outputOf(parts: readonly string[]): PageAddress["output"] {
 /** The segments of `name` decoded back into the notebook's ref; undefined for a malformed escape. */
 function refOf(name: readonly string[]): string | undefined {
   try {
-    return `${name.map(decodeURIComponent).join("/")}.jsnb`;
+    const joined = name.map(decodeURIComponent).join("/");
+    if (joined.endsWith(".nimbo.ts") || joined.endsWith(".jsnb")) return joined;
+    return `${joined}.jsnb`;
   } catch {
     return undefined; // a malformed escape names no notebook
   }
@@ -54,7 +56,7 @@ export function pageAddress(
   if (parts.length === 0) return { ...page, notebook: "", home: true };
   const output = outputOf(parts);
   const notebook = refOf(output === undefined ? parts : parts.slice(0, -3));
-  if (notebook === undefined || notebook === ".jsnb") return undefined;
+  if (notebook === undefined || notebook === ".jsnb" || notebook === ".nimbo.ts") return undefined;
   const base = { ...page, notebook };
   if (output !== undefined) return { ...base, output };
   return params.has("watch") ? { ...base, watch: true } : base;

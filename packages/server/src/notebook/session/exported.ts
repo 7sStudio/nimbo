@@ -105,7 +105,7 @@ export async function exportNotebook(
   request: ExportRequest,
   redact: (text: string) => string,
 ): Promise<{ html: string; path?: string }> {
-  const title = basename(context.ref).replace(/\.jsnb$/u, "");
+  const title = basename(context.ref).replace(/(?:\.nimbo\.ts|\.jsnb)$/u, "");
   // the page's CSP blocks scripts already; a markdown cell's <script> is dropped so the page carries none
   const markdown = (source: string): string =>
     marked.parse(source, { async: false }).replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/giu, "");

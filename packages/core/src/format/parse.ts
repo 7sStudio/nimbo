@@ -9,6 +9,8 @@ import { Requester } from "../model/requester.js";
 import { fromLines } from "./lines.js";
 import type { RawNotebook } from "./migrate.js";
 import { migrate } from "./migrate.js";
+import { parsePlainText } from "./plainText.js";
+import { isPlainTextNotebook } from "../model/notebookName.js";
 import type { DocumentCell, FileCell, NotebookDocument } from "./schema.js";
 import { currentVersion, knownKeys, NotebookFile, SavedRun } from "./schema.js";
 
@@ -31,9 +33,16 @@ export type ParseResult =
 
 const failed = (error: JsnbError): ParseResult => ({ ok: false, error });
 
-/** Strict JSON only, validated, migrated, ids assigned, unknown keys kept and reported once. */
+const looksPlainText = (text: string, path?: string): boolean => {
+  if (isPlainTextNotebook(path)) return true;
+  if (path?.endsWith(".jsnb") === true) return false;
+  return text.startsWith("// %% [") || text.startsWith("// nimbo notebook");
+};
+
+/** Parses plain-text `.nimbo.ts` or strict JSON `.jsnb`, validated, migrated, ids assigned. */
 export function parse(text: string, options: ParseOptions): ParseResult {
   const path = options.path;
+  if (looksPlainText(text, path)) return parsePlainText(text, options);
   const json = readJson(text);
   if (!json.ok)
     return failed(

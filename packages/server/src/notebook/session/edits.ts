@@ -3,8 +3,15 @@
 // reviewed (an agent's edits no one reviewed yet), move and delete; each emits its event, recomputes the stale flags
 // (cells.stale when they changed) and schedules the autosave.
 import type { CellId, CellType, StaleMap } from "@jsnb/core";
-import { afterDelete, afterEdit, FileCellMeta } from "@jsnb/core";
+import {
+  afterDelete,
+  afterEdit,
+  FileCellMeta,
+  isPlainTextNotebook,
+  isTransientMetaKey,
+} from "@jsnb/core";
 
+import { writeSidecarState } from "../../files/notebooks/sidecarState.js";
 import { analysisOf } from "./analysis.js";
 import type { SessionContext } from "./context.js";
 import type { Editor } from "./provenance.js";
@@ -87,6 +94,12 @@ function disposeSwitched(context: SessionContext, was: CellType, cell: CellId): 
   if (was === "client") void disposeUnclient(context, cell);
 }
 
+function isTransientOnlyUpdate(input: UpdateCell, code: boolean): boolean {
+  if (code || input.meta === undefined) return false;
+  const keys = Object.keys(input.meta);
+  return keys.length > 0 && keys.every(isTransientMetaKey);
+}
+
 export function updateCell(context: SessionContext, input: UpdateCell, editor: Editor): CellRecord {
   const record = context.cells.require(input.cell);
   const before = context.cells.graph();
@@ -111,7 +124,15 @@ export function updateCell(context: SessionContext, input: UpdateCell, editor: E
     restale(context, afterEdit(context.cells.graph(), old, record.id));
     context.hooks.edited(record.id, before);
   }
-  context.autosave.touched();
+  if (isPlainTextNotebook(context.ref) && isTransientOnlyUpdate(input, code)) {
+    void writeSidecarState(context.root, context.ref, context.cells.list()).catch(
+      (error: unknown) => {
+        context.log.warn({ err: error }, "could not persist notebook UI state");
+      },
+    );
+  } else {
+    context.autosave.touched();
+  }
   return record;
 }
 
@@ -132,7 +153,15 @@ export function markReviewed(context: SessionContext, cell: CellId): CellRecord 
   if (edit?.review === undefined) return record;
   record.meta = { ...record.meta, lastEdit: reviewed(edit) };
   context.emit("cell.updated", { cell: context.cells.api(record) });
-  context.autosave.touched();
+  if (isPlainTextNotebook(context.ref)) {
+    void writeSidecarState(context.root, context.ref, context.cells.list()).catch(
+      (error: unknown) => {
+        context.log.warn({ err: error }, "could not persist notebook UI state");
+      },
+    );
+  } else {
+    context.autosave.touched();
+  }
   return record;
 }
 

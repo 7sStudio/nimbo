@@ -30,6 +30,7 @@ import {
 } from "./external.js";
 import { savesOutputs, textOf } from "./fileForm.js";
 import { moveRecovery } from "../../files/notebooks/recovery.js";
+import { moveSidecarState } from "../../files/notebooks/sidecarState.js";
 import { recoverOnOpen, recoveryKeeper } from "./recoveryCopy.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
 import { diffDisk } from "./diffDisk.js";
@@ -175,6 +176,7 @@ async function moveSession(
     await moveRecovery(options.recoveryDir, from, to).catch((error: unknown) => {
       context.log.warn({ err: error, from, to }, "the recovery copy could not follow the notebook");
     });
+  await moveSidecarState(context.root, from, to);
   context.emit("notebook.moved", { path: from, to });
   options.bus.moveStream(from, to);
   context.ref = to;
@@ -241,10 +243,12 @@ async function compareDisk(
 /** The file text a save would write now. */
 function sessionText(options: SessionOptions, context: SessionContext): string {
   const save = savesOutputs(context.settings(), context.header);
-  return textOf(context.header, context.cells.list(), {
-    save,
-    redact: options.realm.secrets.view("file"),
-  });
+  return textOf(
+    context.header,
+    context.cells.list(),
+    { save, redact: options.realm.secrets.view("file") },
+    context.ref,
+  );
 }
 
 /** The recovery copy: kept by the autosave's hook, taken back at open; `opened` once that is done. */

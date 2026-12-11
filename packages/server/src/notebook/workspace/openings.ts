@@ -5,13 +5,15 @@ import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { IdGenerator, Settings } from "@jsnb/core";
-import { NotebookExists, NotebookNotFound } from "@jsnb/core";
+import { isPlainTextNotebook, NotebookExists, NotebookNotFound } from "@jsnb/core";
 import type { KernelEntry } from "@jsnb/kernel-node";
 
 import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 
 import { notebookPath, readNotebook } from "../../files/notebooks/notebookFile.js";
+import type { SidecarCellMap } from "../../files/notebooks/sidecarState.js";
+import { readSidecarState } from "../../files/notebooks/sidecarState.js";
 import type { JsonEngines } from "../query/engines.js";
 import type { RealmDeps } from "../realm/state.js";
 import { emptyHeader, loadDocument, textOf } from "../session/fileForm.js";
@@ -50,8 +52,14 @@ const codeOf = (error: unknown): unknown =>
   error instanceof Error ? Reflect.get(error, "code") : undefined;
 
 /** A session over the text of `ref`, announced with notebook.opened. */
-function start(options: NotebooksOptions, ref: string, path: string, text: string): Session {
-  const loaded = loadDocument(text, ref, options.ids);
+function start(
+  options: NotebooksOptions,
+  ref: string,
+  path: string,
+  text: string,
+  sidecar?: SidecarCellMap,
+): Session {
+  const loaded = loadDocument(text, ref, options.ids, sidecar);
   for (const warning of loaded.warnings) options.log.warn({ notebook: ref }, warning);
   const missing = async (): Promise<void> => {
     await options.follow?.(session);
@@ -73,7 +81,8 @@ function start(options: NotebooksOptions, ref: string, path: string, text: strin
 export async function load(options: NotebooksOptions, ref: string, path: string): Promise<Session> {
   const read = await readNotebook(path);
   if (read.kind === "missing") throw new NotebookNotFound({ path: ref });
-  const session = start(options, ref, path, read.text);
+  const sidecar = isPlainTextNotebook(ref) ? await readSidecarState(options.root, ref) : undefined;
+  const session = start(options, ref, path, read.text, sidecar);
   await session.opened; // a recovery copy is a conflict before anyone reads the notebook
   return session;
 }
@@ -83,7 +92,7 @@ export async function load(options: NotebooksOptions, ref: string, path: string)
  * cannot be written (a full disk, a folder that refuses writes) is NotebookUnwritable, and no file is left behind.
  */
 export async function writeEmpty(path: string, ref: string): Promise<string> {
-  const text = textOf(emptyHeader(), []);
+  const text = textOf(emptyHeader(), [], undefined, ref);
   const unwritable = (error: unknown): NotebookUnwritable => {
     const code = codeOf(error);
     return new NotebookUnwritable(

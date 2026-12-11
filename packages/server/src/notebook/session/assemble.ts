@@ -1,11 +1,13 @@
 // The context of a notebook session: its cells from the loaded file, its kernel supervisor with
 // the kernel's log, status and routes as events, its autosave, its retained values, all sharing one emit and log.
 import type { IdGenerator, KernelStatus, Route, Settings } from "@jsnb/core";
+import { isPlainTextNotebook } from "@jsnb/core";
 import type { EventBatch, ExportEntry, KernelEntry, LateOutput } from "@jsnb/kernel-node";
 
 import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 import { kernelLogPath } from "../../files/logs/kernelLog.js";
+import { writeSidecarState } from "../../files/notebooks/sidecarState.js";
 import { KernelSupervisor } from "../../kernel/supervisor.js";
 import type { JsonEngines } from "../query/engines.js";
 import type { RealmDeps } from "../realm/state.js";
@@ -197,10 +199,18 @@ export function contextOf(options: SessionOptions, hooks: FileHooks = {}): Owned
       const save = savesOutputs(options.settings(), context.header);
       // what the file holds from now on decides `auto` next time, as a reopened file's own key would
       context.header = { ...context.header, outputs: save };
-      return textOf(context.header, cells.list(), {
-        save,
-        redact: options.realm.secrets.view("file"),
-      });
+      const records = cells.list();
+      if (isPlainTextNotebook(context.ref)) {
+        void writeSidecarState(context.root, context.ref, records).catch((error: unknown) => {
+          context.log.warn({ err: error }, "could not persist notebook UI state");
+        });
+      }
+      return textOf(
+        context.header,
+        records,
+        { save, redact: options.realm.secrets.view("file") },
+        context.ref,
+      );
     }),
   };
   return context;

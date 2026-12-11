@@ -1,8 +1,9 @@
 // The session's cells to and from the .jsnb document: parsed with core's `parse` (ids assigned,
 // unknown keys kept, migrations run), and written back with the app's version as `jsnb`, through core's serialize.
 import type { IdGenerator, NotebookDocument, Settings } from "@jsnb/core";
-import { currentVersion, parse, SavedRun, serialize } from "@jsnb/core";
+import { currentVersion, parse, SavedRun, serializeForPath } from "@jsnb/core";
 
+import type { SidecarCellMap } from "../../files/notebooks/sidecarState.js";
 import { redactDeep } from "../../files/secrets/deep.js";
 import { serverVersion } from "../../files/version.js";
 import { analysisOf } from "./analysis.js";
@@ -18,18 +19,25 @@ export type LoadedDocument = {
   readonly dirty: boolean;
 };
 
-/** Parses a notebook's text; throws core's InvalidNotebook, NewerVersion or DuplicateCellId. */
-export function loadDocument(text: string, path: string, ids: IdGenerator): LoadedDocument {
+/** Parses a notebook's text; merges sidecar transient metadata when supplied (`.nimbo.ts`). */
+export function loadDocument(
+  text: string,
+  path: string,
+  ids: IdGenerator,
+  sidecar?: SidecarCellMap,
+): LoadedDocument {
   const parsed = parse(text, { ids, path, appVersion: serverVersion });
   if (!parsed.ok) throw parsed.error;
   const { doc, warnings, migrated, assignedIds } = parsed.value;
   const records = doc.cells.map((cell): CellRecord => {
     const saved = doc.outputs?.[cell.id];
+    const side = sidecar?.get(cell.id);
+    const meta = side ? { ...side, ...cell.meta } : cell.meta;
     return {
       id: cell.id,
       type: cell.type,
       source: cell.source,
-      meta: cell.meta,
+      meta,
       extra: cell.extra,
       analysis: analysisOf(cell.type, cell.source),
       status: "idle",
@@ -127,4 +135,5 @@ export const textOf = (
   header: DocumentHeader,
   records: readonly CellRecord[],
   outputs?: OutputsForm,
-): string => serialize(documentOf(header, records, outputs));
+  ref?: string,
+): string => serializeForPath(documentOf(header, records, outputs), ref);

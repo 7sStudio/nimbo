@@ -51,10 +51,11 @@ export function stepFrom(order: readonly string[], current: string | null, step:
   return order[Math.min(order.length - 1, Math.max(0, at + step))] ?? null;
 }
 
-/** The path a new notebook's form names: its name (`.jsnb` added when missing) in its folder. */
+/** The path a new notebook's form names: its name (`.nimbo.ts` added when no extension is given) in its folder. */
 export function newPath(name: string, folder: string): string {
   const trimmed = name.trim().replace(/^\/+|\/+$/gu, "");
-  const file = trimmed.endsWith(".jsnb") ? trimmed : `${trimmed}.jsnb`;
+  const file =
+    trimmed.endsWith(".nimbo.ts") || trimmed.endsWith(".jsnb") ? trimmed : `${trimmed}.nimbo.ts`;
   const where = folder.trim().replace(/^\/+|\/+$/gu, "");
   return where === "" ? file : `${where}/${file}`;
 }

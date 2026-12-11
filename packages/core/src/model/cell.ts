@@ -61,6 +61,42 @@ export const cellMetaKeys = [
   "lastEdit",
 ] as const;
 
+/** Durable metadata stored inside plain-text `.nimbo.ts` cell headers. */
+export const durableCellMetaKeys = ["title", "manual"] as const;
+
+/** Transient UI/review metadata stored in `.jsnb/state/` sidecar files for `.nimbo.ts` notebooks. */
+export const transientCellMetaKeys = [
+  "showBindings",
+  "collapsed",
+  "headingCollapsed",
+  "outputsHidden",
+  "outputView",
+  "outputQuery",
+  "outputHeight",
+  "outputColumns",
+  "lastEdit",
+] as const;
+
+const durableSet: ReadonlySet<string> = new Set(durableCellMetaKeys);
+const transientSet: ReadonlySet<string> = new Set(transientCellMetaKeys);
+
+export const isTransientMetaKey = (key: string): boolean => transientSet.has(key);
+
+/** Splits a cell's metadata into durable (source-file) and transient (sidecar-file) subsets. */
+export function splitCellMeta(meta: Readonly<Record<string, unknown>>): {
+  readonly durable: Record<string, unknown>;
+  readonly transient: Record<string, unknown>;
+} {
+  const durable: Record<string, unknown> = {};
+  const transient: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(meta)) {
+    if (value === undefined) continue;
+    if (durableSet.has(key)) durable[key] = value;
+    else if (transientSet.has(key)) transient[key] = value;
+  }
+  return { durable, transient };
+}
+
 /** The keys a client may set through cell.update, each required here; `lastEdit` is the server's. */
 export const editableMetaShape = {
   /** The name the user gave the cell (double click on its name, cell.update); the header shows it before any it derives. */

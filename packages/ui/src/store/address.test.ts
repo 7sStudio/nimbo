@@ -26,6 +26,21 @@ describe("pageAddress", () => {
     }
   });
 
+  it("reads plain-text .nimbo.ts page URLs and output tabs unambiguously", () => {
+    expect(pageAddress(at("/ui/sub/demo.nimbo.ts"))).toEqual({
+      url: "http://127.0.0.1:4000",
+      token: "t0k",
+      notebook: "sub/demo.nimbo.ts",
+    });
+    expect(pageAddress(at("/ui/sub/demo.nimbo.ts/out/x_abc/1"))).toMatchObject({
+      notebook: "sub/demo.nimbo.ts",
+      output: { execution: "x_abc", index: 1 },
+    });
+    expect(notebookPageUrl("sub dir/demo.nimbo.ts", { search: "" })).toBe(
+      "/ui/sub%20dir/demo.nimbo.ts",
+    );
+  });
+
   it("reads the output tab's execution and index, the name before them", () => {
     expect(pageAddress(at("/ui/sub/demo/out/x_abc/2"))).toMatchObject({
       notebook: "sub/demo.jsnb",

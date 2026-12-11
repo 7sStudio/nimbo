@@ -7,6 +7,8 @@
 import type { FSWatcher } from "node:fs";
 import { watch } from "node:fs";
 
+import { isNotebookFile } from "@jsnb/core";
+
 import type { Log } from "../../events/log.js";
 import { debounced } from "../../files/debounced.js";
 import { notebookList } from "../../files/notebooks/list.js";
@@ -27,7 +29,7 @@ function relevant(name: string): boolean {
   const parts = name.split(/[\\/]/);
   if (parts.some((part) => part === "node_modules" || part.startsWith("."))) return false;
   const last = parts.at(-1) ?? "";
-  return last.endsWith(".jsnb") || !last.includes(".");
+  return isNotebookFile(last) || !last.includes(".");
 }
 
 const recursiveWatch = process.platform === "darwin" || process.platform === "win32";

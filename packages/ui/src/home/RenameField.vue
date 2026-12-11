@@ -14,9 +14,10 @@ const field = ref<HTMLInputElement | null>(null);
 onMounted(async () => {
   await nextTick();
   field.value?.focus();
-  // the name without .jsnb selected, as a file manager does
+  // the stem without extension selected, as a file manager does
   const name = splitPath(props.path).name;
-  field.value?.setSelectionRange(props.path.length - name.length, props.path.length - 5);
+  const extLen = props.path.endsWith(".nimbo.ts") ? 9 : props.path.endsWith(".jsnb") ? 5 : 0;
+  field.value?.setSelectionRange(props.path.length - name.length, props.path.length - extLen);
 });
 /** Enter: renames, or cancels when the path did not change (the focus going back as Escape gives it). */
 function commit(): void {

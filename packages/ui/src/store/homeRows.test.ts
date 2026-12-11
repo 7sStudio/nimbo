@@ -56,8 +56,9 @@ describe("splitPath and newPath", () => {
   });
 
   it("adds .jsnb when missing and joins the folder, trimming spaces and slashes", () => {
-    expect(newPath("first", "")).toBe("first.jsnb");
+    expect(newPath("first", "")).toBe("first.nimbo.ts");
     expect(newPath(" first.jsnb ", " /sub/ ")).toBe("sub/first.jsnb");
-    expect(newPath("/a/b/", "x")).toBe("x/a/b.jsnb");
+    expect(newPath(" first.nimbo.ts ", " /sub/ ")).toBe("sub/first.nimbo.ts");
+    expect(newPath("/a/b/", "x")).toBe("x/a/b.nimbo.ts");
   });
 });

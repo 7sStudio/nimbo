@@ -41,7 +41,7 @@ const running = computed(() =>
     .filter((each) => each.open)
     .map((each) => ({
       path: each.path,
-      name: splitPath(each.path).name.replace(/\.jsnb$/u, ""),
+      name: splitPath(each.path).name.replace(/(?:\.nimbo\.ts|\.jsnb)$/u, ""),
       busy: home.kernels[each.path]?.state === "busy",
     })),
 );

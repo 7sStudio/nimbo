@@ -3,6 +3,7 @@
 // three from notebook.summary, once read); a word in the name ranks first (at its start before inside it), then the
 // folder, the title, a route and an export. Pure: the list, the keys and the tests read it alike.
 import type { NotebookEntry, NotebookSummary } from "@jsnb/core";
+import { stripNotebookExtension } from "@jsnb/core";
 
 import { splitPath } from "./homeRows.js";
 
@@ -26,7 +27,7 @@ export const wordsOf = (query: string): readonly string[] =>
     .split(/\s+/u)
     .filter((word) => word !== "");
 
-const stem = (name: string): string => name.replace(/\.jsnb$/u, "");
+const stem = (name: string): string => stripNotebookExtension(name);
 
 /** How well `word` fits the notebook, 0 best; undefined when it is nowhere. */
 function fit(word: string, path: string, summary: NotebookSummary | undefined): number | undefined {
