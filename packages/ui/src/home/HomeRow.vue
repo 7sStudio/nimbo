@@ -30,7 +30,7 @@ const emit = defineEmits<{
       'ui:cursor-default ui:block-8',
       // the selected row is a tone darker, so its quiet ink and its green and red take their deeper shades (4.5:1)
       props.selected
-        ? 'ui:bg-head-focus ui:[--err:var(--nimbo-err-deep)] ui:[--muted:var(--nimbo-fg-2)] ui:[--ok:var(--nimbo-ok-deep)]'
+        ? 'ui:bg-head-focus ui:[--nimbo-err:var(--nimbo-err-deep)] ui:[--nimbo-muted:var(--nimbo-fg-2)] ui:[--nimbo-ok:var(--nimbo-ok-deep)]'
         : 'ui:hover:bg-head',
     ]"
     @click="emit('select', props.row.path)"

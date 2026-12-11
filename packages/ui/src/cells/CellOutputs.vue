@@ -160,7 +160,7 @@ forwardOutputKeys({
     data-part="outputs"
     :class="[
       'ui:flex ui:flex-col ui:gap-2 ui:bg-result ui:pbs-2 ui:pbe-2.25',
-      inCell ? 'ui:ps-(--cell-inset) ui:pe-4' : 'ui:px-2',
+      inCell ? 'ui:ps-(--nimbo-cell-inset) ui:pe-4' : 'ui:px-2',
     ]"
   >
     <div

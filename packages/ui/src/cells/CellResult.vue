@@ -58,7 +58,7 @@ const functionSource = (name: string) => props.page.functionSource(props.cell.id
   <div
     v-if="pinnedHere"
     data-part="pinned-here"
-    class="ui:flex ui:items-center ui:gap-4 ui:bg-result ui:py-1.5 ui:ps-(--cell-inset) ui:pe-4 ui:text-tiny ui:text-muted"
+    class="ui:flex ui:items-center ui:gap-4 ui:bg-result ui:py-1.5 ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:text-tiny ui:text-muted"
   >
     <span class="ui:ellipsis ui:min-inline-0">Result pinned to the inspector</span>
     <span class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:gap-2">

@@ -138,7 +138,7 @@ const lineBefore = (cell: CellId | null) =>
   <ol
     ref="list"
     aria-label="Cells"
-    class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0 ui:ps-(--cell-margin) ui:pe-2 ui:pbs-(--cell-gap) ui:empty:pbs-0"
+    class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0 ui:ps-(--nimbo-cell-margin) ui:pe-2 ui:pbs-(--nimbo-cell-gap) ui:empty:pbs-0"
     data-testid="cell-list"
   >
     <template v-for="(cell, at) in shown" :key="cell.id">
@@ -157,7 +157,7 @@ const lineBefore = (cell: CellId | null) =>
           v-if="lineBefore(cell.id)"
           data-part="drop-line"
           aria-hidden="true"
-          class="ui:pointer-events-none ui:absolute ui:inset-x-0 ui:inset-bs-0 ui:z-(--z-toolbar) ui:bg-accent ui:block-0.5"
+          class="ui:pointer-events-none ui:absolute ui:inset-x-0 ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:bg-accent ui:block-0.5"
         />
         <AddCellRow
           v-if="at > 0"

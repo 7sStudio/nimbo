@@ -32,8 +32,8 @@ const keysOf = (type: CellType) => keysShown("ui.cell.addBelow", mac, { type });
     :class="
       props.place === 'gap'
         ? [
-            'ui:group/gap ui:relative ui:z-(--z-toolbar)',
-            props.tight ? 'ui:block-0.5' : 'ui:block-(--cell-gap)',
+            'ui:group/gap ui:relative ui:z-(--nimbo-z-toolbar)',
+            props.tight ? 'ui:block-0.5' : 'ui:block-(--nimbo-cell-gap)',
           ]
         : 'ui:flex ui:justify-center ui:pbs-4 ui:pbe-4.5'
     "

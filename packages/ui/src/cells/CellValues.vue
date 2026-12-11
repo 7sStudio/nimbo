@@ -39,7 +39,7 @@ const notTransferable = (binding: BindingValue): boolean =>
   <section
     data-part="values"
     aria-label="Values"
-    class="ui:flex ui:flex-col ui:gap-2 ui:bg-result ui:ps-(--cell-inset) ui:pe-4 ui:pbs-2 ui:pbe-3"
+    class="ui:flex ui:flex-col ui:gap-2 ui:bg-result ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:pbs-2 ui:pbe-3"
   >
     <header class="ui:flex ui:items-center ui:gap-2 ui:text-meta ui:text-muted">
       <span class="ui:flex-1">Values</span>

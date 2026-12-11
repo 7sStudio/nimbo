@@ -56,7 +56,7 @@ const toggleSection = () => {
     />
     <div
       v-if="!folded"
-      class="ui:relative ui:bg-sheet ui:ps-(--cell-inset) ui:pe-6 ui:pbs-3 ui:pbe-3.5"
+      class="ui:relative ui:bg-sheet ui:ps-(--nimbo-cell-inset) ui:pe-6 ui:pbs-3 ui:pbe-3.5"
     >
       <Tip
         v-if="props.section"
@@ -100,7 +100,7 @@ const toggleSection = () => {
       type="button"
       data-part="section-hidden"
       :disabled="props.page.off"
-      class="ui:flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:border-0 ui:border-bs ui:border-border ui:bg-sheet ui:ps-(--cell-inset) ui:text-start ui:text-name ui:text-muted ui:block-7 ui:hover:text-fg-2 ui:disabled:cursor-default"
+      class="ui:flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:border-0 ui:border-bs ui:border-border ui:bg-sheet ui:ps-(--nimbo-cell-inset) ui:text-start ui:text-name ui:text-muted ui:block-7 ui:hover:text-fg-2 ui:disabled:cursor-default"
       @click.stop="toggleSection"
       @dblclick.stop
     >

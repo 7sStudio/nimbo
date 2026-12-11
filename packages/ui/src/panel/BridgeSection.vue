@@ -146,7 +146,7 @@ const lastCalls = computed(() => {
       <li v-for="each in rows" :key="each.name" class="ui:flex ui:flex-col ui:pbe-1">
         <div class="ui:flex ui:items-center ui:gap-2 ui:px-1.75 ui:block-6">
           <span
-            class="ui:flex-1 ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-(--fn) ui:min-inline-0"
+            class="ui:flex-1 ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-(--nimbo-fn) ui:min-inline-0"
             data-part="name"
             >{{ each.name }}</span
           >

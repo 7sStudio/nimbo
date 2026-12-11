@@ -7,7 +7,7 @@
       "source": [
         "# Outputs: look at a result and ask it questions",
         "",
-        "Read a result as a tree, a grid or raw JSON, then query it with a filter, JSONPath, jq or SQL.",
+        "Read a result as a tree, a grid or raw JSON, then query it with a filter or JSONPath.",
         "",
         "You will also see where `console` output goes, how an error points at your line, how to draw a table or an image, and how to compare two runs of a cell. About 10 minutes.",
         "",
@@ -59,18 +59,14 @@
       "source": [
         "## 2. Ask the result a question",
         "",
-        "Hover the grid and click **Query** (the funnel). A bar opens with four modes. Pick one, type the query and press **Enter**:",
+        "Hover the grid and click **Query** (the funnel). A bar opens with Filter and JSONPath modes. Pick one, type the query and press **Enter**:",
         "",
         "- **Filter**: type a key (`cups`), pick a test (`>`) and type a value (`2`). The filter becomes a chip, and the grid keeps the three orders with more than two cups.",
         "- **JSONPath**: `$[?(@.status == \"paid\")]` keeps the paid orders. **Only matches** and **All** switch between the matching rows and every row.",
-        "- **jq**: `map(select(.tea == \"green\")) | map(.cups) | add` adds up the cups of green tea: `5`.",
-        "- **SQL**: the value is the table `t`. Try `SELECT city, sum(cups * price) AS revenue FROM t GROUP BY city ORDER BY revenue DESC`.",
         "",
         "When a query answers with a new value, **Show all** beside it shows the whole value again.",
         "",
-        "In an empty query field, `?` shows example queries for the mode you picked.",
-        "",
-        "SQL runs on DuckDB inside the page. The first SQL query loads it, and DuckDB fetches its JSON reader from duckdb.org once, so that first query needs a network connection; the browser keeps both afterwards."
+        "In an empty query field, `?` shows example queries for the mode you picked."
       ]
     },
     {
@@ -185,7 +181,7 @@
       "source": [
         "## Try it",
         "",
-        "1. With SQL, find the tea that sold the most cups: group by `tea`, sum `cups`, order by it.",
+        "1. With TypeScript (`Object.groupBy`), find the tea that sold the most cups: group by `tea`, sum `cups`, and sort descending.",
         "2. Write a server cell that returns only the orders of one city with `.filter(...)`, then compare it with the same question asked in the query bar.",
         "3. Change the SVG chart so each bar shows its number of cups at its end.",
         "",

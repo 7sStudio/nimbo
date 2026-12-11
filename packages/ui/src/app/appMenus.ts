@@ -9,7 +9,7 @@ export type AppMenuSpec = { readonly label: string; readonly items: readonly Men
 
 /** The panel and row classes of the menu bar's menus (the dropdown menus' look). */
 export const menuPanel =
-  "ui:z-(--z-overlay) ui:overflow-y-auto ui:rounded-control ui:border ui:border-border ui:bg-bg ui:p-1 ui:text-ui ui:text-fg ui:shadow-pop ui:min-inline-[14rem]";
+  "ui:z-(--nimbo-z-overlay) ui:overflow-y-auto ui:rounded-control ui:border ui:border-border ui:bg-bg ui:p-1 ui:text-ui ui:text-fg ui:shadow-pop ui:min-inline-[14rem]";
 export const menuRow =
   "ui:relative ui:flex ui:cursor-default ui:items-center ui:gap-2 ui:rounded-small ui:px-2 ui:py-1 ui:select-none ui:data-[disabled]:pointer-events-none ui:data-[disabled]:opacity-45 ui:data-[highlighted]:bg-surface-2 ui:data-[state=open]:bg-surface-2";
 

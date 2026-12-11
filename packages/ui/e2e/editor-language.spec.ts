@@ -125,7 +125,7 @@ test("a hint's documentation links go to their definition, and the syntax theme 
 
   // File > Preferences > Syntax Theme > GitHub: the tokens take GitHub's colours, then VS Code's again
   const kw = () =>
-    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--kw"));
+    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--nimbo-kw"));
   expect(await kw()).toContain("#0000ff");
   for (const name of ["File", "Preferences", "Syntax Theme"])
     await page.getByRole("menuitem", { name, exact: true }).click();

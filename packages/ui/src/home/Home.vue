@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
         <div data-slot="body" class="ui:flex ui:pe-1.5 ui:min-block-0 ui:min-inline-0">
           <div
             data-slot="rail"
-            class="ui:shrink-0 ui:overflow-clip ui:inline-(--bar) ui:min-block-0"
+            class="ui:shrink-0 ui:overflow-clip ui:inline-(--nimbo-bar) ui:min-block-0"
           >
             <HomeRail
               :open="home.layout.side.open ? home.layout.side.view : null"

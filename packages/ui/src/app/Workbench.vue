@@ -78,7 +78,10 @@ for (const region of ["side", "inspector", "bottom"] as const)
     <div class="ui:min-inline-0"><slot name="top" /></div>
     <div class="ui:min-inline-0"><slot name="banners" /></div>
     <div data-slot="body" class="ui:flex ui:px-1.5 ui:min-block-0 ui:min-inline-0">
-      <div data-slot="rail" class="ui:shrink-0 ui:overflow-clip ui:inline-(--bar) ui:min-block-0">
+      <div
+        data-slot="rail"
+        class="ui:shrink-0 ui:overflow-clip ui:inline-(--nimbo-bar) ui:min-block-0"
+      >
         <slot name="rail" />
       </div>
       <template v-if="ui.layout.side.open">
@@ -148,7 +151,7 @@ for (const region of ["side", "inspector", "bottom"] as const)
         <div aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
         <div
           data-slot="inspector-rail"
-          class="ui:shrink-0 ui:overflow-clip ui:inline-(--bar) ui:min-block-0"
+          class="ui:shrink-0 ui:overflow-clip ui:inline-(--nimbo-bar) ui:min-block-0"
         >
           <slot name="inspector-rail" />
         </div>

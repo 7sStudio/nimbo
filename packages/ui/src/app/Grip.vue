@@ -57,8 +57,8 @@ const across = computed(() => props.edge === "bottom");
         :class="[
           'ui:group ui:flex ui:shrink-0 ui:touch-none ui:items-center ui:justify-center ui:rounded-control ui:focus-visible:outline-transparent',
           across
-            ? 'ui:cursor-row-resize ui:block-(--gap) ui:inline-full'
-            : 'ui:cursor-col-resize ui:block-full ui:inline-(--gap)',
+            ? 'ui:cursor-row-resize ui:block-(--nimbo-gap) ui:inline-full'
+            : 'ui:cursor-col-resize ui:block-full ui:inline-(--nimbo-gap)',
         ]"
         @pointerdown="onPointerDown"
         @keydown="onKeyDown"

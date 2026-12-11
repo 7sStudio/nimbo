@@ -55,7 +55,7 @@ const action =
     role="group"
     :aria-label="`Agent edit of cell ${String(props.number)}`"
     :style="{ insetBlockStart: `${String(props.top)}px` }"
-    class="ui:absolute ui:inset-e-3 ui:z-(--z-panel) ui:flex ui:flex-col ui:gap-1.75 ui:rounded-none ui:bg-pop ui:px-2.75 ui:pbs-2.25 ui:pbe-2.5 ui:text-meta ui:leading-ui ui:text-pop-fg ui:shadow-pop ui:inline-[min(35.5rem,calc(100%-1.5rem))]"
+    class="ui:absolute ui:inset-e-3 ui:z-(--nimbo-z-panel) ui:flex ui:flex-col ui:gap-1.75 ui:rounded-none ui:bg-pop ui:px-2.75 ui:pbs-2.25 ui:pbe-2.5 ui:text-meta ui:leading-ui ui:text-pop-fg ui:shadow-pop ui:inline-[min(35.5rem,calc(100%-1.5rem))]"
   >
     <p class="ui:m-0 ui:flex ui:items-center ui:gap-3 ui:text-pop-muted ui:min-inline-0">
       <b

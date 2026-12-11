@@ -9,6 +9,7 @@ import CellResult from "../cells/CellResult.vue";
 import MarkdownBlock from "../cells/MarkdownBlock.vue";
 import { outputHostKey } from "../cells/outputHost";
 import { useCells } from "../cells/useCells";
+import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
 import { useContainersStore } from "../store/containers";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
@@ -67,41 +68,43 @@ const showResult = (cell: (typeof cells.value)[number]): boolean => {
 
 <template>
   <div class="jsnb-ui ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:min-block-dvh">
-    <header
-      class="ui:backdrop-blur-sm ui:sticky ui:inset-bs-0 ui:z-10 ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-ground/90 ui:px-6 ui:py-2.5"
-    >
-      <span class="ui:text-title ui:font-medium ui:text-fg">{{ title }}</span>
-      <div class="ui:flex ui:items-center ui:gap-2">
-        <button
-          type="button"
-          class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:hover:bg-well"
-          @click="rerunAll"
-        >
-          Re-run
-        </button>
-        <a
-          :href="editUrl"
-          class="ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:no-underline ui:hover:bg-well"
-        >
-          Edit notebook
-        </a>
-      </div>
-    </header>
-    <main class="ui:mx-auto ui:flex ui:flex-col ui:gap-4 ui:px-6 ui:py-6 ui:max-inline-[60rem]">
-      <template v-for="cell in cells" :key="cell.id">
-        <MarkdownBlock
-          v-if="cell.type === 'markdown'"
-          :cell="cell"
-          :source="cell.source"
-          :page="page"
-          :menu="stateOf(cell, undefined).menu"
-          :section="false"
-          :hidden="0"
-        />
-        <section v-else-if="showResult(cell)" :data-app-cell="cell.id" class="ui:min-inline-0">
-          <CellResult :cell="cell" :page="page" :state="stateOf(cell, undefined)" />
-        </section>
-      </template>
-    </main>
+    <TooltipProvider>
+      <header
+        class="ui:backdrop-blur-sm ui:sticky ui:inset-bs-0 ui:z-10 ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-ground/90 ui:px-6 ui:py-2.5"
+      >
+        <span class="ui:text-title ui:font-medium ui:text-fg">{{ title }}</span>
+        <div class="ui:flex ui:items-center ui:gap-2">
+          <button
+            type="button"
+            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:hover:bg-well"
+            @click="rerunAll"
+          >
+            Re-run
+          </button>
+          <a
+            :href="editUrl"
+            class="ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:no-underline ui:hover:bg-well"
+          >
+            Edit notebook
+          </a>
+        </div>
+      </header>
+      <main class="ui:mx-auto ui:flex ui:flex-col ui:gap-4 ui:px-6 ui:py-6 ui:max-inline-[60rem]">
+        <template v-for="cell in cells" :key="cell.id">
+          <MarkdownBlock
+            v-if="cell.type === 'markdown'"
+            :cell="cell"
+            :source="cell.source"
+            :page="page"
+            :menu="stateOf(cell, undefined).menu"
+            :section="false"
+            :hidden="0"
+          />
+          <section v-else-if="showResult(cell)" :data-app-cell="cell.id" class="ui:min-inline-0">
+            <CellResult :cell="cell" :page="page" :state="stateOf(cell, undefined)" />
+          </section>
+        </template>
+      </main>
+    </TooltipProvider>
   </div>
 </template>

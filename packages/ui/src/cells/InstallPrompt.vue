@@ -25,7 +25,7 @@ const missing = computed(() => {
 <template>
   <div
     data-part="install"
-    class="ui:flex ui:flex-wrap ui:items-center ui:gap-2 ui:bg-result ui:py-2 ui:ps-(--cell-inset) ui:pe-4 ui:text-ui ui:text-fg-2"
+    class="ui:flex ui:flex-wrap ui:items-center ui:gap-2 ui:bg-result ui:py-2 ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:text-ui ui:text-fg-2"
   >
     <template v-if="missing.length > 0">
       <span>Not installed in this workspace:</span>

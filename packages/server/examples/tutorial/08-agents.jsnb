@@ -55,10 +55,10 @@
         "nimbo ls",
         "nimbo cat <id>",
         "nimbo run <id>",
-        "nimbo outputs <id> --jq 'map(.page) | unique'",
+        "nimbo outputs <id> --query '$[*].page'",
         "```",
         "",
-        "`nimbo ls` lists the cells: id, type, status, whether stale, who edited it last, and its first line. Use the id of the `visits` cell for the other three: `cat` prints its code, `run` runs it and prints its result, and `outputs` reads its last result, here through a jq query. `--json` on any command prints JSON for scripts and agents.",
+        "`nimbo ls` lists the cells: id, type, status, whether stale, who edited it last, and its first line. Use the id of the `visits` cell for the other three: `cat` prints its code, `run` runs it and prints its result, and `outputs` reads its last result, here through a JSONPath query. `--json` on any command prints JSON for scripts and agents.",
         "",
         "Watch the page while you run: the run shows here as it happens, as if you had pressed Shift+Enter."
       ]
@@ -154,7 +154,7 @@
         "2. With `--json`, pipe `nimbo outputs <id> --json` into `jq` or a script of your own.",
         "3. `nimbo --help` lists every command; `nimbo <command> --help` gives its flags.",
         "",
-        "Next: `09-files-and-git`, what the `.jsnb` file holds, and notebooks in git."
+        "You finished the tutorial! Try creating a plain-text `.nimbo.ts` notebook from Home or exploring the example notebooks."
       ]
     }
   ]

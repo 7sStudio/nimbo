@@ -59,7 +59,7 @@ const action = `${wordButton} ui:text-small`;
   <section
     data-part="run-error"
     aria-label="Error"
-    class="ui:flex ui:flex-col ui:gap-1 ui:bg-result ui:ps-(--cell-inset) ui:pe-4 ui:pbs-2 ui:pbe-2.25"
+    class="ui:flex ui:flex-col ui:gap-1 ui:bg-result ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:pbs-2 ui:pbe-2.25"
   >
     <div class="ui:flex ui:items-start ui:gap-3 ui:min-block-5.5">
       <!-- as Jupyter and VS Code print it: the error's name and its message on one line -->

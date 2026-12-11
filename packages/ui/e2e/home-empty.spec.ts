@@ -20,14 +20,14 @@ test("an empty workspace: the welcome, a first notebook created, back on Home it
   await homeShot(page, "empty");
   await axeClean(page);
   await page.keyboard.type("first");
-  await expect(page.getByTestId("create-row")).toContainText("first.jsnb");
+  await expect(page.getByTestId("create-row")).toContainText("first.nimbo.ts");
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page).toHaveURL(/\/ui\/first\?token=/u);
+  await expect(page).toHaveURL(/\/ui\/first\.nimbo\.ts/u);
   await expect(page.getByTestId("kernel-state")).toHaveAttribute("data-state", "idle");
   await expect(page.getByTestId("page-state")).toHaveAttribute("data-state", "attached");
   await page.goBack();
-  await expect(row(page, "first.jsnb")).toHaveAccessibleName(/^first.jsnb idle 0 /u);
-  await expect(running(page, "first.jsnb")).toContainText("first");
+  await expect(row(page, "first.nimbo.ts")).toHaveAccessibleName(/^first\.nimbo\.ts idle 0 /u);
+  await expect(running(page, "first.nimbo.ts")).toContainText("first");
   await expect(page.getByTestId("row-cells")).toHaveText("0");
   await page.mouse.move(4, 600);
   await homeShot(page, "first-open");
@@ -40,23 +40,23 @@ test("the tutorial: started with Enter, the next lesson from the footer, continu
 }) => {
   await world.open(page);
   const lessons = page.getByTestId("tutorial").locator("li");
-  await expect(lessons).toHaveCount(9);
+  await expect(lessons).toHaveCount(7);
   await expect(lessons.first()).toContainText("First steps");
   await expect(page.getByTestId("search")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/ui\/tutorial\/01-first-steps\?token=/u);
+  await expect(page).toHaveURL(/\/ui\/tutorial\/01-first-steps/u);
   await expect(page.getByRole("listitem", { name: /^Cell 1, markdown/u })).toContainText(
     "First steps",
   );
-  await expect(page.getByTestId("lesson-footer")).toContainText("Lesson 1 of 9");
+  await expect(page.getByTestId("lesson-footer")).toContainText("Lesson 1 of 7");
   await page.getByTestId("lesson-next").click();
-  await expect(page).toHaveURL(/\/ui\/tutorial\/02-outputs\?token=/u);
-  await expect(page.getByTestId("lesson-footer")).toContainText("Lesson 2 of 9");
+  await expect(page).toHaveURL(/\/ui\/tutorial\/02-outputs/u);
+  await expect(page.getByTestId("lesson-footer")).toContainText("Lesson 2 of 7");
 
   await world.open(page);
   await expect(page.getByTestId("learn")).toHaveCount(0);
-  await expect(row(page, "tutorial/09-files-and-git.jsnb")).toBeVisible();
-  await expect(page.getByTestId("tutorial-row")).toContainText("Lesson 2 of 9");
+  await expect(row(page, "tutorial/08-agents.jsnb")).toBeVisible();
+  await expect(page.getByTestId("tutorial-row")).toContainText("Lesson 2 of 7");
   await page.mouse.move(4, 600);
   await homeShot(page, "tutorial-under-way");
   await axeClean(page);
@@ -71,7 +71,7 @@ test("the tutorial: started with Enter, the next lesson from the footer, continu
     /in progress, 0 of 4 cells run$/u,
   );
   await page.getByTestId("learn-primary").click();
-  await expect(page).toHaveURL(/\/ui\/tutorial\/02-outputs\?token=/u);
+  await expect(page).toHaveURL(/\/ui\/tutorial\/02-outputs/u);
   await world.open(page);
   await expect(row(page, "tutorial/02-outputs-2.jsnb")).toHaveCount(0);
 

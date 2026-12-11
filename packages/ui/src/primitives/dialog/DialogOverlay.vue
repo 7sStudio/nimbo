@@ -15,7 +15,7 @@ const delegatedProps = reactiveOmit(props, "class");
   <DialogOverlay
     data-slot="dialog-overlay"
     v-bind="delegatedProps"
-    :class="cn('ui:fixed ui:inset-0 ui:z-(--z-overlay) ui:bg-scrim', props.class)"
+    :class="cn('ui:fixed ui:inset-0 ui:z-(--nimbo-z-overlay) ui:bg-scrim', props.class)"
   >
     <slot />
   </DialogOverlay>

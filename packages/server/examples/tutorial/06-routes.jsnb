@@ -160,7 +160,7 @@
         "2. Make `GET /notes` read a query such as `?q=milk`: `new URL(request.url).searchParams.get(\"q\")`.",
         "3. Open the **Inspector**: its **Routes** section lists every route of the notebook with its cell and its count of requests.",
         "",
-        "Next: `07-debugging`, breakpoints and steps in server cells."
+        "Next: `08-agents`, driving the same notebook from the CLI and MCP."
       ]
     }
   ]

@@ -145,7 +145,7 @@ function fold(event: MouseEvent): void {
     :data-selected="props.cell.selected ? '' : undefined"
     :data-sticky="props.sticky ? '' : undefined"
     :data-stuck="props.stuck ? '' : undefined"
-    class="ui:group/head ui:grid ui:cursor-pointer ui:grid-cols-(--cell-columns) ui:items-center ui:bg-head ui:text-fg-2 ui:block-7.5 ui:data-sticky:sticky ui:data-sticky:inset-bs-0 ui:data-sticky:z-(--z-toolbar) ui:data-stuck:shadow-(--shadow-stick)"
+    class="ui:group/head ui:grid ui:cursor-pointer ui:grid-cols-(--nimbo-cell-columns) ui:items-center ui:bg-head ui:text-fg-2 ui:block-7.5 ui:data-sticky:sticky ui:data-sticky:inset-bs-0 ui:data-sticky:z-(--nimbo-z-toolbar) ui:data-stuck:shadow-(--nimbo-shadow-stick)"
     @click="fold"
     @contextmenu.prevent="
       (event: MouseEvent) =>

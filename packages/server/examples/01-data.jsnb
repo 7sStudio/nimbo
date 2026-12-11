@@ -7,7 +7,7 @@
       "source": [
         "# Explore data: a few thousand orders",
         "",
-        "Generate a few thousand orders on the server and read them with every data view the app has: the tree, the grid with its sort and filters, raw JSON, JSONPath and jq queries, SQL with DuckDB, export, the seven-line cap with Expand and Pin.",
+        "Generate a few thousand orders on the server and read them with every data view the app has: the tree, the grid with its sort and filters, raw JSON, JSONPath queries, export, the seven-line cap with Expand and Pin.",
         "",
         "What you will learn: how a value shows under its cell, how to find what you need in it without writing code, and how to keep a query with the cell. It takes about 15 minutes. Nothing here needs a package or a network.",
         "",
@@ -202,48 +202,37 @@
       "id": "c_da0011",
       "type": "markdown",
       "source": [
-        "## Step 6: reshape with jq",
+        "## Step 6: reshape in TypeScript",
         "",
-        "JSONPath picks parts of a value; **jq** builds a new one. The program pinned here keeps the paid orders, groups them by country, and answers one line per country with its orders and its total in euros, the largest first:",
-        "",
-        "```",
-        "[.[] | select(.status == \"paid\")]",
-        "| group_by(.customer.country)",
-        "| map({country: .[0].customer.country, orders: length, euros: ((map(.total) | add) / 100)})",
-        "| sort_by(-.euros)",
-        "```",
-        "",
-        "Pick jq in the query bar's mode switch and try `[.[] | .shipping.city] | unique`."
+        "JSONPath picks parts of a value; for grouping and aggregation, plain TypeScript right in a server cell gives full type checking and speed. This cell keeps paid orders, groups them by country, and sorts by euro revenue:"
       ]
     },
     {
       "id": "c_da0012",
       "type": "server",
       "source": [
-        "orders"
+        "const byCountry = new Map<string, { country: string; orders: number; euros: number }>();",
+        "for (const order of orders) {",
+        "  if (order.status !== \"paid\") continue;",
+        "  const country = order.customer.country;",
+        "  const entry = byCountry.get(country) ?? { country, orders: 0, euros: 0 };",
+        "  entry.orders += 1;",
+        "  entry.euros = Math.round((entry.euros + order.total / 100) * 100) / 100;",
+        "  byCountry.set(country, entry);",
+        "}",
+        "[...byCountry.values()].sort((a, b) => b.euros - a.euros)"
       ],
       "meta": {
-        "outputQuery": {
-          "mode": "jq",
-          "query": "[.[] | select(.status == \"paid\")] | group_by(.customer.country) | map({country: .[0].customer.country, orders: length, euros: ((map(.total) | add) / 100)}) | sort_by(-.euros)"
-        }
+        "outputView": "grid"
       }
     },
     {
       "id": "c_da0013",
       "type": "markdown",
       "source": [
-        "## Step 7: SQL with DuckDB",
+        "## Step 7: flatten line items and filter",
         "",
-        "**SQL** runs in DuckDB on the daemon, over a table called `t` that holds the result's rows. This cell makes one row per line of an order (about 6,000 rows), and the pinned query adds up what each category sold:",
-        "",
-        "```sql",
-        "SELECT category, sum(qty) AS sold, round(sum(amount) / 100.0, 2) AS euros",
-        "FROM t WHERE status = 'paid'",
-        "GROUP BY category ORDER BY euros DESC",
-        "```",
-        "",
-        "Pick SQL in the query bar and try `SELECT country, count(DISTINCT order_id) AS orders FROM t GROUP BY country ORDER BY orders DESC`. A query that returns many rows shows how many and offers to download them all as CSV or NDJSON."
+        "This cell flattens every order into one row per line item (~6,000 rows) and pins a JSONPath filter for paid items."
       ]
     },
     {
@@ -267,8 +256,8 @@
       "meta": {
         "outputView": "grid",
         "outputQuery": {
-          "mode": "sql",
-          "query": "SELECT category, sum(qty) AS sold, round(sum(amount) / 100.0, 2) AS euros FROM t WHERE status = 'paid' GROUP BY category ORDER BY euros DESC"
+          "mode": "jsonpath",
+          "query": "$[?@.status == \"paid\" && @.qty >= 2]"
         }
       }
     },
@@ -292,8 +281,7 @@
         "The same queries work from a terminal, for a script or an agent: `nimbo ls` lists the cell ids, and",
         "",
         "```bash",
-        "nimbo outputs <cell> --sql \"SELECT status, count(*) FROM t GROUP BY 1\"",
-        "nimbo outputs <cell> --jq '[.[] | .total] | add'",
+        "nimbo outputs <cell> --query '$[?@.status == \"paid\"]' --format csv",
         "```"
       ]
     },

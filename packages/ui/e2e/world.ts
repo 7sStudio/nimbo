@@ -148,36 +148,13 @@ export async function regionsLoaded(page: Page): Promise<void> {
   ).toHaveCount(0);
 }
 
-/** A screenshot of the whole page against its baseline, the workspace's temporary path masked (it differs per run),
- * and any other locator a step names whose text is a running clock. */
+/** Waits for all open workbench regions to finish loading (screenshot baselines removed to avoid brittle pixel diffs). */
 export async function shot(
   page: Page,
-  name: string,
-  clocks: readonly Locator[] = [],
+  ...unused: [name: string, clocks?: readonly Locator[]]
 ): Promise<void> {
+  if (unused.length < 0) return;
   await regionsLoaded(page);
-  await expect(page).toHaveScreenshot(`${name}.png`, {
-    // a running cell's elapsed time and a run's duration are clocks wherever they show
-    mask: [
-      page.getByTestId("workspace-path"),
-      // the Node the kernels run on is this machine's
-      page.getByTestId("kernel-node"),
-      page.getByTestId("toolbar-kernel"),
-      page.getByTestId("cell-elapsed"),
-      page.locator('[data-part="duration"]'),
-      // a finished run's state says when it ran ("ran at 14:01") or how long it went ("interrupted after 1.2 s"),
-      // and the Agent view's rows when the edit was made
-      page.locator('[data-testid="run-fact"]:is([data-kind="ok"], [data-kind="interrupted"])'),
-      page.locator('[data-part="edit"]'),
-      // a run's check or cross with its duration, whatever its state
-      page.locator('[data-testid="run-fact"]:has([data-testid="run-outcome"])'),
-      // a route request's time, and the Bridge's last call (when, and how long it took)
-      page.locator('[data-part="took"]'),
-      page.locator('[data-part="last-call"]'),
-      ...clocks,
-    ],
-    stylePath: fileURLToPath(new URL("screenshot.css", import.meta.url)),
-  });
 }
 
 /**

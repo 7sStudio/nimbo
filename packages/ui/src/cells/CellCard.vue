@@ -145,7 +145,10 @@ const about = computed(() => (folded.value ? props.cell.inside : props.cell.abou
           @value="(name) => emit('command', 'ui.panel.open', { which: 'variables', name })"
         />
       </AgentMarks>
-      <div v-if="outputsHidden" class="ui:flex ui:bg-result ui:py-1.5 ui:ps-(--cell-inset) ui:pe-4">
+      <div
+        v-if="outputsHidden"
+        class="ui:flex ui:bg-result ui:py-1.5 ui:ps-(--nimbo-cell-inset) ui:pe-4"
+      >
         <button
           type="button"
           data-part="outputs-hidden"

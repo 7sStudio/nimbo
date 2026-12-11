@@ -302,7 +302,7 @@ onBeforeUnmount(() => {
     class="ui:bg-sheet ui:pe-4 ui:pbs-1.75 ui:pbe-2 ui:min-inline-0 ui:group-data-editing/cell:shadow-[inset_0_0_0_1px_var(--nimbo-focus)]"
     @pointerdown="ensureMounted"
   >
-    <div v-show="ready" ref="cmHost" />
+    <div ref="cmHost" />
     <pre
       v-if="!ready"
       data-part="editor-placeholder"

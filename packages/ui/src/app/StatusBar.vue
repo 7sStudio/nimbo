@@ -7,8 +7,6 @@ import Tooltip from "../primitives/tooltip/Tooltip.vue";
 import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
-import { keysShown } from "../keyboard/keymap";
-import { isMac } from "../keyboard/modes";
 import type { ClusterModel, StatusModel } from "./models";
 import { plural } from "./models";
 import PanelToggle from "./PanelToggle.vue";
@@ -17,8 +15,6 @@ import StatusProblems from "./StatusProblems.vue";
 const props = defineProps<{
   model: StatusModel;
   cluster: ClusterModel;
-  /** The git branch, `main*` while dirty; null outside a repository. */
-  branch?: string | null;
 }>();
 const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
 

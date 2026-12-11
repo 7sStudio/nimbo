@@ -32,7 +32,7 @@ async function goNext(): Promise<void> {
     v-if="here !== undefined"
     aria-label="Tutorial"
     data-testid="lesson-footer"
-    class="ui:ms-(--cell-margin) ui:me-2 ui:mbs-8 ui:mbe-10 ui:flex ui:flex-wrap ui:items-center ui:gap-x-3 ui:gap-y-2 ui:bg-head ui:py-2 ui:ps-4 ui:pe-2"
+    class="ui:ms-(--nimbo-cell-margin) ui:me-2 ui:mbs-8 ui:mbe-10 ui:flex ui:flex-wrap ui:items-center ui:gap-x-3 ui:gap-y-2 ui:bg-head ui:py-2 ui:ps-4 ui:pe-2"
   >
     <GraduationCap
       class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5"

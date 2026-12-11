@@ -8,7 +8,7 @@ const line =
   "ov:box-border ov:grid ov:block-6 ov:min-inline-max ov:grid-cols-(--columns) ov:grid-rows-[minmax(0,1fr)] ov:items-center ov:border-be ov:border-border";
 
 /** The header, which stays at the top of the scroller over the rows. */
-export const gridHead = `${line} ov:sticky ov:inset-bs-0 ov:z-(--z-toolbar) ov:bg-bg ov:font-sans ov:text-small ov:font-medium ov:text-fg-2`;
+export const gridHead = `${line} ov:sticky ov:inset-bs-0 ov:z-(--nimbo-z-toolbar) ov:bg-bg ov:font-sans ov:text-small ov:font-medium ov:text-fg-2`;
 
 /** A row placed by --row-y, square and full width: a selected row is ringed in ink, the active one in the focus blue
  * while the grid has the keyboard, and a hovered one in --border-2, a selected one too (aria-selected:hover outweighs

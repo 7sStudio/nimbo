@@ -135,7 +135,7 @@ const count = computed(() => props.rows.length);
           role="row"
           :class="[
             cols,
-            'ui:sticky ui:inset-bs-0 ui:z-(--z-toolbar) ui:shrink-0 ui:border-be ui:border-border ui:bg-side ui:text-tiny ui:font-medium ui:text-muted ui:block-7',
+            'ui:sticky ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:shrink-0 ui:border-be ui:border-border ui:bg-side ui:text-tiny ui:font-medium ui:text-muted ui:block-7',
           ]"
         >
           <span role="columnheader">Command</span>

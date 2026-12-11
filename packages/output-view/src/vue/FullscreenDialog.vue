@@ -81,14 +81,14 @@ const crumbClass =
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay
-        class="jsnb-ov ov:fixed ov:inset-x-0 ov:inset-y-0 ov:z-(--z-panel) ov:bg-scrim"
+        class="jsnb-ov ov:fixed ov:inset-x-0 ov:inset-y-0 ov:z-(--nimbo-z-panel) ov:bg-scrim"
         data-part="overlay"
         :data-theme="viewer.theme.value"
       />
       <!-- the nested viewer fills the dialog between the head and the foot, and its views scroll inside (--fit-height
       lifts the fit cap there) -->
       <DialogContent
-        class="jsnb-ov ov:fixed ov:inset-x-[4vw] ov:inset-y-[4vh] ov:z-(--z-panel) ov:flex ov:flex-col ov:overflow-clip ov:rounded-panel ov:border ov:border-border ov:[--fit-height:none]"
+        class="jsnb-ov ov:fixed ov:inset-x-[4vw] ov:inset-y-[4vh] ov:z-(--nimbo-z-panel) ov:flex ov:flex-col ov:overflow-clip ov:rounded-panel ov:border ov:border-border ov:[--fit-height:none]"
         data-part="dialog"
         :data-theme="viewer.theme.value"
       >

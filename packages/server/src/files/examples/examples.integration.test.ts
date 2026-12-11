@@ -48,9 +48,7 @@ describe("the shipped examples", () => {
         "tutorial/04-client-and-bridge",
         "tutorial/05-packages-and-secrets",
         "tutorial/06-routes",
-        "tutorial/07-debugging",
         "tutorial/08-agents",
-        "tutorial/09-files-and-git",
       ]);
       expect(examples.slice(lessons.length).map((each) => [each.name, each.kind])).toEqual([
         ["01-data", "example"],

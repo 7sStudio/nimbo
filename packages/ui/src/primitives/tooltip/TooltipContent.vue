@@ -33,7 +33,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
       v-bind="{ ...forwarded, ...$attrs }"
       :class="
         cn(
-          'ui:z-(--z-overlay) ui:rounded-control ui:bg-tip-bg ui:px-2.25 ui:py-1.25 ui:text-tiny ui:text-tip-fg ui:shadow-pop ui:inline-fit',
+          'ui:z-(--nimbo-z-overlay) ui:rounded-control ui:bg-tip-bg ui:px-2.25 ui:py-1.25 ui:text-tiny ui:text-tip-fg ui:shadow-pop ui:inline-fit',
           props.class,
         )
       "
@@ -41,7 +41,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
       <slot />
 
       <TooltipArrow
-        class="ui:z-(--z-overlay) ui:translate-y-[calc(-50%-0.125rem)] ui:rotate-45 ui:rounded-small ui:bg-tip-bg ui:fill-tip-bg ui:block-2.5 ui:inline-2.5"
+        class="ui:z-(--nimbo-z-overlay) ui:translate-y-[calc(-50%-0.125rem)] ui:rotate-45 ui:rounded-small ui:bg-tip-bg ui:fill-tip-bg ui:block-2.5 ui:inline-2.5"
       />
     </TooltipContent>
   </TooltipPortal>
