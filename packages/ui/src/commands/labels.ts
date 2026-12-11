@@ -286,8 +286,6 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.git.fileHistory": "Git: Open File History",
   "ui.home.view.toggle": "Toggle View",
   "ui.home.view.open": "Open View",
-  "ui.feedback.toggle": "Toggle Feedback Mode",
-  "ui.feedback.list": "Show Feedback",
   "undo.restore": "Undo Delete",
   "ui.home.open": "Go to Home",
   "ui.home.select.previous": "Select Previous Notebook",

@@ -108,7 +108,6 @@ export * from "./commands/secrets.js";
 export * from "./commands/events.js";
 export * from "./commands/debug.js";
 export * from "./commands/examples.js";
-export * from "./commands/feedback.js";
 export * from "./commands/git.js";
 export * from "./commands/gitBranch.js";
 export * from "./commands/gitHistory.js";

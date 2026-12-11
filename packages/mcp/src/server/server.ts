@@ -51,7 +51,7 @@ const instructions =
   "table t), both on the last value output unless told another. Results are the command's JSON, as `nimbo … --json` " +
   "prints it, and at most 128 KiB: past it ResultTooLarge says what to call instead. Error messages name API " +
   "commands (notebook.open): the tool is the same name with _ (notebook_open); `nimbo add <name>` in a message is " +
-  "packages_add. feedback_list reads the notes the user left on the running app; feedback_update marks one done. " +
+  "packages_add. " +
   "keybindings_list, keybindings_set and keybindings_reset read and change the app's keyboard shortcuts (VS Code's " +
   "keybindings.json, user or workspace). " +
   "Read a notebook's changes with git_diff (cell by cell, with hunks), not by diffing its JSON; git_status lists " +

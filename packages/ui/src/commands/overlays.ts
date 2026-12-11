@@ -1,6 +1,5 @@
 // The overlay commands: the palette, the cell menu, the type menu, the restart menu; the kernel log is the bottom panel's tab, opened here by its older command;
 // Escape closes the top one. Each only changes what the page shows: what a menu item does is its own command.
-import { useFeedbackStore } from "../store/feedback.js";
 import { useSessionStore } from "../store/socket.js";
 import type { Anchor, Overlay, RestartFrom } from "../store/overlay.js";
 import { useUiStore } from "../store/ui.js";
@@ -69,7 +68,6 @@ function menuCommands(store: Ui): readonly Command[] {
 export function overlayCommands(): readonly Command[] {
   const store = useUiStore();
   const session = useSessionStore();
-  const feedback = useFeedbackStore();
   return [
     ui("ui.palette.open", "Open the command palette", () => {
       store.overlay = null;
@@ -78,18 +76,12 @@ export function overlayCommands(): readonly Command[] {
     ui("ui.palette.close", "Close the command palette", () => {
       store.closePalette();
     }),
-    ui(
-      "ui.escape",
-      "Close the feedback note or the top overlay, else leave feedback mode or the editor",
-      () => {
-        if (feedback.closeNote()) return;
-        if (store.palette.open) store.closePalette();
-        else if (store.overlay !== null) store.overlay = null;
-        else if (feedback.stop()) return;
-        else if (store.fullscreen !== null) store.fullscreen = null;
-        else store.setMode("command");
-      },
-    ),
+    ui("ui.escape", "Close the top overlay, else leave the editor", () => {
+      if (store.palette.open) store.closePalette();
+      else if (store.overlay !== null) store.overlay = null;
+      else if (store.fullscreen !== null) store.fullscreen = null;
+      else store.setMode("command");
+    }),
     ui("ui.overlay.close", "Close the open menu or dialog", () => {
       store.overlay = null;
     }),

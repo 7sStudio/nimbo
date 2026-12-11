@@ -21,7 +21,6 @@ export const mutatingCommands = [
   "debug.unwatch",
   "debug.watch",
   "examples.copy",
-  "feedback.update",
   "git.abort",
   "git.branchCreate",
   "git.branchDelete",

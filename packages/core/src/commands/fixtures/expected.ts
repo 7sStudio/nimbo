@@ -92,8 +92,6 @@ export const expected: readonly string[] = [
   "keybindings.writeFile",
   "examples.list",
   "examples.copy",
-  "feedback.list",
-  "feedback.update",
   "git.status",
   "git.diff",
   "git.stage",

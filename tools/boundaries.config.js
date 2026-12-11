@@ -20,15 +20,7 @@ const allow = (from, to) => ({
   allow: { to: { element: { type: to } } },
 });
 
-const uiViews = [
-  "ui:app",
-  "ui:cells",
-  "ui:panel",
-  "ui:overlays",
-  "ui:home",
-  "ui:feedback",
-  "ui:diff",
-];
+const uiViews = ["ui:app", "ui:cells", "ui:panel", "ui:overlays", "ui:home", "ui:diff"];
 const uiLeaves = [
   "ui:commands",
   "ui:store",
@@ -55,7 +47,6 @@ export const boundariesSettings = {
     ...layers("output-view", ["renderers", "vue", "model"]),
     ...layers("ui", [
       "app",
-      "feedback",
       "diff",
       "cells",
       "panel",

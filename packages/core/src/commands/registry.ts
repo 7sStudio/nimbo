@@ -35,7 +35,6 @@ import {
 import type { AnyCommand } from "./define.js";
 import { eventsSubscribe } from "./events.js";
 import { examplesCopy, examplesList } from "./examples.js";
-import { feedbackList, feedbackUpdate } from "./feedback.js";
 import {
   gitCommit,
   gitDiff,
@@ -224,8 +223,6 @@ export const commands: readonly AnyCommand[] = [
   keybindingsWriteFile,
   examplesList,
   examplesCopy,
-  feedbackList,
-  feedbackUpdate,
   gitStatus,
   gitDiff,
   gitStage,

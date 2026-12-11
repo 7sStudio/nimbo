@@ -114,8 +114,6 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   ...row(["Mod+K Mod+J"], "ui.cells.unfold", nb),
   // P: pin the selected cell's result to the inspector, or unpin it (JupyterLab's command mode leaves P free)
   ...row(["P"], "ui.cell.pin", nbCommand),
-  // feedback mode: Cmd Alt F on both pages, wherever the focus is
-  ...row(["Mod+Alt+F"], "ui.feedback.toggle"),
   ...row(["I I"], "kernel.interrupt", nbCommand),
   ...row(["0 0"], "kernel.restart", nbCommand),
   ...row(["ArrowUp", "K"], "ui.home.select.previous", homeCommand),

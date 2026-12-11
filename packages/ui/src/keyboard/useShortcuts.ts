@@ -144,7 +144,6 @@ const windowKeys = new Set([
   "ui.diff.next",
   "ui.diff.previous",
   "ui.escape",
-  "ui.feedback.list",
 ]);
 
 /** The row a key acts with: under an editor that covers the notebook (Settings) only the window's keys act, never a
@@ -156,9 +155,8 @@ const acting = (row: Keybinding | undefined, context: KeyContext): Keybinding | 
 const swallowsSave = (combo: string, focus: Focus, context: KeyContext): boolean =>
   context.page === true && combo === "Mod+S" && focus !== "editor";
 
-/** The rows that work wherever the focus is, a text field, a menu or a dialog included: feedback mode is turned on to
- * write about exactly those. Only the Keyboard Shortcuts editor recording a key keeps them. */
-const anywhere = new Set(["ui.feedback.toggle"]);
+/** Commands that work wherever the focus is (except key capture). */
+const anywhere = new Set<string>();
 
 /** Before the modes: "ran" when `combo` is a row that works wherever the focus is (run here), "kept" when the focus
  * keeps the key (keptByFocus), else undefined. */

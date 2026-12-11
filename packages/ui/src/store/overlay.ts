@@ -48,8 +48,6 @@ export type Overlay =
       readonly action: "discard" | "commitAll";
       readonly paths: readonly string[];
     }
-  /** The saved UI feedback (feedback mode's list), on either page. */
-  | { readonly kind: "feedback" }
   /** Help > About: the version, its Nodes and install, the update's action, Copy. */
   | { readonly kind: "about" }
   /** Restart to Update while cells run asks first, as VS Code asks before reloading with running tasks. */

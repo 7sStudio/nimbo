@@ -7,8 +7,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Log } from "../events/log.js";
 import type { PageCookie } from "./auth.js";
 import { hasBearer } from "./auth.js";
-import type { FeedbackStore } from "./feedback.js";
-import { answerFeedback, feedbackPrefix } from "./feedback.js";
 import type { FullValue } from "./outputs.js";
 import { answerOutput, outputsPrefix } from "./outputs.js";
 import type { NpmModules } from "./npm.js";
@@ -26,8 +24,6 @@ export type PageEndpoints = {
   readonly ui: UiFiles;
   readonly routes: Routes;
   readonly npm: NpmModules;
-  /** The UI feedback of the page's feedback mode, in the workspace's `.jsnb/feedback/`. */
-  readonly feedback: FeedbackStore;
 };
 
 export type PageRequest = {
@@ -72,10 +68,6 @@ export function answerPage({
     return answerUi({ request, response, url, token, cookie, ui: pages.ui });
   if (url.pathname.startsWith(npmPrefix)) {
     return answerNpm({ request, response, url, token, cookie, npm: pages.npm, log });
-  }
-  if (url.pathname.startsWith(feedbackPrefix)) {
-    const { feedback } = pages;
-    return answerFeedback({ request, response, pathname: url.pathname, token, feedback });
   }
   if (url.pathname.startsWith(outputsPrefix)) {
     const { fullValue } = pages;

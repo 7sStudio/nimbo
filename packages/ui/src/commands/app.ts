@@ -2,7 +2,6 @@
 // Shortcuts editor, the Settings editor, the feedback mode with its list, About and the app's update.
 import { syntaxThemes } from "@jsnb/tokens";
 
-import { useFeedbackStore } from "../store/feedback.js";
 import { useGitStore } from "../store/git.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useSessionStore } from "../store/socket.js";
@@ -48,23 +47,6 @@ function themeToggle(): Command {
 }
 
 const themes = ["system", "light", "dark"] as const;
-
-/** Feedback mode: a pointer that picks an element to write a note on, kept for a later reader, and the
- * list of the notes kept. */
-function feedbackCommands(store: ReturnType<typeof useUiStore>): readonly Command[] {
-  const feedback = useFeedbackStore();
-  return [
-    ui("ui.feedback.toggle", "Toggle Feedback Mode", () => {
-      store.closePalette();
-      feedback.toggle();
-    }),
-    ui("ui.feedback.list", "Show Feedback", () => {
-      store.closePalette();
-      feedback.note = null;
-      store.overlay = { kind: "feedback" };
-    }),
-  ];
-}
 
 /** The code colours by name (File > Preferences > Syntax Theme), written as the theme is: in the user's settings, or
  * the workspace's while it decides them, as VS Code's Color Theme picker writes. */
@@ -140,7 +122,6 @@ export function appCommands(): readonly Command[] {
       },
       () => store.page !== null,
     ),
-    ...feedbackCommands(store),
     ...updateCommands(store),
     ...diffCommands(store),
     ...gitCommands(),

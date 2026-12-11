@@ -7,7 +7,6 @@ import { join, resolve } from "node:path";
 import { createDispatch } from "./commands/dispatch.js";
 import { createCommandTable } from "./commands/table.js";
 import { createEventBus } from "./events/bus.js";
-import { createFeedbackStore } from "./files/feedback/feedbackStore.js";
 import { DaemonRunning, liveDaemon } from "./files/existingDaemon.js";
 import { openDaemonLog } from "./files/logs/logger.js";
 import { removeLeftovers } from "./files/notebooks/scan.js";
@@ -20,7 +19,6 @@ import { createServerFile, readServerFile, removeServerFile } from "./files/serv
 import { prepareJsnbDir, resolveWorkspace } from "./files/workspaceDir.js";
 import { startHttp } from "./http/server.js";
 import { listExamples, trackTutorial } from "./notebook/workspace/examples.js";
-import { createFeedbackNotes } from "./notebook/workspace/feedbackNotes.js";
 import { createFolders } from "./notebook/workspace/folders.js";
 import { openWorkspace } from "./notebook/workspace/workspace.js";
 import type { ServerOptions } from "./options.js";
@@ -164,8 +162,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       now: resolved.now,
       log,
     });
-    const store = createFeedbackStore(jsnb.dir, serverVersion);
-    const feedback = createFeedbackNotes(store);
     const tutorial = trackTutorial({
       dir: jsnb.dir,
       listen: bus.listen,
@@ -176,13 +172,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
     const agentView = createAgentView(redactor);
     const services = {
-      ...{ workspace, bus, folders, feedback, tutorial, requestStop, agentView },
+      ...{ workspace, bus, folders, tutorial, requestStop, agentView },
       ...{ updates, about, requestRestart },
     };
     const table = createCommandTable({ ...services, sql: duckdbService });
     const dispatch = createDispatch(table, log, agentView.filter);
     const { uiDir, routeTimeoutMs, bundleTimeoutMs } = resolved;
-    const endpointOptions = { uiDir, routeTimeoutMs, bundleTimeoutMs, log, feedback: store };
+    const endpointOptions = { uiDir, routeTimeoutMs, bundleTimeoutMs, log };
     const pages = pageEndpoints(workspace, jsnb, {
       ...endpointOptions,
       notices: (rest) => noticeFile(own.location, rest),

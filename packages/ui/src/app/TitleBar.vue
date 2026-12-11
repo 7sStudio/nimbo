@@ -1,12 +1,10 @@
 <!-- TitleBar: the window's top row on both pages, as VS Code and Cursor lay it out: the app's name (a link to Home from every page and from Settings) and the menu bar on the left, the command center in the middle (it shows where you are and opens the palette), Feedback Mode's toggle (pressed while it is on) and the page's own actions on the right. -->
 <script setup lang="ts">
-import { MessageSquarePlus, Search } from "@lucide/vue";
+import { Search } from "@lucide/vue";
 import { computed } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
-import IconButton from "../primitives/icon-button/IconButton.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
-import { useFeedbackStore } from "../store/feedback";
 import AppMenu from "./AppMenu.vue";
 import type { AppMenuSpec } from "./appMenus";
 
@@ -25,7 +23,6 @@ const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>]
 defineSlots<{ default?: () => unknown }>();
 /** The palette's keys as the user bound them (their own keys included), for the command center's tooltip. */
 const paletteKeys = computed(() => keysShown("ui.palette.open", props.mac));
-const feedback = useFeedbackStore();
 </script>
 
 <template>
@@ -76,17 +73,6 @@ const feedback = useFeedbackStore();
       </button>
     </Tip>
     <div class="ui:flex ui:items-center ui:justify-end ui:gap-1.5 ui:min-inline-0">
-      <IconButton
-        label="Feedback Mode"
-        data-testid="feedback-toggle"
-        :keys="keysShown('ui.feedback.toggle', props.mac)"
-        :pressed="feedback.on"
-        data-tone="hot"
-        class="ui:data-[tone]:aria-pressed:bg-well ui:data-[tone]:aria-pressed:text-hot"
-        @click="emit('command', 'ui.feedback.toggle')"
-      >
-        <MessageSquarePlus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-      </IconButton>
       <slot />
     </div>
   </header>

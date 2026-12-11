@@ -2,7 +2,6 @@
 // the Explorer's folders folded, the Explorer shown and hidden, a notebook's path copied, the palette and Escape, which
 // closes the palette or a dialog, else stops a rename, else clears the search.
 import { copyText } from "../store/clipboard.js";
-import { useFeedbackStore } from "../store/feedback.js";
 import { stepFrom } from "../store/homeRows.js";
 import { shownOrder } from "../store/homeView.js";
 import type { useHomeStore } from "../store/home.js";
@@ -46,7 +45,6 @@ function rowCommands(home: Home): readonly Command[] {
 
 /** The palette, and Escape: it closes the palette or a dialog, else stops a rename, else clears the search. */
 function overlayCommands(home: Home, store: Ui): readonly Command[] {
-  const feedback = useFeedbackStore();
   return [
     ui("ui.palette.open", "Open the command palette", () => {
       store.overlay = null;
@@ -59,10 +57,8 @@ function overlayCommands(home: Home, store: Ui): readonly Command[] {
       store.overlay = null;
     }),
     ui("ui.escape", "Close the top overlay, else stop renaming, else clear the search", () => {
-      if (feedback.closeNote()) return;
       if (store.palette.open) store.closePalette();
       else if (store.overlay !== null) store.overlay = null;
-      else if (feedback.stop()) return;
       else if (home.renaming !== null) {
         // the focus goes back to the search field, never to the page; a rename in the tree gives it back to the
         // tree's row (HomeSide)

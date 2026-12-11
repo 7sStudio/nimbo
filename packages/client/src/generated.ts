@@ -34,8 +34,6 @@ import {
   debugWatch,
   examplesCopy,
   examplesList,
-  feedbackList,
-  feedbackUpdate,
   gitAbort,
   gitBranchCreate,
   gitBranchDelete,
@@ -349,14 +347,6 @@ const examples = (call: Caller) =>
     copy: bind(call, examplesCopy),
   }) as const;
 
-const feedback = (call: Caller) =>
-  ({
-    /** List the feedback notes left on the running app. UI notes (Cmd Alt F), newest first: the open ones unless status says otherwise; with full, each one's element, outerHTML, styles and component path too. Answers the folder they are kept in. */
-    list: bindOptional(call, feedbackList, {}),
-    /** Mark a feedback note done or open, or change its text. Done once it is fixed; the page's list and FEEDBACK.md follow. */
-    update: bind(call, feedbackUpdate),
-  }) as const;
-
 const git = (call: Caller) =>
   ({
     /** Show the repository's branch, state and changed files. The git repository the workspace folder is in: the branch, the state (merging, rebasing) and the changed files under the folder as staged, changes (unstaged and untracked) and conflicts, paths relative to the workspace. repo is null when the folder is in no repository or git is not installed. running names the git write under way (from any page, the CLI or an agent), else null. */
@@ -477,7 +467,6 @@ export const bindCommands = (call: Caller) =>
     settings: settings(call),
     keybindings: keybindings(call),
     examples: examples(call),
-    feedback: feedback(call),
     git: git(call),
     cache: cache(call),
     sql: sql(call),

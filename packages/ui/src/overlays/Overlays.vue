@@ -4,13 +4,11 @@ import type { Component } from "vue";
 import { defineAsyncComponent, watch } from "vue";
 
 import { holdKeys } from "../primitives/command/typeAhead";
-import { useFeedbackStore } from "../store/feedback";
 import { useNotebookStore } from "../store/notebook";
 import type { Overlay } from "../store/overlay";
 import { useUiStore } from "../store/ui";
 
 const ui = useUiStore();
-const feedback = useFeedbackStore();
 const notebook = useNotebookStore();
 // Side effect: a menu whose cell is gone (an agent deleted it, a reload dropped it) closes rather than staying open
 // with nothing in it.
@@ -62,18 +60,14 @@ const views: Readonly<Record<Overlay["kind"], Component>> = {
   folderPicker: lazy(() => import("../home/FolderPicker.vue")),
   confirmLeave: lazy(() => import("./LeaveDialog.vue")),
   confirmSettings: lazy(() => import("./SettingsLeaveDialog.vue")),
-  feedback: lazy(() => import("../feedback/FeedbackList.vue")),
   hint: lazy(() => import("./HintDialog.vue")),
   about: lazy(() => import("./AboutDialog.vue")),
   confirmUpdate: lazy(() => import("./ConfirmUpdate.vue")),
 };
-const feedbackLayer = lazy(() => import("../feedback/FeedbackLayer.vue"));
 </script>
 
 <template>
   <component :is="palette" v-if="ui.palette.open" />
-  <!-- feedback mode (Cmd Alt F): over everything, the dialogs included -->
-  <component :is="feedbackLayer" v-if="feedback.on" />
   <!-- keyed by what it shows, so another cell's menu mounts afresh (its anchor, the focus to give back) -->
   <component
     :is="views[ui.overlay.kind]"

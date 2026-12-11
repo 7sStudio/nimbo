@@ -3,7 +3,6 @@
 import { settingsJsonSchema } from "@jsnb/core";
 
 import type { Log } from "./events/log.js";
-import type { FeedbackStore } from "./files/feedback/feedbackStore.js";
 import { createNpmModules } from "./files/npm/npmModules.js";
 import { uiFile } from "./files/ui/uiFiles.js";
 import { redactDeep } from "./files/secrets/deep.js";
@@ -18,8 +17,6 @@ export type EndpointOptions = {
   readonly routeTimeoutMs: number;
   readonly bundleTimeoutMs: number;
   readonly log: Log;
-  /** The feedback notes, shared with the feedback commands. */
-  readonly feedback: FeedbackStore;
   /** The licence files below /ui/notices/ (app.about links to them), or undefined for another path. */
   readonly notices?: (rest: string) => Promise<{ body: Buffer; type: string } | undefined>;
 };
@@ -66,7 +63,6 @@ export const pageEndpoints = (
     const notice = await options.notices?.(rest);
     return notice === undefined ? uiFile(options.uiDir, rest) : { kind: "file", ...notice };
   },
-  feedback: options.feedback,
   routes: async (call, signal) =>
     serveRoute(await workspace.notebooks.sessions(), call, {
       signal,
