@@ -26,6 +26,7 @@ export type WalkOptions = {
   readonly maxBytes: number;
   readonly bytesLimit: number;
   readonly redact: (text: string) => string;
+  readonly hasRedactor?: boolean;
   /** Where a string cut at `end` may end instead, so the cut splits no secret. */
   readonly safeEnd: (text: string, end: number) => number;
 };
@@ -69,6 +70,7 @@ const overBudget = (state: State): boolean =>
   (state.nodes >= state.options.maxNodes || state.bytes > state.options.maxBytes);
 
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 /** Captured when the module loads: user code that replaces JSON.stringify cannot break the encoder. */
 const stringify = JSON.stringify.bind(JSON);
 
@@ -121,6 +123,12 @@ const text = (value: string, state: State): string => {
 
 function visit(value: unknown, at: Cursor, state: State): unknown {
   if (state.failure) return undefinedMarker;
+  if (
+    state.options.strict &&
+    (state.nodes >= state.options.maxNodes || state.bytes > state.options.maxBytes)
+  ) {
+    return fail(state, at.path, "TooLarge");
+  }
   if (overBudget(state)) {
     state.truncated = true;
     state.exhausted = true;
@@ -142,15 +150,19 @@ function visit(value: unknown, at: Cursor, state: State): unknown {
       return typeof value === "bigint" ? bigintMarker(value) : undefinedMarker;
     case "function":
       if (typeof value !== "function") return undefinedMarker;
-      return state.options.strict ? fail(state, at.path, "Function") : functionMarker(value.name);
+      return state.options.strict
+        ? fail(state, at.path, "Function")
+        : functionMarker(text(value.name, state));
     case "date":
       return value instanceof Date ? dateMarker(value) : undefinedMarker;
     case "regexp":
-      return value instanceof RegExp ? regexpMarker(value) : undefinedMarker;
+      return value instanceof RegExp
+        ? regexpMarker(text(value.source, state), text(value.flags, state))
+        : undefinedMarker;
     case "error":
       if (!(value instanceof Error)) return undefinedMarker;
       if (state.options.strict) return fail(state, at.path, className(value));
-      return errorMarker(value.name, text(value.message, state));
+      return errorMarker(text(value.name, state), text(value.message, state));
     case "bytes":
       return typeof value === "object" && value !== null
         ? bytes(value, at, state)
@@ -168,7 +180,13 @@ function bytes(value: object, at: Cursor, state: State): unknown {
   if (state.options.strict && view.length > state.options.bytesLimit) {
     return fail(state, at.path, className(value), view.length); // the value's own class: Buffer, Float64Array
   }
-  const base64 = toBase64(view.subarray(0, state.options.bytesLimit));
+  let slice = view.subarray(0, state.options.bytesLimit);
+  if (state.options.hasRedactor === true && slice.length > 0) {
+    const decoded = decoder.decode(slice);
+    const redacted = state.options.redact(decoded);
+    if (redacted !== decoded) slice = encoder.encode(redacted);
+  }
+  const base64 = toBase64(slice);
   state.bytes += base64.length;
   const name = className(value);
   const kept = state.options.strict && name !== "Uint8Array" && name !== "Buffer";
@@ -179,7 +197,8 @@ function bytes(value: object, at: Cursor, state: State): unknown {
 function reference(value: object, kind: Kind, at: Cursor, state: State): unknown {
   const first = state.seen.get(value);
   if (first) return refMarker(first);
-  if (!state.options.strict && at.depth >= state.options.maxDepth) {
+  if (at.depth >= state.options.maxDepth) {
+    if (state.options.strict) return fail(state, at.path, "TooDeep");
     state.truncated = true;
     return truncatedMarker;
   }
@@ -194,7 +213,12 @@ function reference(value: object, kind: Kind, at: Cursor, state: State): unknown
       values: list([...value], { ...inner, path: [...at.path, "values"] }, state),
     };
   }
-  return fields(value, kind === "instance" ? { $class: className(value) } : {}, inner, state);
+  return fields(
+    value,
+    kind === "instance" ? { $class: text(className(value), state) } : {},
+    inner,
+    state,
+  );
 }
 
 function fields(value: object, out: Record<string, unknown>, at: Cursor, state: State): unknown {

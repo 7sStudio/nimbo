@@ -39,18 +39,44 @@ function refOf(name: readonly string[]): string | undefined {
   }
 }
 
-/** Reads the page's address from `location`; undefined when the path is not a notebook page, its output tab or Home. */
-export function pageAddress(where: Where): PageAddress | undefined {
+const tokenKey = (origin: string): string => `nimbo:token:${origin}`;
+
+/** Reads the page's address from `location`; falls back to `storage` once `?token=` has been stripped from the URL. */
+export function pageAddress(
+  where: Where,
+  storage?: Pick<Storage, "getItem">,
+): PageAddress | undefined {
   const [root, ...parts] = where.pathname.split("/").filter((part) => part !== "");
   if (root !== "ui") return undefined;
-  const page = { url: where.origin, token: new URLSearchParams(where.search).get("token") ?? "" };
+  const params = new URLSearchParams(where.search);
+  const token = params.get("token") ?? storage?.getItem(tokenKey(where.origin)) ?? "";
+  const page = { url: where.origin, token };
   if (parts.length === 0) return { ...page, notebook: "", home: true };
   const output = outputOf(parts);
   const notebook = refOf(output === undefined ? parts : parts.slice(0, -3));
   if (notebook === undefined || notebook === ".jsnb") return undefined;
   const base = { ...page, notebook };
   if (output !== undefined) return { ...base, output };
-  return new URLSearchParams(where.search).has("watch") ? { ...base, watch: true } : base;
+  return params.has("watch") ? { ...base, watch: true } : base;
+}
+
+/** Saves a query token into sessionStorage and removes `token` from the address bar so it never leaks in history. */
+export function absorbUrlToken(
+  where: Pick<Location, "origin" | "pathname" | "search" | "hash">,
+  storage: Pick<Storage, "setItem">,
+  replace: (url: string) => void,
+): void {
+  const params = new URLSearchParams(where.search);
+  const token = params.get("token");
+  if (token === null || token === "") return;
+  try {
+    storage.setItem(tokenKey(where.origin), token);
+  } catch {
+    return; // private mode or blocked storage: keep token in URL so reloads still authenticate
+  }
+  params.delete("token");
+  const rest = params.toString();
+  replace(`${where.pathname}${rest === "" ? "" : `?${rest}`}${where.hash}`);
 }
 
 /** The address of `notebook`'s page from the page at `where`, its token carried in the same query. */

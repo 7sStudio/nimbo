@@ -15,6 +15,17 @@ export type Classify = (id: ts.Identifier) => Classification;
 /** `undefined` is immutable and `arguments` is per function: their symbols have no declarations but are never scoped. */
 const neverScoped = new Set(["undefined", "arguments"]);
 
+/** True when `id` sits inside `declaration`'s class body (methods, static fields, static blocks), not heritage clauses. */
+function isInsideClassBody(id: ts.Identifier, declaration: ts.ClassDeclaration): boolean {
+  let node: ts.Node | undefined = id.parent;
+  while (node && node !== declaration) {
+    if (ts.isHeritageClause(node) && node.parent === declaration) return false;
+    if (ts.isClassElement(node) && node.parent === declaration) return true;
+    node = node.parent;
+  }
+  return false;
+}
+
 /** Builds the classifier of one cell; shorthand `{ x }` resolves through the value symbol, not the property. */
 export function createClassify(checker: ts.TypeChecker, file: ts.SourceFile): Classify {
   // A cell names the same symbol many times; walking its declarations once per symbol is what keeps the budget.
@@ -40,6 +51,11 @@ export function createClassify(checker: ts.TypeChecker, file: ts.SourceFile): Cl
       ts.isShorthandPropertyAssignment(parent) && parent.name === id
         ? checker.getShorthandAssignmentValueSymbol(parent)
         : checker.getSymbolAtLocation(id);
-    return classifySymbol(symbol);
+    const result = classifySymbol(symbol);
+    if (result === "top" && symbol?.declarations?.length === 1) {
+      const [decl] = symbol.declarations;
+      if (decl && ts.isClassDeclaration(decl) && isInsideClassBody(id, decl)) return "local";
+    }
+    return result;
   };
 }

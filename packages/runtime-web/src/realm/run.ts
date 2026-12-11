@@ -109,7 +109,13 @@ export function createRun(
   const onDefine = (name: string): void => {
     if (flags.inProgress) defines.add(name);
   };
-  const view = createView({ ...context, bridge: bridge.values, builtins, onDefine });
+  const view = createView({
+    ...context,
+    bridge: bridge.values,
+    builtins,
+    onDefine,
+    isStale: () => flags.stale,
+  });
   // Stubs report `redacted a secret in the result of fn` on this run's stderr.
   const stubs = {
     ...context,

@@ -36,12 +36,11 @@ describe("free identifiers", () => {
     expect(out).toContain("this.#x");
   });
 
-  it("leaves labels, import.meta, undefined and arguments alone", () => {
+  it("leaves labels, undefined and arguments alone", () => {
     const out = code(
-      "outer: for (;;) { break outer }\nconst m = import.meta.url\nconst u = undefined\nfunction f() { return arguments }",
+      "outer: for (;;) { break outer }\nconst u = undefined\nfunction f() { return arguments }",
     );
     expect(out).toContain("outer: for (;;) {\n        break outer;");
-    expect(out).toContain("__scope.m = import.meta.url;");
     expect(out).toContain("__scope.u = undefined;");
     expect(out).toContain("return arguments;");
   });

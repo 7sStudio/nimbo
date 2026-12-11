@@ -27,10 +27,17 @@ export type Routes = (call: RouteCall, signal: AbortSignal) => Promise<RouteResp
 /** Statuses whose answer has no body and no Content-Length (RFC 9110 §8.6, §15.3.5, §15.4.5). */
 const bodiless = new Set([204, 304]);
 
+/** Headers isolating /n/ responses into an opaque origin so route HTML/SVG cannot script the daemon origin. */
+const routeSecurityHeaders = {
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "sandbox allow-scripts allow-forms",
+} as const;
+
 /** A plain-text answer of the daemon's own. */
 function writeText(response: ServerResponse, status: number, message: string): void {
   const text = Buffer.from(message);
   response.writeHead(status, {
+    ...routeSecurityHeaders,
     "content-type": "text/plain; charset=utf-8",
     "content-length": text.length,
   });
@@ -49,7 +56,7 @@ function lengthOf(head: boolean, bytes: Buffer, answer: RouteResponse): number {
 
 /** The kernel's answer: its headers as routeCredentials passes them, its bytes unless it is a HEAD's or bodiless. */
 function writeAnswer(response: ServerResponse, head: boolean, answer: RouteResponse): void {
-  const headers = answerHeaders(answer);
+  const headers = { ...answerHeaders(answer), ...routeSecurityHeaders };
   if (bodiless.has(answer.status)) {
     response.writeHead(answer.status, headers);
     response.end();

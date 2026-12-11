@@ -110,8 +110,37 @@ describe("encodeStrict on edge cases", () => {
     expect(!result.ok && result.error.type).toBe("Stripe");
   });
 
-  it("redacts strings", () => {
-    const result = encodeStrict({ secret: "sk_test_1" }, { redact: () => "***" });
-    expect(result).toEqual({ ok: true, json: { "***": "***" } });
+  it("redacts strings, regexes, and UTF-8 bytes", () => {
+    const mask = (text: string) => text.replaceAll("sk_test_1", "***");
+    const result = encodeStrict(
+      {
+        secret: "sk_test_1",
+        re: /sk_test_1/,
+        buf: new TextEncoder().encode("token=sk_test_1"),
+      },
+      { redact: mask },
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const wire = result.json as { secret: string; re: { source: string }; buf: unknown };
+      expect(wire.secret).toBe("***");
+      expect(wire.re.source).toBe("***");
+      const decoded = decode(result.json) as {
+        secret: string;
+        re: RegExp;
+        buf: Uint8Array;
+      };
+      expect(decoded.secret).toBe("***");
+      expect(decoded.re).toBeInstanceOf(RegExp);
+      expect(new TextDecoder().decode(decoded.buf)).toBe("token=***");
+    }
+  });
+
+  it("refuses excessively deep structures instead of overflowing the stack", () => {
+    let deep: unknown = 0;
+    for (let i = 0; i < 150; i += 1) deep = [deep];
+    const result = encodeStrict(deep);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.type).toBe("TooDeep");
   });
 });

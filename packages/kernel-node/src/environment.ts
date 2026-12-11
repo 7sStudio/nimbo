@@ -106,10 +106,12 @@ export function createEnvironment(
     redact: Object.assign((text: string) => redact(text), {
       safeEnd: (text: string, end: number) => redact.safeEnd(text, end),
       inspected: (text: string) => redact.inspected(text),
+      streamCut: (text: string) => redact.streamCut(text),
     }),
     strict: Object.assign((text: string) => strict(text), {
       safeEnd: (text: string, end: number) => strict.safeEnd(text, end),
       inspected: (text: string) => strict.inspected(text),
+      streamCut: (text: string) => strict.streamCut(text),
     }),
     configure: (next) => {
       // live keys held back now: what nimbo's own environment passed at the kernel's start goes too

@@ -10,6 +10,8 @@ export type ViewParts = {
   readonly importModule: (specifier: string) => Promise<unknown>;
   /** A name the run assigned while it is in progress (`defines`). */
   readonly onDefine: (name: string) => void;
+  /** True once a newer run or realm reset has abandoned this run; stale runs cannot mutate `record`. */
+  readonly isStale?: () => boolean;
 };
 
 type Found = { readonly value: unknown } | undefined;
@@ -43,7 +45,7 @@ export function createView(parts: ViewParts): Record<string, unknown> {
       return found.value;
     },
     set(record, name, value) {
-      if (typeof name !== "string") return true;
+      if (typeof name !== "string" || parts.isStale?.() === true) return true;
       record[name] = value;
       parts.onDefine(name);
       return true;

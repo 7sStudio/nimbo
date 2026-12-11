@@ -89,6 +89,10 @@ const unsupportedMessages: Record<string, string> = {
     '`import x = require("p")` is not supported in a cell (line 2); use `import x from "p"`.',
   using:
     "Top-level `using` is not supported in a cell (line 2); call `[Symbol.dispose]()` yourself or register `dispose(() => …)`.",
+  "import.meta":
+    "`import.meta` is not supported in a cell (line 2); use `process.cwd()` or import a module file instead.",
+  "new.target":
+    "Top-level `new.target` is not supported in a cell (line 2); use `new.target` inside a function or class constructor.",
 };
 
 function expectUnsupported(source: string, construct: string): void {
@@ -112,10 +116,13 @@ describe("UnsupportedSyntax", () => {
     ['import x = require("p")', "import require"],
     ["using u = r", "using"],
     ["await using u = r", "using"],
+    ["import.meta.url", "import.meta"],
+    ["new.target", "new.target"],
   ])("rejects %s as %s, naming the construct and what to do", expectUnsupported);
 
-  it("leaves a nested enum or namespace to the emitter", () => {
+  it("leaves a nested enum, namespace, or function new.target to the emitter", () => {
     expect(thrown("function f() { enum E { A } namespace N {} return E.A }")).toBeUndefined();
+    expect(thrown("function F() { return new.target }")).toBeUndefined();
   });
 });
 

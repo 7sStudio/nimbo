@@ -31,6 +31,7 @@ export function encode(value: unknown, options: EncodeOptions = {}): Encoded {
     maxBytes: options.maxBytes ?? 262_144,
     bytesLimit: options.bytesPreview ?? 65_536,
     redact: options.redact ?? identity,
+    hasRedactor: options.redact !== undefined,
     safeEnd: options.safeEnd ?? asCut,
   });
   return { json, truncated: state.truncated };
@@ -53,11 +54,12 @@ export type StrictResult =
 export function encodeStrict(value: unknown, options: StrictOptions = {}): StrictResult {
   const { json, state } = walk(value, {
     strict: true,
-    maxDepth: Number.POSITIVE_INFINITY,
-    maxNodes: Number.POSITIVE_INFINITY,
-    maxBytes: Number.POSITIVE_INFINITY,
+    maxDepth: 128,
+    maxNodes: 1_000_000,
+    maxBytes: 67_108_864,
     bytesLimit: options.maxBytesPerValue ?? 5_242_880,
     redact: options.redact ?? identity,
+    hasRedactor: options.redact !== undefined,
     safeEnd: asCut,
   });
   return state.failure ? { ok: false, error: state.failure } : { ok: true, json };

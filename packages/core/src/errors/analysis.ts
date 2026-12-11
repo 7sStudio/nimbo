@@ -33,7 +33,14 @@ export class DefaultExport extends JsnbError {
 }
 
 export type UnsupportedConstruct =
-  "enum" | "namespace" | "export *" | "export from" | "import require" | "using";
+  | "enum"
+  | "namespace"
+  | "export *"
+  | "export from"
+  | "import require"
+  | "using"
+  | "import.meta"
+  | "new.target";
 
 export type UnsupportedSyntaxData = Position & { readonly construct: UnsupportedConstruct };
 
@@ -46,6 +53,11 @@ const unsupportedAdvice: Readonly<Record<UnsupportedConstruct, readonly [string,
   using: [
     "Top-level `using`",
     "call `[Symbol.dispose]()` yourself or register `dispose(() => …)`.",
+  ],
+  "import.meta": ["`import.meta`", "use `process.cwd()` or import a module file instead."],
+  "new.target": [
+    "Top-level `new.target`",
+    "use `new.target` inside a function or class constructor.",
   ],
 };
 

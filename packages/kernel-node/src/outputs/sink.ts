@@ -88,15 +88,33 @@ export function createSink(options: SinkOptions): Sink {
     state.truncated = true;
   };
 
-  const flushState = (execution: ExecutionId, state: State): void => {
+  const flushState = (execution: ExecutionId, state: State, final = true): void => {
     state.pending = false;
-    for (const segment of state.segments.splice(0)) {
+    const raw = state.segments.splice(0);
+    if (!final && raw.length > 0 && !state.truncated) {
+      const last = raw.at(-1);
+      if (last !== undefined) {
+        const cut = options.redact.streamCut(last.text);
+        if (cut < last.text.length) {
+          const tail = last.text.slice(cut);
+          if (cut > 0) {
+            last.text = last.text.slice(0, cut);
+          } else {
+            raw.pop();
+          }
+          state.segments.push({ stream: last.stream, text: tail });
+        }
+      }
+    }
+    for (const segment of raw) {
       if (state.truncated) break;
       sendSegment(execution, state, segment);
     }
     // An execution that is no longer its cell's latest keeps no state once its late text is out.
     const current = latest.get(state.cell);
-    if (current !== undefined && current !== execution) states.delete(execution);
+    if (state.segments.length === 0 && current !== undefined && current !== execution) {
+      states.delete(execution);
+    }
   };
 
   const flush = (execution: ExecutionId): void => {
@@ -129,7 +147,7 @@ export function createSink(options: SinkOptions): Sink {
       // Scheduled, then marked: stopped in between, the timer still flushes and the next write schedules again. The
       // flush is idempotent, so a timer that finds its text already sent sends nothing.
       options.schedule(() => {
-        flushState(store.execution, state);
+        flushState(store.execution, state, false);
       });
       state.pending = true;
     },

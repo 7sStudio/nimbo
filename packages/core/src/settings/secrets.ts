@@ -3,7 +3,7 @@
 // MCP, the logs.
 
 /** The key-prefix tokens redacted wherever they appear, in .env or not, with secrets.matchKeyPrefixes on. */
-export const keyPrefixPattern = String.raw`\b(?:sk_live_|sk_test_|rk_|whsec_)\w*`;
+export const keyPrefixPattern = String.raw`\b(?:sk_live_|sk_test_|rk_|whsec_|sk-ant-|sk-proj-|ghp_|gho_|ghu_|ghs_|github_pat_|xoxb-|xoxp-|xapp-|npm_|AIza|AKIA[0-9A-Z]{16})[\w-]*`;
 
 /** The redaction mask. */
 export const secretMask = "***";

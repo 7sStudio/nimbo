@@ -78,4 +78,12 @@ describe("decode of keys", () => {
       plain: [{ $class: "x" }],
     });
   });
+
+  it("defines __proto__ as an own property without mutating the object prototype", () => {
+    const wire = JSON.parse('{"__proto__":{"polluted":true},"a":1}') as Record<string, unknown>;
+    const decoded = decode(wire) as Record<string, unknown>;
+    expect(Object.getPrototypeOf(decoded)).toBe(Object.prototype);
+    expect(Object.hasOwn(decoded, "__proto__")).toBe(true);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
 });

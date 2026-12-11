@@ -72,6 +72,19 @@ describe("createSink coalescing", () => {
     sink.flush(first.execution);
     expect(texts()).toEqual([{ kind: "stream", stream: "stdout", text: "key *** end" }]);
   });
+
+  it("redacts a secret split across separate timer flushes", () => {
+    const { sink, texts, tick } = harness();
+    sink.write(first, "stdout", "key supersecr");
+    tick();
+    sink.write(first, "stdout", "etvalue end");
+    tick();
+    sink.flush(first.execution);
+    const combined = texts()
+      .map((output) => (output.kind === "stream" ? output.text : ""))
+      .join("");
+    expect(combined).toBe("key *** end");
+  });
 });
 
 describe("createSink printed stacks", () => {

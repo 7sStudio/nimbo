@@ -65,27 +65,49 @@ const textAt = (path: string): Promise<string | undefined> =>
     throw error;
   });
 
-/** Writes `temp` (ready) over `path`, unless `replaces` refuses the file the rename takes. A hard link keeps that file
- * aside, so a write of another program that lands before the rename is checked and put back, not lost; without links
- * (or with no file yet) the file is checked just before the rename. */
+/** Writes `temp` (ready) over `path`, unless `replaces` refuses the file the rename takes. Checks the current file
+ * first so a rejected write never touches `path`, links `path` aside while verifying its inode did not change from an
+ * external atomic rename, and only restores `aside` if `path` still holds `written` so a newer external rename is
+ * never overwritten. */
 async function replace(
   temp: string,
   path: string,
+  written: FileIdentity,
   replaces: (current: string | undefined) => boolean,
 ): Promise<boolean> {
+  const before = await textAt(path);
+  if (!replaces(before)) return false;
   const aside = `${tempPathOf(path)}-${randomBytes(4).toString("hex")}`;
   const linked = await link(path, aside).then(
     () => true,
     () => false,
   );
-  if (!linked && !replaces(await textAt(path))) return false;
+  if (linked) {
+    const [asideId, currentId] = await Promise.all([identityOf(aside), identityOf(path)]);
+    const sameInode =
+      asideId !== undefined &&
+      currentId !== undefined &&
+      asideId.dev === currentId.dev &&
+      asideId.ino === currentId.ino;
+    if (!sameInode || !replaces(await textAt(aside))) {
+      await rm(aside, { force: true });
+      return false;
+    }
+  } else if (!replaces(await textAt(path))) {
+    return false;
+  }
   await rename(temp, path);
   if (!linked) return true;
   if (replaces(await textAt(aside))) {
     await rm(aside, { force: true });
     return true;
   }
-  await rename(aside, path);
+  const now = await identityOf(path);
+  if (now !== undefined && now.dev === written.dev && now.ino === written.ino) {
+    await rename(aside, path);
+  } else {
+    await rm(aside, { force: true });
+  }
   return false;
 }
 
@@ -117,7 +139,7 @@ export async function writeAtomically(
   await handle.close();
   try {
     if (options.replaces === undefined) await rename(temp, path);
-    else if (!(await replace(temp, path, options.replaces))) {
+    else if (!(await replace(temp, path, written, options.replaces))) {
       await rm(temp, { force: true });
       return raced;
     }

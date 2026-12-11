@@ -139,6 +139,13 @@ describe("classes", () => {
     );
   });
 
+  it("keeps self-references inside static fields and static blocks bound to the class itself", () => {
+    const out = code("class C { static self = C; static { console.log(C); } }");
+    expect(out).toContain("static self = C;");
+    expect(out).toContain("console.log(C);");
+    expect(out).not.toContain("static self = __scope.C");
+  });
+
   it("drops export, abstract and declare from the class expression and exports it", () => {
     const out = code("export abstract class A { abstract m(): void }");
     expect(out).toContain('__scope.A = class A {\n    };\n    __scope.__export("A");');

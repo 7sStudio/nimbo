@@ -18,7 +18,7 @@ import { createDispatcher, dispatcherKey } from "./commands/dispatch";
 import OutputTab from "./overlays/OutputTab.vue";
 import { mountRealm } from "./realm/mount";
 import type { PageAddress } from "./store/address";
-import { pageAddress } from "./store/address";
+import { absorbUrlToken, pageAddress } from "./store/address";
 import { fullValueFetcher, fullValuePath } from "./store/fullValue";
 import { useNotebookStore } from "./store/notebook";
 import { useSettingsStore } from "./store/settings";
@@ -38,7 +38,12 @@ moveLegacyStorageKeys(globalThis.localStorage);
 applyTheme(document.documentElement, rememberedTheme(globalThis.localStorage));
 applySyntaxTheme(document.documentElement, rememberedSyntaxTheme(globalThis.localStorage));
 
-const address = pageAddress(location);
+const address = pageAddress(location, globalThis.sessionStorage);
+if (address !== undefined) {
+  absorbUrlToken(location, globalThis.sessionStorage, (clean) => {
+    history.replaceState(history.state, "", clean);
+  });
+}
 const pinia = createPinia();
 setActivePinia(pinia);
 
@@ -83,9 +88,11 @@ function mountNotebook(page: PageAddress): void {
   const host = {
     engines: createPageEngines(),
     fetchFullValue: fullValueFetcher(page),
-    // the output's own tab carries the token like the page's address, for its socket's upgrade
-    tabUrl: (execution: string, index: number) =>
-      `${location.pathname.replace(/\/$/u, "")}/out/${encodeURIComponent(execution)}/${String(index)}${location.search}`,
+    // the output's own tab carries the token for its first load (which strips it on boot)
+    tabUrl: (execution: string, index: number) => {
+      const base = `${location.pathname.replace(/\/$/u, "")}/out/${encodeURIComponent(execution)}/${String(index)}`;
+      return page.token === "" ? base : `${base}?token=${encodeURIComponent(page.token)}`;
+    },
   };
   createApp(App)
     .use(pinia)

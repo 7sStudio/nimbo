@@ -29,7 +29,20 @@ function visit(node: unknown, state: State): unknown {
 function plain(node: Json, state: State): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   state.decoded.set(node, out);
-  for (const [key, value] of Object.entries(node)) out[unescapeKey(key)] = visit(value, state);
+  for (const [key, value] of Object.entries(node)) {
+    const name = unescapeKey(key);
+    const decoded = visit(value, state);
+    if (name === "__proto__") {
+      Object.defineProperty(out, name, {
+        value: decoded,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    } else {
+      out[name] = decoded;
+    }
+  }
   return out;
 }
 
@@ -46,11 +59,15 @@ const markers: Readonly<Record<string, (node: Json, state: State) => unknown>> =
     typeof node.value === "string" ? (specialNumbers[node.value] ?? Number(node.value)) : node,
   bigint: (node) => (typeof node.value === "string" ? BigInt(node.value) : node),
   date: (node) => (typeof node.iso === "string" ? new Date(node.iso) : new Date(Number.NaN)),
-  regexp: (node) =>
-    new RegExp(
-      typeof node.source === "string" ? node.source : "",
-      typeof node.flags === "string" ? node.flags : "",
-    ),
+  regexp: (node) => {
+    const source = typeof node.source === "string" ? node.source : "";
+    const flags = typeof node.flags === "string" ? node.flags : "";
+    try {
+      return new RegExp(source, flags);
+    } catch {
+      return new RegExp(source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "");
+    }
+  },
   bytes: (node) =>
     bytesAs(fromBase64(typeof node.base64 === "string" ? node.base64 : ""), node.view),
   map,

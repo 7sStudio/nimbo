@@ -15,6 +15,8 @@ const dropped = new Set([
   "transfer-encoding",
   "content-length",
   "upgrade",
+  "content-security-policy",
+  "x-content-type-options",
 ]);
 
 /** `text` percent-decoded with `+` as a space, or as written when it holds a malformed escape. */

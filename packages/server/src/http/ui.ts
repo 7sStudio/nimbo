@@ -48,6 +48,7 @@ function sendFile(
     "content-type": file ? file.type : "text/html; charset=utf-8",
     "content-length": body.length,
     "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
     "x-content-type-options": "nosniff",
   });
   response.end(head ? undefined : body);

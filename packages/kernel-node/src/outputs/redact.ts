@@ -13,6 +13,8 @@ export type Redact = {
   readonly safeEnd: (text: string, end: number) => number;
   /** util.inspect text, whose strings inspect itself may have cut: a secret's start left before such a cut is masked. */
   readonly inspected: (text: string) => string;
+  /** Prefix length of a non-final stream chunk safe to flush immediately without splitting a secret across chunks. */
+  readonly streamCut: (text: string) => number;
 };
 
 /** Shorter values (`3000`, `debug`) would mask ordinary output; GitLab masks variables from 8 characters too. */
@@ -190,11 +192,56 @@ export function createRedactor(secrets: Iterable<string>, options: RedactorOptio
     }
     return out + text.slice(from);
   };
-  return Object.assign(redact, { safeEnd, inspected });
+  const prefixHeads =
+    options.matchKeyPrefixes === false
+      ? []
+      : [
+          "sk_live_",
+          "sk_test_",
+          "rk_",
+          "whsec_",
+          "sk-ant-",
+          "sk-proj-",
+          "ghp_",
+          "gho_",
+          "ghu_",
+          "ghs_",
+          "github_pat_",
+          "xoxb-",
+          "xoxp-",
+          "xapp-",
+          "npm_",
+          "AIza",
+          "AKIA",
+        ];
+  const activeTokenTail =
+    options.matchKeyPrefixes === false ? undefined : new RegExp(`${keyPrefixPattern}$`);
+  const candidates = [...hidden, ...prefixHeads];
+  const streamCut = (text: string): number => {
+    if (text.length === 0 || (candidates.length === 0 && activeTokenTail === undefined))
+      return text.length;
+    let hold = 0;
+    if (activeTokenTail !== undefined) {
+      const match = activeTokenTail.exec(text);
+      if (match !== null && match[0].length > hold) hold = match[0].length;
+    }
+    for (const candidate of candidates) {
+      const max = Math.min(candidate.length - 1, text.length);
+      for (let len = max; len > hold; len -= 1) {
+        if (text.endsWith(candidate.slice(0, len))) {
+          hold = len;
+          break;
+        }
+      }
+    }
+    return text.length - hold;
+  };
+  return Object.assign(redact, { safeEnd, inspected, streamCut });
 }
 
 /** No redaction: kernel log notices, which the daemon side redacts line by line. */
 export const noRedaction: Redact = Object.assign((text: string) => text, {
   safeEnd: (_text: string, end: number) => end,
   inspected: (text: string) => text,
+  streamCut: (text: string) => text.length,
 });

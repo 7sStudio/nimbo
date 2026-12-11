@@ -3,7 +3,7 @@
 import { notebookName, notebookPageName } from "@jsnb/core";
 import { describe, expect, it } from "vitest";
 
-import { homePageUrl, notebookPageUrl, pageAddress } from "./address.js";
+import { absorbUrlToken, homePageUrl, notebookPageUrl, pageAddress } from "./address.js";
 
 const at = (pathname: string, search = "?token=t0k") => ({
   origin: "http://127.0.0.1:4000",
@@ -78,5 +78,30 @@ describe("pageAddress for the Home page", () => {
     for (const path of ["/", "/n/demo/x", "/ui/%E0%A4%A"]) {
       expect(pageAddress(at(path))).toBeUndefined();
     }
+  });
+
+  it("stores the URL token in sessionStorage, strips it from the address, and reads it back on reload", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+    let replaced = "";
+    absorbUrlToken(
+      {
+        origin: "http://127.0.0.1:4000",
+        pathname: "/ui/demo",
+        search: "?token=t0k&view=1",
+        hash: "#c",
+      },
+      storage,
+      (url) => {
+        replaced = url;
+      },
+    );
+    expect(replaced).toBe("/ui/demo?view=1#c");
+    expect(pageAddress(at("/ui/demo", ""), storage)?.token).toBe("t0k");
   });
 });

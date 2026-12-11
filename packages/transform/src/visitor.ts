@@ -1,6 +1,6 @@
 // The rules that apply at any depth of the cell: scoped references, calls, shorthand properties, `typeof`,
 // dynamic import and nested `var`.
-import { ReservedName } from "@jsnb/core";
+import { ReservedName, UnsupportedSyntax } from "@jsnb/core";
 import ts from "typescript";
 
 import { visitCall, visitTaggedTemplate } from "./calls.js";
@@ -76,6 +76,15 @@ function visitNamingAssignment(node: ts.BinaryExpression, tools: Tools): ts.Node
 
 function expressionRule(node: ts.Node, tools: Tools): ts.Node | undefined {
   const { rewrite, visitor } = tools;
+  if (ts.isMetaProperty(node)) {
+    if (node.keywordToken === ts.SyntaxKind.ImportKeyword) {
+      throw new UnsupportedSyntax({ construct: "import.meta", ...rewrite.at(node) });
+    }
+    if (node.keywordToken === ts.SyntaxKind.NewKeyword && isTopLevelThis(node)) {
+      throw new UnsupportedSyntax({ construct: "new.target", ...rewrite.at(node) });
+    }
+    return node;
+  }
   if (ts.isIdentifier(node)) return visitIdentifier(node, tools);
   if (ts.isBinaryExpression(node)) return visitNamingAssignment(node, tools);
   if (ts.isShorthandPropertyAssignment(node)) return visitShorthand(node, tools);

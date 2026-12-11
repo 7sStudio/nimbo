@@ -49,10 +49,10 @@ export const dateMarker = (
   iso: Number.isNaN(value.getTime()) ? null : value.toISOString(),
 });
 
-export const regexpMarker = (value: RegExp) => ({
+export const regexpMarker = (source: string, flags: string) => ({
   $type: "regexp" as const,
-  source: value.source,
-  flags: value.flags,
+  source,
+  flags,
 });
 
 export const errorMarker = (name: string, message: string) => ({
