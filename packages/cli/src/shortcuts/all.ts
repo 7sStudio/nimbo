@@ -17,6 +17,7 @@ import { serveShortcut } from "./serve.js";
 import type { Shortcut } from "./shortcut.js";
 import { statusShortcut } from "./status.js";
 import { stopShortcut } from "./stop.js";
+import { upgradeShortcut } from "./upgrade.js";
 
 export const shortcuts: readonly Shortcut[] = [
   openShortcut,
@@ -37,8 +38,9 @@ export const shortcuts: readonly Shortcut[] = [
   configShortcut,
   mcpShortcut,
   doctorShortcut,
+  upgradeShortcut,
 ];
 
 /** The shortcut `nimbo <name>` runs, or undefined. */
 export const shortcutNamed = (name: string): Shortcut | undefined =>
-  shortcuts.find((shortcut) => shortcut.name === name);
+  name === "update" ? upgradeShortcut : shortcuts.find((shortcut) => shortcut.name === name);

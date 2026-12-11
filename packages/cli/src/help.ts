@@ -10,7 +10,7 @@ const groups: readonly (readonly [string, readonly string[]])[] = [
   ["Notebooks:", ["open", "ls", "cat", "run", "outputs", "errors", "check", "export"]],
   ["Daemon:", ["serve", "stop", "status", "events"]],
   ["Packages:", ["add", "search"]],
-  ["Setup:", ["config", "mcp", "doctor"]],
+  ["Setup:", ["config", "mcp", "doctor", "upgrade"]],
 ];
 
 /** The shortcuts by group; one no group names still shows, under Other. */

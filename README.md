@@ -530,6 +530,12 @@ Planned, not yet available:
 ## Update and uninstall
 
 ```sh
+nimbo upgrade   # detects Homebrew, npm, pnpm, yarn, or bun automatically (alias: nimbo update)
+```
+
+Or update / uninstall directly with your package manager:
+
+```sh
 # npm
 npm update -g nimbo
 npm uninstall -g nimbo

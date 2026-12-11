@@ -18,6 +18,6 @@ The `nimbo` command-line interface. Every command supports `--json` and talks to
 | `nimbo export <out.html>`                                                               | Export a notebook as standalone HTML                           |
 | `nimbo mcp [--tools=core\|all]`                                                         | Run the stdio MCP server                                       |
 | `nimbo config get\|set\|unset`                                                          | Read or change user/workspace settings                         |
-| `nimbo status` / `nimbo stop` / `nimbo serve` / `nimbo doctor`                          | Inspect or manage the workspace daemon                         |
+| `nimbo status` / `nimbo stop` / `nimbo serve` / `nimbo doctor` / `nimbo upgrade`        | Inspect, manage, or upgrade nimbo                              |
 
 Run `nimbo --help` or `nimbo <command> --help` for full flags and generated domain commands (`notebook`, `cell`, `kernel`, `language`, `packages`, `secrets`, `settings`, `examples`, `cache`).
