@@ -104,7 +104,7 @@ function openAgentPanel(): void {
     </div>
 
     <div
-      class="ui:rounded-panel ui:shadow-lg ui:backdrop-blur-md ui:pointer-events-auto ui:flex ui:flex-col ui:gap-1.5 ui:border ui:border-border ui:bg-sheet/95 ui:p-2 ui:focus-within:border-agent/60"
+      class="ui:rounded-panel ui:shadow-lg ui:pointer-events-auto ui:flex ui:flex-col ui:gap-1.5 ui:border ui:border-border ui:bg-sheet ui:p-2 ui:focus-within:border-agent/60"
     >
       <div class="ui:flex ui:items-end ui:gap-2">
         <Sparkles

@@ -1,106 +1,142 @@
 <div align="center">
 
-<h1>nimbo — a Jupyter-style notebook for JavaScript and TypeScript</h1>
+<h1>nimbo</h1>
 
-<p><strong>Server code and browser code live in the same plain-text TypeScript file: server cells run in Node.js, client cells run in the page with TSX/React or Vue, and client cells call exported server functions with full TypeScript types.</strong></p>
+<p><strong>A local full-stack notebook for JavaScript &amp; TypeScript — built for humans and coding agents.</strong><br/>
+Server code runs in Node.js, UI code runs in the browser with React TSX or Vue, and a built-in Live Agent writes, installs, runs, and debugs cells right in front of you — with zero API keys.</p>
 
 <p>
-<a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
-<img alt="Node 22+ LTS" src="https://img.shields.io/badge/Node-22%2B%20LTS-339933?logo=nodedotjs&amp;logoColor=white">
-<img alt="Plain-text .nimbo.ts" src="https://img.shields.io/badge/format-.nimbo.ts-3178c6">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue" /></a>
+  <img alt="Node 22+ LTS" src="https://img.shields.io/badge/Node-22%2B%20LTS-339933?logo=nodedotjs&amp;logoColor=white" />
+  <img alt="Plain-text .nimbo.ts" src="https://img.shields.io/badge/format-.nimbo.ts-3178c6" />
+  <img alt="MCP 26 Tools" src="https://img.shields.io/badge/MCP-26%20tools-7c3aed" />
 </p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/hero-light.png" />
+  <img alt="Nimbo notebook running SQL, HTTP inspector, typed bridge, and live agent bar" src="docs/assets/readme/hero-dark.png" width="100%" />
+</picture>
 
 </div>
 
-```sh
-pnpm install && pnpm build
-alias nimbo="node $PWD/packages/cli/dist/main.js"
+---
 
-nimbo open hello.nimbo.ts   # open or create a plain-text TypeScript notebook
-nimbo app hello.nimbo.ts    # run it in App Mode (markdown + live outputs only)
-nimbo mcp                   # curated 24-tool MCP server over stdio
+## Install
+
+Requires **Node.js 22+**. Works out of the box on macOS, Linux, and corporate npm/Artifactory mirrors.
+
+```sh
+# Try immediately with npx
+npx nimbo
+
+# Or install globally with npm / pnpm
+npm install -g nimbo
+
+# Or install on macOS via Homebrew
+brew install 7sStudio/nimbo/nimbo
 ```
 
-## Why nimbo
+### Quick Start
 
-- **Server and browser in one file.** Server cells run in a persistent Node.js kernel; client cells run in the browser page. `export` a function in a server cell and `await` it in a client cell across a typed RPC bridge while secrets stay on the server.
-- **Plain-text `.nimbo.ts` format.** Notebooks are valid TypeScript files separated by `// %% [server]`, `// %% [client]`, and `// %% [markdown]` markers (with legacy `.jsnb` JSON read support). Open them in VS Code, Cursor, or Neovim, and review clean git diffs. Transient UI chrome (collapsed cells, output views, agent review diffs) lives in gitignored `.nimbo/state/`.
-- **First-class TSX / React, Vue 3 SFCs, and CSS.** Write React JSX directly in client cells with automatic `react/jsx-runtime`, import workspace `.tsx`, `.vue`, and `.css` files, and let Nimbo clean up mounted roots, timers, and listeners on re-run.
-- **Built-in visuals, reactive controls, and App Mode.** Render zero-dependency SVG charts with `display.chart()`, wire interactive controls with `display.slider()`, `display.select()`, `display.input()`, and `display.checkbox()`, and launch any notebook as a standalone local app with `nimbo app <file>` (`?app`).
-- **Full TypeScript IntelliSense & local module hot-reload.** Cross-cell and cross-bridge completions, hover, signature help, go-to-definition, rename, and diagnostics honor your workspace's `tsconfig.json` (including `paths` aliases). Editing local `./lib/*.ts` files hot-reloads in both client and server cells and marks dependent cells stale.
-- **HTTP routes in one line.** `route("POST /webhook", handler)` serves real Fetch `Request`/`Response` endpoints at `/n/<notebook>/<path>` with live request logs under the cell.
-- **Built for coding agents.** Every workflow works over the CLI (`--json`) and a curated **24-tool MCP server** (`<20 KiB` schema payload by default; `--tools=all` exposes the full registry). Agent edits are tracked for review and one-click revert.
+```sh
+nimbo                        # open the workspace Home page
+nimbo open hello.nimbo.ts    # create or open a plain-text TypeScript notebook
+nimbo app hello.nimbo.ts     # launch it in App Mode (clean interactive dashboard, no code chrome)
+```
 
-## Plain-text `.nimbo.ts` example
+---
 
-```ts
-// %% [markdown] id=c_000001
+## At a Glance
+
+<div align="center">
+  <img alt="Nimbo features bento grid" src="docs/assets/readme/bento-dark.png" width="100%" />
+</div>
+
+---
+
+## What Makes Nimbo Different
+
+### 1. Live In-UI Agent — Zero API Keys Required
+
+Type what you want in the bottom prompt bar (`⌘L`), pick a starter on an empty notebook, or press `⌘⇧K` / click **Fix with Agent** on any errored cell.
+
+- **Uses your existing login**: auto-detects local authenticated CLIs (**Claude Code**, **Cursor CLI**, **Codex**, **Gemini CLI**, **Grok Build**, **OpenCode**) and plugs Nimbo's MCP server into them automatically.
+- **Works on company laptops**: notebook-scoped by default (strict Nimbo MCP tools only, zero hidden shell commands), plus an optional built-in **HTTP driver** for OpenAI-compatible gateways (LiteLLM, Ollama, Azure, Bedrock proxies) or Anthropic configured in User Settings.
+- **Full transparency & review**: watch packages install, cells appear, errors self-heal, and every agent edit highlighted in the gutter (`Mark reviewed`, `Revert`, `Full diff`, and `run by <agent> over MCP`).
+
+### 2. Server + Browser TypeScript in One Plain-Text `.nimbo.ts` File
+
+Notebooks are plain TypeScript files separated by `// %% [server]`, `// %% [client]`, and `// %% [markdown]` markers (legacy `.jsnb` JSON files still open seamlessly). Edit them in Nimbo, VS Code, Cursor, or Neovim with clean Git diffs.
+
+````ts
+// %% [markdown] id=c_ap0001
 /*
 # Orders Explorer
+```mermaid
+flowchart LR
+  SQL["Server SQL (node:sqlite)"] --> RPC["Typed Bridge RPC"] --> CHART["Live Chart"]
+````
+
 */
 
-// %% [server] id=c_000002 title="Load orders"
-const orders = [
-  { customer: "Ada", region: "EU", total: 420, status: "paid" },
-  { customer: "Grace", region: "US", total: 180, status: "paid" },
-  { customer: "Linus", region: "EU", total: 990, status: "paid" },
-];
+// %% [server] id=c_ap0002
+sql.from("orders", [
+{ city: "Paris", category: "Hardware", revenue: 420 },
+{ city: "Tokyo", category: "Software", revenue: 920 },
+]);
 
-export function byRegion(minTotal: number) {
-  return orders.filter((o) => o.total >= minTotal);
+export function queryRevenue(minRevenue: number) {
+return sql`SELECT city, SUM(revenue) AS total FROM orders WHERE revenue >= ${minRevenue} GROUP BY city ORDER BY total DESC`;
 }
 
-// %% [client] id=c_000003
-const min = display.slider({ label: "Min total", min: 0, max: 1000, step: 50, value: 100 });
-const chartHost = display.div();
+// %% [client] id=c_ap0003
+const minRev = display.slider({ label: "Min order ($)", min: 0, max: 900, step: 50, value: 0 });
 
-async function render(threshold: number) {
-  const rows = await byRegion(threshold);
-  chartHost.replaceChildren();
-  display.chart(rows, { type: "bar", x: "customer", y: "total", title: `Orders ≥ ${threshold}` });
-}
+// %% [client] id=c_ap0004
+const rows = await queryRevenue(minRev.value);
+display.chart(rows, { type: "bar", x: "city", y: "total", title: `Revenue (min $${minRev.value})` });
 
-min.onChange((v) => void render(v));
-await render(min.value);
-```
+````
 
-## Features
+### 3. Batteries Included — Zero Boilerplate
+- **Built-in SQLite (`sql`)**: zero-dependency SQL powered by Node's native `node:sqlite` — query arrays (`sql.from`), CSV/JSON files (`sql.load("sales", "sales.csv")`), and parameterized templates (`` sql`SELECT ...` ``).
+- **React JSX / TSX & Vue 3**: return a JSX or DOM element directly from a client cell to auto-mount it (or call `display.react(el)`), with automatic unmount & timer cleanup on re-run.
+- **Reactive Controls & App Mode**: `display.slider()`, `display.select()`, `display.input()`, and `display.checkbox()` automatically re-run downstream dependent cells. Run `nimbo app <file>` to present any notebook as a clean local app:
 
-### Execution & reactivity
+<div align="center">
+  <img alt="Nimbo App Mode interactive dashboard" src="docs/assets/readme/app-mode.png" width="90%" />
+</div>
 
-- **Persistent Node.js kernel** per notebook with top-level `await`, cross-cell scope, safe same-thread interrupt (preserves kernel state), and restart.
-- **Dependency graph & staleness tracking** with optional `execution.autoRunDependents` (respecting `manual` cells).
-- **Push events**: `emit("progress", data)` in server cells streams live to `on("progress", fn)` in client cells.
-- **Secrets management**: `.env` values are read via `env.NAME`, redacted across outputs, streams, logs, and bridge responses, with multi-provider key-prefix detection (AWS, GitHub, OpenAI, Anthropic, Slack, Google, npm, Stripe) and user-only security policies.
+- **HTTP Inspector & Secret Guards**: `display.http(response)` renders status badges, latency, expandable headers, and formatted JSON while automatically masking `authorization`, `cookie`, and API keys as `***`. Workspace `.env` secrets are never leaked into outputs, logs, exports, or agent contexts.
+- **Pele Mermaid Diagrams**: crisp, fast Mermaid diagrams in Markdown cells, `display.mermaid()`, and static HTML exports.
+- **TypeScript IntelliSense & Code Formatting**: cross-cell & cross-bridge hover, completions, signature help, go-to-definition, symbol rename, `tsconfig.json` `paths` support, local `./lib/*.ts` hot-reload, plus built-in TS/TSX formatting (`Alt+Shift+F` / **Auto-prettify on run** setting).
+- **Flexible Exports**:
+  - `nimbo export report.html` — self-contained HTML page (strict CSP, zero `<script>`, inline Pele SVG diagrams, redacted secrets)
+  - `nimbo export --app dashboard.html` — clean App Mode report with code blocks hidden
+  - `nimbo export --ts script.ts` — standalone runnable TypeScript server script
 
-### Data exploration
+---
 
-- **Output viewer** with **Tree**, **Grid**, and **Raw** views, search, copy/export (JSON, NDJSON, CSV, HTML), and large-value truncation with on-demand full download.
-- **Query bar & API** supporting Filter chips, RFC 9535 **JSONPath**, and safe **JavaScript expressions** (`$.filter(...)`).
+## CLI & External MCP Usage
 
-### CLI at a glance
+| Command | What it does |
+| --- | --- |
+| `nimbo` / `nimbo open <file.nimbo.ts>` | Open Home or a notebook in your browser |
+| `nimbo app <file.nimbo.ts>` | Launch a notebook in App Mode (`?app`) |
+| `nimbo run --all` / `--stale` | Execute cells from the terminal (`--json` supported) |
+| `nimbo check` | Run TypeScript diagnostics across all cells |
+| `nimbo add <pkg>` | Install npm packages into the workspace |
+| `nimbo cell format` | Prettify one or all code cells |
+| `nimbo export [--app \| --ts] <out>` | Export HTML, App Mode HTML, or runnable `.ts` |
+| `nimbo mcp [--tools=core \| all]` | Start the curated **26-tool** MCP server over stdio |
+| `nimbo stop` | Stop the local workspace daemon |
 
-| Command                                | What it does                                                    |
-| -------------------------------------- | --------------------------------------------------------------- |
-| `nimbo`                                | Open Home (workspace notebook list)                             |
-| `nimbo open [file.nimbo.ts]`           | Open or create a notebook in the browser                        |
-| `nimbo app [file.nimbo.ts]`            | Open a notebook in App Mode (markdown + live outputs only)      |
-| `nimbo ls`                             | List cells with ID, type, status, stale state, and last editor  |
-| `nimbo run <cell> \| --all \| --stale` | Run cells and print outputs                                     |
-| `nimbo outputs <cell>`                 | Read or query cell outputs (`--query` JSONPath, `--format csv`) |
-| `nimbo check`                          | Run TypeScript diagnostics across all cells                     |
-| `nimbo add <package>`                  | Install npm packages into the workspace                         |
-| `nimbo export page.html`               | Export a notebook as a standalone HTML page                     |
-| `nimbo mcp [--tools=core\|all]`        | Run the MCP server over stdio (24 core tools by default)        |
-| `nimbo stop`                           | Stop the workspace daemon cleanly                               |
-
-## Using with coding agents (MCP)
+Connect Nimbo to external coding agents (Claude Code, Cursor, Codex, etc.):
 
 ```sh
 claude mcp add --scope user nimbo -- nimbo mcp
-```
-
-Or in `.mcp.json` / Cursor / Claude Desktop:
+````
 
 ```json
 {
@@ -110,26 +146,20 @@ Or in `.mcp.json` / Cursor / Claude Desktop:
 }
 ```
 
-By default `nimbo mcp` exposes 24 focused core tools (`notebook_*`, `cell_*`, `kernel_*`, `language_diagnostics`, `language_rename`, `packages_add`, `secrets_list`, etc.) without verbose `outputSchema` bloat. Pass `--tools=all` (or `NIMBO_MCP_TOOLS=all`) to expose every public registry command.
+---
 
-## Architecture
+## Contributing & Development
 
-- One local **daemon** per workspace listening on `127.0.0.1` with constant-time bearer tokens, `Host`/`Origin` DNS-rebinding guards, `HttpOnly; SameSite=Strict` page cookies, and opaque-origin sandboxed `/n/` routes.
-- Each open notebook runs its own **Node.js kernel** child process with `module.registerHooks` workspace hot-reload.
-- The **browser UI** is a pure event-sourced mirror over the daemon's sequenced event stream, with lazy-mounted CodeMirror 6 editors and `--nimbo-*`-prefixed CSS custom properties.
-
-## Requirements & building from source
-
-Requires **Node 22+ LTS** and **pnpm 12**.
+Nimbo is a pnpm TypeScript monorepo (`Node 22+`, `pnpm 12`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the package graph.
 
 ```sh
-pnpm install
-pnpm hooks
-pnpm build
+pnpm install && pnpm hooks
+pnpm build                  # build all packages + UI
+pnpm typecheck && pnpm lint # strict TS, ESLint (0 warnings), Stylelint
+pnpm depcruise              # verify package boundaries
+pnpm pack:npm               # build standalone publishable dist-npm/nimbo-*.tgz
 ```
-
-See [AGENTS.md](AGENTS.md) for package layout, conventions, and targeted test commands, and [docs/00-overview.md](docs/00-overview.md) for the specification.
 
 ## License
 
-Apache License 2.0. Copyright 2026 7sStudio. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0 — see [LICENSE](LICENSE).
