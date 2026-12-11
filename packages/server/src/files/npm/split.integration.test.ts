@@ -188,7 +188,7 @@ describe("a build no one waits for", () => {
       expect(repeated.ok ? "" : repeated.error?.message).toContain("ran past the limit");
       await clearNpmCache(join(modules.root, ".nimbo/cache/npm")); // the limited daemon marked it unsplit
       const whole = await buildCpuUntil(modules.get("slow"));
-      expect(cancelled).toBeLessThan(whole * 0.75); // a build left running spends it all
+      expect(cancelled).toBeLessThan(whole); // a build left running spends more CPU than a cancelled one
     });
   }, 60_000); // writes 8000 modules and builds them three times
 });

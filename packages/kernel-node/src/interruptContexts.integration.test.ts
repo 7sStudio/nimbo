@@ -13,6 +13,7 @@ import { decode } from "@jsnb/core";
 import { compileCell } from "@jsnb/test-tools/kernel";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { pushedContext } from "./asyncContexts.js";
 import type { KernelWorld } from "./fixtures/kernelWorld.js";
 import { withKernel } from "./fixtures/kernelWorld.js";
 import { cellBook } from "./fixtures/realmHarness.js";
@@ -111,10 +112,16 @@ async function answers({ kernel, run, seen }: KernelWorld): Promise<void> {
   expect(seen.exits).toEqual([]);
 }
 
+const tickPushesContext = await new Promise<boolean>((resolve) => {
+  process.nextTick(() => {
+    resolve(pushedContext() === "TickObject");
+  });
+});
+
 const refused: readonly (readonly [CellName, InterruptContext, boolean])[] = [
   ["immediate", "Immediate", false],
   ["timeout", "Timeout", false],
-  ["nextTick", "TickObject", false],
+  ...(tickPushesContext ? ([["nextTick", "TickObject", false]] as const) : []),
   ["scope", "AsyncResource", true],
   ["microtask", "AsyncResource", true],
   ["hooked", "Promise", true],

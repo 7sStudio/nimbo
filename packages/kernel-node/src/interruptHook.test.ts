@@ -83,12 +83,17 @@ describe("createInterrupts in a context Node entered from JavaScript", () => {
     const answers = [
       await answerIn(timer),
       await answerIn(setImmediate),
-      await answerIn(tick),
       await answerIn(scope),
       await answerIn(microtask),
     ];
-    const contexts = ["Timeout", "Immediate", "TickObject", "AsyncResource", "AsyncResource"];
+    const contexts = ["Timeout", "Immediate", "AsyncResource", "AsyncResource"];
     expect(answers).toEqual(contexts.map((context) => [{ context, cell: "c_aaaaaa" }, 0, true]));
+    // Node 26.15+ runs nextTick without pushing a JS TickObject frame, so terminating there is safe.
+    const tickAnswer = await answerIn(tick);
+    expect([
+      [{ context: "TickObject", cell: "c_aaaaaa" }, 0, true],
+      [undefined, 1, true],
+    ]).toContainEqual(tickAnswer);
   });
 });
 
