@@ -1,6 +1,6 @@
 // Starting the daemon for a mutating tool, as the CLI starts it: `<node> <entry>
 // --workspace <ws> [--ui <dir>]` detached, its stdout read until the `{"event":"listening"}` line, then let go; its
-// stderr goes to a file of its own (then `.jsnb/logs/stderr.log`, startFolder.ts), so no later write of the daemon
+// stderr goes to a file of its own (then `.nimbo/logs/stderr.log`, startFolder.ts), so no later write of the daemon
 // meets a pipe the MCP server closed, and none is lost. An entry that exits first reports the JSON line it wrote there,
 // and `DaemonRunning` (another starter won the race) means a daemon is there to use.
 import type { ChildProcess } from "node:child_process";

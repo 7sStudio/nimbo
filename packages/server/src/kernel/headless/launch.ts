@@ -3,7 +3,7 @@
 // a browser that hangs at start is killed with its group after a bound, and a stop kills a launch in flight. The sandbox
 // stays on unless realm.headlessSandbox is off; permission prompts are denied, popups blocked and any window a page
 // opens closed, downloads denied; the background fetches Chrome lets a flag or a preference stop are stopped; crash
-// data goes to the fresh 0700 profile under `.jsnb/headless/`, never to the user's own browser's crash database.
+// data goes to the fresh 0700 profile under `.nimbo/headless/`, never to the user's own browser's crash database.
 import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
 import { chmod, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
@@ -71,7 +71,7 @@ const hung = (path: string): HeadlessFailed =>
 const codeOf = (error: unknown): unknown =>
   error instanceof Error ? Reflect.get(error, "code") : undefined;
 
-/** `.jsnb/headless/` as a real 0700 folder of this user (never a link). */
+/** `.nimbo/headless/` as a real 0700 folder of this user (never a link). */
 async function profilesDir(dir: string): Promise<void> {
   await mkdir(dir, { mode: 0o700 }).catch((error: unknown) => {
     if (codeOf(error) !== "EEXIST") throw error;

@@ -50,7 +50,7 @@ function workspaceWith(files: Readonly<Record<string, string>>): string {
 
 const whereModule = { "lib/where.mjs": "export const url = import.meta.url;\n" };
 const recordingLoader = {
-  ".jsnb/loader.mjs": [
+  ".nimbo/loader.mjs": [
     "export const asked = [];",
     "export const load = (specifier) => (asked.push(specifier), import(specifier));",
   ].join("\n"),
@@ -109,7 +109,7 @@ describe("bare specifiers", () => {
     const importer = createImport({ workspace, load });
     expect(await importer("node:path")).toHaveProperty("sep");
     expect(await importer("node:os")).toHaveProperty("tmpdir");
-    const loaderUrl = pathToFileURL(join(workspace, ".jsnb", "loader.mjs")).href;
+    const loaderUrl = pathToFileURL(join(workspace, ".nimbo", "loader.mjs")).href;
     expect(urls).toEqual([loaderUrl]);
     expect(await nativeImport(loaderUrl)).toMatchObject({ asked: ["node:path", "node:os"] });
   });
@@ -118,7 +118,7 @@ describe("bare specifiers", () => {
     const workspace = workspaceWith({});
     const importer = createImport({ workspace, load: realLoad().load });
     await expect(importer("node:path")).rejects.toMatchObject({ code: "ERR_MODULE_NOT_FOUND" });
-    workspaceFile(workspace, ".jsnb/loader.mjs", "export const nothing = 1;\n");
+    workspaceFile(workspace, ".nimbo/loader.mjs", "export const nothing = 1;\n");
     await expect(importer("node:path")).rejects.toThrow(LoaderInvalid);
   });
 });

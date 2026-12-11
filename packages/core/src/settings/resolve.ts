@@ -6,9 +6,9 @@ import { resolvedValueSchema } from "../model/settings.js";
 import type { SettingsKey } from "./schema.js";
 import { isSettingsKey, isUserOnly, settingsKeys, settingsShape } from "./schema.js";
 
-/** The folder of a workspace that holds its settings file, as `.vscode/` holds VS Code's: `<workspace>/.jsnb/settings.json`.
+/** The folder of a workspace that holds its settings file, as `.vscode/` holds VS Code's: `<workspace>/.nimbo/settings.json`.
  * One name for the daemon and the CLI. */
-export const workspaceSettingsFolder = ".jsnb";
+export const workspaceSettingsFolder = ".nimbo";
 /** The settings file's name, in the user's config folder and in the workspace's settings folder. */
 export const settingsFileName = "settings.json";
 /** The keybindings file's name, beside the settings file in both folders, as VS Code's keybindings.json. */

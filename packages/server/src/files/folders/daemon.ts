@@ -3,7 +3,7 @@
 // as a start finds it (files/existingDaemon.ts), else one this daemon starts as `nimbo open` forks it:
 // its own entry with `--workspace <folder>`, the same built UI and user config folder, detached, its stdout read
 // until the listening line, its stderr in a file of its own (in the temp folder until it listens, then moved into the
-// folder's `.jsnb/logs/stderr.log`), then let go. Its port and token are read from the server.json it wrote. A start
+// folder's `.nimbo/logs/stderr.log`), then let go. Its port and token are read from the server.json it wrote. A start
 // that another start won (`DaemonRunning`) means a daemon is there to use.
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, open, readFile, rename, rm } from "node:fs/promises";
@@ -36,11 +36,11 @@ const Failure = z.looseObject({ name: z.string(), message: z.string() });
  * in its own words. */
 async function liveOf(workspace: string) {
   try {
-    return await liveDaemon(join(workspace, ".jsnb", "server.json"), workspace);
+    return await liveDaemon(join(workspace, ".nimbo", "server.json"), workspace);
   } catch (error) {
     if (error instanceof DaemonServingMovedFolder)
       throw new FolderDaemonFailed({ workspace, reason: error.name }, error.message);
-    // `.jsnb` is not a folder there (a file, a link to nothing): no daemon; the start says what is wrong.
+    // `.nimbo` is not a folder there (a file, a link to nothing): no daemon; the start says what is wrong.
     return undefined;
   }
 }
@@ -82,9 +82,9 @@ function failureIn(
   }
 }
 
-/** Moves the started daemon's stderr into its `.jsnb/logs`, the last one's kept as `stderr.previous.log`. */
+/** Moves the started daemon's stderr into its `.nimbo/logs`, the last one's kept as `stderr.previous.log`. */
 async function keepStderr(file: string, workspace: string): Promise<boolean> {
-  const logs = join(workspace, ".jsnb", "logs");
+  const logs = join(workspace, ".nimbo", "logs");
   try {
     await mkdir(logs, { recursive: true });
     await rename(join(logs, "stderr.log"), join(logs, "stderr.previous.log")).catch(

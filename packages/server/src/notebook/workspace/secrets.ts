@@ -1,5 +1,5 @@
 // The workspace secrets: names from `.env` (never values, never process.env) with their flags from
-// `.jsnb/secrets.json`, one key set, flagged or removed at a time, and the client's public env that goes with every
+// `.nimbo/secrets.json`, one key set, flagged or removed at a time, and the client's public env that goes with every
 // realm.execute. A flag that weakens a protection (public, show) set here is recorded as the person's own; one the file
 // holds without that record waits as pending until accepted.
 import type { SecretInfo, SecretMeta, SecretsPolicy, WeakeningFlag } from "@jsnb/core";
@@ -62,7 +62,7 @@ const invalid = (path: string, message: string): InvalidParams =>
 const unwritable = (): InvalidParams =>
   invalid(
     "name",
-    ".jsnb/secrets.json cannot be read whole, so nimbo does not write it: fix it by hand first (see the warnings of secrets.list)",
+    ".nimbo/secrets.json cannot be read whole, so nimbo does not write it: fix it by hand first (see the warnings of secrets.list)",
   );
 
 const notInEnv = (name: string): InvalidParams =>

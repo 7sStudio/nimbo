@@ -16,7 +16,7 @@ const daemon = await startServer({ workspace: "/path/to/folder" });
 await daemon.stop(); // the clean stop of workspace.stop; `closed` settles afterwards
 ```
 
-`startServer` resolves once the socket listens and `.jsnb/server.json` is written. Options (`ServerOptions`):
+`startServer` resolves once the socket listens and `.nimbo/server.json` is written. Options (`ServerOptions`):
 
 | Option             | Default                                                                      |                                                                                                                |
 | ------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ await daemon.stop(); // the clean stop of workspace.stop; `closed` settles after
 | `uiDir`            | none                                                                         | the built UI (`packages/ui/dist`), served at `/ui/`; without it `/ui/` answers a page naming the missing build |
 | `kernelEntry`      | kernel-node's built `dist/main.js`                                           | tests pass `@jsnb/test-tools/kernel`'s `kernelEntry` (the kernel from source)                                  |
 | `ids`, `now`       | random ids, the clock                                                        | injectable (09-testing §1.4)                                                                                   |
-| `logLevel`         | `NIMBO_LOG`, else `info`                                                     | `.jsnb/logs/daemon.log`                                                                                        |
+| `logLevel`         | `NIMBO_LOG`, else `info`                                                     | `.nimbo/logs/daemon.log`                                                                                       |
 | `logToStderr`      | `false`                                                                      | also echo the log on stderr (`nimbo serve` in the foreground)                                                  |
 | `routeTimeoutMs`   | 30 000                                                                       | a route request its kernel does not answer in time is 504                                                      |
 | `bundleTimeoutMs`  | 30 000                                                                       | a `/npm/` build past it is cancelled and answers 500                                                           |
@@ -35,7 +35,7 @@ await daemon.stop(); // the clean stop of workspace.stop; `closed` settles after
 
 A second daemon for a workspace whose `server.json` names a live daemon (its pid alive and its port answering
 `workspace.info` with the same `startedAt`) fails with `DaemonRunning { workspace, pid, port }`; a stale file is
-replaced. `.jsnb/` is created with its `.gitignore`, `logs/`, `cache/npm/` and `cache/sql/`.
+replaced. `.nimbo/` is created with its `.gitignore`, `logs/`, `cache/npm/` and `cache/sql/`.
 
 As a process, the way the CLI forks it: `node dist/main.js [--workspace <dir>] [--port <n>] [--ui <dir>]
 [--user-config <dir>] [--log-level error|warn|info|debug] [--foreground]`.
@@ -46,7 +46,7 @@ As a process, the way the CLI forks it: `node dist/main.js [--workspace <dir>] [
   (`DaemonRunning`, `WorkspaceMissing`, `WorkspaceUnusable`, …), and **2** for arguments it cannot use
   (`{"name":"InvalidArguments",…}` with the usage).
 
-Finding a running daemon: read `<workspace>/.jsnb/server.json` (`{ pid, port, token, startedAt, version }`, mode
+Finding a running daemon: read `<workspace>/.nimbo/server.json` (`{ pid, port, token, startedAt, version }`, mode
 `0600`), connect to `http://127.0.0.1:<port>` with `Authorization: Bearer <token>` (HTTP) or `?token=<token>` (the
 WebSocket upgrade at `/rpc`).
 
@@ -56,7 +56,7 @@ WebSocket upgrade at `/rpc`).
 | --------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `POST /rpc`, WebSocket `/rpc`           | `Authorization: Bearer` / `?token=` (never the cookie) | JSON-RPC 2.0 (03-api §7); a socket without the token is closed with 4401 after its upgrade; `?client=&agent=` or `X-Jsnb-Client` / `X-Jsnb-Agent` declare the connection (undeclared counts as `cli`)        |
 | `GET /ui/…`                             | bearer or the `nimbo-<port>` page cookie               | the built UI; the first load of `/ui/<name>?token=<token>` sets the page cookie (a page key, never the token; `HttpOnly; SameSite=Strict`, for `/ui/` and `/npm/`). **The ui build must use `base: "/ui/"`** |
-| `GET /npm/<spec>`                       | bearer or the page cookie                              | the page's modules: workspace packages bundled with esbuild (`.jsnb/cache/npm/`), workspace files transformed, `.vue` files compiled (04-kernel §8.1)                                                        |
+| `GET /npm/<spec>`                       | bearer or the page cookie                              | the page's modules: workspace packages bundled with esbuild (`.nimbo/cache/npm/`), workspace files transformed, `.vue` files compiled (04-kernel §8.1)                                                       |
 | `GET /outputs/<execution>/<index>.json` | bearer only (the page downloads through the client)    | a retained full value, streamed; 404 with a JSON-RPC error body when not retained                                                                                                                            |
 | `GET /schema/settings.json`             | bearer only                                            | the settings' JSON Schema                                                                                                                                                                                    |
 | `/n/<name>/…`                           | none                                                   | the notebooks' routes (`route()` in a server cell)                                                                                                                                                           |

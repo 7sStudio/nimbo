@@ -84,12 +84,12 @@ describe("dist/main.js", () => {
         arguments: { key: "editor.fontSize", value: 15 },
       });
       expect(set.isError).toBeUndefined();
-      expect(existsSync(ws.path(".jsnb/server.json"))).toBe(true);
+      expect(existsSync(ws.path(".nimbo/server.json"))).toBe(true);
       expect(
         (await agent.callTool({ name: "workspace_stop", arguments: {} })).isError,
       ).toBeUndefined();
       await expect
-        .poll(() => existsSync(ws.path(".jsnb/server.json")), { timeout: 10_000, interval: 20 })
+        .poll(() => existsSync(ws.path(".nimbo/server.json")), { timeout: 10_000, interval: 20 })
         .toBe(false);
       child.stdin?.end();
       expect(await exited).toBe(0);

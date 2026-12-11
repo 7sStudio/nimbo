@@ -1,4 +1,4 @@
-// Each kernel's log: `.jsnb/logs/kernel-<notebook>.log`, the lines kernel-node hands to onLog
+// Each kernel's log: `.nimbo/logs/kernel-<notebook>.log`, the lines kernel-node hands to onLog
 // (already redacted on its side of the pipes), rotated like the daemon log. The name is the ref encoded
 // into one flat file name; a ref that encodes past 120 bytes (nine bytes per CJK character, a deep path) keeps a readable
 // prefix and a short hash of the ref instead, well under a file system's 255-byte name. Lines it cannot write are

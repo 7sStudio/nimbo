@@ -44,8 +44,8 @@ const isSent = (message: unknown): message is Sent =>
 /** A workspace with the daemon's loader and a .env, removed when the test finishes. */
 function prepareWorkspace(): string {
   const workspace = mkdtempSync(join(tmpdir(), "nimbo-child-"));
-  mkdirSync(join(workspace, ".jsnb"));
-  writeFileSync(join(workspace, ".jsnb", "loader.mjs"), "export const load = (s) => import(s);\n");
+  mkdirSync(join(workspace, ".nimbo"));
+  writeFileSync(join(workspace, ".nimbo", "loader.mjs"), "export const load = (s) => import(s);\n");
   writeFileSync(join(workspace, ".env"), "FROM_ENV=loaded\n");
   onTestFinished(() => {
     rmSync(workspace, { recursive: true, force: true });

@@ -40,7 +40,7 @@ export function defaultLimits(): KernelLimits {
   };
 }
 
-/** A secret's honoured flags, as the daemon resolved them from `.jsnb/secrets.json`. */
+/** A secret's honoured flags, as the daemon resolved them from `.nimbo/secrets.json`. */
 const SecretFlags = z
   .object({
     live: z.literal(true).optional(),

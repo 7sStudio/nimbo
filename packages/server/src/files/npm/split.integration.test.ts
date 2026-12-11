@@ -152,7 +152,7 @@ describe("a chunk's path", () => {
         const answer = await modules.get(rest);
         expect([rest, answer.ok ? 200 : answer.status]).toEqual([rest, 404]);
       }
-      const planted = join(modules.root, `.jsnb/cache/npm/many@1.0.0/chunks/${chunk}.js`);
+      const planted = join(modules.root, `.nimbo/cache/npm/many@1.0.0/chunks/${chunk}.js`);
       await rm(planted);
       await symlink(ws.path("secret.js"), planted);
       const served = body(await modules.get(`many/.chunks/${chunk}.js`));
@@ -176,7 +176,7 @@ describe("a build no one waits for", () => {
       const cancelled = await buildCpuUntil(next);
       expect([(await answer).ok, (await next).ok]).toEqual([false, true]);
       expect(await buildCpuUntil(pause(300))).toBeLessThan(0.1); // nothing left running once its turn is free
-      expect(existsSync(join(modules.root, ".jsnb/cache/npm/slow@1.0.0/index.js"))).toBe(false);
+      expect(existsSync(join(modules.root, ".nimbo/cache/npm/slow@1.0.0/index.js"))).toBe(false);
       const limited = await modulesOf(ws, { timeoutMs: 200, concurrency: 1 });
       const stopped = await limited.get("slow");
       expect(stopped.ok ? "" : stopped.error?.message).toBe(
@@ -186,7 +186,7 @@ describe("a build no one waits for", () => {
       expect(await buildCpuUntil(again)).toBeLessThan(0.1); // no split build tried again, no standalone one
       const repeated = await again;
       expect(repeated.ok ? "" : repeated.error?.message).toContain("ran past the limit");
-      await clearNpmCache(join(modules.root, ".jsnb/cache/npm")); // the limited daemon marked it unsplit
+      await clearNpmCache(join(modules.root, ".nimbo/cache/npm")); // the limited daemon marked it unsplit
       const whole = await buildCpuUntil(modules.get("slow"));
       expect(cancelled).toBeLessThan(whole * 0.75); // a build left running spends it all
     });

@@ -64,7 +64,7 @@ export const cellMetaKeys = [
 /** Durable metadata stored inside plain-text `.nimbo.ts` cell headers. */
 export const durableCellMetaKeys = ["title", "manual"] as const;
 
-/** Transient UI/review metadata stored in `.jsnb/state/` sidecar files for `.nimbo.ts` notebooks. */
+/** Transient UI/review metadata stored in `.nimbo/state/` sidecar files for `.nimbo.ts` notebooks. */
 export const transientCellMetaKeys = [
   "showBindings",
   "collapsed",

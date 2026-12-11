@@ -35,10 +35,10 @@ exports[`the daemon side's errors > carry a catalogue name, typed data and a mes
   },
   {
     "data": {
-      "path": "/w/.jsnb/loader.mjs",
+      "path": "/w/.nimbo/loader.mjs",
       "reason": "it is a FIFO (a named pipe), not a regular file",
     },
-    "message": "The kernel could not write its workspace loader at /w/.jsnb/loader.mjs (it is a FIFO (a named pipe), not a regular file). Remove whatever is there if it is not a regular file, check that the workspace folder is writable, then start the kernel again.",
+    "message": "The kernel could not write its workspace loader at /w/.nimbo/loader.mjs (it is a FIFO (a named pipe), not a regular file). Remove whatever is there if it is not a regular file, check that the workspace folder is writable, then start the kernel again.",
     "name": "LoaderWriteFailed",
   },
   {

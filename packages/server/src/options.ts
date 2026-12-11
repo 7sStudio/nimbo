@@ -41,7 +41,7 @@ export type ServerOptions = {
   readonly routeTimeoutMs?: number;
   /** How long one /npm/ build may run before it is cancelled; default 30 s. */
   readonly bundleTimeoutMs?: number;
-  /** The size at which `.jsnb/logs/daemon.log` rotates; default 1 MiB. */
+  /** The size at which `.nimbo/logs/daemon.log` rotates; default 1 MiB. */
   readonly logMaxBytes?: number;
   /** How long one packages.add may run before its package manager is killed; default 10 minutes. */
   readonly installTimeoutMs?: number;

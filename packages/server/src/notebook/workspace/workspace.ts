@@ -64,7 +64,7 @@ export type Workspace = {
   /** The TypeScript language service of the notebooks' cells. */
   readonly language: Language;
   readonly info: () => Promise<WorkspaceInfo>;
-  /** cache.clear: empties `.jsnb/cache/npm/` while the daemon runs; one clear at a time. */
+  /** cache.clear: empties `.nimbo/cache/npm/` while the daemon runs; one clear at a time. */
   readonly clearCache: () => Promise<{ readonly entries: number; readonly bytes: number }>;
   readonly close: () => Promise<void>;
 };
@@ -120,7 +120,7 @@ function announcer(root: string, opened: () => readonly string[], bus: EventBus,
   };
 }
 
-/** The headless realm's browser pages, its profiles in `.jsnb/headless/`, or the debug windows', in `.jsnb/window/`,
+/** The headless realm's browser pages, its profiles in `.nimbo/headless/`, or the debug windows', in `.nimbo/window/`,
  * when the daemon gave its page credentials. */
 function headlessOf(
   options: WorkspaceOptions,

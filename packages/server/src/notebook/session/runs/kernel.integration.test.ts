@@ -59,7 +59,7 @@ describe("kernel.interrupt of a loop in a raw timer callback", () => {
       const source = `const id = globalThis.setInterval(() => { if (existsSync(${go})) { ${spin} } }, 5)`; // tested behaviour
       await book.ran(`import { existsSync, writeSync } from "node:fs"\n${source}`);
       writeFileSync(ws.path("go"), "");
-      await logged(ws.path(".jsnb/logs/kernel-a.log"), "spinning");
+      await logged(ws.path(".nimbo/logs/kernel-a.log"), "spinning");
       await expect(
         daemon.client.kernel.interrupt({ notebook: book.notebook }),
       ).rejects.toMatchObject({
@@ -84,7 +84,7 @@ describe("kernel.interrupt of a kernel that does not answer", () => {
       process.kill(pid ?? 0, "SIGSTOP"); // the real kernel, held still as a stuck process or a debugger holds it
       expect(await daemon.client.kernel.interrupt({ notebook })).toEqual({ interrupted: cell });
       await book.reaches(run.id, "interrupted");
-      await logged(ws.path(".jsnb/logs/daemon.log"), "did not answer in time");
+      await logged(ws.path(".nimbo/logs/daemon.log"), "did not answer in time");
       process.kill(pid ?? 0, "SIGCONT");
       expect(valueOf((await book.ran("1 + 1")).execution)).toBe(2);
     });

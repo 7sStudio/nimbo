@@ -14,7 +14,7 @@ Nimbo is a local JavaScript/TypeScript notebook: **server cells** run in a persi
 | `query-json` | Filter chips, RFC 9535 JSONPath, and safe plain-JS expression (`createJsExprEngine`) query engines |
 | `output-view` | Reusable Tree / Grid / Raw output viewer & query bar |
 | `tokens` | `--nimbo-*`-prefixed design tokens & theme sheets |
-| `server` | Local workspace daemon (`127.0.0.1`), HTTP/WS RPC & event stream, `/npm/` esbuild bundler (`.ts`/`.tsx`/`.vue`/`.css`), `/n/` sandboxed routes, `.jsnb/state/` sidecar persistence, language worker thread |
+| `server` | Local workspace daemon (`127.0.0.1`), HTTP/WS RPC & event stream, `/npm/` esbuild bundler (`.ts`/`.tsx`/`.vue`/`.css`), `/n/` sandboxed routes, `.nimbo/state/` sidecar persistence, language worker thread |
 | `client` | Typed HTTP/WS API client + shared Node daemon discovery helpers |
 | `ui` | Event-sourced Vue 3 workbench (lazy-mounted CodeMirror 6, Home, Settings, Keybindings, Diff, and `?app` App Mode) |
 | `cli` | `nimbo` CLI (`open`, `app`, `run`, `ls`, `outputs`, `check`, `add`, `export`, `mcp`, `stop`) |
@@ -23,8 +23,8 @@ Nimbo is a local JavaScript/TypeScript notebook: **server cells** run in a persi
 ## File Format & Workspace Layout
 
 - **Canonical format**: `.nimbo.ts` — valid TypeScript with `// %% [server]`, `// %% [client]`, and `// %% [markdown]` (`/* ... */`) cell markers. Legacy `.jsnb` JSON files remain readable and writable.
-- **Transient UI/review state**: Stored in gitignored `.jsnb/state/<hash>.json` so collapsing cells, changing output views, or marking agent reviews never dirties `.nimbo.ts` source files.
-- **Secrets**: Values live in `.env` (never committed); flags live in `.jsnb/secrets.json` (pending acceptance when cloned).
+- **Transient UI/review state**: Stored in gitignored `.nimbo/state/<hash>.json` so collapsing cells, changing output views, or marking agent reviews never dirties `.nimbo.ts` source files.
+- **Secrets**: Values live in `.env` (never committed); flags live in `.nimbo/secrets.json` (pending acceptance when cloned).
 
 ## Security Boundaries
 

@@ -79,10 +79,10 @@ async function notebooksIn(folder: string): Promise<number | null> {
   }
 }
 
-/** The nearest folder holding a `.jsnb/` folder, `folder` or one above it, as `nimbo open` there finds it; else none. */
+/** The nearest folder holding a `.nimbo/` folder, `folder` or one above it, as `nimbo open` there finds it; else none. */
 export async function markedWorkspace(folder: string): Promise<string | undefined> {
   for (let at = folder; ; at = dirname(at)) {
-    const marked = await stat(join(at, ".jsnb")).then(
+    const marked = await stat(join(at, ".nimbo")).then(
       (found) => found.isDirectory(),
       () => false,
     );

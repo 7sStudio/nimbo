@@ -34,7 +34,7 @@ const listOutput = z.object({
 export const keybindingsList = defineCommand({
   name: "keybindings.list",
   description:
-    "List the keyboard shortcuts in effect and their conflicts. The defaults, then the user's keybindings.json, then the workspace's (.jsnb/keybindings.json), as VS Code's; each with its when clause, the file it comes from and the commands it conflicts with. Filter by command, key (cmd+k, as written in the file) or source.",
+    "List the keyboard shortcuts in effect and their conflicts. The defaults, then the user's keybindings.json, then the workspace's (.nimbo/keybindings.json), as VS Code's; each with its when clause, the file it comes from and the commands it conflicts with. Filter by command, key (cmd+k, as written in the file) or source.",
   input: z.object({
     command: z.string().optional(),
     key: z.string().optional(),

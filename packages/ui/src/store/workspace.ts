@@ -106,7 +106,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   const own: Install[] = [];
   const failure = ref<Failure | null>(null);
   const secrets = ref<readonly SecretInfo[]>([]);
-  /** What of .jsnb/secrets.json could not be read. */
+  /** What of .nimbo/secrets.json could not be read. */
   const secretWarnings = ref<readonly string[]>([]);
   /** The tutorial's lessons, read by a lesson's page (readLessons). */
   const lessons = shallowRef<readonly ShippedExample[]>([]);

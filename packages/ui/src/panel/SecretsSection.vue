@@ -1,4 +1,4 @@
-<!-- SecretsSection: the secrets of the workspace's .env, never their values, each as code reads it (env.NAME) with its flags as small badges (Live or Held back, Public, Shown, Pending), its note where the section is wide enough (else in the name's tooltip), and which cells read it; the info icon shows how server and client cells read one. Copy as Code and Edit, and Accept on a row with pending flags (a .jsnb/secrets.json nobody accepted, from a clone), show over the row's end while it is hovered or holds the keyboard's focus. Add and Edit open one form: the name (fixed when editing), the value as a password field never echoed and cleared once saved (left empty when editing, it stays as it is), Live, Public and Show in outputs, and a note; Remove in it asks once more. What of .jsnb/secrets.json could not be read is said above the list. secrets.list on open, since an agent may have changed one. -->
+<!-- SecretsSection: the secrets of the workspace's .env, never their values, each as code reads it (env.NAME) with its flags as small badges (Live or Held back, Public, Shown, Pending), its note where the section is wide enough (else in the name's tooltip), and which cells read it; the info icon shows how server and client cells read one. Copy as Code and Edit, and Accept on a row with pending flags (a .nimbo/secrets.json nobody accepted, from a clone), show over the row's end while it is hovered or holds the keyboard's focus. Add and Edit open one form: the name (fixed when editing), the value as a password field never echoed and cleared once saved (left empty when editing, it stays as it is), Live, Public and Show in outputs, and a note; Remove in it asks once more. What of .nimbo/secrets.json could not be read is said above the list. secrets.list on open, since an agent may have changed one. -->
 <script setup lang="ts">
 import type { SecretInfo } from "@jsnb/core";
 import { isLiveKey, secretNamePattern, secretNoteMax } from "@jsnb/core";
@@ -77,7 +77,7 @@ function badgesOf(secret: SecretInfo): readonly Badge[] {
           {
             text: "Pending",
             tone: "ui:text-accent-text ui:bg-accent-soft",
-            tip: `${secret.pending.join(" and ")} from .jsnb/secrets.json, not applied: Accept`,
+            tip: `${secret.pending.join(" and ")} from .nimbo/secrets.json, not applied: Accept`,
           },
         ]
       : []),

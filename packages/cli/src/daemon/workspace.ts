@@ -1,4 +1,4 @@
-// The workspace: the nearest ancestor of the working folder that holds a `.jsnb/`
+// The workspace: the nearest ancestor of the working folder that holds a `.nimbo/`
 // folder, else the working folder itself; and a notebook path typed on the command line as the ref the API takes.
 import { lstat, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, parse, posix, relative, resolve, sep } from "node:path";
@@ -12,10 +12,10 @@ const isFolder = async (path: string): Promise<boolean> => {
   }
 };
 
-/** The nearest ancestor of `cwd` (or `cwd`) that holds a `.jsnb/` folder, or undefined when none does. */
+/** The nearest ancestor of `cwd` (or `cwd`) that holds a `.nimbo/` folder, or undefined when none does. */
 export async function markedWorkspace(cwd: string): Promise<string | undefined> {
   for (let dir = resolve(cwd); ; dir = dirname(dir)) {
-    if (await isFolder(join(dir, ".jsnb"))) return dir;
+    if (await isFolder(join(dir, ".nimbo"))) return dir;
     if (dirname(dir) === dir) return undefined;
   }
 }

@@ -71,4 +71,4 @@ export function spawnBuiltDaemon(ws: Workspace, args: readonly string[] = []): B
 
 /** The workspace's server.json, parsed. */
 export const readServerJson = async (ws: Workspace) =>
-  ServerFile.parse(JSON.parse(await readFile(ws.path(".jsnb/server.json"), "utf8")));
+  ServerFile.parse(JSON.parse(await readFile(ws.path(".nimbo/server.json"), "utf8")));

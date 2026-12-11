@@ -1,4 +1,4 @@
-// `.jsnb/secrets.json` as the daemon holds it: read when its identity (type, inode, mtime, size) changed, so a hand edit
+// `.nimbo/secrets.json` as the daemon holds it: read when its identity (type, inode, mtime, size) changed, so a hand edit
 // applies like one of `.env`; read as a regular file of at most 256 KiB without blocking. A file that cannot be read
 // whole (not JSON, a FIFO, too large) applies nothing but the protection the last good read gave (`live: true`,
 // `public: false`), and says so. Written by nimbo with every read-modify-write in order, atomically, never through a
@@ -52,7 +52,7 @@ export type SecretsMeta = {
 
 type Where = { readonly path: string; readonly reason: string };
 
-/** `.jsnb/secrets.json` cannot be written by the daemon (a symbolic link, a file it could not read whole). */
+/** `.nimbo/secrets.json` cannot be written by the daemon (a symbolic link, a file it could not read whole). */
 class SecretsFileUnusable extends JsnbError {
   declare readonly data: Where;
   constructor(data: Where) {
@@ -85,7 +85,7 @@ const protectiveOf = (entries: ReadonlyMap<string, SecretMeta>): Map<string, Sec
     }),
   );
 
-/** The flags file of the workspace whose `.jsnb/` is `jsnbDir`, read once now, with the person's trust. */
+/** The flags file of the workspace whose `.nimbo/` is `jsnbDir`, read once now, with the person's trust. */
 export function openSecretsMeta(jsnbDir: string, trust: Trust): SecretsMeta {
   const path = join(jsnbDir, secretsFileName);
   let seen: string | undefined;

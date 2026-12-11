@@ -39,7 +39,7 @@ function agentName(name: string | undefined): string | undefined {
 
 /** What the server tells the agent once, in its `initialize` answer. */
 const instructions =
-  "nimbo notebook tools (cell.run is cell_run). Paths are relative to the workspace root (nearest ancestor with .jsnb/); " +
+  "nimbo notebook tools (cell.run is cell_run). Paths are relative to the workspace root (nearest ancestor with .nimbo/); " +
   "mutating tools start the daemon and open the notebook automatically. Server cells run in Node; client cells run in the " +
   "browser (`nimbo open <path>`) or headless Chrome (`realm.headless` on). Use notebook_diagnostics for type errors without " +
   "running cells, notebook_bridge for exported server functions, cell_outputValue or cell_outputQuery (filter or JSONPath) " +

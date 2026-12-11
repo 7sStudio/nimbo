@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { parseSettings } from "../../files/settings/settingsFile.js";
 
 const userFile = (ws: Workspace) => ws.path(".user-config", "settings.json");
-const workspaceFile = (ws: Workspace) => ws.path(".jsnb", "settings.json");
+const workspaceFile = (ws: Workspace) => ws.path(".nimbo", "settings.json");
 
 async function write(path: string, text: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
@@ -73,7 +73,7 @@ describe("settings.get", () => {
             expect.stringMatching(/editor\.tabSize in the workspace settings is invalid/u),
           ],
         });
-        const log = await readFile(ws.path(".jsnb", "logs", "daemon.log"), "utf8");
+        const log = await readFile(ws.path(".nimbo", "logs", "daemon.log"), "utf8");
         expect(log).toMatch(/editor\.tabSize in the workspace settings is invalid/);
         expect(log).toMatch(/unknown key my\.own in the workspace settings kept/);
       },
@@ -161,7 +161,7 @@ describe("Settings (JSON): settings.file and settings.writeFile", () => {
     await withSettings(seeded, async (daemon, ws) => {
       const read = await daemon.client.call(settingsFile, { scope: "workspace" });
       expect(read.text).toBe(seeded.workspace);
-      expect(read.path.endsWith("/.jsnb/settings.json")).toBe(true);
+      expect(read.path.endsWith("/.nimbo/settings.json")).toBe(true);
       expect(await daemon.client.call(settingsFile, { scope: "user" })).toMatchObject({
         text: seeded.user,
       });

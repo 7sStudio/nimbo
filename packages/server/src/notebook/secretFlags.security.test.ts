@@ -1,6 +1,6 @@
 // The secrets' flags through a real daemon and kernel: `show` reveals one value to the page alone while files, agents
 // and logs keep *** under their own levers; `live` holds back a value no prefix marks, and cannot unlock one a prefix
-// marks; `public` either way against secrets.publicNames; a `.jsnb/secrets.json` written by hand applies its protective
+// marks; `public` either way against secrets.publicNames; a `.nimbo/secrets.json` written by hand applies its protective
 // flags at once and its weakening ones only once accepted; a malformed file keeps the protection read before and says
 // so; a note holding a value is refused; stale entries leave at the next write; no answer ever holds a value.
 import { readdir, readFile, writeFile } from "node:fs/promises";
@@ -60,8 +60,8 @@ async function reads(daemon: Daemon, folder: string) {
 
 const logsOf = async (folder: string): Promise<string> => {
   let text = "";
-  for (const name of await readdir(`${folder}/.jsnb/logs`))
-    text += await readFile(`${folder}/.jsnb/logs/${name}`, "utf8");
+  for (const name of await readdir(`${folder}/.nimbo/logs`))
+    text += await readFile(`${folder}/.nimbo/logs/${name}`, "utf8");
   return text;
 };
 
@@ -179,12 +179,12 @@ describe("public", () => {
   });
 });
 
-describe(".jsnb/secrets.json written by hand", () => {
+describe(".nimbo/secrets.json written by hand", () => {
   it("applies live and public false at once, holds show and public true as pending until accepted", async () => {
     await withDaemon(
       async (daemon, ws) => {
         await writeFile(
-          ws.path(".jsnb/secrets.json"),
+          ws.path(".nimbo/secrets.json"),
           JSON.stringify({
             PROD: { live: true },
             DEBUG_TOKEN: { show: true },
@@ -224,7 +224,7 @@ describe(".jsnb/secrets.json written by hand", () => {
   it("keeps the protection read before when the file turns malformed, says so, and is not written over", async () => {
     await withDaemon(
       async (daemon, ws) => {
-        const path = ws.path(".jsnb/secrets.json");
+        const path = ws.path(".nimbo/secrets.json");
         await writeFile(
           path,
           JSON.stringify({ PROD: { live: true }, DEBUG_TOKEN: { show: true } }),
@@ -233,7 +233,7 @@ describe(".jsnb/secrets.json written by hand", () => {
         await writeFile(path, "{ PROD: live ");
         const list = await daemon.client.secrets.list({});
         expect(list.warnings).toEqual([
-          expect.stringMatching(/^\.jsnb\/secrets\.json is not read: it is not JSON/u),
+          expect.stringMatching(/^\.nimbo\/secrets\.json is not read: it is not JSON/u),
         ]);
         expect(list.secrets.find((each) => each.name === "PROD")).toMatchObject({ heldBack: true });
         await expect(
@@ -249,7 +249,7 @@ describe(".jsnb/secrets.json written by hand", () => {
     await withDaemon(
       async (daemon, ws) => {
         await writeFile(
-          ws.path(".jsnb/secrets.json"),
+          ws.path(".nimbo/secrets.json"),
           JSON.stringify({ PROD: { live: true, color: "red" }, OTHER_KEY: { show: "yes" } }),
         );
         const list = await daemon.client.secrets.list({});
@@ -264,7 +264,7 @@ describe(".jsnb/secrets.json written by hand", () => {
   it("drops entries no longer in .env and defaults at the next write, and removes the file when it is empty", async () => {
     await withDaemon(
       async (daemon, ws) => {
-        const path = ws.path(".jsnb/secrets.json");
+        const path = ws.path(".nimbo/secrets.json");
         await writeFile(path, JSON.stringify({ GONE: { live: true }, PROD: { note: "kept" } }));
         await daemon.client.secrets.flag({ name: "OTHER_KEY", live: true });
         expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
@@ -295,7 +295,7 @@ describe("notes and values", () => {
           }),
         ).rejects.toMatchObject({ code: -32602 });
         await writeFile(
-          ws.path(".jsnb/secrets.json"),
+          ws.path(".nimbo/secrets.json"),
           JSON.stringify({ PROD: { note: `copied ${other} here` } }),
         );
         expect((await listed(daemon, "PROD"))?.note).toBe("copied *** here");

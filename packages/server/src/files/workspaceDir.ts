@@ -1,4 +1,4 @@
-// The workspace directory `.jsnb/`: created with its .gitignore when missing, with logs/,
+// The workspace directory `.nimbo/`: created with its .gitignore when missing, with logs/,
 // recovery/, and cache/npm/, each a real folder (a symbolic link among them, as `.jsnb` itself, is
 // WorkspaceUnusable: a workspace from someone else could point it elsewhere); the paths of everything the daemon keeps
 // there.
@@ -15,7 +15,7 @@ const formerGitignores = [
   `*\n!.gitignore\n!${settingsFileName}\n!${keybindingsFileName}\n`,
 ];
 
-/** The paths of a workspace's `.jsnb/` folder. */
+/** The paths of a workspace's `.nimbo/` folder. */
 export type JsnbDir = {
   readonly root: string;
   readonly dir: string;
@@ -26,9 +26,9 @@ export type JsnbDir = {
   readonly npmCache: string;
 };
 
-/** The paths of `<root>/.jsnb/`. */
+/** The paths of `<root>/.nimbo/`. */
 function jsnbDirOf(root: string): JsnbDir {
-  const dir = join(root, ".jsnb");
+  const dir = join(root, ".nimbo");
   return {
     root,
     dir,
@@ -44,7 +44,7 @@ type Where = { readonly path: string; readonly reason: string; readonly remedy?:
 const unusableMessage = ({ path, reason, remedy = "Remove it" }: Where): string =>
   `The workspace folder ${path} cannot be used: ${reason}. ${remedy} or start nimbo in another folder.`;
 
-/** `.jsnb` exists but is not a folder the daemon may write into (a file, a symbolic link, a folder it may not write). */
+/** `.nimbo` exists but is not a folder the daemon may write into (a file, a symbolic link, a folder it may not write). */
 export class WorkspaceUnusable extends JsnbError {
   declare readonly data: Where;
   constructor(data: Where, options: { readonly cause?: unknown } = {}) {
@@ -80,7 +80,7 @@ export async function resolveWorkspace(path: string): Promise<string> {
 }
 
 /**
- * A folder of `.jsnb` (itself included): a real folder, never a symbolic link. Made first and checked after, so two
+ * A folder of `.nimbo` (itself included): a real folder, never a symbolic link. Made first and checked after, so two
  * daemons starting at the same moment both find the folder one of them made.
  */
 async function ensureFolder(path: string): Promise<void> {
@@ -111,7 +111,7 @@ async function ensureGitignore(dir: string): Promise<void> {
 /** The file system's refusals of a write: the folder (or the disk) is not the daemon's to write into. */
 const refusals = new Set(["EACCES", "EPERM", "EROFS"]);
 
-/** Creates what is missing of `<root>/.jsnb/`; a folder the daemon may not write into is WorkspaceUnusable with what
+/** Creates what is missing of `<root>/.nimbo/`; a folder the daemon may not write into is WorkspaceUnusable with what
  * to do about it, never a bare EACCES. */
 export async function prepareJsnbDir(root: string): Promise<JsnbDir> {
   const paths = jsnbDirOf(root);

@@ -1,4 +1,4 @@
-// The start folder of a daemon start: `<workspace>/.jsnb/start-<pid>-<random>/` (0700, its files 0600),
+// The start folder of a daemon start: `<workspace>/.nimbo/start-<pid>-<random>/` (0700, its files 0600),
 // or `<tmp>/nimbo-start-<pid>-<random>/` when `.jsnb` cannot be made there.
 import { writeFileSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, open, readFile, rm } from "node:fs/promises";
@@ -11,7 +11,7 @@ import { sweepStartFolders } from "./sweep.js";
 
 /** `<workspace>/.jsnb`, made when missing, or undefined when it is not a real folder (a file there, a link). */
 async function jsnbFolder(workspace: string): Promise<string | undefined> {
-  const jsnb = join(workspace, ".jsnb");
+  const jsnb = join(workspace, ".nimbo");
   try {
     await mkdir(jsnb, { recursive: true });
     const stats = await lstat(jsnb);

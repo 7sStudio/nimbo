@@ -9,7 +9,7 @@ import { assembleCell } from "./source-map.js";
 import { rewriteStatements } from "./statements.js";
 
 export type TransformOptions = {
-  /** The cell's virtual URL, `jsnb:///<notebook>.jsnb/<cellId>.ts`: the sourceURL and the map's file; its `file:` form is the map's only source. */
+  /** The cell's virtual URL, `jsnb:///<notebook>.nimbo/<cellId>.ts`: the sourceURL and the map's file; its `file:` form is the map's only source. */
   readonly filename: string;
   /** Enable TSX parsing and automatic JSX runtime transform (client cells). */
   readonly jsx?: boolean;

@@ -1,5 +1,5 @@
 // Which weakening flags (`public`, `show`) the person set or accepted through nimbo, per workspace: a file in the user's
-// config folder, `trust/<hash of the workspace's real path>.json`, never in the workspace, so a `.jsnb/secrets.json`
+// config folder, `trust/<hash of the workspace's real path>.json`, never in the workspace, so a `.nimbo/secrets.json`
 // that came with a cloned repository cannot vouch for itself. One file per workspace, so two daemons never write the
 // same one. A file that cannot be read, or names another workspace, trusts nothing.
 import { createHash } from "node:crypto";

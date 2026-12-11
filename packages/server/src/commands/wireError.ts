@@ -53,7 +53,7 @@ export function toWireError(error: unknown, method: string, log: Log): WireError
   const name = error instanceof Error ? error.name : "Error";
   return {
     code: -32603,
-    message: `The daemon failed while answering ${method}. The details are in .jsnb/logs/daemon.log.`,
+    message: `The daemon failed while answering ${method}. The details are in .nimbo/logs/daemon.log.`,
     data: { name },
   };
 }

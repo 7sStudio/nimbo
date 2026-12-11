@@ -6,9 +6,9 @@ export type ClientKind = EditInfo["client"];
 
 /** The daemon to talk to and the declaration every request carries. */
 export type DaemonOptions = {
-  /** The daemon's origin, `http://127.0.0.1:<port>`; cli and mcp read it from `.jsnb/server.json`. */
+  /** The daemon's origin, `http://127.0.0.1:<port>`; cli and mcp read it from `.nimbo/server.json`. */
   readonly url: string;
-  /** The token of `.jsnb/server.json`. */
+  /** The token of `.nimbo/server.json`. */
   readonly token: string;
   readonly client: ClientKind;
   /** The agent's name, such as `claude-code` from the MCP client info. */

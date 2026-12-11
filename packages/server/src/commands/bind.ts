@@ -30,7 +30,7 @@ export class OutputMismatch extends JsnbError {
   constructor(data: Mismatch) {
     super({
       name: "OutputMismatch",
-      message: `The daemon answered ${data.command} with a result that does not match its schema. Report it with .jsnb/logs/daemon.log.`,
+      message: `The daemon answered ${data.command} with a result that does not match its schema. Report it with .nimbo/logs/daemon.log.`,
       data,
     });
   }

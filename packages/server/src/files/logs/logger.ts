@@ -1,4 +1,4 @@
-// The daemon log: structured JSON lines (pino) to .jsnb/logs/daemon.log,
+// The daemon log: structured JSON lines (pino) to .nimbo/logs/daemon.log,
 // rotated at 5 × 1 MB, and to stderr when the daemon runs in the foreground; every line passes the redaction once, at
 // this boundary (the token and the workspace secrets), before it reaches any file or stream. Logging never throws:
 // a line the file cannot take (a full disk, a folder that refuses writes) is dropped and counted,
@@ -15,7 +15,7 @@ import { openRotatingFile } from "./rotatingFile.js";
 export type LogLevel = "error" | "warn" | "info" | "debug";
 
 type LoggerOptions = {
-  /** `.jsnb/logs`. */
+  /** `.nimbo/logs`. */
   readonly folder: string;
   readonly level: LogLevel;
   /** Applied to each whole line, after pino wrote it. */

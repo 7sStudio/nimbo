@@ -18,7 +18,7 @@ describe("cache.clear", () => {
         rawHttp(daemon.server.port, { path, headers: { authorization: `Bearer ${daemon.token}` } });
       const first = await get("/npm/@demo/lib");
       await get("/npm/cjs-dep");
-      const cache = ws.path(".jsnb/cache/npm");
+      const cache = ws.path(".nimbo/cache/npm");
       expect(existsSync(`${cache}/@demo/lib@1.2.3/index.js`)).toBe(true);
       // a clear racing an import: the import is whole, whichever side of the clear it lands on
       const [cleared, during] = await Promise.all([
@@ -32,7 +32,7 @@ describe("cache.clear", () => {
       expect(existsSync(`${cache}/@demo/lib@1.2.3/meta.json`)).toBe(true);
       await daemon.client.cache.clear({});
       expect(await daemon.client.cache.clear({})).toEqual({ entries: 0, bytes: 0 });
-      expect((await readdir(ws.path(".jsnb/cache"))).sort()).toEqual(["npm", "sql"]);
+      expect((await readdir(ws.path(".nimbo/cache"))).sort()).toEqual(["npm", "sql"]);
     });
   });
 
@@ -41,7 +41,7 @@ describe("cache.clear", () => {
       const elsewhere = ws.path("elsewhere");
       await mkdir(elsewhere);
       await writeFile(`${elsewhere}/keep.txt`, "kept\n");
-      const cache = ws.path(".jsnb/cache/npm");
+      const cache = ws.path(".nimbo/cache/npm");
       await rm(cache, { recursive: true });
       await symlink(elsewhere, cache);
       expect(await daemon.client.cache.clear({})).toEqual({ entries: 0, bytes: 0 });

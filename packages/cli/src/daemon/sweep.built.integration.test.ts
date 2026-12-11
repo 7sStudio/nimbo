@@ -1,5 +1,5 @@
 // With real components only: the built bin (dist/main.js) starts the built daemon
-// and is killed right after the spawn, so its start folder (`<workspace>/.jsnb/start-…`) outlives it while the daemon
+// and is killed right after the spawn, so its start folder (`<workspace>/.nimbo/start-…`) outlives it while the daemon
 // lives on. The daemon's own stderr writes land in that folder's file (Node's inspector line, on
 // SIGUSR1); the daemon is then killed, as a crash would, and the next start keeps its words in the workspace's logs.
 import type { ChildProcess } from "node:child_process";
@@ -31,15 +31,15 @@ const jsnbBin = (ws: Workspace, argv: readonly string[]): Promise<number> =>
 
 /** The start folders in `ws`'s `.jsnb`. */
 const startFolders = async (ws: Workspace): Promise<readonly string[]> =>
-  existsSync(ws.path(".jsnb"))
-    ? (await readdir(ws.path(".jsnb"))).filter((name) => name.startsWith("start-"))
+  existsSync(ws.path(".nimbo"))
+    ? (await readdir(ws.path(".nimbo"))).filter((name) => name.startsWith("start-"))
     : [];
 
 /** The pid a start folder's record names once the daemon is spawned, or undefined. */
 async function spawnedPid(ws: Workspace): Promise<number | undefined> {
   for (const name of await startFolders(ws)) {
     const record: unknown = JSON.parse(
-      await readFile(ws.path(".jsnb", name, "start.json"), "utf8"),
+      await readFile(ws.path(".nimbo", name, "start.json"), "utf8"),
     );
     const pid: unknown =
       typeof record === "object" && record !== null ? Reflect.get(record, "pid") : undefined;
@@ -74,19 +74,19 @@ describe("a daemon whose CLI was killed during its start", () => {
         const exited = once(cli, "exit");
         cli.kill("SIGKILL");
         await exited;
-        await expect.poll(() => existsSync(ws.path(".jsnb/server.json")), poll).toBe(true);
+        await expect.poll(() => existsSync(ws.path(".nimbo/server.json")), poll).toBe(true);
         const [folder] = await startFolders(ws);
-        const words = ws.path(".jsnb", folder ?? "", "stderr.log");
+        const words = ws.path(".nimbo", folder ?? "", "stderr.log");
         process.kill(daemon ?? 0, "SIGUSR1"); // Node writes its inspector line on the daemon's own stderr
         await expect.poll(async () => readFile(words, "utf8"), poll).toMatch(/inspector|Debugger/);
         const said = await readFile(words, "utf8");
         process.kill(daemon ?? 0, "SIGKILL"); // the crash: no clean stop, no word but those already written
         await expect.poll(() => alive(daemon ?? 0), poll).toBe(false);
         expect(await jsnbBin(ws, ["config", "set", "editor.fontSize", "16"])).toBe(0);
-        expect(await readFile(ws.path(".jsnb/logs/stderr.previous.log"), "utf8")).toBe(said);
+        expect(await readFile(ws.path(".nimbo/logs/stderr.previous.log"), "utf8")).toBe(said);
         expect(await startFolders(ws)).toEqual([]);
         expect(await jsnbBin(ws, ["stop"])).toBe(0);
-        await expect.poll(() => existsSync(ws.path(".jsnb/server.json")), poll).toBe(false);
+        await expect.poll(() => existsSync(ws.path(".nimbo/server.json")), poll).toBe(false);
       } finally {
         cli?.kill("SIGKILL");
         if (daemon !== undefined && alive(daemon)) process.kill(daemon, "SIGKILL");

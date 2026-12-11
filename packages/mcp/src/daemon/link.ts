@@ -1,7 +1,7 @@
 // One tool call's link to the workspace's daemon, found as the CLI finds it, the code written once more here since cli ↔ mcp is no edge: server.json read with core's schema, its
 // pid alive, the daemon asked once for workspace.info answering with the file's startedAt (a dead pid, a refused port
 // or another daemon there is no daemon), and its root the workspace's real path; one whose root is another folder (a
-// workspace copied or moved with its .jsnb/) is not this workspace's: a mutating tool starts the
+// workspace copied or moved with its .nimbo/) is not this workspace's: a mutating tool starts the
 // workspace's own, any other is DaemonForeign. Calls go over HTTP, declared `client: "mcp"` with the agent's name.
 import { realpath, stat } from "node:fs/promises";
 

@@ -29,17 +29,17 @@ afterEach(() => {
   rmSync(workspace, { recursive: true, force: true });
 });
 
-const loaderPath = () => join(workspace, ".jsnb", "loader.mjs");
+const loaderPath = () => join(workspace, ".nimbo", "loader.mjs");
 
 describe("writeLoader", () => {
-  it("writes .jsnb/loader.mjs with its one export, creating the folder", async () => {
+  it("writes .nimbo/loader.mjs with its one export, creating the folder", async () => {
     expect(await writeLoader(workspace)).toBe(loaderPath());
     expect(readFileSync(loaderPath(), "utf8")).toBe(loaderSource);
     expect(loaderSource).toContain("export const load = (specifier) => import(specifier);");
   });
 
   it("rewrites a loader that differs and leaves a current one untouched", async () => {
-    mkdirSync(join(workspace, ".jsnb"));
+    mkdirSync(join(workspace, ".nimbo"));
     writeFileSync(loaderPath(), "export const load = () => null;\n");
     await writeLoader(workspace);
     expect(readFileSync(loaderPath(), "utf8")).toBe(loaderSource);
@@ -63,7 +63,7 @@ describe("writeLoader", () => {
   });
 
   it("reports a .jsnb that is not a folder as LoaderWriteFailed with the reason", async () => {
-    writeFileSync(join(workspace, ".jsnb"), "");
+    writeFileSync(join(workspace, ".nimbo"), "");
     await expect(writeLoader(workspace)).rejects.toMatchObject({
       name: "LoaderWriteFailed",
       data: { path: loaderPath(), reason: "its folder .jsnb is not a directory" },
@@ -76,14 +76,14 @@ describe("writeLoader and symbolic links", () => {
     const outside = mkdtempSync(join(tmpdir(), "nimbo-outside-"));
     try {
       writeFileSync(join(outside, "user.mjs"), "the user's");
-      mkdirSync(join(workspace, ".jsnb"));
+      mkdirSync(join(workspace, ".nimbo"));
       symlinkSync(join(outside, "user.mjs"), loaderPath());
       await expect(writeLoader(workspace)).rejects.toMatchObject({
         name: "LoaderWriteFailed",
         data: { path: loaderPath(), reason: "it is a symbolic link, not a regular file" },
       });
-      rmSync(join(workspace, ".jsnb"), { recursive: true });
-      symlinkSync(outside, join(workspace, ".jsnb"));
+      rmSync(join(workspace, ".nimbo"), { recursive: true });
+      symlinkSync(outside, join(workspace, ".nimbo"));
       await expect(writeLoader(workspace)).rejects.toMatchObject({
         data: { reason: "its folder .jsnb is a symbolic link" },
       });

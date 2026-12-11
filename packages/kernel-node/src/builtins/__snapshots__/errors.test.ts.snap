@@ -34,9 +34,9 @@ exports[`the built-in errors > carry a catalogue name, typed data and a message 
   },
   {
     "data": {
-      "path": "/w/.jsnb/loader.mjs",
+      "path": "/w/.nimbo/loader.mjs",
     },
-    "message": "/w/.jsnb/loader.mjs does not export a load function. Restart the kernel to rewrite it.",
+    "message": "/w/.nimbo/loader.mjs does not export a load function. Restart the kernel to rewrite it.",
     "name": "LoaderInvalid",
   },
   {

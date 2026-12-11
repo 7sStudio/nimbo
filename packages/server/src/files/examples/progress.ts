@@ -1,5 +1,5 @@
-// How far the workspace went in the tutorial, kept by the daemon in `.jsnb/tutorial.json` (out of git, as everything
-// under `.jsnb/` but the shared settings): for each lesson whose copy at `tutorial/<lesson>.jsnb` was opened or run in,
+// How far the workspace went in the tutorial, kept by the daemon in `.nimbo/tutorial.json` (out of git, as everything
+// under `.nimbo/` but the shared settings): for each lesson whose copy at `tutorial/<lesson>.jsnb` was opened or run in,
 // when that last happened and which of the lesson's code cells finished a run there. It is heard from the event
 // stream, so the page, the CLI and an agent move it alike; a copy elsewhere, a cell the learner added and a run that
 // never ended count for nothing. The file is read once, at the first need, and written after a short pause and at
@@ -47,7 +47,7 @@ export type TutorialProgress = {
 };
 
 type Options = {
-  /** The workspace's `.jsnb/` folder. */
+  /** The workspace's `.nimbo/` folder. */
   readonly dir: string;
   /** Hears every event of the daemon; answers the stop (the event bus's listen). */
   readonly listen: (listener: (event: EventEnvelope) => void) => () => void;

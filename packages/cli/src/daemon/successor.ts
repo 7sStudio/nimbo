@@ -1,6 +1,6 @@
 // The daemon that took a foreground daemon's workspace over (Restart to Update: the daemon exits 5 once the new
 // version's daemon, or its own again, serves the workspace). The terminal stays with it: its pid comes from
-// server.json, the signals the CLI hears go to it, its stderr file (`.jsnb/logs/stderr.log`, where a daemon started
+// server.json, the signals the CLI hears go to it, its stderr file (`.nimbo/logs/stderr.log`, where a daemon started
 // detached writes, its log echoed there in the foreground) is followed line by line, and the CLI returns once it ends,
 // or follows the next one when it too hands over.
 import { open } from "node:fs/promises";
@@ -36,7 +36,7 @@ export async function followDaemon(
   pid: number,
   line: (text: string) => Promise<void>,
 ): Promise<void> {
-  const file = join(workspace, ".jsnb", "logs", "stderr.log");
+  const file = join(workspace, ".nimbo", "logs", "stderr.log");
   const handle = await open(file, "r").catch(() => undefined);
   let offset = 0;
   let rest = "";

@@ -1,7 +1,7 @@
-// The recovery copy of a notebook's unsaved text: `.jsnb/recovery/<sha-256 of the ref>.json`, the
+// The recovery copy of a notebook's unsaved text: `.nimbo/recovery/<sha-256 of the ref>.json`, the
 // latest only, written atomically while a conflict is open or a save fails with text the file does not hold, and at a
 // close or stop that could not write it; removed once the file holds the session's state. Never through a symbolic
-// link: `.jsnb` and `recovery/` are checked with lstat before each read and write, a copy is opened with O_NOFOLLOW and
+// link: `.nimbo` and `recovery/` are checked with lstat before each read and write, a copy is opened with O_NOFOLLOW and
 // read only when the file opened is the one at the copy's path, and a write is checked to have landed there.
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
@@ -66,7 +66,7 @@ async function realFolder(path: string): Promise<boolean> {
   return true;
 }
 
-/** `.jsnb` and `recovery/` as real folders; whether `recovery/` is there (`make`: made when missing). */
+/** `.nimbo` and `recovery/` as real folders; whether `recovery/` is there (`make`: made when missing). */
 async function checkedFolder(dir: string, make = false): Promise<boolean> {
   if (!(await realFolder(dirname(dir)))) return false;
   if (await realFolder(dir)) return true;

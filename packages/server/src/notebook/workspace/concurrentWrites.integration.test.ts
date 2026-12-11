@@ -38,7 +38,7 @@ describe("six settings.set at once", () => {
         keys.map(([key, value]) => daemon.http().settings.set({ key, value })),
       );
       expect(answers).toEqual(keys.map(([, value]) => ({ value })));
-      const file = await readFile(ws.path(".jsnb", "settings.json"), "utf8");
+      const file = await readFile(ws.path(".nimbo", "settings.json"), "utf8");
       for (const [key, value] of keys) expect(file).toContain(`"${key}": ${String(value)}`);
     });
   });

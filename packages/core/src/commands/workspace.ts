@@ -55,7 +55,7 @@ export const workspaceListFolders = defineCommand({
     path: z.string(),
     /** The folder above it; null at the top of the disk. */
     parent: z.string().nullable(),
-    /** The workspace that opening this folder opens: the nearest folder holding .jsnb/, this one or one above it,
+    /** The workspace that opening this folder opens: the nearest folder holding .nimbo/, this one or one above it,
      * else this one (as `nimbo open` finds it). */
     workspace: z.string(),
     /** That workspace is the one open here. */
@@ -92,7 +92,7 @@ export const workspaceRecentFolders = defineCommand({
 export const workspaceOpen = defineCommand({
   name: "workspace.open",
   description:
-    "Switch to another workspace folder. Its own daemon is found or started, then this daemon closes its notebooks (saving each first; one that cannot be saved stops it) and stops, and the answer is the address of the other daemon's Home with its token. Opening a folder writes its .jsnb/ as nimbo open there does.",
+    "Switch to another workspace folder. Its own daemon is found or started, then this daemon closes its notebooks (saving each first; one that cannot be saved stops it) and stops, and the answer is the address of the other daemon's Home with its token. Opening a folder writes its .nimbo/ as nimbo open there does.",
   input: z.object({ path: FolderPath }),
   output: z.object({ root: z.string(), url: z.string() }),
   tags: { destructive: true },

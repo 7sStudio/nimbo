@@ -34,7 +34,7 @@ export const kernelRestart = defineCommand({
 export const kernelLog = defineCommand({
   name: "kernel.log",
   description:
-    "Read the end of the kernel's log file. Its path (.jsnb/logs/kernel-<notebook>.log) and its last lines.",
+    "Read the end of the kernel's log file. Its path (.nimbo/logs/kernel-<notebook>.log) and its last lines.",
   input: z.object({ notebook: NotebookRef, lines: z.number().int().min(1).max(2000).default(200) }),
   output: z.object({ path: z.string(), lines: z.array(z.string()), truncated: z.boolean() }),
 });

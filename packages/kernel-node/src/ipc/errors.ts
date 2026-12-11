@@ -54,7 +54,7 @@ const loaderWriteFailedMessage = ({ path, reason }: Location): string =>
   `The kernel could not write its workspace loader at ${path} (${reason}). Remove whatever is there if it is not a regular file, check that the workspace folder is writable, then start the kernel again.`;
 
 /**
- * Reading or writing `<workspace>/.jsnb/loader.mjs` at kernel start failed: a permission, or something
+ * Reading or writing `<workspace>/.nimbo/loader.mjs` at kernel start failed: a permission, or something
  * other than a regular file in its place (a FIFO, a directory, a symbolic link, a .jsnb that is a link or a file),
  * refused without being opened for writing.
  */

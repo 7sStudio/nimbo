@@ -1,4 +1,4 @@
-// The workspace: the nearest ancestor of the working folder that holds a `.jsnb/`
+// The workspace: the nearest ancestor of the working folder that holds a `.nimbo/`
 // folder, else the working folder itself, found as the CLI finds it. The MCP server lives for an agent's session and
 // Node keeps the working folder's path from its start, so a folder deleted or moved since is WorkingFolderGone, never
 // an ancestor's workspace found from a path that leads nowhere.
@@ -21,7 +21,7 @@ export async function findWorkspace(cwd: string): Promise<string> {
   const start = resolve(cwd);
   if (!(await isFolder(start))) throw new WorkingFolderGone();
   for (let dir = start; ; dir = dirname(dir)) {
-    if (await isFolder(join(dir, ".jsnb"))) return dir;
+    if (await isFolder(join(dir, ".nimbo"))) return dir;
     if (dirname(dir) === dir) return start;
   }
 }

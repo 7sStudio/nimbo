@@ -59,7 +59,7 @@ describe("an entry that does not build", () => {
       expect(modules.noted("one by one")).toBe(1);
       expect(modules.noted("bundling a package for the page")).toBe(page.fetched().length);
       expect(modules.noted("together")).toBe(1);
-      await clearNpmCache(join(modules.root, ".jsnb/cache/npm"));
+      await clearNpmCache(join(modules.root, ".nimbo/cache/npm"));
       await modules.get("many/m3");
       expect(modules.noted("together")).toBe(2);
     });
@@ -80,7 +80,7 @@ describe("a split bundle built again", () => {
       expect(chunkOf(body(await modules.get("own")))).not.toBe(old);
       expect(body(await modules.get(`own/.chunks/${old}.js`))).toContain("v = 1");
       if (process.getuid?.() === 0) return; // root writes a read-only folder anyway
-      const cache = join(modules.root, ".jsnb/cache/npm");
+      const cache = join(modules.root, ".nimbo/cache/npm");
       await chmod(cache, 0o555);
       try {
         const page = npmPage(modules.npm, ws.path("page"));
@@ -184,7 +184,9 @@ describe("a split build stopped by its time limit alone", () => {
       await hurried.get("many");
       await hurried.get("many/m1"); // the same daemon does not try again at once
       expect([hurried.noted("together"), hurried.noted("one by one")]).toEqual([1, 1]);
-      expect(existsSync(join(hurried.root, ".jsnb/cache/npm/many@1.0.0/unsplit.json"))).toBe(false);
+      expect(existsSync(join(hurried.root, ".nimbo/cache/npm/many@1.0.0/unsplit.json"))).toBe(
+        false,
+      );
       const later = await modulesOf(ws);
       expect(body(await later.get("many"))).toContain("/npm/many/.chunks/");
       expect(later.noted("together")).toBe(1);

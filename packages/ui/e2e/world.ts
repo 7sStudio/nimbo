@@ -65,7 +65,7 @@ export function field(value: unknown, ...path: readonly string[]): string {
 
 async function makeWorld(dir: string): Promise<World> {
   const env = cleanEnv(dir);
-  await mkdir(join(dir, ".jsnb"), { recursive: true });
+  await mkdir(join(dir, ".nimbo"), { recursive: true });
   const jsnb = (...args: readonly string[]) => jsnbIn(dir, env, args);
   const url = field(await jsnb("open", "demo.jsnb", "--no-browser", "--background"), "url");
   const parsed = new URL(url);

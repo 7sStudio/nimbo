@@ -32,7 +32,7 @@ export const test = base.extend<{ world: HomeWorld }>({
   world: async ({}, use) => {
     const root = await mkdtemp(join(tmpdir(), "nimbo-home-"));
     const dir = join(root, "experiments");
-    await mkdir(join(dir, ".jsnb"), { recursive: true });
+    await mkdir(join(dir, ".nimbo"), { recursive: true });
     const env = cleanEnv(dir);
     const jsnb = (...args: readonly string[]) => jsnbIn(dir, env, args);
     const opened = await jsnb("open", "--no-browser", "--background");

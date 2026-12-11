@@ -1,6 +1,6 @@
 # `@jsnb/cli`
 
-The `nimbo` command-line interface. Every command supports `--json` and talks to the workspace daemon over `127.0.0.1` with the workspace bearer token (`.jsnb/server.json`).
+The `nimbo` command-line interface. Every command supports `--json` and talks to the workspace daemon over `127.0.0.1` with the workspace bearer token (`.nimbo/server.json`).
 
 ## Common Shortcuts
 

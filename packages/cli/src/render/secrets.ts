@@ -1,5 +1,5 @@
 // The secrets as a terminal reads them: one row per name with its flags in words and its note, the flags waiting for
-// the person said with the command that applies them, and what of `.jsnb/secrets.json` could not be read.
+// the person said with the command that applies them, and what of `.nimbo/secrets.json` could not be read.
 import type { SecretInfo } from "@jsnb/core";
 import { secretsAccept, secretsFlag, secretsList, secretsSet } from "@jsnb/core";
 
@@ -28,7 +28,7 @@ const rowOf = (secret: SecretInfo): readonly string[] => [
 const pendingLine = (secrets: readonly SecretInfo[]): string => {
   const waiting = secrets.filter((secret) => secret.pending.length > 0).map((each) => each.name);
   if (waiting.length === 0) return "";
-  return `Pending flags came with .jsnb/secrets.json and are not applied: nimbo secrets accept --name ${waiting[0] ?? ""} applies them${waiting.length > 1 ? " (one name at a time)" : ""}.\n`;
+  return `Pending flags came with .nimbo/secrets.json and are not applied: nimbo secrets accept --name ${waiting[0] ?? ""} applies them${waiting.length > 1 ? " (one name at a time)" : ""}.\n`;
 };
 
 const renderers: Readonly<Record<string, (output: unknown) => string | undefined>> = {

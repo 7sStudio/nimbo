@@ -57,7 +57,7 @@ const foreignMessage = (data: ForeignData): string => {
 };
 
 /**
- * The daemon server.json names serves another folder: the workspace was copied with its `.jsnb/` while that daemon ran
+ * The daemon server.json names serves another folder: the workspace was copied with its `.nimbo/` while that daemon ran
  * (cp -R, Finder's Duplicate, rsync), or moved (the folder it served is gone, and the daemon stops by itself once it
  * sees so). A command that does not start a daemon sends it nothing (exit 3); one that changes something
  * starts the workspace's own (after the moved folder's daemon has stopped).

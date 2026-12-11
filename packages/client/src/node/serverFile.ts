@@ -1,4 +1,4 @@
-// The daemon's discovery file `<workspace>/.jsnb/server.json`, read with core's schema (`ServerFile`),
+// The daemon's discovery file `<workspace>/.nimbo/server.json`, read with core's schema (`ServerFile`),
 // and whether the process it names is still alive.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { parseServerFile } from "@jsnb/core";
 import { ServerFileUnreadable } from "./daemonErrors.js";
 
 export const serverFilePath = (workspace: string): string =>
-  join(workspace, ".jsnb", "server.json");
+  join(workspace, ".nimbo", "server.json");
 
 const codeOf = (error: unknown): unknown =>
   error instanceof Error ? Reflect.get(error, "code") : undefined;

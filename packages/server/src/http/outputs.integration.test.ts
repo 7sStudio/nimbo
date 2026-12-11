@@ -60,7 +60,7 @@ describe("a download whose caller goes away mid-stream", () => {
         );
         asked.on("error", () => undefined); // its own end, as the test means it
         asked.end();
-        const log = ws.path(".jsnb/logs/daemon.log");
+        const log = ws.path(".nimbo/logs/daemon.log");
         await logged(log, "a download's caller went away before its end");
         expect(await readFile(log, "utf8")).not.toContain("an HTTP request failed");
       },

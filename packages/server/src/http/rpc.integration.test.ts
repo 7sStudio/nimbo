@@ -129,7 +129,7 @@ describe("a JSON-RPC notification (no id)", () => {
       socket.ws.send(call("workspace.info", {}, "after"));
       expect(await socket.next()).toMatchObject({ id: "after", result: { pid: process.pid } });
       socket.ws.close();
-      const log = await readFile(ws.path(".jsnb/logs/daemon.log"), "utf8");
+      const log = await readFile(ws.path(".nimbo/logs/daemon.log"), "utf8");
       expect(log.match(/a notification failed/g)).toHaveLength(2);
     });
   });

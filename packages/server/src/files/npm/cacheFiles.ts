@@ -1,4 +1,4 @@
-// The npm cache's own folders and files, never through a symbolic link. A crafted workspace can plant links in `.jsnb/cache/npm/`: a bundle, a meta.json or a record of an entry, a whole
+// The npm cache's own folders and files, never through a symbolic link. A crafted workspace can plant links in `.nimbo/cache/npm/`: a bundle, a meta.json or a record of an entry, a whole
 // `<name>@<version>` or `_/<key>` folder, `_index.json`; a page would then load their targets as bundles. So an
 // entry's folders are checked with lstat from the cache's own folder down before any file in them is opened, every
 // cache file is opened with O_NOFOLLOW (a link put in a file's place after that check is refused at the open), and a

@@ -1,4 +1,4 @@
-// The workspace loader: <workspace>/.jsnb/loader.mjs, written at kernel
+// The workspace loader: <workspace>/.nimbo/loader.mjs, written at kernel
 // start when it is missing or different, so a kernel imports packages from the workspace's node_modules. It is read
 // and written only as a regular file, off the event loop and without blocking: a FIFO in its place is refused at once.
 // Neither the loader nor its folder is followed through a symbolic link: a workspace from someone else could point one
@@ -39,7 +39,7 @@ async function loaderFolder(folder: string): Promise<string | undefined> {
 
 /** Writes the loader of `workspace` unless it already holds exactly `loaderSource`; returns its path. */
 export async function writeLoader(workspace: string): Promise<string> {
-  const folder = join(workspace, ".jsnb");
+  const folder = join(workspace, ".nimbo");
   const path = join(folder, "loader.mjs");
   const unusable = await loaderFolder(folder);
   if (unusable !== undefined) throw new LoaderWriteFailed({ path, reason: unusable });

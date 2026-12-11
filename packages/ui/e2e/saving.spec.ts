@@ -87,7 +87,7 @@ test("the same cell changed on disk and here is a conflict, reloaded from its ba
 
 /** Runs `work` with the daemon's process stopped (SIGSTOP), then lets it go on. */
 async function stalled(world: { path: (...parts: string[]) => string }, work: () => Promise<void>) {
-  const { pid } = JSON.parse(await readFile(world.path(".jsnb", "server.json"), "utf8")) as {
+  const { pid } = JSON.parse(await readFile(world.path(".nimbo", "server.json"), "utf8")) as {
     pid: number;
   };
   process.kill(pid, "SIGSTOP");

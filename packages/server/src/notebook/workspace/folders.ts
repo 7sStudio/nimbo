@@ -3,7 +3,7 @@
 // that folder's own daemon (files/folders/daemon.ts) and this one stops after its answer (the handler's afterAnswer),
 // closing its notebooks as workspace.stop does. Before anything changes every open notebook with changes not on disk
 // is saved; one that cannot be saved (a conflict, a failing write) stops the open with its reason, so nothing is lost
-// silently. The folder opened is the workspace `nimbo open` there would find: the nearest folder holding `.jsnb/`, else
+// silently. The folder opened is the workspace `nimbo open` there would find: the nearest folder holding `.nimbo/`, else
 // the folder itself.
 import type { Log } from "../../events/log.js";
 import type { DaemonLaunch } from "../../files/folders/daemon.js";

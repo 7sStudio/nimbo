@@ -2,7 +2,7 @@
 // `./…` is a workspace module, anything else a package spec, a name (scoped or not) and an optional subpath
 // (`lodash-es/debounce`, `@stripe/stripe-js`). The path rule: an empty segment, a `.` or `..` segment, a
 // backslash or a NUL is refused anywhere; a workspace module's path below the workspace holds no segment that starts
-// with a dot (`.jsnb/`, `.env`, `.git/`, `.npmrc`) and ends in a module source extension; a package subpath holds no
+// with a dot (`.nimbo/`, `.env`, `.git/`, `.npmrc`) and ends in a module source extension; a package subpath holds no
 // segment that starts with a dot either, and what a package's bundle reads is checked in
 // packageBundle.ts (packageFileAllowed). `_/<key>/<name>[/<subpath>]` is the resolved form of a package folder the
 // daemon recorded (packageIndex.ts): a package name never starts with `_`. `<name>/.chunks/<hash>.js` (either form) is

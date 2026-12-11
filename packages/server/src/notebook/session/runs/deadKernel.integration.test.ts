@@ -29,7 +29,7 @@ describe("reads on a dead kernel", () => {
       const { pid } = await daemon.client.kernel.status({ notebook });
       process.kill(pid ?? 0, "SIGKILL");
       const dead = await daemon.events.until("kernel.status", (e) => e.data.state === "dead");
-      expect(await exitLines(ws.path(".jsnb/logs/daemon.log"))).toEqual([
+      expect(await exitLines(ws.path(".nimbo/logs/daemon.log"))).toEqual([
         expect.objectContaining({ level: "warn", notebook, signal: "SIGKILL" }),
       ]);
       const kernelDead = { code: 1003, data: { signal: "SIGKILL" } };

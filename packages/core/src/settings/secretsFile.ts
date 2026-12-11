@@ -1,11 +1,11 @@
-// `.jsnb/secrets.json`: each secret's flags under its `.env` name, never a value. Read strictly: an entry with an unknown
+// `.nimbo/secrets.json`: each secret's flags under its `.env` name, never a value. Read strictly: an entry with an unknown
 // flag or a wrong type is ignored with a warning naming it, keeping only what of it adds protection (`live: true`,
 // `public: false`); a file that is not one JSON object is malformed as a whole. Written with the names sorted, the flags
 // in one order, a flag at its default left out, an entry with nothing left out, and no file at all when nothing is left.
 import type { SecretFlags, SecretMeta, WeakeningFlag } from "./secrets.js";
 import { publicNameMatcher, secretNoteMax } from "./secrets.js";
 
-/** The file's name in the workspace's `.jsnb/` folder. */
+/** The file's name in the workspace's `.nimbo/` folder. */
 export const secretsFileName = "secrets.json";
 
 /** The most the file may hold: names and a few flags each. */
@@ -57,7 +57,7 @@ function protectiveOf(raw: unknown): SecretMeta {
 
 /** What a file that cannot be read whole says, and what applies instead. */
 export const unreadableWarning = (why: string): string =>
-  `.jsnb/${secretsFileName} is not read: ${why}. The key prefixes, secrets.publicNames and the live and public: false flags read before still apply; fix it by hand.`;
+  `.nimbo/${secretsFileName} is not read: ${why}. The key prefixes, secrets.publicNames and the live and public: false flags read before still apply; fix it by hand.`;
 
 const malformed = (why: string): SecretsFileRead => ({
   entries: new Map(),
@@ -83,7 +83,7 @@ export function parseSecretsFile(text: string): SecretsFileRead {
       continue;
     }
     const problem = entry;
-    warnings.push(`.jsnb/${secretsFileName}: the entry ${name} is ignored: ${problem}`);
+    warnings.push(`.nimbo/${secretsFileName}: the entry ${name} is ignored: ${problem}`);
     const kept = protectiveOf(raw);
     if (envName.test(name) && Object.keys(kept).length > 0) entries.set(name, kept);
   }

@@ -74,7 +74,7 @@ describe("the page cookie", () => {
       const [name = "", key = ""] = pair.split("=");
       expect(name).toBe(`nimbo-${String(port)}`);
       expect(key).not.toBe(token);
-      expect(await readFile(daemon.server.workspace + "/.jsnb/server.json", "utf8")).not.toContain(
+      expect(await readFile(daemon.server.workspace + "/.nimbo/server.json", "utf8")).not.toContain(
         key,
       );
       const cookie = { cookie: pair, "sec-fetch-site": "same-origin" };

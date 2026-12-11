@@ -31,7 +31,7 @@ async function daemonOver(folder: Workspace) {
 /** Stops the daemon a test did not start itself (the one workspace.open started) before its folder goes. */
 function stopLater(folder: Workspace): void {
   beforeRemoval(folder.dir, async () => {
-    if (!existsSync(folder.path(".jsnb/server.json"))) return;
+    if (!existsSync(folder.path(".nimbo/server.json"))) return;
     const { port, token } = await readServerJson(folder);
     await postRpc(port, token, call("workspace.stop")).catch(() => undefined);
   });
@@ -63,9 +63,9 @@ describe("workspace.open", () => {
         result: { root },
       });
       expect(await daemon.exited).toEqual({ code: 0, signal: null });
-      expect(existsSync(a.path(".jsnb/server.json"))).toBe(false);
+      expect(existsSync(a.path(".nimbo/server.json"))).toBe(false);
       expect((await readServerJson(b)).port).toBe(other.port);
-      expect(existsSync(b.path(".jsnb/logs/stderr.log"))).toBe(true);
+      expect(existsSync(b.path(".nimbo/logs/stderr.log"))).toBe(true);
       const recent = JSON.parse(await readFile(a.path(".user-config/recent.json"), "utf8")) as {
         folders: { path: string }[];
       };

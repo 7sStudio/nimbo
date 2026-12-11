@@ -166,7 +166,7 @@ describe("what no setting shows", () => {
         await user(daemon, "secrets.redactForAgents", false);
         const book = await createNotebook(daemon);
         const { execution } = await book.ran(
-          'JSON.parse(require("node:fs").readFileSync(".jsnb/server.json", "utf8")).token',
+          'JSON.parse(require("node:fs").readFileSync(".nimbo/server.json", "utf8")).token',
         );
         const text = JSON.stringify(execution.outputs);
         expect(text).not.toContain(daemon.token);
@@ -186,10 +186,10 @@ describe("the logs", () => {
           await user(daemon, "secrets.redactLogs", redactLogs);
           const book = await createNotebook(daemon);
           await book.ran(
-            'require("node:fs").writeSync(1, env.SECRET_KEY + " " + JSON.parse(require("node:fs").readFileSync(".jsnb/server.json", "utf8")).token + "\\n")',
+            'require("node:fs").writeSync(1, env.SECRET_KEY + " " + JSON.parse(require("node:fs").readFileSync(".nimbo/server.json", "utf8")).token + "\\n")',
           );
           await daemon.stop();
-          const logs = ws.path(".jsnb/logs");
+          const logs = ws.path(".nimbo/logs");
           for (const name of await readdir(logs)) text += await readFile(`${logs}/${name}`, "utf8");
           expect(text).not.toContain(daemon.token);
         },
@@ -237,7 +237,7 @@ describe("the scope of the secrets settings", () => {
         });
         // ui.theme says when the daemon read the file again; the secrets keys in it change nothing
         await writeFile(
-          ws.path(".jsnb/settings.json"),
+          ws.path(".nimbo/settings.json"),
           '{ "secrets.showInOutputs": true, "secrets.redactForAgents": false, "ui.theme": "dark" }\n',
         );
         await daemon.events.until("settings.changed", (event) => event.data.key === "ui.theme");

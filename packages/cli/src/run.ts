@@ -56,7 +56,7 @@ const interactive = (io: Io): boolean => io.isTTY && io.outputIsTTY === true;
 
 /** What bare nimbo on a terminal adds to the help outside a workspace. */
 const noWorkspaceHint =
-  "No workspace here (no .jsnb/ folder in this folder or above it): nimbo open makes this folder one and opens its Home page.";
+  "No workspace here (no .nimbo/ folder in this folder or above it): nimbo open makes this folder one and opens its Home page.";
 
 /**
  * No command named: bare nimbo on a terminal inside a workspace opens the Home page; anywhere else, and for

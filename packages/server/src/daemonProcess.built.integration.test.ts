@@ -20,14 +20,14 @@ describe("dist/main.js", () => {
       const listening = await daemon.listening;
       const server = await readServerJson(ws);
       expect(server).toMatchObject({ pid: daemon.child.pid, port: listening.port });
-      expect((await stat(ws.path(".jsnb/server.json"))).mode & 0o777).toBe(0o600);
+      expect((await stat(ws.path(".nimbo/server.json"))).mode & 0o777).toBe(0o600);
       const answer = await postRpc(listening.port, server.token, info);
       expect(bodyOf(answer)).toMatchObject({
         result: { startedAt: server.startedAt, pid: server.pid },
       });
       daemon.child.kill("SIGTERM");
       expect(await daemon.exited).toEqual({ code: 0, signal: null });
-      expect(existsSync(ws.path(".jsnb/server.json"))).toBe(false);
+      expect(existsSync(ws.path(".nimbo/server.json"))).toBe(false);
     });
   });
 });
@@ -38,7 +38,7 @@ describe("dist/main.js and its parent", () => {
       const daemon = spawnBuiltDaemon(ws);
       daemon.child.stdout?.destroy(); // the CLI died right after forking: the listening line meets a dead pipe (EPIPE)
       await expect
-        .poll(() => existsSync(ws.path(".jsnb/server.json")), { timeout: 10_000 })
+        .poll(() => existsSync(ws.path(".nimbo/server.json")), { timeout: 10_000 })
         .toBe(true);
       const server = await readServerJson(ws);
       const answer = await postRpc(server.port, server.token, info);
@@ -63,7 +63,7 @@ describe("dist/main.js and its parent", () => {
           );
         } else daemon.child.kill(stop);
         expect(await daemon.exited).toEqual({ code: 0, signal: null });
-        expect(existsSync(ws.path(".jsnb/server.json"))).toBe(false);
+        expect(existsSync(ws.path(".nimbo/server.json"))).toBe(false);
       }
     });
   });
@@ -98,7 +98,7 @@ describe("dist/main.js's failures", () => {
       expect(JSON.parse(second.stderr())).toMatchObject({ name: "DaemonRunning" });
       first.child.kill("SIGKILL");
       await first.exited;
-      await writeFile(ws.path(".jsnb/server.json"), JSON.stringify(stale), { mode: 0o600 });
+      await writeFile(ws.path(".nimbo/server.json"), JSON.stringify(stale), { mode: 0o600 });
       const third = spawnBuiltDaemon(ws);
       const listening = await third.listening;
       expect((await readServerJson(ws)).port).toBe(listening.port);

@@ -20,7 +20,7 @@ exports[`the API errors > undefined carries code 1004 and is a JsnbError 1`] = `
 
 exports[`the API errors > undefined carries code 1005 and is a JsnbError 1`] = `"demo.jsnb already exists. Open it with notebook.open or choose another path."`;
 
-exports[`the API errors > undefined carries code 1006 and is a JsnbError 1`] = `"The token is missing or wrong. Read it from .jsnb/server.json in the workspace."`;
+exports[`the API errors > undefined carries code 1006 and is a JsnbError 1`] = `"The token is missing or wrong. Read it from .nimbo/server.json in the workspace."`;
 
 exports[`the API errors > undefined carries code 1007 and is a JsnbError 1`] = `"demo.jsnb changed on disk since it was last written. Reload it with notebook.reload or overwrite it with notebook.save { force: true }."`;
 

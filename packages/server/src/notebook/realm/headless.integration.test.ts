@@ -32,7 +32,7 @@ const skipped = found ? "" : " (skipped: no Chrome, Chromium or Edge on this mac
 
 /** The pids of the headless browsers (not their helpers) whose profile is in `workspace`. */
 function browsersOf(workspace: string): number[] {
-  const profile = join(workspace, ".jsnb", "headless", "profile-");
+  const profile = join(workspace, ".nimbo", "headless", "profile-");
   return execFileSync("ps", ["-axww", "-o", "pid=,args="], { encoding: "utf8" })
     .split("\n")
     .filter(
@@ -42,7 +42,7 @@ function browsersOf(workspace: string): number[] {
 }
 
 const profilesOf = (workspace: string): string[] => {
-  const dir = join(workspace, ".jsnb", "headless");
+  const dir = join(workspace, ".nimbo", "headless");
   return existsSync(dir) ? readdirSync(dir) : [];
 };
 
@@ -289,7 +289,7 @@ suite(`a headless browser that hangs at start${skipped}`, { timeout: 150_000 }, 
 
 /** The CPU seconds each renderer of the headless browsers of `workspace` has used. */
 function rendererTimes(workspace: string): Map<number, number> {
-  const profile = join(workspace, ".jsnb", "headless", "profile-");
+  const profile = join(workspace, ".nimbo", "headless", "profile-");
   const lines = execFileSync("ps", ["-axww", "-o", "pid=,time=,args="], { encoding: "utf8" }).split(
     "\n",
   );

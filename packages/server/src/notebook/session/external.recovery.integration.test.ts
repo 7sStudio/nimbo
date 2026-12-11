@@ -1,6 +1,6 @@
 // The conflict's state as a page reads it, and the recovery copy of unsaved text: a conflict
 // that ends by itself says so, and notebook.get carries it; text a conflict or a failing save holds survives a close
-// in `.jsnb/recovery/` and comes back as a conflict at the next open, whatever the length of the path; a copy is never
+// in `.nimbo/recovery/` and comes back as a conflict at the next open, whatever the length of the path; a copy is never
 // written or read through a link put in place of the folder, and one of another notebook at the path, or one that
 // cannot be read, is set aside, not taken.
 import { createHash } from "node:crypto";
@@ -33,7 +33,7 @@ type Paths = { path: (...parts: string[]) => string };
 
 const copyName = (ref: string) => `${createHash("sha256").update(ref).digest("hex")}.json`;
 
-const recoveryFile = (ws: Paths, ref = notebook) => ws.path(".jsnb", "recovery", copyName(ref));
+const recoveryFile = (ws: Paths, ref = notebook) => ws.path(".nimbo", "recovery", copyName(ref));
 
 /** `cell` made "mine" here and "theirs" on disk, with autosave off: an open conflict on it. */
 async function conflicted(daemon: Daemon, path: string, cell: string, ref = notebook) {
@@ -54,10 +54,10 @@ async function outsideFolder<T>(work: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
-/** `.jsnb/recovery` replaced by a link to `dir`, as another program could once the daemon runs. */
+/** `.nimbo/recovery` replaced by a link to `dir`, as another program could once the daemon runs. */
 async function linkRecovery(ws: Paths, dir: string) {
-  await rm(ws.path(".jsnb", "recovery"), { recursive: true });
-  await symlink(dir, ws.path(".jsnb", "recovery"));
+  await rm(ws.path(".nimbo", "recovery"), { recursive: true });
+  await symlink(dir, ws.path(".nimbo", "recovery"));
 }
 
 describe("a conflict that ends by itself", () => {
@@ -152,7 +152,7 @@ describe("a recovery folder replaced by a symbolic link after the start", () => 
         const { ids } = await threeSaved(daemon);
         await linkRecovery(ws, outside);
         await conflicted(daemon, ws.path(notebook), ids[2]);
-        const log = ws.path(".jsnb", "logs", "daemon.log");
+        const log = ws.path(".nimbo", "logs", "daemon.log");
         await logged(log, "the recovery copy could not be kept");
         await daemon.client.notebook.close({ notebook });
         await logged(log, "its recovery copy could not be written: they are lost");
@@ -226,7 +226,7 @@ describe("a recovery copy that is not this file's", () => {
       const opened = (await daemon.client.notebook.get({ notebook })).notebook;
       expect(opened.cells.map((each) => each.source)).toEqual(["# another"]);
       expect(opened.conflict).toBeUndefined();
-      const folder = ws.path(".jsnb", "recovery");
+      const folder = ws.path(".nimbo", "recovery");
       const asides = await readdir(folder);
       expect(asides).toHaveLength(1);
       expect(asides[0]).toMatch(/\.orphaned-.+\.json$/);

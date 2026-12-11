@@ -50,10 +50,10 @@ describe("runDaemon", () => {
         const exit = runDaemon(["--user-config", ws.path(".user")], host);
         await host.firstLine;
         expect(host.out()).toMatch(/^\{"event":"listening","url":"http:\/\/127\.0\.0\.1:\d+",/);
-        expect(existsSync(ws.path(".jsnb/server.json"))).toBe(true);
+        expect(existsSync(ws.path(".nimbo/server.json"))).toBe(true);
         host.emit(signal);
         expect(await exit).toBe(0);
-        expect(existsSync(ws.path(".jsnb/server.json"))).toBe(false);
+        expect(existsSync(ws.path(".nimbo/server.json"))).toBe(false);
       }
     });
   });
@@ -64,7 +64,7 @@ describe("runDaemon", () => {
       const exit = runDaemon(["--user-config", ws.path(".user")], host);
       host.emit("SIGTERM");
       expect(await exit).toBe(0);
-      expect(existsSync(ws.path(".jsnb/server.json"))).toBe(false);
+      expect(existsSync(ws.path(".nimbo/server.json"))).toBe(false);
     });
   });
 

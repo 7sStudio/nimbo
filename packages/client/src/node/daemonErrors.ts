@@ -3,7 +3,7 @@ import { JsnbError } from "@jsnb/core";
 
 type Cause = { readonly cause?: unknown };
 
-/** `.jsnb/server.json` is there but cannot be read (another user's, a folder): no daemon can be reached. */
+/** `.nimbo/server.json` is there but cannot be read (another user's, a folder): no daemon can be reached. */
 export class ServerFileUnreadable extends JsnbError {
   declare readonly data: { readonly path: string; readonly code: string };
   constructor(data: { readonly path: string; readonly code: string }, options: Cause = {}) {

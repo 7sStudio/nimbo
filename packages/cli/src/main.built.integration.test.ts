@@ -146,7 +146,7 @@ describe("dist/main.js", () => {
         out: `Stopped the daemon for ${real}.\n`,
       });
       await expect
-        .poll(() => existsSync(ws.path(".jsnb/server.json")), { timeout: 10_000, interval: 20 })
+        .poll(() => existsSync(ws.path(".nimbo/server.json")), { timeout: 10_000, interval: 20 })
         .toBe(false);
     });
   });
@@ -156,7 +156,7 @@ describe("nimbo stop of a daemon that does not answer", () => {
   it("is DaemonUnresponsive, exit 3, and --force ends its process", async () => {
     await withWorkspace(async (ws) => {
       expect((await jsnbBin(ws, ["config", "set", "editor.fontSize", "15"])).code).toBe(0);
-      const { pid } = JSON.parse(await readFile(ws.path(".jsnb/server.json"), "utf8")) as {
+      const { pid } = JSON.parse(await readFile(ws.path(".nimbo/server.json"), "utf8")) as {
         pid: number;
       };
       process.kill(pid, "SIGSTOP");

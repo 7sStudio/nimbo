@@ -1,7 +1,7 @@
 // The daemon's own redaction: the rules kernel-node applies (non-public .env values of the minimum length or more, as
 // written and escaped, the key-prefix tokens, the extra patterns) plus the daemon's token and page key, which are masked
 // everywhere whatever the settings. It knows every .env value it has read in this daemon's life, so a secret printed
-// before it left the file is still masked on its way to a file or an agent. `.env` and `.jsnb/secrets.json` are looked
+// before it left the file is still masked on its way to a file or an agent. `.env` and `.nimbo/secrets.json` are looked
 // at again when their identity changed, at most every 250 ms of use and at once after `refresh()`. The settings and the
 // secrets' flags decide, through core's secretsPolicy, what each consumer gets: `view(consumer)` masks every secret, or
 // every one but those flagged `show` where that consumer may see them, or only the token where it may see them all.

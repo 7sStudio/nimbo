@@ -1,6 +1,6 @@
 // The tutorial's progress on a real daemon and a real kernel: what examples.list says of a lesson as its copy is made,
 // opened and run in, the cells that do not count (one the learner added, a run in a copy at another path), what
-// survives a restart of the daemon in `.jsnb/tutorial.json`, and a file there that is not the record or is a link.
+// survives a restart of the daemon in `.nimbo/tutorial.json`, and a file there that is not the record or is a link.
 import { lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 
 import { describe, expect, it } from "vitest";
@@ -63,7 +63,7 @@ describe("the tutorial's progress", () => {
     });
   }, 120_000);
 
-  it("is kept in .jsnb/tutorial.json across a restart of the daemon", async () => {
+  it("is kept in .nimbo/tutorial.json across a restart of the daemon", async () => {
     await withDaemon(async (daemon, ws) => {
       await daemon.client.examples.copy({ name: first });
       await daemon.client.notebook.open({ path: copy });
@@ -71,7 +71,7 @@ describe("the tutorial's progress", () => {
       const before = (await lessonOf(daemon)).progress;
       await daemon.stop();
 
-      const file = ws.path(".jsnb", "tutorial.json");
+      const file = ws.path(".nimbo", "tutorial.json");
       expect((await lstat(file)).mode & 0o777).toBe(0o600);
       expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
         version: 1,
@@ -84,7 +84,7 @@ describe("the tutorial's progress", () => {
 
   it("starts over from a file that is not the record, and never reads through a link", async () => {
     await withDaemon(async (daemon, ws) => {
-      await writeFile(ws.path(".jsnb", "tutorial.json"), '{ "version": 2, "lessons": [] }\n');
+      await writeFile(ws.path(".nimbo", "tutorial.json"), '{ "version": 2, "lessons": [] }\n');
       expect((await lessonOf(daemon)).progress?.state).toBe("new");
       await daemon.stop();
 
@@ -94,15 +94,15 @@ describe("the tutorial's progress", () => {
         lessons: { [first]: { lastActive: "2026-01-01T00:00:00.000Z", ran: code } },
       });
       await writeFile(ws.path("elsewhere", "progress.json"), planted);
-      await rm(ws.path(".jsnb", "tutorial.json"));
-      await symlink(ws.path("elsewhere", "progress.json"), ws.path(".jsnb", "tutorial.json"));
+      await rm(ws.path(".nimbo", "tutorial.json"));
+      await symlink(ws.path("elsewhere", "progress.json"), ws.path(".nimbo", "tutorial.json"));
       const again = await startDaemon(ws);
       expect((await lessonOf(again)).progress?.state).toBe("new");
 
       await again.client.examples.copy({ name: first });
       await again.client.notebook.open({ path: copy });
       await again.stop();
-      expect((await lstat(ws.path(".jsnb", "tutorial.json"))).isSymbolicLink()).toBe(false);
+      expect((await lstat(ws.path(".nimbo", "tutorial.json"))).isSymbolicLink()).toBe(false);
       expect(await readFile(ws.path("elsewhere", "progress.json"), "utf8")).toBe(planted);
     });
   }, 60_000);

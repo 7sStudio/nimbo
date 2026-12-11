@@ -1,6 +1,6 @@
 // A log file rotated at a size (5 × 1 MB): `name.log`, then `name.log.1` … `name.log.4`, the oldest
 // dropped. Writes are synchronous appends, so a line logged right before a crash is on disk and lines never interleave.
-// A log file is never opened through a symbolic link (O_NOFOLLOW): a link planted in `.jsnb/logs` is WorkspaceUnusable.
+// A log file is never opened through a symbolic link (O_NOFOLLOW): a link planted in `.nimbo/logs` is WorkspaceUnusable.
 // Neither the open nor a write throws anything else (a full disk must not end the daemon or a notebook's open):
 // a file that cannot be opened is opened again at the next line, a line that cannot be written, or
 // whose rotation fails, is dropped and `write` says so, and a line cut short is cut back off the file (ftruncate, which

@@ -82,7 +82,7 @@ const workspace = (call: Caller) =>
     listFolders: bindOptional(call, workspaceListFolders, {}),
     /** List the workspace folders opened lately on this computer. The latest first (at most ten, kept in the user's config folder), each with whether it is still a folder there and whether it is the one open here. */
     recentFolders: bindOptional(call, workspaceRecentFolders, {}),
-    /** Switch to another workspace folder. Its own daemon is found or started, then this daemon closes its notebooks (saving each first; one that cannot be saved stops it) and stops, and the answer is the address of the other daemon's Home with its token. Opening a folder writes its .jsnb/ as nimbo open there does. */
+    /** Switch to another workspace folder. Its own daemon is found or started, then this daemon closes its notebooks (saving each first; one that cannot be saved stops it) and stops, and the answer is the address of the other daemon's Home with its token. Opening a folder writes its .nimbo/ as nimbo open there does. */
     open: bind(call, workspaceOpen),
   }) as const;
 
@@ -172,7 +172,7 @@ const kernel = (call: Caller) =>
     restart: bind(call, kernelRestart),
     /** List what the kernel or the page defines, with previews. What is defined now, with a short preview per binding: the server realm unless realm says client. */
     scope: bind(call, kernelScope),
-    /** Read the end of the kernel's log file. Its path (.jsnb/logs/kernel-<notebook>.log) and its last lines. */
+    /** Read the end of the kernel's log file. Its path (.nimbo/logs/kernel-<notebook>.log) and its last lines. */
     log: bind(call, kernelLog),
     /** List the routes the kernel serves, with their hit counts. Each with the cell that registered it, its URL and a hit count. */
     routes: bind(call, kernelRoutes),
@@ -202,13 +202,13 @@ const packages = (call: Caller) =>
 
 const secrets = (call: Caller) =>
   ({
-    /** List the secrets in the workspace .env with their flags, never their values. A server cell reads one as env.NAME; a client cell reads only the public ones, also as env.NAME. Each says whether it is live (by its flag, or by a sk_live_ or rk_live_ prefix: livePrefix) and held back while secrets.allowLiveKeys is off, public and read by client cells, shown in the page's outputs, its note, and the flags .jsnb/secrets.json holds that are pending: a public or show flag nobody accepted through nimbo is not applied, since the file can come with a cloned repository (secrets.accept applies it). Outputs show *** in place of a secret's value unless the user shows it, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off. warnings says what of .jsnb/secrets.json could not be read. */
+    /** List the secrets in the workspace .env with their flags, never their values. A server cell reads one as env.NAME; a client cell reads only the public ones, also as env.NAME. Each says whether it is live (by its flag, or by a sk_live_ or rk_live_ prefix: livePrefix) and held back while secrets.allowLiveKeys is off, public and read by client cells, shown in the page's outputs, its note, and the flags .nimbo/secrets.json holds that are pending: a public or show flag nobody accepted through nimbo is not applied, since the file can come with a cloned repository (secrets.accept applies it). Outputs show *** in place of a secret's value unless the user shows it, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off. warnings says what of .nimbo/secrets.json could not be read. */
     list: bindOptional(call, secretsList, {}),
-    /** Write one secret to the workspace .env, with its flags if given. They go to .jsnb/secrets.json. The kernel sees it on the next run, where a server cell reads it as env.NAME. Flags: live (a live or production credential: held back from cells, which read it as unset, while secrets.allowLiveKeys is off; a value starting sk_live_ or rk_live_ is live whatever the flag says, so live: false is refused for it), public (client cells may read it and redaction leaves it alone; without it secrets.publicNames decide, and public: false keeps a matching name private), show (printed as it is in the page's outputs, while saved files, agents and logs keep *** under their own settings), note (a line of text for people, at most 200 characters, never holding a secret's value). A flag left out stays as it is. */
+    /** Write one secret to the workspace .env, with its flags if given. They go to .nimbo/secrets.json. The kernel sees it on the next run, where a server cell reads it as env.NAME. Flags: live (a live or production credential: held back from cells, which read it as unset, while secrets.allowLiveKeys is off; a value starting sk_live_ or rk_live_ is live whatever the flag says, so live: false is refused for it), public (client cells may read it and redaction leaves it alone; without it secrets.publicNames decide, and public: false keeps a matching name private), show (printed as it is in the page's outputs, while saved files, agents and logs keep *** under their own settings), note (a line of text for people, at most 200 characters, never holding a secret's value). A flag left out stays as it is. */
     set: bind(call, secretsSet),
-    /** Change a secret's flags, not its value. They go to .jsnb/secrets.json and apply from the next run, without a restart. The secret must be in .env. Flags: live (a live or production credential: held back from cells, which read it as unset, while secrets.allowLiveKeys is off; a value starting sk_live_ or rk_live_ is live whatever the flag says, so live: false is refused for it), public (client cells may read it and redaction leaves it alone; without it secrets.publicNames decide, and public: false keeps a matching name private), show (printed as it is in the page's outputs, while saved files, agents and logs keep *** under their own settings), note (a line of text for people, at most 200 characters, never holding a secret's value). A flag left out stays as it is. Setting public or show here also accepts it where it was pending. A value a cell already copied into its own variables stays there until kernel.restart. */
+    /** Change a secret's flags, not its value. They go to .nimbo/secrets.json and apply from the next run, without a restart. The secret must be in .env. Flags: live (a live or production credential: held back from cells, which read it as unset, while secrets.allowLiveKeys is off; a value starting sk_live_ or rk_live_ is live whatever the flag says, so live: false is refused for it), public (client cells may read it and redaction leaves it alone; without it secrets.publicNames decide, and public: false keeps a matching name private), show (printed as it is in the page's outputs, while saved files, agents and logs keep *** under their own settings), note (a line of text for people, at most 200 characters, never holding a secret's value). A flag left out stays as it is. Setting public or show here also accepts it where it was pending. A value a cell already copied into its own variables stays there until kernel.restart. */
     flag: bind(call, secretsFlag),
-    /** Apply the pending flags of one secret. They are the public and show flags .jsnb/secrets.json holds that nobody set or accepted through nimbo (a file that came with a cloned repository). The acceptance is kept in the user's config folder, for this workspace. Answers the flags accepted. */
+    /** Apply the pending flags of one secret. They are the public and show flags .nimbo/secrets.json holds that nobody set or accepted through nimbo (a file that came with a cloned repository). The acceptance is kept in the user's config folder, for this workspace. Answers the flags accepted. */
     accept: bind(call, secretsAccept),
     /** Remove one secret from the workspace .env, with its flags. Every line that sets it goes. A cell that reads it gets EnvNotSet from the next run. */
     remove: bind(call, secretsRemove),
@@ -226,7 +226,7 @@ const settings = (call: Caller) =>
 
 const keybindings = (call: Caller) =>
   ({
-    /** List the keyboard shortcuts in effect and their conflicts. The defaults, then the user's keybindings.json, then the workspace's (.jsnb/keybindings.json), as VS Code's; each with its when clause, the file it comes from and the commands it conflicts with. Filter by command, key (cmd+k, as written in the file) or source. */
+    /** List the keyboard shortcuts in effect and their conflicts. The defaults, then the user's keybindings.json, then the workspace's (.nimbo/keybindings.json), as VS Code's; each with its when clause, the file it comes from and the commands it conflicts with. Filter by command, key (cmd+k, as written in the file) or source. */
     list: bindOptional(call, keybindingsList, {}),
     /** Give a command exactly these keys, or none. An empty list, or `--keys ''` on the command line, unbinds it. Written to the user's keybindings.json (the default) or the workspace's, as VS Code's Keyboard Shortcuts editor does: removals of the keys it had, bindings of the new ones. Keys as cmd+shift+r, a chord as cmd+k cmd+r. Applies at once in every open page. */
     set: bind(call, keybindingsSet),
@@ -244,7 +244,7 @@ const examples = (call: Caller) =>
 
 const cache = (call: Caller) =>
   ({
-    /** Clear the workspace's cache of package bundles. The cache is .jsnb/cache/npm/; safe while notebooks run: each package is bundled again at its next import. Answers how many bundle folders and bytes were removed. */
+    /** Clear the workspace's cache of package bundles. The cache is .nimbo/cache/npm/; safe while notebooks run: each package is bundled again at its next import. Answers how many bundle folders and bytes were removed. */
     clear: bindOptional(call, cacheClear, {}),
   }) as const;
 

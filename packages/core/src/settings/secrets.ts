@@ -61,7 +61,7 @@ export function publicNameMatcher(patterns: readonly string[]): (name: string) =
   return (name) => compiled.some((each) => each.test(name));
 }
 
-/** A secret's flags as `.jsnb/secrets.json` holds them, under its `.env` name: never a value. */
+/** A secret's flags as `.nimbo/secrets.json` holds them, under its `.env` name: never a value. */
 export type SecretMeta = {
   /** A live (production) credential, held back while secrets.allowLiveKeys is off. */
   readonly live?: boolean;

@@ -33,7 +33,7 @@ export const SecretInfo = z.object({
   /** Printed as it is in the page's outputs. */
   show: z.boolean(),
   note: z.string().optional(),
-  /** Flags `.jsnb/secrets.json` holds that nobody accepted yet: not applied until secrets.accept. */
+  /** Flags `.nimbo/secrets.json` holds that nobody accepted yet: not applied until secrets.accept. */
   pending: z.array(z.enum(weakeningFlags)),
 });
 export type SecretInfo = z.infer<typeof SecretInfo>;
@@ -44,14 +44,14 @@ const flagsText =
 export const secretsList = defineCommand({
   name: "secrets.list",
   description:
-    "List the secrets in the workspace .env with their flags, never their values. A server cell reads one as env.NAME; a client cell reads only the public ones, also as env.NAME. Each says whether it is live (by its flag, or by a sk_live_ or rk_live_ prefix: livePrefix) and held back while secrets.allowLiveKeys is off, public and read by client cells, shown in the page's outputs, its note, and the flags .jsnb/secrets.json holds that are pending: a public or show flag nobody accepted through nimbo is not applied, since the file can come with a cloned repository (secrets.accept applies it). Outputs show *** in place of a secret's value unless the user shows it, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off. warnings says what of .jsnb/secrets.json could not be read.",
+    "List the secrets in the workspace .env with their flags, never their values. A server cell reads one as env.NAME; a client cell reads only the public ones, also as env.NAME. Each says whether it is live (by its flag, or by a sk_live_ or rk_live_ prefix: livePrefix) and held back while secrets.allowLiveKeys is off, public and read by client cells, shown in the page's outputs, its note, and the flags .nimbo/secrets.json holds that are pending: a public or show flag nobody accepted through nimbo is not applied, since the file can come with a cloned repository (secrets.accept applies it). Outputs show *** in place of a secret's value unless the user shows it, and what the CLI and MCP return stays redacted unless secrets.redactForAgents is off. warnings says what of .nimbo/secrets.json could not be read.",
   input: z.object({}),
   output: z.object({ secrets: z.array(SecretInfo), warnings: z.array(z.string()) }),
 });
 
 export const secretsSet = defineCommand({
   name: "secrets.set",
-  description: `Write one secret to the workspace .env, with its flags if given. They go to .jsnb/secrets.json. The kernel sees it on the next run, where a server cell reads it as env.NAME. ${flagsText}`,
+  description: `Write one secret to the workspace .env, with its flags if given. They go to .nimbo/secrets.json. The kernel sees it on the next run, where a server cell reads it as env.NAME. ${flagsText}`,
   input: z.object({ name, value: z.string(), ...flagFields }),
   output: z.object({ secret: SecretInfo }),
   tags: { mutating: true },
@@ -59,7 +59,7 @@ export const secretsSet = defineCommand({
 
 export const secretsFlag = defineCommand({
   name: "secrets.flag",
-  description: `Change a secret's flags, not its value. They go to .jsnb/secrets.json and apply from the next run, without a restart. The secret must be in .env. ${flagsText} Setting public or show here also accepts it where it was pending. A value a cell already copied into its own variables stays there until kernel.restart.`,
+  description: `Change a secret's flags, not its value. They go to .nimbo/secrets.json and apply from the next run, without a restart. The secret must be in .env. ${flagsText} Setting public or show here also accepts it where it was pending. A value a cell already copied into its own variables stays there until kernel.restart.`,
   input: z.object({ name, ...flagFields }),
   output: z.object({ secret: SecretInfo }),
   tags: { mutating: true, idempotent: true },
@@ -68,7 +68,7 @@ export const secretsFlag = defineCommand({
 export const secretsAccept = defineCommand({
   name: "secrets.accept",
   description:
-    "Apply the pending flags of one secret. They are the public and show flags .jsnb/secrets.json holds that nobody set or accepted through nimbo (a file that came with a cloned repository). The acceptance is kept in the user's config folder, for this workspace. Answers the flags accepted.",
+    "Apply the pending flags of one secret. They are the public and show flags .nimbo/secrets.json holds that nobody set or accepted through nimbo (a file that came with a cloned repository). The acceptance is kept in the user's config folder, for this workspace. Answers the flags accepted.",
   input: z.object({ name }),
   output: z.object({ accepted: z.array(z.enum(weakeningFlags)), secret: SecretInfo }),
   tags: { mutating: true, idempotent: true },

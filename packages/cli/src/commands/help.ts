@@ -110,7 +110,7 @@ const areaSummaries: Readonly<Record<string, string>> = {
 const areaUsage: Readonly<Record<string, readonly Block[]>> = {
   secrets: [
     text(
-      "A server cell reads a secret as env.NAME; a client cell reads only the public ones (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed, or a public flag), also as env.NAME. Outputs show *** for a secret unless secrets.showInOutputs is on or it is flagged show; what the CLI returns stays redacted unless secrets.redactForAgents is off. Values are never printed; flags live in .jsnb/secrets.json.",
+      "A server cell reads a secret as env.NAME; a client cell reads only the public ones (secrets.publicNames: PUBLIC_* and *_PUBLISHABLE_KEY unless changed, or a public flag), also as env.NAME. Outputs show *** for a secret unless secrets.showInOutputs is on or it is flagged show; what the CLI returns stays redacted unless secrets.redactForAgents is off. Values are never printed; flags live in .nimbo/secrets.json.",
     ),
     heading("Examples:"),
     rows([
@@ -122,7 +122,7 @@ const areaUsage: Readonly<Record<string, readonly Block[]>> = {
       ["nimbo secrets flag --name PUBLIC_TOKEN --no-public", "private despite secrets.publicNames"],
       [
         "nimbo secrets accept --name DEBUG_TOKEN",
-        "apply the flags a cloned .jsnb/secrets.json holds",
+        "apply the flags a cloned .nimbo/secrets.json holds",
       ],
       ["nimbo secrets remove --name OLD_KEY --yes", "its .env lines and its flags"],
     ]),

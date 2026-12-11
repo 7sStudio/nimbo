@@ -21,13 +21,13 @@ export async function modulesOf(
   options: { readonly timeoutMs?: number; readonly concurrency?: number } = {},
 ) {
   const root = await realpath(ws.dir);
-  await mkdir(join(root, ".jsnb/cache/npm"), { recursive: true }); // as the daemon makes it at its start
+  await mkdir(join(root, ".nimbo/cache/npm"), { recursive: true }); // as the daemon makes it at its start
   const logged: Logged[] = [];
   const note = (fields: Readonly<Record<string, unknown>>, message: string): void => {
     logged.push({ fields, message });
   };
   const npm = createNpmModules(
-    { root, cacheDir: join(root, ".jsnb/cache/npm") },
+    { root, cacheDir: join(root, ".nimbo/cache/npm") },
     {
       timeoutMs: options.timeoutMs ?? 30_000,
       ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),

@@ -34,7 +34,7 @@ describe("a close while the kernel still starts", () => {
       await daemon.client.notebook.create({ path: "a.jsnb" });
       await daemon.client.notebook.close({ notebook: "a.jsnb" });
       await daemon.stop();
-      const lines = (await readFile(ws.path(".jsnb/logs/daemon.log"), "utf8")).split("\n");
+      const lines = (await readFile(ws.path(".nimbo/logs/daemon.log"), "utf8")).split("\n");
       expect(lines.filter((line) => line.includes("could not start"))).toEqual([]);
       const stopped = lines.find((line) => line.includes("stopped while it started"));
       expect(JSON.parse(stopped ?? "{}")).toMatchObject({ level: "info" });
@@ -48,7 +48,7 @@ describe("a close while the kernel still starts", () => {
       await daemon.client.notebook.create({ path: "a.jsnb" }); // its kernel's start waits in the Node check
       const logAtAnswer = daemon.client.notebook
         .close({ notebook: "a.jsnb" })
-        .then(() => readFile(ws.path(".jsnb/logs/daemon.log"), "utf8"));
+        .then(() => readFile(ws.path(".nimbo/logs/daemon.log"), "utf8"));
       await node.open();
       expect(await logAtAnswer).toContain("a kernel was stopped while it started");
     });
@@ -58,7 +58,7 @@ describe("a close while the kernel still starts", () => {
 describe("kernel.restart while the kernel still starts", () => {
   it("launches the new kernel only once the old start ended, its end logged", async () => {
     await withDaemon(async (daemon, ws) => {
-      const [calls, log] = [ws.path("calls"), ws.path(".jsnb/logs/daemon.log")];
+      const [calls, log] = [ws.path("calls"), ws.path(".nimbo/logs/daemon.log")];
       const seen = `grep -c 'a kernel was stopped while it started' '${log}' >> '${calls}'`;
       const node = await gatedNode(ws.path("."), { once: true, onCall: seen });
       await daemon.client.settings.set({ key: "kernel.nodePath", value: node.path });

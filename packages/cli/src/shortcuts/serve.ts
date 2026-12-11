@@ -11,7 +11,7 @@ import { readShortcut } from "./shortcut.js";
 
 const help = `nimbo serve: run the workspace's daemon in the foreground, its log on the terminal, no browser
 
-Its log goes to the terminal as well as .jsnb/logs/daemon.log; Ctrl-C (SIGINT), SIGTERM, or closing the terminal
+Its log goes to the terminal as well as .nimbo/logs/daemon.log; Ctrl-C (SIGINT), SIGTERM, or closing the terminal
 (SIGHUP) stops it cleanly.
 Exits with the daemon's code: 0 after a clean stop, 1 when it could not start (another daemon serves the workspace,
 the folder cannot be used), 2 for arguments it could not use. Its stderr comes through the CLI; a failure prints as

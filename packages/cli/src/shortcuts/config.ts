@@ -31,7 +31,7 @@ import type { Shortcut } from "./shortcut.js";
 
 const help = `nimbo config get|set|unset|path|schema: read and change settings
 
-Defaults < the user file < the workspace file (.jsnb/settings.json), as VS Code's user and workspace settings: a
+Defaults < the user file < the workspace file (.nimbo/settings.json), as VS Code's user and workspace settings: a
 workspace value wins over a user one. The secrets.* settings are user-only: a workspace file, which a cloned repository
 can carry, cannot set them, and set and unset write them to the user file.
 

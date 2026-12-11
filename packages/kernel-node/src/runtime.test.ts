@@ -39,8 +39,8 @@ afterEach(() => {
 /** A workspace with the loader the daemon writes. */
 function prepareWorkspace(): string {
   workspace = mkdtempSync(join(tmpdir(), "nimbo-runtime-"));
-  mkdirSync(join(workspace, ".jsnb"));
-  writeFileSync(join(workspace, ".jsnb", "loader.mjs"), "export const load = (s) => import(s);\n");
+  mkdirSync(join(workspace, ".nimbo"));
+  writeFileSync(join(workspace, ".nimbo", "loader.mjs"), "export const load = (s) => import(s);\n");
   return workspace;
 }
 

@@ -132,7 +132,7 @@ describe("a notebook with a long non-ASCII name", () => {
       expect(
         (await daemon.client.cell.run({ notebook: name, cell: cell.id })).execution.status,
       ).toBe("ok");
-      const logs = (await readdir(ws.path(".jsnb", "logs"))).filter((file) =>
+      const logs = (await readdir(ws.path(".nimbo", "logs"))).filter((file) =>
         file.startsWith("kernel-"),
       );
       expect(logs).toHaveLength(1);
@@ -145,7 +145,7 @@ describe("notebook.create whose session cannot start", () => {
   it("leaves no file behind", async () => {
     await withDaemon(async (daemon, ws) => {
       // A kernel log planted as a link refuses the session (a log that merely cannot be written opens later).
-      await symlink(ws.path("elsewhere.log"), ws.path(".jsnb", "logs", "kernel-a.log"));
+      await symlink(ws.path("elsewhere.log"), ws.path(".nimbo", "logs", "kernel-a.log"));
       await expect(daemon.client.notebook.create({ path: "a.jsnb" })).rejects.toMatchObject({
         code: -32603,
         data: { name: "WorkspaceUnusable" },

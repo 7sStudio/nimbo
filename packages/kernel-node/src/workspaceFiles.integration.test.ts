@@ -2,7 +2,7 @@
 // a FIFO .env at start ends the start with KernelDead at once, its EnvUnreadable report in the log; a FIFO or larger
 // .env before a run ends that run with EnvUnreadable, and the next one answers once .env is a regular file again; the
 // daemon's log redaction refuses a FIFO .env with one notice and keeps redacting with the secrets read last, while the
-// kernel's lines keep arriving; a FIFO .jsnb/loader.mjs ends the start with LoaderWriteFailed at once, and so does a
+// kernel's lines keep arriving; a FIFO .nimbo/loader.mjs ends the start with LoaderWriteFailed at once, and so does a
 // loader or a .jsnb that is a symbolic link out of the workspace, the file it points to left as it was.
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 
@@ -109,12 +109,12 @@ describe("the daemon's log redaction with a .env that became a FIFO", () => {
   });
 });
 
-describe("a .jsnb/loader.mjs that is a FIFO", () => {
+describe("a .nimbo/loader.mjs that is a FIFO", () => {
   it("ends the start at once with LoaderWriteFailed", async () => {
     await withKernel(
       async ({ kernel, ws }) => {
-        mkdirSync(ws.path(".jsnb"), { recursive: true });
-        fifoAt(ws.path(".jsnb", "loader.mjs"));
+        mkdirSync(ws.path(".nimbo"), { recursive: true });
+        fifoAt(ws.path(".nimbo", "loader.mjs"));
         await expect(kernel.start()).rejects.toMatchObject({
           name: "LoaderWriteFailed",
           data: { reason: fifoReason },
@@ -128,15 +128,15 @@ describe("a .jsnb/loader.mjs that is a FIFO", () => {
 /** The two links of a workspace from someone else: the loader to a file outside, or .jsnb to a folder outside. */
 const links: Record<string, (ws: Workspace, outside: Workspace) => void> = {
   loader: (ws, outside) => {
-    mkdirSync(ws.path(".jsnb"));
-    symlinkSync(outside.path("user.mjs"), ws.path(".jsnb", "loader.mjs"));
+    mkdirSync(ws.path(".nimbo"));
+    symlinkSync(outside.path("user.mjs"), ws.path(".nimbo", "loader.mjs"));
   },
   folder: (ws, outside) => {
-    symlinkSync(outside.dir, ws.path(".jsnb"));
+    symlinkSync(outside.dir, ws.path(".nimbo"));
   },
 };
 
-describe("a .jsnb/loader.mjs or a .jsnb that is a symbolic link out of the workspace", () => {
+describe("a .nimbo/loader.mjs or a .jsnb that is a symbolic link out of the workspace", () => {
   for (const [name, link] of Object.entries(links)) {
     it(`ends the start with LoaderWriteFailed (${name}), the file it points to left as it was`, async () => {
       await withWorkspace(async (outside) => {

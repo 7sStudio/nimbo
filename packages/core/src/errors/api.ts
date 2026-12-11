@@ -157,7 +157,7 @@ export class NotebookExists extends ApiError {
 }
 
 const unauthorizedMessage = (): string =>
-  "The token is missing or wrong. Read it from .jsnb/server.json in the workspace.";
+  "The token is missing or wrong. Read it from .nimbo/server.json in the workspace.";
 
 export class Unauthorized extends ApiError {
   constructor(options: Cause = {}) {

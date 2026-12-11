@@ -1,6 +1,6 @@
 // One command's link to the workspace's daemon: server.json read and the daemon it names
 // asked once for workspace.info (a dead pid, a refused port or another daemon there is no daemon); one whose root is
-// another folder (a workspace copied with its .jsnb/) is not this workspace's: a mutating command starts the
+// another folder (a workspace copied with its .nimbo/) is not this workspace's: a mutating command starts the
 // workspace's own, any other is DaemonForeign. HTTP for calls and a WebSocket only for what needs events, both
 // declared `client: "cli"` with the agent the CLI names, if any; the socket reports stray errors to stderr and gives
 // up after a few reconnects.
@@ -85,7 +85,7 @@ async function exists(path: string): Promise<boolean> {
 
 /**
  * What server.json leads to: the workspace's own live daemon; another folder's (`foreign`: the workspace was copied
- * with its .jsnb/ while that daemon ran); or none (no file, a dead pid, no answer).
+ * with its .nimbo/ while that daemon ran); or none (no file, a dead pid, no answer).
  */
 type Found =
   | { readonly kind: "own"; readonly file: ServerFile }

@@ -1,4 +1,4 @@
-// Tests .jsnb/secrets.json: the strict read (an entry that cannot be read ignored with one warning, keeping what of it
+// Tests .nimbo/secrets.json: the strict read (an entry that cannot be read ignored with one warning, keeping what of it
 // protects; a malformed file read as nothing, said), the clean write (names sorted, defaults and stale names left out,
 // no file when nothing is left), and what applies of it: protective flags at once, weakening ones once trusted.
 import { describe, expect, it } from "vitest";
@@ -40,12 +40,12 @@ describe("parseSecretsFile", () => {
     );
     expect(read.malformed).toBe(false);
     expect(read.warnings).toEqual([
-      ".jsnb/secrets.json: the entry A is ignored: colour is not a flag (live, public, show, note)",
-      ".jsnb/secrets.json: the entry B is ignored: public is not true or false",
-      ".jsnb/secrets.json: the entry C is ignored: note is not text",
-      ".jsnb/secrets.json: the entry D is ignored: it is not an object of flags",
-      ".jsnb/secrets.json: the entry bad name is ignored: it is not a .env name",
-      ".jsnb/secrets.json: the entry E is ignored: note is over 200 characters",
+      ".nimbo/secrets.json: the entry A is ignored: colour is not a flag (live, public, show, note)",
+      ".nimbo/secrets.json: the entry B is ignored: public is not true or false",
+      ".nimbo/secrets.json: the entry C is ignored: note is not text",
+      ".nimbo/secrets.json: the entry D is ignored: it is not an object of flags",
+      ".nimbo/secrets.json: the entry bad name is ignored: it is not a .env name",
+      ".nimbo/secrets.json: the entry E is ignored: note is over 200 characters",
     ]);
     expect(Object.fromEntries(read.entries)).toEqual({ A: { live: true }, C: { public: false } });
   });
@@ -56,7 +56,7 @@ describe("parseSecretsFile", () => {
       expect(read.malformed).toBe(true);
       expect(read.entries.size).toBe(0);
       expect(read.warnings[0]).toMatch(
-        /^\.jsnb\/secrets\.json is not read: .*the live and public: false flags read before still apply; fix it by hand\.$/u,
+        /^\.nimbo\/secrets\.json is not read: .*the live and public: false flags read before still apply; fix it by hand\.$/u,
       );
     }
   });

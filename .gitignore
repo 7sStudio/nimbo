@@ -10,9 +10,9 @@ coverage/
 .worktrees/
 
 # a nimbo workspace directory: ignored except the shared settings
-.jsnb/*
-!.jsnb/.gitignore
-!.jsnb/settings.json
+.nimbo/*
+!.nimbo/.gitignore
+!.nimbo/settings.json
 
 # secrets, never committed
 .env

@@ -26,8 +26,8 @@ it("makes the write an unreadable file held once the file is the base again", as
     await expect(daemon.client.notebook.save({ notebook })).rejects.toMatchObject({ code: 1007 });
     await expect
       .poll(async () =>
-        existsSync(ws.path(".jsnb", "recovery"))
-          ? (await readdir(ws.path(".jsnb", "recovery"))).length
+        existsSync(ws.path(".nimbo", "recovery"))
+          ? (await readdir(ws.path(".nimbo", "recovery"))).length
           : 0,
       )
       .toBe(1);

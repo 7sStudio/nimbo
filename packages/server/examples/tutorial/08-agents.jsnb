@@ -131,7 +131,7 @@
         "nimbo config set realm.headless true",
         "```",
         "",
-        "This writes the setting to the workspace's `.jsnb/settings.json`. Close this tab, then:",
+        "This writes the setting to the workspace's `.nimbo/settings.json`. Close this tab, then:",
         "",
         "```sh",
         "nimbo ls",

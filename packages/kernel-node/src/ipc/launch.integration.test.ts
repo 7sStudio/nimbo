@@ -15,7 +15,7 @@ describe("launch", () => {
     await withLaunch(async ({ session }, ws) => {
       const { ready: started, cdp } = await session;
       expect(alive(started.pid)).toBe(true);
-      expect(readFileSync(ws.path(".jsnb", "loader.mjs"), "utf8")).toBe(loaderSource);
+      expect(readFileSync(ws.path(".nimbo", "loader.mjs"), "utf8")).toBe(loaderSource);
       const evaluated = await cdp.send("Runtime.evaluate", { expression: "6 * 7" });
       expect(evaluated).toMatchObject({ result: { type: "number", value: 42 } });
       expect(cdp.paused()).toBe(false);

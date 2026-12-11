@@ -15,7 +15,7 @@ import type { Daemon } from "../../fixtures/daemon.js";
 import { startDaemon, withDaemon } from "../../fixtures/daemon.js";
 
 const userFile = (ws: Workspace) => ws.path(".user-config", "keybindings.json");
-const workspaceFile = (ws: Workspace) => ws.path(".jsnb", "keybindings.json");
+const workspaceFile = (ws: Workspace) => ws.path(".nimbo", "keybindings.json");
 const mod = process.platform === "darwin" ? "cmd" : "ctrl";
 
 async function write(path: string, text: string): Promise<void> {
@@ -152,7 +152,9 @@ describe("the files edited by hand and from the page", () => {
       expect((await daemon.client.keybindings.list({ command: "a.b" })).keybindings).toHaveLength(
         1,
       );
-      expect(await readFile(ws.path(".jsnb", ".gitignore"), "utf8")).toContain("!keybindings.json");
+      expect(await readFile(ws.path(".nimbo", ".gitignore"), "utf8")).toContain(
+        "!keybindings.json",
+      );
     });
   });
 });

@@ -28,7 +28,7 @@ export const sendError = (response: ServerResponse, status: number, error: WireE
 export const sendUnauthorized = (response: ServerResponse): void => {
   sendError(response, 401, {
     code: 1006,
-    message: "The token is missing or wrong. Read it from .jsnb/server.json in the workspace.",
+    message: "The token is missing or wrong. Read it from .nimbo/server.json in the workspace.",
   });
 };
 

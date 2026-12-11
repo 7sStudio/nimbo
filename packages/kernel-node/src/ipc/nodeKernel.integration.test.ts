@@ -29,7 +29,7 @@ describe("a NodeKernel's start and stop", () => {
         expect([kernel.inspectorUrl(), kernel.paused()]).toEqual([inspectorUrl, false]);
         const pid = kernel.pid() ?? 0;
         expect(alive(pid)).toBe(true);
-        expect(readFileSync(ws.path(".jsnb", "loader.mjs"), "utf8")).toBe(loaderSource);
+        expect(readFileSync(ws.path(".nimbo", "loader.mjs"), "utf8")).toBe(loaderSource);
         const stopping = kernel.stop();
         expect(kernel.stop()).toBe(stopping);
         await stopping;

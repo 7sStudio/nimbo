@@ -62,9 +62,9 @@ describe("the token and the secrets", () => {
         );
         expect(JSON.stringify(env.execution.outputs)).not.toContain(token);
         expect(JSON.stringify(env.execution.outputs)).not.toContain(secret);
-        expect((await stat(ws.path(".jsnb/server.json"))).mode & 0o777).toBe(0o600);
+        expect((await stat(ws.path(".nimbo/server.json"))).mode & 0o777).toBe(0o600);
         await daemon.stop();
-        const logs = ws.path(".jsnb/logs");
+        const logs = ws.path(".nimbo/logs");
         for (const name of await readdir(logs)) {
           const text = await readFile(`${logs}/${name}`, "utf8");
           expect([name, text.includes(token), text.includes(secret)]).toEqual([name, false, false]);

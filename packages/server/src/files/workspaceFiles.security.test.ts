@@ -25,19 +25,19 @@ describe("the workspace's .jsnb", () => {
     await withWorkspace(async (ws) => {
       const outside = await within(ws, "outside");
       const linked = await within(ws, "linked");
-      await symlink(outside.dir, linked.path(".jsnb"));
+      await symlink(outside.dir, linked.path(".nimbo"));
       await expect(start(ws, linked.dir)).rejects.toMatchObject({
         name: "WorkspaceUnusable",
         data: { reason: "it is a symbolic link" },
       });
       expect(await readdir(outside.dir)).toEqual([]);
       const filed = await within(ws, "filed");
-      await writeFile(filed.path(".jsnb"), "");
+      await writeFile(filed.path(".nimbo"), "");
       await expect(start(ws, filed.dir)).rejects.toMatchObject({
         name: "WorkspaceUnusable",
         data: { reason: "it is not a folder" },
       });
-      await expect(start(ws, filed.path(".jsnb"))).rejects.toMatchObject({
+      await expect(start(ws, filed.path(".nimbo"))).rejects.toMatchObject({
         name: "WorkspaceMissing",
       });
     });
@@ -68,17 +68,17 @@ describe("the folders and the logs of .jsnb", () => {
       const outside = await within(ws, "outside");
       for (const [index, folder] of jsnbFolders.entries()) {
         const work = await within(ws, `work-${String(index)}`);
-        await mkdir(work.path(".jsnb", folder, ".."), { recursive: true });
-        await symlink(outside.dir, work.path(".jsnb", folder));
+        await mkdir(work.path(".nimbo", folder, ".."), { recursive: true });
+        await symlink(outside.dir, work.path(".nimbo", folder));
         await expect(start(ws, work.dir)).rejects.toMatchObject({
           name: "WorkspaceUnusable",
           data: { reason: "it is a symbolic link" },
         });
       }
       const logged = await within(ws, "logged");
-      await mkdir(logged.path(".jsnb", "logs"), { recursive: true });
+      await mkdir(logged.path(".nimbo", "logs"), { recursive: true });
       await writeFile(outside.path("other.log"), "");
-      await symlink(outside.path("other.log"), logged.path(".jsnb", "logs", "daemon.log"));
+      await symlink(outside.path("other.log"), logged.path(".nimbo", "logs", "daemon.log"));
       await expect(start(ws, logged.dir)).rejects.toMatchObject({ name: "WorkspaceUnusable" });
       expect(await readdir(outside.dir)).toEqual(["other.log"]);
       expect(await readFile(outside.path("other.log"), "utf8")).toBe("");
@@ -91,7 +91,7 @@ describe("the folders and the logs of .jsnb", () => {
       await writeFile(outside.path("kernel.log"), "");
       const work = await within(ws, "work");
       const daemon = await startDaemon(work);
-      await symlink(outside.path("kernel.log"), work.path(".jsnb", "logs", "kernel-a.log"));
+      await symlink(outside.path("kernel.log"), work.path(".nimbo", "logs", "kernel-a.log"));
       await expect(daemon.client.notebook.create({ path: "a.jsnb" })).rejects.toMatchObject({
         data: { name: "WorkspaceUnusable" },
       });

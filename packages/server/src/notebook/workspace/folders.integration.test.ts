@@ -79,7 +79,7 @@ describe("workspace.listFolders reads the path it is given", () => {
     });
   });
 
-  it("says which workspace opening a folder opens: the nearest folder holding .jsnb/, else the folder", async () => {
+  it("says which workspace opening a folder opens: the nearest folder holding .nimbo/, else the folder", async () => {
     await withWorkspace(async (ws) => {
       const { home, projects, daemon, real } = await world(ws);
       const { client } = daemon;

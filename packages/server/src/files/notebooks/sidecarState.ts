@@ -1,4 +1,4 @@
-// Per-notebook transient UI and review state stored under `.jsnb/state/<hash>.json` (gitignored)
+// Per-notebook transient UI and review state stored under `.nimbo/state/<hash>.json` (gitignored)
 // so plain-text `.nimbo.ts` files stay clean of UI chrome (collapse flags, output views, agent review diffs).
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm } from "node:fs/promises";
@@ -11,7 +11,7 @@ import { writeAtomically } from "../atomicWrite.js";
 
 const stateFile = (root: string, ref: string): string => {
   const digest = createHash("sha256").update(ref).digest("hex").slice(0, 16);
-  return join(root, ".jsnb", "state", `${digest}.json`);
+  return join(root, ".nimbo", "state", `${digest}.json`);
 };
 
 export type SidecarCellMap = ReadonlyMap<CellId, Partial<FileCellMeta>>;
@@ -46,7 +46,7 @@ export async function readSidecarState(root: string, ref: string): Promise<Sidec
   }
 }
 
-/** Writes transient metadata for `cells` into `.jsnb/state/<hash>.json`, or removes the file when empty. */
+/** Writes transient metadata for `cells` into `.nimbo/state/<hash>.json`, or removes the file when empty. */
 export async function writeSidecarState(
   root: string,
   ref: string,
@@ -62,7 +62,7 @@ export async function writeSidecarState(
     await rm(path, { force: true }).catch(() => undefined);
     return;
   }
-  await mkdir(join(root, ".jsnb", "state"), { recursive: true });
+  await mkdir(join(root, ".nimbo", "state"), { recursive: true });
   const payload = `${JSON.stringify({ version: 1, notebook: ref, cells: stored }, null, 2)}\n`;
   await writeAtomically(path, payload);
 }

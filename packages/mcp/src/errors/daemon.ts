@@ -48,7 +48,7 @@ const foreignMessage = (data: ForeignData): string => {
 };
 
 /**
- * The daemon server.json names serves another folder: the workspace was copied with its `.jsnb/`
+ * The daemon server.json names serves another folder: the workspace was copied with its `.nimbo/`
  * while that daemon ran, or moved. A tool that does not start a daemon sends it nothing; one that changes something
  * starts the workspace's own (after the moved folder's daemon has stopped).
  */

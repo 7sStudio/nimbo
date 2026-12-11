@@ -45,9 +45,9 @@ export type Harness = {
 function prepareWorkspace(env: string | undefined): string {
   const workspace = mkdtempSync(join(tmpdir(), "nimbo-realm-"));
   if (env !== undefined) writeFileSync(join(workspace, ".env"), env);
-  mkdirSync(join(workspace, ".jsnb"));
+  mkdirSync(join(workspace, ".nimbo"));
   const loader = "export const load = (specifier) => import(specifier);\n";
-  writeFileSync(join(workspace, ".jsnb", "loader.mjs"), loader);
+  writeFileSync(join(workspace, ".nimbo", "loader.mjs"), loader);
   return workspace;
 }
 

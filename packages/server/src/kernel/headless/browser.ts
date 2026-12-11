@@ -22,7 +22,7 @@ import { guardPage } from "./page.js";
 export { HeadlessFailed } from "./launch.js";
 
 export type HeadlessBrowserOptions = {
-  /** `.jsnb/headless/` (`.jsnb/window/` for the headed one): the profiles' folder, made 0700 on first use. */
+  /** `.nimbo/headless/` (`.nimbo/window/` for the headed one): the profiles' folder, made 0700 on first use. */
   readonly dir: string;
   /** A visible browser, for debug windows. */
   readonly headed: boolean;

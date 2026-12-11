@@ -42,7 +42,7 @@ export function pathUrl(workspace: string, specifier: string): string {
 
 /** `__scope.__import(specifier)`. */
 export function createImport(options: ImportOptions): (specifier: string) => Promise<unknown> {
-  const loaderPath = join(options.workspace, ".jsnb", "loader.mjs");
+  const loaderPath = join(options.workspace, ".nimbo", "loader.mjs");
   let loader: Load | undefined;
   const loadLoader = async (): Promise<Load> => {
     const module: unknown = await options.load(pathToFileURL(loaderPath).href);

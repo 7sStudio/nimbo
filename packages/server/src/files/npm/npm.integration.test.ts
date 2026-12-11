@@ -1,5 +1,5 @@
 // /npm/ through the daemon: a package bundled for the browser with its own bare imports external as
-// /npm/<dep>, cached per version under .jsnb/cache/npm/, a subpath and a scoped name; a workspace file transformed
+// /npm/<dep>, cached per version under .nimbo/cache/npm/, a subpath and a scoped name; a workspace file transformed
 // with its imports rewritten; a missing package and a failed build as JSON-RPC bodies naming the spec, a build that
 // fails tried again on the next request, a path the path rule refuses a bare 404; the page credentials.
 import { readFile, rm, symlink } from "node:fs/promises";
@@ -27,7 +27,7 @@ describe("/npm/<package>", () => {
       expect(lib.headers["content-type"]).toBe("text/javascript; charset=utf-8");
       expect(lib.body).toContain('from "/npm/dep-esm"');
       expect(lib.body).toContain("var local = 1");
-      const cache = ws.path(".jsnb/cache/npm/@demo/lib@1.2.3");
+      const cache = ws.path(".nimbo/cache/npm/@demo/lib@1.2.3");
       expect(await readFile(`${cache}/index.js`, "utf8")).toBe(lib.body);
       expect(JSON.parse(await readFile(`${cache}/meta.json`, "utf8"))).toMatchObject({
         version: "1.2.3",
