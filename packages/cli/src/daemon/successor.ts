@@ -6,7 +6,7 @@
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 
-import { isAlive, readServerFile } from "./serverFile.js";
+import { isAlive, readServerFile } from "@jsnb/client/node";
 
 /** The exit code of a daemon that handed its workspace over to another. */
 export const handedOverCode = 5;

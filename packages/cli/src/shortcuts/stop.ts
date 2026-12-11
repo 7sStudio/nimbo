@@ -1,11 +1,9 @@
 // `nimbo stop`: workspace.stop. With no daemon running there is nothing to stop, which is what the user
 // asked for, so it says so and exits 0 instead of 3; it starts no daemon and asks no question (its name is the intent).
 // A daemon that lives but does not answer is DaemonUnresponsive (exit 3), unless --force ends it by its pid.
-import { endSilent } from "@jsnb/client/node";
+import { endSilent, readServerFile, silentDaemon } from "@jsnb/client/node";
 import { workspaceStop } from "@jsnb/core";
 
-import { silentDaemon } from "../daemon/frozen.js";
-import { readServerFile } from "../daemon/serverFile.js";
 import {
   DaemonNotRunning,
   DaemonStillRunning,

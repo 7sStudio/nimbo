@@ -1,11 +1,11 @@
 // One generated subcommand end to end: its flags read and checked, its help, the daemon found (or started,
 // for a mutating command), the y/N of a destructive command on a terminal, the call over HTTP, its output printed and
 // the exit code of its runs. `nimbo workspace stop` with no daemon has nothing to stop, as `nimbo stop`.
+import { silentDaemon } from "@jsnb/client/node";
 import type { AnyCommand } from "@jsnb/core";
 import { workspaceStop } from "@jsnb/core";
 
 import { openSession, startsDaemon } from "../daemon/session.js";
-import { silentDaemon } from "../daemon/frozen.js";
 import { DaemonNotRunning, DaemonUnresponsive, nothingToStop } from "../errors/daemon.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";

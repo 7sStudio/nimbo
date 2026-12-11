@@ -6,13 +6,13 @@
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 
+import { stderrFile } from "@jsnb/client/node";
 import { z } from "zod";
 
 import { DaemonStartFailed } from "../errors/daemon.js";
 import type { Io } from "../io/io.js";
 import { daemonEntry, withCliEntry } from "./entry.js";
 import { uiArguments } from "./ui.js";
-import { stderrFile } from "./startFolder.js";
 
 /** How long a start may stay silent before the CLI stops it (a hang guard; a start takes well under 2 s). */
 const startTimeoutMs = 60_000;

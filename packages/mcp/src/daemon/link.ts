@@ -7,12 +7,12 @@ import { realpath, stat } from "node:fs/promises";
 
 import type { Caller, DaemonOptions } from "@jsnb/client";
 import { createHttpClient, openingClosed } from "@jsnb/client";
+import { isAlive, readServerFile, serverFilePath } from "@jsnb/client/node";
 import type { AnyCommand, ServerFile } from "@jsnb/core";
 import { isJsnbError } from "@jsnb/core";
 
 import { DaemonForeign, DaemonNotRunning, DaemonStartFailed } from "../errors/daemon.js";
 import type { World } from "../io/world.js";
-import { isAlive, readServerFile, serverFilePath } from "./serverFile.js";
 import { startDaemon } from "./start.js";
 import { findWorkspace } from "./workspace.js";
 

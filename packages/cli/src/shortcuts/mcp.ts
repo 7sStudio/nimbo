@@ -12,16 +12,19 @@ import { exitCodes } from "../errors/exit.js";
 import { writeHelp } from "../io/helpPage.js";
 import type { Io, SignalName } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
-import { readShortcut } from "./shortcut.js";
+import { readShortcut, stringOf } from "./shortcut.js";
 import { mcpInstall } from "./mcpInstall.js";
 
 const help = `nimbo mcp: run the MCP server on stdio, for an agent
 
-Serves the nimbo API to an agent over the Model Context Protocol: one tool per command (cell.run is cell_run), and
-the resources nimbo://notebook/<path> and nimbo://cell/<path>/<id>. It finds the workspace's daemon as every command
+Serves a curated core set of nimbo tools over the Model Context Protocol (cell.run is cell_run), plus the
+resources nimbo://notebook/<path> and nimbo://cell/<path>/<id>. It finds the workspace's daemon as every command
 does, and the tools that change something start it. Configure it once per project, for example:
   claude mcp add nimbo -- nimbo mcp
 It ends when the agent closes its input. stdout carries the protocol alone.
+
+Flags:
+  --tools=<core|all>  expose the curated core tool set (default) or all public commands
 
 ${productName} mcp install registers it with the agents found on this machine (see ${productName} mcp install --help).
 `;
@@ -37,12 +40,14 @@ const exitOf = (code: number | null): ExitCode =>
 
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   if (argv[0] === "install") return mcpInstall(argv.slice(1), io);
-  const args = readShortcut("mcp", argv, {}, { min: 0, max: 0 });
+  const args = readShortcut("mcp", argv, { tools: { type: "string" } }, { min: 0, max: 0 });
   if (args.help) {
     await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
-  const child = io.spawn(io.execPath, [mcpEntry()], {
+  const toolMode = stringOf(args.values.tools);
+  const forwardArgs = toolMode === "all" ? ["--tools=all"] : [];
+  const child = io.spawn(io.execPath, [mcpEntry(), ...forwardArgs], {
     cwd: io.cwd,
     env: withCliEntry(io.env),
     stdio: "inherit",

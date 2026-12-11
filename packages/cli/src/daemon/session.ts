@@ -8,6 +8,7 @@ import { realpath, stat } from "node:fs/promises";
 
 import type { Caller, Client, DaemonOptions, SocketClient } from "@jsnb/client";
 import { connectSocket, createHttpClient, openingClosed } from "@jsnb/client";
+import { isAlive, readServerFile, serverFilePath } from "@jsnb/client/node";
 import type { AnyCommand, ServerFile } from "@jsnb/core";
 import { isJsnbError } from "@jsnb/core";
 
@@ -15,7 +16,6 @@ import { DaemonForeign, DaemonNotRunning, DaemonStartFailed } from "../errors/da
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { agentOf } from "./agent.js";
-import { isAlive, readServerFile, serverFilePath } from "./serverFile.js";
 import { startDaemon } from "./start.js";
 import { findWorkspace } from "./workspace.js";
 

@@ -1,46 +1,76 @@
-// The MCP tools, generated from core's registry: one per command not tagged internal, named with `_` for
-// `.` (MCP tool names are `[A-Za-z0-9_-]`), its description the registry's, its inputSchema and outputSchema core's
-// JSON Schema of the command (the contract golden's), and annotations from the tags.
+// The MCP tools, generated from core's registry: named with `_` for `.` (MCP tool names are `[A-Za-z0-9_-]`),
+// with core's description, inputSchema (outputSchema is omitted from tools/list to keep agent context lean),
+// and annotations from the tags. Defaults to a curated 24-tool core set; `tools("all")` exposes every public command.
 import type { AnyCommand } from "@jsnb/core";
 import { commandJsonSchema, publicCommands } from "@jsnb/core";
 import type { Tool, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { ToolSchema } from "@modelcontextprotocol/sdk/types.js";
 
+/** Which tool set `tools/list` advertises: the curated 24-tool core set (default) or every public command. */
+export type ToolSet = "core" | "all";
+
+/** The curated core tools for coding agents: notebook/cell CRUD+run, outputs/query/snapshot, diagnostics, kernel, packages. */
+export const coreToolCommands: ReadonlySet<string> = new Set([
+  "workspace.info",
+  "notebook.create",
+  "notebook.open",
+  "notebook.get",
+  "notebook.save",
+  "notebook.run",
+  "notebook.errors",
+  "notebook.graph",
+  "notebook.diagnostics",
+  "notebook.bridge",
+  "cell.add",
+  "cell.get",
+  "cell.update",
+  "cell.move",
+  "cell.delete",
+  "cell.run",
+  "cell.outputs",
+  "cell.outputValue",
+  "cell.outputQuery",
+  "cell.snapshot",
+  "kernel.status",
+  "kernel.interrupt",
+  "kernel.restart",
+  "packages.add",
+]);
+
 /** `cell.run` → `cell_run`. */
 export const toolName = (command: AnyCommand): string => command.name.replace(".", "_");
 
 /**
- * The hints: read-only only for a command neither mutating nor destructive (core does not tag destructive
- * commands such as cell.delete as mutating), destructive from its tag or a confirm input, idempotent from its tag. Each is given,
- * false too, since MCP's defaults (destructive and not idempotent) are no tag of ours; openWorldHint, which no tag
- * says, is left to the client.
+ * The hints: read-only only for a command neither mutating nor destructive, destructive from its tag or a confirm
+ * input, idempotent from its tag.
  */
 function annotationsOf(command: AnyCommand): ToolAnnotations {
   const { tags } = command;
   return {
     readOnlyHint: !tags.mutating && !tags.destructive,
-    // a command that takes confirm can lose work once confirmed (a pull over local changes, a forced delete)
     destructiveHint: tags.destructive || "confirm" in command.input.shape,
     idempotentHint: tags.idempotent,
   };
 }
 
-/** One command as its tool; the schemas read with the SDK's own shapes, which keep every JSON Schema keyword. */
+/** One command as its tool; omits outputSchema so tools/list stays compact for LLM context windows. */
 function toolOf(command: AnyCommand): Tool {
   const schema = commandJsonSchema(command);
   return {
     name: toolName(command),
     description: schema.description,
     inputSchema: ToolSchema.shape.inputSchema.parse(schema.inputSchema),
-    outputSchema: ToolSchema.shape.outputSchema.unwrap().parse(schema.outputSchema),
     annotations: annotationsOf(command),
   };
 }
 
-let listed: readonly Tool[] | undefined;
+const cache: Partial<Record<ToolSet, readonly Tool[]>> = {};
 
-/** Every tool, in registry order, built once. */
-export const tools = (): readonly Tool[] => (listed ??= publicCommands().map(toolOf));
+/** Tools in registry order, built once per set: curated core set by default, or every public command with `"all"`. */
+export const tools = (set: ToolSet = "core"): readonly Tool[] =>
+  (cache[set] ??= publicCommands()
+    .filter((command) => set === "all" || coreToolCommands.has(command.name))
+    .map(toolOf));
 
 const byName = new Map(publicCommands().map((command) => [toolName(command), command]));
 

@@ -1,12 +1,12 @@
 // The daemon's discovery file `<workspace>/.jsnb/server.json`, read with core's schema (`ServerFile`),
-// and whether the process it names is still alive (process.kill, which core, being pure, may not call).
+// and whether the process it names is still alive.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { ServerFile } from "@jsnb/core";
 import { parseServerFile } from "@jsnb/core";
 
-import { ServerFileUnreadable } from "../errors/daemon.js";
+import { ServerFileUnreadable } from "./daemonErrors.js";
 
 export const serverFilePath = (workspace: string): string =>
   join(workspace, ".jsnb", "server.json");
@@ -20,7 +20,6 @@ export async function readServerFile(workspace: string): Promise<ServerFile | un
   try {
     text = await readFile(serverFilePath(workspace), "utf8");
   } catch (error) {
-    // Nothing there, or `.jsnb` is not a folder: no daemon wrote a file (the daemon's start names the second).
     if (codeOf(error) === "ENOENT" || codeOf(error) === "ENOTDIR") return undefined;
     const code = codeOf(error);
     throw new ServerFileUnreadable(

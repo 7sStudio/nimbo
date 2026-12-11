@@ -18,6 +18,7 @@ import { defaultResultLimit } from "../errors/size.js";
 import type { RequestContext, World } from "../io/world.js";
 import { listResources, readResource, resourceTemplates } from "../resources/resources.js";
 import { callTool } from "../tools/call.js";
+import type { ToolSet } from "../tools/tools.js";
 import { tools } from "../tools/tools.js";
 import { listingDescription, listingTitle, listingWebsite } from "./listing.js";
 
@@ -38,34 +39,13 @@ function agentName(name: string | undefined): string | undefined {
 
 /** What the server tells the agent once, in its `initialize` answer. */
 const instructions =
-  "nimbo notebook tools, one per command of the nimbo API (cell.run is cell_run). Notebook paths are from the workspace " +
-  "root (the nearest folder up from where the server runs that holds .jsnb/); a notebook a tool names is opened " +
-  "first when it is not open, and notebook_create makes one. A server cell runs in the daemon's Node kernel; a client " +
-  "cell runs in the page, so it needs the notebook open in a browser (`nimbo open <path>`), or the setting " +
-  "realm.headless on (settings_set), which runs it in a headless Chrome of the machine; cell_snapshot with image: true " +
-  "shows a client cell's container as a PNG from either. After an edit, " +
-  "notebook_diagnostics gives the type errors without running anything; language_rename renames a name across " +
-  "cells; notebook_bridge lists the server functions client cells can call, with their signatures. A large value is read in parts: cell_outputValue, or cell_outputQuery (filter, JSONPath, jq, or SQL over " +
-  "table t), both on the last value output unless told another. Results are the command's JSON, as `nimbo … --json` " +
-  "prints it, and at most 128 KiB: past it ResultTooLarge says what to call instead. Error messages name API " +
-  "commands (notebook.open): the tool is the same name with _ (notebook_open); `nimbo add <name>` in a message is " +
-  "packages_add. " +
-  "keybindings_list, keybindings_set and keybindings_reset read and change the app's keyboard shortcuts (VS Code's " +
-  "keybindings.json, user or workspace). " +
-  "Secret values (.env, key prefixes) read as *** in what " +
-  "these tools return, even when the user shows them in the page; no tool returns a value. secrets_list gives each " +
-  "secret's flags: live (held back from cells while secrets.allowLiveKeys is off; a sk_live_ or rk_live_ value is " +
-  "live whatever the flag), public (client cells read it, not redacted), show (printed as it is in the page only), " +
-  "a note, and pending flags a cloned .jsnb/secrets.json holds that apply only once accepted (secrets_accept). " +
-  "secrets_set writes a value with flags, secrets_flag changes flags alone. The secrets.* settings are the user's " +
-  "own (user-only, settings_set with scope user); they, the public and show flags and secrets_accept weaken the " +
-  "user's protection: never use them unless the user asks. " +
-  "app_about says which nimbo runs and where; update_status says where its update stands. update_install downloads " +
-  "and installs a new release and update_restart restarts the daemon on it (the running cells stop): call them " +
-  "only when the user asks. " +
-  "A .jsnb file written directly while open is merged into " +
-  "its session by cell id, but the cell tools keep outputs and need no reload; pass cell_get's textHash as base to " +
-  "cell_update.";
+  "nimbo notebook tools (cell.run is cell_run). Paths are relative to the workspace root (nearest ancestor with .jsnb/); " +
+  "mutating tools start the daemon and open the notebook automatically. Server cells run in Node; client cells run in the " +
+  "browser (`nimbo open <path>`) or headless Chrome (`realm.headless` on). Use notebook_diagnostics for type errors without " +
+  "running cells, notebook_bridge for exported server functions, cell_outputValue or cell_outputQuery (filter or JSONPath) " +
+  "to inspect large values, and cell_snapshot (with image: true) to inspect rendered client DOM. Results cap at 128 KiB " +
+  "(ResultTooLarge tells you what to call instead). Secrets (.env, key prefixes) are always redacted as ***. Pass cell_get's " +
+  "textHash as base to cell_update.";
 
 /** Rejects with the JSON-RPC error for a request that is no tool call. */
 const answering = async <T>(work: Promise<T>): Promise<T> => {
@@ -76,8 +56,8 @@ const answering = async <T>(work: Promise<T>): Promise<T> => {
   }
 };
 
-/** The server's settings (a test's): the cap on a result's frame, 128 KiB by default. */
-export type McpOptions = { readonly resultLimit?: number };
+/** The server's settings: result frame cap (128 KiB default) and tool set ("core" default, or "all"). */
+export type McpOptions = { readonly resultLimit?: number; readonly tools?: ToolSet };
 
 /** The MCP server over `world`, not yet connected to a transport. */
 export function createMcpServer(
@@ -105,7 +85,8 @@ export function createMcpServer(
     signal,
     resultLimit,
   });
-  server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...tools()] }));
+  const toolSet = options.tools ?? "core";
+  server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...tools(toolSet)] }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }, extra) =>
     callTool(params.name, params.arguments, context(extra)),
   );

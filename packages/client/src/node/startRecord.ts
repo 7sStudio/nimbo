@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-/** The start folders' names, in a workspace's `.jsnb` and in the temp folder, with their CLI's pid. */
+/** The start folders' names, in a workspace's `.jsnb` and in the temp folder, with their starter's pid. */
 export const inWorkspace = /^start-(\d+)-/;
 export const inTemp = /^nimbo-start-(\d+)-/;
 
@@ -27,16 +27,13 @@ export async function readRecord(dir: string): Promise<StartRecord | undefined> 
     const parsed = StartRecord.safeParse(JSON.parse(await readFile(join(dir, recordFile), "utf8")));
     return parsed.success ? parsed.data : undefined;
   } catch {
-    // None (a CLI killed before it wrote one) or half-written: the folder names no daemon to care for.
     return undefined;
   }
 }
 
 /**
  * Moves a daemon's stderr file into `workspace`'s `.jsnb/logs/stderr.log`, the last daemon's file becoming
- * `stderr.previous.log` first (only once the file to move is known to be there, so a sweep that lost a race renames
- * nothing); a dead daemon's file may be copied across devices instead. False when it cannot move (another disk for a
- * live daemon, a file in use on Windows): it stays where it is, still written.
+ * `stderr.previous.log` first. False when it cannot move (another disk for a live daemon, a file in use on Windows).
  */
 export async function moveInto(
   path: string,
@@ -46,26 +43,25 @@ export async function moveInto(
   try {
     await stat(path);
   } catch {
-    // Already moved (a start beside this one swept it first) or never made: nothing to move, nothing renamed.
     return false;
   }
   const logs = join(workspace, ".jsnb", "logs");
   try {
     await mkdir(logs, { recursive: true });
   } catch {
-    return false; // no logs folder can be made there (a file at .jsnb): the file stays where it is
+    return false;
   }
   try {
     await rename(join(logs, "stderr.log"), join(logs, "stderr.previous.log"));
   } catch {
-    // No daemon started here before (ENOENT), or its file is in use: this one's goes over it.
+    // No daemon started here before (ENOENT), or its file is in use.
   }
   try {
     await rename(path, join(logs, "stderr.log"));
     return true;
   } catch (error) {
     if (!options.copy || codeOf(error) !== "EXDEV") return false;
-    await copyFile(path, join(logs, "stderr.log")); // a dead daemon writes no more: its words, whole
+    await copyFile(path, join(logs, "stderr.log"));
     return true;
   }
 }

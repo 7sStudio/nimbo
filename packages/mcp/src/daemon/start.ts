@@ -6,12 +6,12 @@
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 
+import { stderrFile } from "@jsnb/client/node";
 import { z } from "zod";
 
 import { DaemonStartFailed, silentStart } from "../errors/daemon.js";
 import type { World } from "../io/world.js";
 import { daemonEntry } from "./entry.js";
-import { stderrFile } from "./startFolder.js";
 import { uiArguments } from "./ui.js";
 
 /** How long a start may stay silent before the MCP server stops it (a hang guard; a start takes well under 2 s). */

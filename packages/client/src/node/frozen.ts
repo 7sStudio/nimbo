@@ -1,8 +1,7 @@
-// A daemon that server.json names, whose process lives but does not answer: the probe counts it as no daemon,
-// `nimbo stop` must not (`@jsnb/client/node` checks the pid is this workspace's daemon and ends it).
+// A daemon that server.json names, whose process lives but does not answer.
 import type { ServerFile } from "@jsnb/core";
-import { isOwnDaemon } from "@jsnb/client/node";
 
+import { isOwnDaemon } from "./daemonProcess.js";
 import { isAlive, readServerFile } from "./serverFile.js";
 
 /** The server.json of a daemon of `workspace` that lives but did not answer the probe, or undefined. */
