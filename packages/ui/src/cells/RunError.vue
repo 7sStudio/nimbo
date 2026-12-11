@@ -3,7 +3,7 @@
 import type { ErrorInfo } from "@jsnb/core";
 import type { JumpTarget } from "@jsnb/output-view";
 import { OutputView } from "@jsnb/output-view";
-import { ChevronDown, ChevronRight, TriangleAlert } from "@lucide/vue";
+import { ChevronDown, ChevronRight, Sparkles, TriangleAlert } from "@lucide/vue";
 import { computed, defineAsyncComponent, ref } from "vue";
 
 import { wordButton } from "../panel/rows";
@@ -25,11 +25,16 @@ const props = defineProps<{
   inClient: { readonly name: string; readonly index: number } | null;
   /** Writes are off on this page: no switch. */
   off: boolean;
+  /** An available agent provider can fix this cell's error. */
+  canFix?: boolean;
+  /** An agent run is currently starting or running. */
+  agentBusy?: boolean;
 }>();
 const emit = defineEmits<{
   command: [id: string, args?: Record<string, unknown>];
   jump: [target: JumpTarget];
   copyText: [text: string, what: string];
+  fixWithAgent: [];
 }>();
 
 const syntax = computed(() => props.col !== null);
@@ -80,15 +85,28 @@ const action = `${wordButton} ui:text-small`;
           ></span
         >
       </p>
-      <button
-        type="button"
-        :class="action"
-        class="ui:shrink-0"
-        data-testid="copy-error"
-        @click="emit('copyText', errorText(props.error), 'the error')"
-      >
-        Copy error
-      </button>
+      <div class="ui:flex ui:shrink-0 ui:items-center ui:gap-2">
+        <button
+          v-if="!props.off && props.canFix === true"
+          type="button"
+          data-part="fix-with-agent"
+          :disabled="props.agentBusy === true"
+          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent-soft ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-agent ui:hover:bg-agent/20 ui:disabled:cursor-not-allowed ui:disabled:opacity-40"
+          @click="emit('fixWithAgent')"
+        >
+          <Sparkles class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
+          Fix with Agent
+        </button>
+        <button
+          type="button"
+          :class="action"
+          class="ui:shrink-0"
+          data-testid="copy-error"
+          @click="emit('copyText', errorText(props.error), 'the error')"
+        >
+          Copy error
+        </button>
+      </div>
     </div>
     <SwitchPrompt
       v-if="props.inClient !== null"

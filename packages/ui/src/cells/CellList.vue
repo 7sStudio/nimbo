@@ -1,7 +1,7 @@
 <!-- CellList: the notebook's cells in order, each a separate block on one page: a list of labelled items ("Cell 3, server, ok") that is one tab stop, the selected item holding it; the gap between two blocks, which offers the add buttons on hover, and the add row after the last. It is where the cells meet the stores: models from useCells, every action through the dispatcher on the cell it came from. -->
 <script setup lang="ts">
 import type { CellId, CellMeta, CellType } from "@jsnb/core";
-import { computed, inject, ref, watch } from "vue";
+import { computed, inject, nextTick, ref, watch } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
 import { isMac } from "../keyboard/modes";
@@ -129,6 +129,37 @@ const lineValues = (cell: CellModel) =>
 const on = (cell: CellId) => cellEvents(cell, { dispatcher, ui, drafts });
 const list = ref<HTMLElement | null>(null);
 const { point, edit, add } = useFocusFollow(store, ui, list);
+
+function scrollCellIntoView(id: CellId): void {
+  void nextTick(() => {
+    const item = list.value?.querySelector(`[data-cell="${id}"]`);
+    if (!(item instanceof HTMLElement)) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    item.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+  });
+}
+
+// Side effect: scroll the cell the agent is actively working on into view.
+watch(
+  () => (agent.state.running ? agent.state.activeCell : null),
+  (id) => {
+    if (id !== null) scrollCellIntoView(id);
+  },
+);
+
+// Side effect: when the agent appends a new cell during a run, scroll it into view.
+let knownCells = new Set<CellId>(shown.value.map((cell) => cell.id));
+watch(
+  () => shown.value.length,
+  (count, previous) => {
+    const current = shown.value;
+    if (agent.state.running && count > previous) {
+      const added = current.findLast((cell) => !knownCells.has(cell.id)) ?? current.at(-1);
+      if (added !== undefined) scrollCellIntoView(added.id);
+    }
+    knownCells = new Set(current.map((cell) => cell.id));
+  },
+);
 const drag = useCellDrag(
   store,
   () => shown.value.map((cell) => cell.id),

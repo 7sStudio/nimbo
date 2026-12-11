@@ -7,6 +7,7 @@ import { withDaemon } from "@jsnb/test-daemon";
 import { describe, expect, it } from "vitest";
 
 import { useAgentStore } from "./agent.js";
+import { useSettingsStore } from "./settings.js";
 import { startPage, whenTrue } from "./fixtures/page.js";
 
 type OpenSocket = NonNullable<SocketDeclaration["openSocket"]>;
@@ -66,6 +67,38 @@ describe("the agent store", () => {
 
       expect(countMethod(sent, "agent.providers")).toBe(1);
       expect(countMethod(sent, "agent.state")).toBe(1);
+      expect(countMethod(sent, "agent.models")).toBe(0);
+    });
+  });
+
+  it("caches per-provider models lazily and reacts to live agent settings changes", async () => {
+    await withDaemon(async (daemon) => {
+      const sent: string[] = [];
+      await startPage(daemon, "agent-models.nimbo.ts", {
+        openSocket: countingSocket(sent),
+      });
+
+      const settings = useSettingsStore();
+      await settings.start();
+      const agent = useAgentStore();
+      await whenTrue(() => !agent.loadingProviders && agent.providers.length > 0);
+      expect(countMethod(sent, "agent.models")).toBe(0);
+
+      const first = await agent.loadModels("claude");
+      const second = await agent.loadModels("claude");
+      expect(second).toEqual(first);
+      expect(countMethod(sent, "agent.models")).toBe(1);
+
+      expect(agent.selectedScope).toBe("notebook");
+      settings.onEvent({
+        type: "settings.changed",
+        notebook: "",
+        seq: 99,
+        ts: new Date().toISOString(),
+        data: { key: "agent.scope", value: "workspace", source: "user", user: "workspace" },
+      });
+      await whenTrue(() => agent.selectedScope === "workspace");
+      expect(countMethod(sent, "agent.providers")).toBe(1);
     });
   });
 });

@@ -1,33 +1,62 @@
-// Pinia store for the live in-UI notebook agent: detected providers, active run status, inline cell prompt,
-// and prompt/cancel/reset actions backed by the daemon's agent.* commands.
-import type { AgentProviderId, AgentProviderInfo, AgentScope, CellId } from "@jsnb/core";
-import { agentCancel, agentPrompt, agentProviders, agentReset, agentState } from "@jsnb/core";
+// Pinia store for the live in-UI notebook agent: detected providers, per-provider model lists,
+// active run status, inline cell prompt, turn checkpoints, and prompt/cancel/reset actions.
+import type {
+  AgentMention,
+  AgentModelInfo,
+  AgentProviderId,
+  AgentProviderInfo,
+  AgentScope,
+  CellId,
+} from "@jsnb/core";
+import {
+  agentAcceptTurn,
+  agentCancel,
+  agentModels,
+  agentPrompt,
+  agentProviders,
+  agentReset,
+  agentRevertTurn,
+  agentState,
+} from "@jsnb/core";
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
 import { useNotebookStore } from "./notebook.js";
+import { useSettingsStore } from "./settings.js";
 import { useSessionStore } from "./socket.js";
 import { useUiStore } from "./ui.js";
+
+export type AgentSendOptions = {
+  readonly cell?: CellId;
+  readonly model?: string | null;
+  readonly mentions?: readonly AgentMention[];
+  readonly provider?: AgentProviderId;
+};
 
 export const useAgentStore = defineStore("agent", () => {
   const session = useSessionStore();
   const notebook = useNotebookStore();
+  const settings = useSettingsStore();
   const ui = useUiStore();
 
   const providers = ref<readonly AgentProviderInfo[]>([]);
   const selectedProvider = ref<AgentProviderId | null>(null);
   const selectedScope = ref<AgentScope>("notebook");
+  const modelsByProvider = ref<Partial<Record<AgentProviderId, readonly AgentModelInfo[]>>>({});
+  const selectedModel = ref<string | null>(null);
   const loadingProviders = ref(false);
+  const loadingModels = ref(false);
   const sending = ref(false);
   const inlineCell = ref<CellId | null>(null);
-  const composerOpen = ref(false);
   const focusNonce = ref(0);
-  const lastError = ref<string | null>(null);
+  const panelOpen = computed(() => ui.layout.side.open && ui.layout.side.view === "agent");
 
   const state = computed(() => notebook.mirror.agent);
   const availableProviders = computed(() => providers.value.filter((p) => p.available));
 
-  async function refreshProviders(): Promise<void> {
+  const inFlightModels = new Map<AgentProviderId, Promise<readonly AgentModelInfo[]>>();
+
+  async function refreshProviders(applyDefault = false): Promise<void> {
     const current = session.current;
     if (current === null) return;
     loadingProviders.value = true;
@@ -35,6 +64,7 @@ export const useAgentStore = defineStore("agent", () => {
       const res = await current.client.call(agentProviders, {});
       providers.value = res.providers;
       if (
+        applyDefault ||
         selectedProvider.value === null ||
         !res.providers.some((p) => p.id === selectedProvider.value && p.available)
       ) {
@@ -60,9 +90,43 @@ export const useAgentStore = defineStore("agent", () => {
     }
   }
 
+  async function loadModels(
+    provider: AgentProviderId,
+    options?: { readonly force?: boolean },
+  ): Promise<readonly AgentModelInfo[]> {
+    if (options?.force !== true) {
+      const cached = modelsByProvider.value[provider];
+      if (cached !== undefined) return cached;
+    }
+    const existing = inFlightModels.get(provider);
+    if (existing !== undefined) return existing;
+
+    const current = session.current;
+    if (current === null) return [];
+
+    loadingModels.value = true;
+    const request = current.client
+      .call(agentModels, { provider })
+      .then((res) => {
+        modelsByProvider.value = { ...modelsByProvider.value, [provider]: res.models };
+        return res.models;
+      })
+      .catch((): readonly AgentModelInfo[] => modelsByProvider.value[provider] ?? [])
+      .finally(() => {
+        inFlightModels.delete(provider);
+        loadingModels.value = inFlightModels.size > 0;
+      });
+    inFlightModels.set(provider, request);
+    return request;
+  }
+
   watch(
     () => session.current,
-    (cur) => {
+    (cur, prev) => {
+      if (prev !== undefined && cur !== prev) {
+        modelsByProvider.value = {};
+        inFlightModels.clear();
+      }
       if (cur !== null) void refreshProviders();
     },
     { immediate: true },
@@ -76,30 +140,135 @@ export const useAgentStore = defineStore("agent", () => {
     { immediate: true },
   );
 
-  async function send(rawPrompt: string, cell?: CellId): Promise<boolean> {
+  watch(selectedProvider, (next, prev) => {
+    if (prev !== null && next !== prev) selectedModel.value = null;
+  });
+
+  // React to live settings.changed updates without re-firing on initial settings hydration.
+  watch(
+    () =>
+      [
+        settings.valueOf("agent.provider"),
+        settings.valueOf("agent.scope"),
+        settings.valueOf("agent.http.baseUrl"),
+        settings.valueOf("agent.http.model"),
+        settings.valueOf("agent.model"),
+      ] as const,
+    (
+      [nextProvider, nextScope, nextBaseUrl, nextHttpModel, nextModel],
+      [prevProvider, prevScope, prevBaseUrl, prevHttpModel, prevModel],
+    ) => {
+      let needsProviderRefresh = false;
+      let applyDefault = false;
+
+      if (prevProvider !== undefined && nextProvider !== prevProvider) {
+        if (nextProvider === "auto" || nextProvider === null || nextProvider === undefined) {
+          needsProviderRefresh = true;
+          applyDefault = true;
+        } else {
+          const match = availableProviders.value.find((p) => p.id === nextProvider);
+          if (match !== undefined) selectedProvider.value = match.id;
+          else {
+            needsProviderRefresh = true;
+            applyDefault = true;
+          }
+        }
+      }
+
+      if (
+        prevScope !== undefined &&
+        nextScope !== prevScope &&
+        (nextScope === "notebook" || nextScope === "workspace")
+      ) {
+        selectedScope.value = nextScope;
+      }
+
+      if (
+        (prevBaseUrl !== undefined && nextBaseUrl !== prevBaseUrl) ||
+        (prevHttpModel !== undefined && nextHttpModel !== prevHttpModel)
+      ) {
+        const nextCache: Partial<Record<AgentProviderId, readonly AgentModelInfo[]>> = {
+          ...modelsByProvider.value,
+        };
+        delete nextCache.http;
+        modelsByProvider.value = nextCache;
+        needsProviderRefresh = true;
+      }
+
+      if (prevModel !== undefined && nextModel !== prevModel) {
+        modelsByProvider.value = {};
+        if (panelOpen.value && selectedProvider.value !== null) {
+          void loadModels(selectedProvider.value, { force: true });
+        }
+      }
+
+      if (needsProviderRefresh) void refreshProviders(applyDefault);
+    },
+  );
+
+  async function send(
+    rawPrompt: string,
+    cellOrOptions?: CellId | AgentSendOptions,
+  ): Promise<boolean> {
     const prompt = rawPrompt.trim();
     const current = session.current;
     const path = notebook.mirror.notebook?.path;
     if (prompt === "" || current === null || path === undefined) return false;
+
+    const opts: AgentSendOptions =
+      typeof cellOrOptions === "string" ? { cell: cellOrOptions } : (cellOrOptions ?? {});
+    const provider = opts.provider ?? selectedProvider.value;
+    const model = opts.model !== undefined ? opts.model : selectedModel.value;
+
     sending.value = true;
-    lastError.value = null;
     try {
       await current.client.call(agentPrompt, {
         notebook: path,
         prompt,
-        ...(cell === undefined ? {} : { cell }),
-        ...(selectedProvider.value === null ? {} : { provider: selectedProvider.value }),
+        ...(opts.cell === undefined ? {} : { cell: opts.cell }),
+        ...(provider === null ? {} : { provider }),
         scope: selectedScope.value,
+        ...(model === null || model === "" ? {} : { model }),
+        ...(opts.mentions !== undefined && opts.mentions.length > 0
+          ? { mentions: [...opts.mentions] }
+          : {}),
       });
       inlineCell.value = null;
       return true;
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      lastError.value = msg;
       ui.toast({ kind: "error", title: "Agent could not start", text: msg });
       return false;
     } finally {
       sending.value = false;
+    }
+  }
+
+  async function acceptTurn(runId: string): Promise<boolean> {
+    const current = session.current;
+    const path = notebook.mirror.notebook?.path;
+    if (current === null || path === undefined) return false;
+    try {
+      await current.client.call(agentAcceptTurn, { notebook: path, runId });
+      return true;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      ui.toast({ kind: "error", title: "Could not accept turn", text: msg });
+      return false;
+    }
+  }
+
+  async function revertTurn(runId: string): Promise<boolean> {
+    const current = session.current;
+    const path = notebook.mirror.notebook?.path;
+    if (current === null || path === undefined) return false;
+    try {
+      await current.client.call(agentRevertTurn, { notebook: path, runId });
+      return true;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      ui.toast({ kind: "error", title: "Could not undo turn", text: msg });
+      return false;
     }
   }
 
@@ -120,7 +289,6 @@ export const useAgentStore = defineStore("agent", () => {
     if (current === null || path === undefined) return;
     try {
       await current.client.call(agentReset, { notebook: path });
-      lastError.value = null;
     } catch {
       // Ignore reset errors.
     }
@@ -134,25 +302,15 @@ export const useAgentStore = defineStore("agent", () => {
     inlineCell.value = null;
   }
 
-  function openComposer(): void {
-    composerOpen.value = true;
+  function openPanel(): void {
+    ui.openPlace({ region: "side", view: "agent" });
     focusNonce.value += 1;
   }
 
-  function closeComposer(): void {
-    composerOpen.value = false;
-  }
-
-  function toggleComposer(): void {
-    if (composerOpen.value) {
-      composerOpen.value = false;
-    } else {
-      openComposer();
-    }
-  }
-
-  function focusComposer(): void {
-    openComposer();
+  function togglePanel(): void {
+    const wasOpen = panelOpen.value;
+    ui.togglePlace({ region: "side", view: "agent" });
+    if (!wasOpen) focusNonce.value += 1;
   }
 
   return {
@@ -160,23 +318,26 @@ export const useAgentStore = defineStore("agent", () => {
     availableProviders,
     selectedProvider,
     selectedScope,
+    modelsByProvider,
+    selectedModel,
     loadingProviders,
+    loadingModels,
     sending,
     inlineCell,
-    composerOpen,
+    panelOpen,
     focusNonce,
-    lastError,
     state,
     refreshProviders,
     refreshState,
+    loadModels,
     send,
+    acceptTurn,
+    revertTurn,
     cancel,
     reset,
     openInline,
     closeInline,
-    openComposer,
-    closeComposer,
-    toggleComposer,
-    focusComposer,
+    openPanel,
+    togglePanel,
   };
 });

@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import type { MetaPatch } from "./card";
 import type { CopyEvent, JumpTarget } from "@jsnb/output-view";
-import { ChevronRight, Sparkles } from "@lucide/vue";
+import { ChevronRight, LoaderCircle } from "@lucide/vue";
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 
 import { useStuck } from "../composables/useStuck";
@@ -92,8 +92,18 @@ const stuckWords = computed(() => {
 /** Folded, the name column says what is inside (cells/summary.ts). */
 const about = computed(() => (folded.value ? props.cell.inside : props.cell.about));
 const agent = useAgentStore();
-const agentActive = computed(() => agent.state.activeCell === props.cell.id);
+const agentActive = computed(() => agent.state.running && agent.state.activeCell === props.cell.id);
+const agentBusy = computed(() => agent.state.running || agent.sending);
+const canFixWithAgent = computed(() => !props.page.off && agent.availableProviders.length > 0);
 const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
+function fixWithAgent(): void {
+  if (agentBusy.value) return;
+  agent.openPanel();
+  void agent.send(
+    "Fix the runtime error in this cell and re-run it to verify it passes.",
+    props.cell.id,
+  );
+}
 </script>
 
 <template>
@@ -107,8 +117,27 @@ const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
     :data-editing="props.cell.editing ? '' : undefined"
     :data-agent-active="agentActive ? '' : undefined"
     class="ui:group/cell ui:cell-block ui:flex ui:flex-col ui:min-inline-0"
-    :class="agentActive ? 'ui:ring-2 ui:ring-agent/60' : ''"
+    :class="
+      agentActive ? 'ui:rounded-(--nimbo-radius-cell) ui:shadow-[0_0_0_2px_var(--nimbo-agent)]' : ''
+    "
   >
+    <div
+      v-if="agentActive"
+      data-part="agent-working"
+      role="status"
+      aria-live="polite"
+      class="ui:flex ui:items-center ui:gap-1.5 ui:border-b ui:border-agent/30 ui:bg-agent-soft ui:px-3 ui:py-1 ui:text-tiny ui:font-medium ui:text-agent"
+    >
+      <LoaderCircle
+        class="ui:shrink-0 ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
+        aria-hidden="true"
+      />
+      <span>Agent working…</span>
+      <span
+        aria-hidden="true"
+        class="ui:ms-0.5 ui:inline-block ui:rounded-pill ui:bg-agent ui:block-1.5 ui:inline-1.5 ui:motion-safe:animate-blink"
+      />
+    </div>
     <CellHead
       :cell="props.cell"
       :about="about"
@@ -195,25 +224,13 @@ const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
         :col="syntax?.col ?? null"
         :in-client="props.state.inClient"
         :off="props.page.off"
+        :can-fix="canFixWithAgent"
+        :agent-busy="agentBusy"
         @command="(...command) => emit('command', ...command)"
         @jump="(target) => emit('jump', target)"
         @copy-text="(text, what) => emit('copyText', text, what)"
+        @fix-with-agent="fixWithAgent"
       />
-      <div
-        v-if="!outputsHidden && props.state.error !== null && !props.page.off"
-        class="ui:flex ui:items-center ui:gap-2 ui:bg-result ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:pb-2"
-      >
-        <button
-          type="button"
-          data-part="fix-with-agent"
-          :disabled="agent.state.running || agent.sending"
-          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent/10 ui:px-2.5 ui:py-1 ui:text-tiny ui:font-medium ui:text-agent ui:hover:bg-agent/20 ui:disabled:opacity-40"
-          @click="agent.openInline(props.cell.id)"
-        >
-          <Sparkles class="ui:block-3 ui:inline-3" aria-hidden="true" />
-          Fix with Agent
-        </button>
-      </div>
       <InstallPrompt
         v-if="props.state.missing.length > 0"
         :names="props.state.missing"

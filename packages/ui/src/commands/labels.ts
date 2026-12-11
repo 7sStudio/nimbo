@@ -227,7 +227,7 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.notebook.exportCodeHtml": "Export as HTML (Code Only)",
   "ui.notebook.exportTs": "Export as TypeScript Script (.ts)",
   "ui.appMode.open": "Open in App Mode",
-  "ui.agent.focus": "Toggle Nimbo Agent",
+  "ui.agent.focus": "Focus Nimbo Agent",
   "ui.agent.toggle": "Toggle Nimbo Agent",
   "ui.agent.inline": "Edit or Fix Cell with Agent",
   "ui.cell.format": "Format / Prettify Cell",

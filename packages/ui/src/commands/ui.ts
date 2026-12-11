@@ -236,11 +236,11 @@ export function uiCommands(): readonly Command[] {
     ui("ui.filter.agentEdits", "Show only the cells with an agent edit to review", () => {
       store.filter = store.filter === "agentEdits" ? "all" : "agentEdits";
     }),
-    ui("ui.agent.focus", "Toggle or focus the notebook agent prompt", () => {
-      useAgentStore().toggleComposer();
+    ui("ui.agent.focus", "Open and focus the notebook agent chat panel", () => {
+      useAgentStore().openPanel();
     }),
-    ui("ui.agent.toggle", "Toggle the notebook agent prompt", () => {
-      useAgentStore().toggleComposer();
+    ui("ui.agent.toggle", "Toggle the notebook agent chat panel", () => {
+      useAgentStore().togglePanel();
     }),
     ui(
       "ui.agent.inline",

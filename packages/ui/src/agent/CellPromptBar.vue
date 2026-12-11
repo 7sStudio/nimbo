@@ -52,7 +52,7 @@ async function submit(): Promise<void> {
       :disabled="
         draft.trim() === '' || agent.state.running || agent.availableProviders.length === 0
       "
-      class="ui:text-white ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-agent ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:disabled:opacity-40"
+      class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-agent ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fill-fg ui:focus-on-fill ui:disabled:opacity-40"
       @click="submit"
     >
       <ArrowUp class="ui:block-3 ui:inline-3" aria-hidden="true" />

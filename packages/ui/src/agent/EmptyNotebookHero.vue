@@ -30,7 +30,7 @@ const starters: readonly { readonly title: string; readonly prompt: string }[] =
 ];
 
 function runStarter(prompt: string): void {
-  agent.openComposer();
+  agent.openPanel();
   if (agent.availableProviders.length === 0) return;
   void agent.send(prompt);
 }
@@ -48,8 +48,7 @@ function runStarter(prompt: string): void {
       </h2>
     </div>
     <p class="ui:m-0 ui:text-tiny ui:text-fg-2">
-      Describe what you want below—Nimbo will install packages, write server &amp; client cells, run
-      them, and fix any TypeScript or runtime errors live.
+      Pick a starter below or open the Agent panel (⌘L) to build, run, and debug cells live.
     </p>
     <div class="ui:sm:grid-cols-2 ui:grid ui:grid-cols-1 ui:gap-2">
       <button

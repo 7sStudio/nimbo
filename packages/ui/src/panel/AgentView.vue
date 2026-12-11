@@ -1,26 +1,239 @@
-<!-- AgentView: live agent conversation & tool-call steps, missing secret handoff, and pending agent edits to review. -->
+<!-- AgentView: full interactive chat side panel for driving the notebook live with local CLI or HTTP agents,
+     showing rich markdown responses with clickable cell pills, live per-provider models, tool-call steps,
+     error callouts with 1-click provider retry, turn checkpoints, inline @ mentions, and pending agent edits. -->
 <script setup lang="ts">
-import { Check, KeyRound, LoaderCircle, RotateCcw, Sparkles, Square, X } from "@lucide/vue";
-import { computed } from "vue";
+import type { AgentMention, AgentProviderId, AgentTurn, Binding } from "@jsnb/core";
+import {
+  ArrowUp,
+  Check,
+  KeyRound,
+  LoaderCircle,
+  RotateCcw,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  Terminal,
+  Undo2,
+  X,
+} from "@lucide/vue";
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 
 import { plural } from "../app/models";
+import { runsOff } from "../app/useShell";
 import { linesOf, overOf, pendingEdit, whenOf, whoOf } from "../cells/agentEdit";
 import { useCellNames } from "../cells/names";
 import { useDispatcher } from "../commands/dispatch";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
 import { useNotebookStore } from "../store/notebook";
+import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
+import { useWorkspaceStore } from "../store/workspace";
+import AgentMentionMenu from "./AgentMentionMenu.vue";
+import { loadAgentMarkdown, renderAgentFallback } from "./agentMarkdown";
 import ViewHead from "./ViewHead.vue";
-import { note, rowAction, rowButton, wordButton } from "./rows";
+import { rowAction, rowButton, wordButton } from "./rows";
+
+type MentionCandidate = {
+  readonly key: string;
+  readonly kind: AgentMention["kind"];
+  readonly label: string;
+  readonly detail: string;
+  readonly chipLabel: string;
+  readonly mention: AgentMention;
+  readonly searchText: string;
+};
+
+type SelectedMention = {
+  readonly key: string;
+  readonly chipLabel: string;
+  readonly detail: string;
+  readonly mention: AgentMention;
+};
+
+type MentionToken = {
+  readonly start: number;
+  readonly end: number;
+  readonly query: string;
+};
+
+const MENTION_TRIGGER_RE = /(?:^|\s)@([^\s@]*)$/u;
 
 const dispatcher = useDispatcher();
 const agent = useAgentStore();
 const store = useNotebookStore();
+const workspace = useWorkspaceStore();
+const settings = useSettingsStore();
 const ui = useUiStore();
 const names = useCellNames();
 
+const draft = ref("");
+const input = ref<HTMLTextAreaElement | null>(null);
+const timeline = ref<HTMLElement | null>(null);
+const renderMarkdown = shallowRef<((source: string) => string) | null>(null);
+
+const selectedMentions = ref<readonly SelectedMention[]>([]);
+const mentionToken = ref<MentionToken | null>(null);
+const mentionDismissedAt = ref<number | null>(null);
+const activeMentionIndex = ref(0);
+const liveBindings = shallowRef<readonly Binding[]>([]);
+const loadingVariables = ref(false);
+
+const pendingTurnAction = ref<string | null>(null);
+const acceptedTurns = ref<ReadonlySet<string>>(new Set());
+
+void loadAgentMarkdown().then((loaded) => {
+  renderMarkdown.value = loaded;
+});
+
 const turns = computed(() => agent.state.turns);
 const running = computed(() => agent.state.running || agent.sending);
+const hasProvider = computed(() => agent.availableProviders.length > 0);
+const readOnly = computed(() => runsOff(store));
+const configuredModel = computed(() => {
+  const m = settings.valueOf("agent.model");
+  return typeof m === "string" && m.trim() !== "" ? m.trim() : null;
+});
+const providerModels = computed(() =>
+  agent.selectedProvider === null ? [] : (agent.modelsByProvider[agent.selectedProvider] ?? []),
+);
+const defaultModelLabel = computed(() => {
+  if (configuredModel.value !== null) return `Default (${configuredModel.value})`;
+  if (agent.loadingModels && providerModels.value.length === 0) return "Default (loading…)";
+  return "Default";
+});
+const scopeTip = computed(() =>
+  agent.selectedScope === "notebook"
+    ? "Notebook-scoped: focus on this notebook and its dependencies"
+    : "Workspace scope: allow broader workspace edits and shell commands",
+);
+
+const mentionOpen = computed(
+  () =>
+    mentionToken.value !== null &&
+    !running.value &&
+    mentionDismissedAt.value !== mentionToken.value.start,
+);
+
+function firstLineOf(source: string): string {
+  for (const line of source.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed !== "") return trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed;
+  }
+  return "";
+}
+
+const allMentionCandidates = computed<readonly MentionCandidate[]>(() => {
+  const items: MentionCandidate[] = [];
+
+  for (let i = 0; i < store.cellsInOrder.length; i += 1) {
+    const cell = store.cellsInOrder[i];
+    if (cell === undefined) continue;
+    const num = String(i + 1);
+    const chipLabel = `cell-${num}`;
+    const cellName = names.value.get(cell.id) ?? "";
+    const detail = cellName !== "" ? cellName : firstLineOf(cell.source) || cell.type;
+    items.push({
+      key: `cell:${cell.id}`,
+      kind: "cell",
+      label: `@${chipLabel}`,
+      detail,
+      chipLabel,
+      mention: { kind: "cell", cell: cell.id },
+      searchText: `${chipLabel} cell ${num} ${cell.id} ${detail}`.toLowerCase(),
+    });
+  }
+
+  const seenVars = new Set<string>();
+  for (const binding of liveBindings.value) {
+    if (seenVars.has(binding.name)) continue;
+    seenVars.add(binding.name);
+    items.push({
+      key: `variable:${binding.name}`,
+      kind: "variable",
+      label: `@${binding.name}`,
+      detail: binding.preview,
+      chipLabel: binding.name,
+      mention: { kind: "variable", name: binding.name },
+      searchText: `${binding.name} var variable ${binding.preview}`.toLowerCase(),
+    });
+  }
+  for (const entry of store.mirror.graph.values()) {
+    for (const name of entry.defines) {
+      if (seenVars.has(name)) continue;
+      seenVars.add(name);
+      items.push({
+        key: `variable:${name}`,
+        kind: "variable",
+        label: `@${name}`,
+        detail: "defined in notebook",
+        chipLabel: name,
+        mention: { kind: "variable", name },
+        searchText: `${name} var variable`.toLowerCase(),
+      });
+    }
+  }
+
+  const currentPath = store.mirror.notebook?.path;
+  for (const nb of workspace.info?.notebooks ?? []) {
+    items.push({
+      key: `file:${nb.path}`,
+      kind: "file",
+      label: `@${nb.path}`,
+      detail: nb.path === currentPath ? "current notebook" : "notebook",
+      chipLabel: nb.path,
+      mention: { kind: "file", path: nb.path },
+      searchText: `${nb.path} file notebook`.toLowerCase(),
+    });
+  }
+
+  return items;
+});
+
+const filteredMentions = computed<readonly MentionCandidate[]>(() => {
+  const token = mentionToken.value;
+  if (token === null) return [];
+  const needle = token.query.trim().toLowerCase();
+  const matches =
+    needle === ""
+      ? allMentionCandidates.value
+      : allMentionCandidates.value.filter((item) => item.searchText.includes(needle));
+  return matches.slice(0, 20);
+});
+
+let scopeRequestId = 0;
+async function refreshMentionVariables(): Promise<void> {
+  if (store.mirror.notebook === null) return;
+  if (store.connection !== "live" && store.connection !== "viewOnly") return;
+  const paused = store.mirror.notebook.kernel.state === "paused";
+  const hasClient = store.cellsInOrder.some((c) => c.type === "client");
+  scopeRequestId += 1;
+  const mine = scopeRequestId;
+  loadingVariables.value = true;
+  try {
+    const reads: Promise<
+      { readonly bindings: readonly Binding[] } | { readonly failed: string }
+    >[] = [];
+    if (!paused) reads.push(store.scope("server"));
+    if (hasClient) reads.push(store.scope("client"));
+    const results = await Promise.all(reads);
+    if (mine !== scopeRequestId) return;
+    const collected: Binding[] = [];
+    const seen = new Set<string>();
+    for (const res of results) {
+      if (!("bindings" in res)) continue;
+      for (const b of res.bindings) {
+        if (seen.has(b.name)) continue;
+        seen.add(b.name);
+        collected.push(b);
+      }
+    }
+    liveBindings.value = collected;
+  } finally {
+    if (mine === scopeRequestId) loadingVariables.value = false;
+  }
+}
 
 const rows = computed(() =>
   store.cellsInOrder.flatMap((cell, at) => {
@@ -42,6 +255,260 @@ const rows = computed(() =>
 const writes = computed(() => dispatcher.available("cell.markReviewed", { cell: "c_000000" }));
 const action = [wordButton, rowAction, "ui:group-data-current/row:opacity-100"];
 
+function scrollToBottom(): void {
+  void nextTick(() => {
+    const el = timeline.value;
+    if (el !== null) el.scrollTop = el.scrollHeight;
+  });
+}
+
+function turnHtml(text: string): string {
+  return renderMarkdown.value !== null ? renderMarkdown.value(text) : renderAgentFallback(text);
+}
+
+function onResponseClick(event: MouseEvent): void {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const pill = target.closest("[data-jump-cell]");
+  if (!(pill instanceof HTMLElement)) return;
+  const id = pill.dataset.jumpCell;
+  if (id !== undefined && id !== "") jumpCell(id);
+}
+
+function otherProviders(provider: AgentProviderId) {
+  return agent.availableProviders.filter((p) => p.id !== provider);
+}
+
+function retryWithProvider(turn: AgentTurn, provider: AgentProviderId): void {
+  if (running.value) return;
+  agent.selectedProvider = provider;
+  agent.selectedModel = null;
+  void agent.send(turn.prompt, {
+    ...(turn.cell === undefined ? {} : { cell: turn.cell }),
+    provider,
+    model: null,
+  });
+}
+
+async function onAcceptTurn(runId: string): Promise<void> {
+  if (pendingTurnAction.value !== null) return;
+  pendingTurnAction.value = runId;
+  try {
+    const ok = await agent.acceptTurn(runId);
+    if (ok) acceptedTurns.value = new Set([...acceptedTurns.value, runId]);
+  } finally {
+    pendingTurnAction.value = null;
+  }
+}
+
+async function onRevertTurn(runId: string): Promise<void> {
+  if (pendingTurnAction.value !== null) return;
+  pendingTurnAction.value = runId;
+  try {
+    await agent.revertTurn(runId);
+  } finally {
+    pendingTurnAction.value = null;
+  }
+}
+
+function syncMentionToken(): void {
+  const el = input.value;
+  if (el === null) {
+    mentionToken.value = null;
+    return;
+  }
+  const cursor = el.selectionStart;
+  const before = draft.value.slice(0, cursor);
+  const match = MENTION_TRIGGER_RE.exec(before);
+  if (match === null) {
+    mentionToken.value = null;
+    mentionDismissedAt.value = null;
+    return;
+  }
+  const query = match[1] ?? "";
+  const atIndex = cursor - query.length - 1;
+  if (mentionDismissedAt.value !== null && mentionDismissedAt.value !== atIndex) {
+    mentionDismissedAt.value = null;
+  }
+  mentionToken.value = { start: atIndex, end: cursor, query };
+  activeMentionIndex.value = 0;
+}
+
+function selectMention(item: MentionCandidate): void {
+  const token = mentionToken.value;
+  if (token !== null) {
+    const before = draft.value.slice(0, token.start);
+    const after = draft.value.slice(token.end);
+    const joined =
+      before.endsWith(" ") && after.startsWith(" ")
+        ? `${before}${after.slice(1)}`
+        : `${before}${after}`;
+    draft.value = joined;
+    const caret = before.length;
+    void nextTick(() => {
+      const el = input.value;
+      if (el !== null) {
+        el.focus();
+        el.setSelectionRange(caret, caret);
+      }
+    });
+  }
+  if (!selectedMentions.value.some((m) => m.key === item.key)) {
+    selectedMentions.value = [
+      ...selectedMentions.value,
+      {
+        key: item.key,
+        chipLabel: item.chipLabel,
+        detail: item.detail,
+        mention: item.mention,
+      },
+    ];
+  }
+  mentionToken.value = null;
+  mentionDismissedAt.value = null;
+}
+
+function removeMention(key: string): void {
+  selectedMentions.value = selectedMentions.value.filter((m) => m.key !== key);
+}
+
+function closeMentionMenu(): void {
+  if (mentionToken.value !== null) mentionDismissedAt.value = mentionToken.value.start;
+}
+
+onMounted(() => {
+  if (!readOnly.value) {
+    void nextTick(() => {
+      input.value?.focus();
+    });
+  }
+  scrollToBottom();
+});
+
+watch(
+  () => agent.selectedProvider,
+  (provider) => {
+    if (provider !== null) void agent.loadModels(provider);
+  },
+  { immediate: true },
+);
+
+watch(mentionOpen, (isOpen, wasOpen) => {
+  if (isOpen && !wasOpen) void refreshMentionVariables();
+});
+
+watch(filteredMentions, (items) => {
+  if (activeMentionIndex.value >= items.length) activeMentionIndex.value = 0;
+});
+
+watch(
+  () => agent.focusNonce,
+  () => {
+    void nextTick(() => {
+      input.value?.focus();
+    });
+  },
+);
+
+watch(
+  () => {
+    const last = turns.value.at(-1);
+    return `${String(turns.value.length)}:${String(last?.steps.length ?? 0)}:${String(last?.text.length ?? 0)}:${last?.status ?? ""}`;
+  },
+  () => {
+    scrollToBottom();
+  },
+);
+
+async function submit(): Promise<void> {
+  const text = draft.value.trim();
+  if (text === "" || running.value || readOnly.value || !hasProvider.value) return;
+  const chips = selectedMentions.value;
+  draft.value = "";
+  selectedMentions.value = [];
+  mentionToken.value = null;
+  mentionDismissedAt.value = null;
+  const ok = await agent.send(text, {
+    ...(chips.length > 0 ? { mentions: chips.map((c) => c.mention) } : {}),
+  });
+  if (!ok) {
+    draft.value = text;
+    selectedMentions.value = chips;
+  }
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (mentionOpen.value) {
+    const count = filteredMentions.value.length;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (count > 0) activeMentionIndex.value = (activeMentionIndex.value + 1) % count;
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (count > 0) activeMentionIndex.value = (activeMentionIndex.value - 1 + count) % count;
+      return;
+    }
+    if ((event.key === "Enter" || event.key === "Tab") && !event.isComposing) {
+      const picked = filteredMentions.value[activeMentionIndex.value];
+      if (picked !== undefined) {
+        event.preventDefault();
+        selectMention(picked);
+        return;
+      }
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMentionMenu();
+      return;
+    }
+  }
+
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    void submit();
+  }
+}
+
+function onKeyup(event: KeyboardEvent): void {
+  if (
+    event.key === "ArrowUp" ||
+    event.key === "ArrowDown" ||
+    event.key === "Enter" ||
+    event.key === "Escape"
+  ) {
+    return;
+  }
+  syncMentionToken();
+}
+
+function onProviderChange(event: Event): void {
+  const target = event.target;
+  if (!(target instanceof HTMLSelectElement)) return;
+  const value = target.value;
+  const match = agent.availableProviders.find((p) => p.id === value);
+  if (match !== undefined) {
+    const id: AgentProviderId = match.id;
+    agent.selectedProvider = id;
+  }
+}
+
+function onModelChange(event: Event): void {
+  const target = event.target;
+  if (!(target instanceof HTMLSelectElement)) return;
+  const value = target.value.trim();
+  agent.selectedModel = value === "" ? null : value;
+}
+
+function toggleScope(): void {
+  agent.selectedScope = agent.selectedScope === "notebook" ? "workspace" : "notebook";
+}
+
+function openSettings(): void {
+  void dispatcher.dispatch("ui.settings.open", { query: "agent" });
+}
+
 function act(cell: string, id: string): void {
   ui.select(cell);
   void dispatcher.dispatch(id);
@@ -57,59 +524,107 @@ function openSecrets(): void {
 </script>
 
 <template>
+  <!-- eslint-disable vue/no-v-html -- agent replies are sanitized by DOMPurify (editor/render.ts) via agentMarkdown.ts -->
   <ViewHead id="side-title" title="Agent" region="side" />
-  <div
-    class="ui:flex ui:flex-1 ui:flex-col ui:gap-2 ui:overflow-y-auto ui:px-2 ui:pb-3 ui:min-block-0"
-  >
-    <!-- Live conversation & steps -->
-    <section class="ui:flex ui:flex-col ui:gap-2">
-      <div class="ui:flex ui:items-center ui:gap-1.5 ui:px-0.5">
-        <Sparkles class="ui:text-agent ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-        <span class="ui:text-tiny ui:font-semibold ui:text-fg">Live Session</span>
-        <div class="ui:ms-auto ui:flex ui:items-center ui:gap-1">
+
+  <div class="ui:flex ui:flex-1 ui:flex-col ui:overflow-hidden ui:min-block-0 ui:min-inline-0">
+    <!-- Top action strip -->
+    <div
+      class="ui:flex ui:shrink-0 ui:items-center ui:gap-1.5 ui:border-b ui:border-border ui:px-2.5 ui:py-1.5"
+    >
+      <Sparkles class="ui:text-agent ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      <span class="ui:text-tiny ui:font-semibold ui:text-fg">Chat</span>
+      <Tip
+        v-if="configuredModel !== null"
+        :label="`Default model: ${configuredModel}`"
+        side="bottom"
+      >
+        <span
+          class="ui:max-w-32 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
+        >
+          {{ configuredModel }}
+        </span>
+      </Tip>
+      <div class="ui:ms-auto ui:flex ui:items-center ui:gap-1">
+        <Tip v-if="turns.length > 0 && !running" label="New conversation" side="bottom">
           <button
-            v-if="running"
             type="button"
-            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-err/40 ui:bg-err/10 ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-err"
-            @click="agent.cancel()"
-          >
-            <Square class="ui:fill-current ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-            Stop
-          </button>
-          <button
-            v-if="turns.length > 0 && !running"
-            type="button"
+            data-part="agent-reset"
+            aria-label="New conversation"
             class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-muted ui:hover:text-fg"
             @click="agent.reset()"
           >
             <RotateCcw class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
             New
           </button>
-        </div>
+        </Tip>
+        <Tip label="Agent settings" side="bottom">
+          <button
+            type="button"
+            data-part="agent-settings"
+            aria-label="Agent settings"
+            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-1 ui:text-muted ui:hover:bg-well ui:hover:text-fg"
+            @click="openSettings"
+          >
+            <Settings class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+          </button>
+        </Tip>
       </div>
+    </div>
 
-      <div v-if="turns.length > 0" class="ui:flex ui:flex-col ui:gap-2.5">
+    <!-- Scrollable chat timeline + pending edits -->
+    <div
+      ref="timeline"
+      data-part="agent-timeline"
+      class="ui:flex ui:flex-1 ui:flex-col ui:gap-2.5 ui:overflow-y-auto ui:px-2.5 ui:py-2.5 ui:min-block-0 ui:min-inline-0"
+    >
+      <div v-if="turns.length > 0" class="ui:flex ui:flex-col ui:gap-2.5 ui:min-inline-0">
         <article
           v-for="turn in turns"
           :key="turn.id"
           data-part="agent-turn"
-          class="ui:flex ui:flex-col ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-2"
+          :data-status="turn.status"
+          class="ui:flex ui:flex-col ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-2 ui:min-inline-0"
         >
-          <div class="ui:flex ui:items-baseline ui:justify-between ui:gap-2">
-            <p class="ui:m-0 ui:text-tiny ui:font-medium ui:text-fg">{{ turn.prompt }}</p>
-            <span class="ui:shrink-0 ui:font-mono ui:text-tiny ui:text-muted">{{
-              turn.provider
-            }}</span>
+          <div class="ui:flex ui:items-baseline ui:justify-between ui:gap-2 ui:min-inline-0">
+            <p
+              class="ui:m-0 ui:text-tiny ui:font-medium ui:wrap-anywhere ui:whitespace-pre-wrap ui:text-fg ui:min-inline-0"
+            >
+              {{ turn.prompt }}
+            </p>
+            <div class="ui:flex ui:shrink-0 ui:items-center ui:gap-1">
+              <span
+                class="ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
+                >{{ turn.provider }}</span
+              >
+              <span
+                v-if="turn.model !== undefined && turn.model !== ''"
+                class="ui:max-w-28 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
+                >{{ turn.model }}</span
+              >
+            </div>
+          </div>
+
+          <div
+            v-if="turn.status === 'running' && turn.steps.length === 0 && turn.text === ''"
+            class="ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-muted"
+          >
+            <LoaderCircle
+              class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+              aria-hidden="true"
+            />
+            <span>Thinking…</span>
           </div>
 
           <ul
             v-if="turn.steps.length > 0"
-            class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:gap-0.5 ui:p-0"
+            class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:gap-0.5 ui:p-0 ui:min-inline-0"
           >
             <li
               v-for="step in turn.steps"
               :key="step.id"
-              class="ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-fg-2"
+              data-part="agent-step"
+              class="ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-fg-2 ui:min-inline-0"
             >
               <LoaderCircle
                 v-if="step.status === 'running'"
@@ -134,15 +649,41 @@ function openSecrets(): void {
             </li>
           </ul>
 
-          <p
+          <div
             v-if="turn.text !== ''"
-            class="ui:leading-relaxed ui:m-0 ui:text-tiny ui:whitespace-pre-wrap ui:text-fg-2"
+            data-part="agent-response"
+            class="ui:prose ui:text-tiny ui:max-inline-full ui:min-inline-0"
+            @click="onResponseClick"
+            v-html="turnHtml(turn.text)"
+          />
+
+          <div
+            v-if="turn.error !== undefined"
+            data-part="agent-error"
+            class="ui:flex ui:flex-col ui:gap-1.5 ui:rounded-control ui:border ui:border-err/40 ui:bg-err/10 ui:px-2 ui:py-1.5 ui:text-tiny ui:text-err ui:min-inline-0"
           >
-            {{ turn.text }}
-          </p>
-          <p v-if="turn.error !== undefined" class="ui:m-0 ui:text-tiny ui:text-err">
-            {{ turn.error }}
-          </p>
+            <p class="ui:m-0 ui:wrap-anywhere ui:whitespace-pre-wrap ui:min-inline-0">
+              {{ turn.error }}
+            </p>
+            <div
+              v-if="!running && !readOnly && otherProviders(turn.provider).length > 0"
+              class="ui:flex ui:flex-wrap ui:gap-1"
+            >
+              <button
+                v-for="other in otherProviders(turn.provider)"
+                :key="other.id"
+                type="button"
+                data-part="agent-retry-provider"
+                :data-provider="other.id"
+                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-err/40 ui:bg-ground ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg ui:hover:border-agent/60 ui:hover:text-agent"
+                @click="retryWithProvider(turn, other.id)"
+              >
+                <RotateCcw class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
+                Retry with {{ other.name }}
+              </button>
+            </div>
+          </div>
+
           <div
             v-if="turn.missingSecrets && turn.missingSecrets.length > 0"
             class="ui:flex ui:flex-wrap ui:gap-1"
@@ -158,80 +699,279 @@ function openSecrets(): void {
               Add secret {{ name }}
             </button>
           </div>
+
+          <div v-if="turn.reverted === true" class="ui:flex ui:items-center ui:gap-1.5 ui:pt-0.5">
+            <span
+              data-part="agent-turn-reverted"
+              class="ui:inline-flex ui:items-center ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-muted"
+            >
+              Reverted
+            </span>
+          </div>
+
+          <div
+            v-else-if="
+              !readOnly &&
+              turn.status !== 'running' &&
+              turn.changedCells !== undefined &&
+              turn.changedCells.length > 0
+            "
+            class="ui:flex ui:flex-wrap ui:items-center ui:gap-1.5 ui:pt-0.5"
+          >
+            <button
+              type="button"
+              data-part="agent-accept-turn"
+              :disabled="running || pendingTurnAction === turn.id || acceptedTurns.has(turn.id)"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-ok/40 ui:bg-ok-soft ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-ok-text ui:hover:border-ok ui:disabled:cursor-default ui:disabled:opacity-50"
+              @click="onAcceptTurn(turn.id)"
+            >
+              <Check class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
+              {{ acceptedTurns.has(turn.id) ? "Accepted" : "Accept all" }}
+            </button>
+            <button
+              type="button"
+              data-part="agent-revert-turn"
+              :disabled="running || pendingTurnAction === turn.id"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-err/50 ui:hover:text-err ui:disabled:cursor-default ui:disabled:opacity-50"
+              @click="onRevertTurn(turn.id)"
+            >
+              <Undo2 class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
+              Undo turn
+            </button>
+          </div>
         </article>
       </div>
-      <p v-else :class="note">Use the prompt bar below (or ⌘L) to build or debug with an agent.</p>
-    </section>
 
-    <!-- Pending edits to review -->
-    <section class="ui:flex ui:flex-col ui:gap-1 ui:border-t ui:border-border ui:pt-2">
-      <div v-if="rows.length > 0" class="ui:flex ui:items-center ui:gap-2 ui:px-0.5 ui:block-7">
-        <span class="ui:font-semibold">{{ plural(rows.length, "edit") }} to review</span>
-        <button
-          type="button"
-          :aria-pressed="ui.filter === 'agentEdits'"
-          :class="[wordButton, 'ui:ms-auto ui:aria-pressed:bg-sheet']"
-          @click="dispatcher.dispatch('ui.filter.agentEdits')"
-        >
-          Show only these
-        </button>
+      <div
+        v-else
+        class="ui:flex ui:flex-1 ui:flex-col ui:items-start ui:justify-center ui:gap-2 ui:px-1 ui:py-4 ui:text-tiny ui:text-muted"
+      >
+        <p class="ui:m-0 ui:font-medium ui:text-fg-2">Ask Nimbo Agent to build, run, or debug.</p>
+        <p class="ui:m-0">
+          Creates and edits cells, installs npm packages, runs code, and fixes errors live in this
+          notebook. Type <span class="ui:font-mono ui:text-fg-2">@</span> to attach cells,
+          variables, or files.
+        </p>
       </div>
-      <ul aria-label="Agent edits to review" class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0">
-        <li
-          v-for="row in rows"
-          :key="row.id"
-          :data-current="ui.selected === row.id ? '' : undefined"
-          class="ui:group/row ui:flex ui:flex-col"
-        >
+
+      <!-- Pending edits to review (shown only when there are unreviewed agent edits) -->
+      <section
+        v-if="rows.length > 0"
+        class="ui:flex ui:flex-col ui:gap-1 ui:border-t ui:border-border ui:pt-2"
+      >
+        <div class="ui:flex ui:items-center ui:gap-2 ui:px-0.5 ui:block-7">
+          <span class="ui:font-semibold">{{ plural(rows.length, "edit") }} to review</span>
           <button
             type="button"
-            :aria-current="ui.selected === row.id ? 'true' : undefined"
-            :class="[rowButton, 'ui:items-start ui:py-1 ui:block-auto']"
-            @click="dispatcher.dispatch('ui.select', { cell: row.id })"
+            :aria-pressed="ui.filter === 'agentEdits'"
+            :class="[wordButton, 'ui:ms-auto ui:aria-pressed:bg-sheet']"
+            @click="dispatcher.dispatch('ui.filter.agentEdits')"
           >
-            <span
-              class="ui:shrink-0 ui:text-end ui:font-mono ui:text-tiny ui:text-muted ui:inline-4"
-              >{{ row.number }}</span
-            >
-            <span class="ui:flex ui:flex-col ui:min-inline-0">
-              <span class="ui:ellipsis ui:font-mono ui:text-fg">{{ row.name }}</span>
-              <span class="ui:text-tiny ui:font-normal ui:text-fg-2" data-part="lines">{{
-                row.lines
-              }}</span>
-              <span class="ui:text-tiny ui:font-normal ui:text-muted" data-part="edit"
-                ><span class="ui:text-agent">{{ row.who }}</span> {{ row.how }}</span
-              >
-            </span>
+            Show only these
           </button>
-          <span v-if="writes" class="ui:flex ui:gap-1 ui:ps-6.5 ui:pbe-1">
+        </div>
+        <ul
+          aria-label="Agent edits to review"
+          class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0"
+        >
+          <li
+            v-for="row in rows"
+            :key="row.id"
+            :data-current="ui.selected === row.id ? '' : undefined"
+            class="ui:group/row ui:flex ui:flex-col"
+          >
             <button
               type="button"
-              :class="action"
-              :aria-label="`Mark the edit of cell ${String(row.number)} reviewed`"
-              @click="act(row.id, 'cell.markReviewed')"
+              :aria-current="ui.selected === row.id ? 'true' : undefined"
+              :class="[rowButton, 'ui:items-start ui:py-1 ui:block-auto']"
+              @click="dispatcher.dispatch('ui.select', { cell: row.id })"
             >
-              Mark reviewed
+              <span
+                class="ui:shrink-0 ui:text-end ui:font-mono ui:text-tiny ui:text-muted ui:inline-4"
+                >{{ row.number }}</span
+              >
+              <span class="ui:flex ui:flex-col ui:min-inline-0">
+                <span class="ui:ellipsis ui:font-mono ui:text-fg">{{ row.name }}</span>
+                <span class="ui:text-tiny ui:font-normal ui:text-fg-2" data-part="lines">{{
+                  row.lines
+                }}</span>
+                <span class="ui:text-tiny ui:font-normal ui:text-muted" data-part="edit"
+                  ><span class="ui:text-agent">{{ row.who }}</span> {{ row.how }}</span
+                >
+              </span>
             </button>
+            <span v-if="writes" class="ui:flex ui:gap-1 ui:ps-6.5 ui:pbe-1">
+              <button
+                type="button"
+                :class="action"
+                :aria-label="`Mark the edit of cell ${String(row.number)} reviewed`"
+                @click="act(row.id, 'cell.markReviewed')"
+              >
+                Mark reviewed
+              </button>
+              <button
+                type="button"
+                :class="action"
+                :aria-label="`Revert the edit of cell ${String(row.number)}`"
+                @click="act(row.id, 'ui.cell.revert')"
+              >
+                Revert
+              </button>
+              <button
+                type="button"
+                :class="action"
+                :aria-label="`Open the full diff of cell ${String(row.number)}`"
+                @click="act(row.id, 'ui.cell.agentDiff')"
+              >
+                Full diff
+              </button>
+            </span>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Pinned interactive chat composer dock -->
+    <div
+      v-if="!readOnly"
+      data-part="agent-composer"
+      class="ui:relative ui:flex ui:shrink-0 ui:flex-col ui:gap-1.5 ui:border-t ui:border-border ui:bg-sheet ui:p-2"
+    >
+      <div v-if="selectedMentions.length > 0" class="ui:flex ui:flex-wrap ui:gap-1">
+        <span
+          v-for="chip in selectedMentions"
+          :key="chip.key"
+          data-part="agent-mention-chip"
+          :data-kind="chip.mention.kind"
+          class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent-soft ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-fg ui:max-inline-full"
+        >
+          <span class="ui:truncate">@{{ chip.chipLabel }}</span>
+          <Tip :label="`Remove @${chip.chipLabel}`" side="top">
             <button
               type="button"
-              :class="action"
-              :aria-label="`Revert the edit of cell ${String(row.number)}`"
-              @click="act(row.id, 'ui.cell.revert')"
+              :aria-label="`Remove @${chip.chipLabel}`"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:hover:text-fg"
+              @click="removeMention(chip.key)"
             >
-              Revert
+              <X class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
             </button>
+          </Tip>
+        </span>
+      </div>
+
+      <div class="ui:relative">
+        <AgentMentionMenu
+          :open="mentionOpen"
+          :items="filteredMentions"
+          :active-index="activeMentionIndex"
+          :loading-variables="loadingVariables"
+          @select="selectMention"
+          @hover="(index) => (activeMentionIndex = index)"
+        />
+        <div
+          class="ui:flex ui:items-end ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-1.5 ui:focus-within:border-agent/60"
+        >
+          <textarea
+            ref="input"
+            v-model="draft"
+            rows="2"
+            data-part="agent-prompt-input"
+            aria-label="Ask Nimbo agent"
+            :disabled="running"
+            placeholder="Ask Nimbo Agent… (@ to mention, Enter to send)"
+            class="ui:max-h-32 ui:flex-1 ui:resize-none ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:font-sans ui:text-ui ui:text-fg ui:outline-none ui:placeholder:text-muted"
+            @input="syncMentionToken"
+            @click="syncMentionToken"
+            @keydown="onKeydown"
+            @keyup="onKeyup"
+          />
+          <Tip v-if="running" label="Stop agent" side="top">
             <button
               type="button"
-              :class="action"
-              :aria-label="`Open the full diff of cell ${String(row.number)}`"
-              @click="act(row.id, 'ui.cell.agentDiff')"
+              data-part="agent-stop"
+              aria-label="Stop agent"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-err/40 ui:bg-err/10 ui:p-1.5 ui:text-err ui:hover:bg-err/20"
+              @click="agent.cancel()"
             >
-              Full diff
+              <Square class="ui:fill-current ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
             </button>
-          </span>
-        </li>
-      </ul>
-      <p v-if="rows.length === 0" :class="note">No pending edits</p>
-    </section>
+          </Tip>
+          <Tip v-else label="Send message" side="top">
+            <button
+              type="button"
+              data-part="agent-send"
+              aria-label="Send message"
+              :disabled="draft.trim() === '' || !hasProvider"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-agent ui:p-1.5 ui:text-fill-fg ui:focus-on-fill ui:disabled:cursor-not-allowed ui:disabled:opacity-40"
+              @click="submit"
+            >
+              <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </button>
+          </Tip>
+        </div>
+      </div>
+
+      <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1.5 ui:text-tiny ui:text-muted">
+        <template v-if="hasProvider">
+          <label class="ui:inline-flex ui:items-center ui:gap-1">
+            <span class="ui:visually-hidden">Agent provider</span>
+            <select
+              data-part="agent-provider-select"
+              :value="agent.selectedProvider ?? ''"
+              :disabled="running"
+              class="ui:max-w-36 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg"
+              @change="onProviderChange"
+            >
+              <option v-for="p in agent.availableProviders" :key="p.id" :value="p.id">
+                {{ p.name }}
+              </option>
+            </select>
+          </label>
+          <label class="ui:inline-flex ui:items-center ui:gap-1">
+            <span class="ui:visually-hidden">Agent model</span>
+            <select
+              data-part="agent-model-select"
+              :value="agent.selectedModel ?? ''"
+              :disabled="running"
+              class="ui:max-w-40 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg"
+              @change="onModelChange"
+            >
+              <option value="">{{ defaultModelLabel }}</option>
+              <option v-for="m in providerModels" :key="m.id" :value="m.id">
+                {{ m.label }}
+              </option>
+            </select>
+          </label>
+          <Tip :label="scopeTip" side="top">
+            <button
+              type="button"
+              data-part="agent-scope-toggle"
+              :disabled="running"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg-2 ui:hover:text-fg"
+              @click="toggleScope"
+            >
+              <ShieldCheck
+                v-if="agent.selectedScope === 'notebook'"
+                class="ui:text-ok ui:block-3 ui:inline-3"
+                aria-hidden="true"
+              />
+              <Terminal v-else class="ui:text-warn ui:block-3 ui:inline-3" aria-hidden="true" />
+              {{ agent.selectedScope === "notebook" ? "Notebook" : "Workspace" }}
+            </button>
+          </Tip>
+        </template>
+        <template v-else>
+          <span class="ui:text-tiny">No local agent CLI found.</span>
+          <button
+            type="button"
+            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg ui:hover:bg-well"
+            @click="openSettings"
+          >
+            <Settings class="ui:block-3 ui:inline-3" aria-hidden="true" />
+            Configure
+          </button>
+        </template>
+      </div>
+    </div>
   </div>
 </template>

@@ -51,7 +51,7 @@ const run = (id: string, args?: Record<string, unknown>) => {
         type="button"
         data-testid="topbar-agent"
         aria-label="Toggle Nimbo Agent"
-        :aria-pressed="agent.composerOpen"
+        :aria-pressed="agent.panelOpen"
         class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:px-1.75 ui:text-tiny ui:font-medium ui:text-fg-2 ui:block-6.5 ui:hover:bg-well ui:hover:text-fg ui:aria-pressed:border-agent/40 ui:aria-pressed:bg-agent/10 ui:aria-pressed:text-agent"
         @click="run('ui.agent.toggle')"
       >

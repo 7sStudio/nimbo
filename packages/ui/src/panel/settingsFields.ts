@@ -28,9 +28,25 @@ export type Group = { readonly name: string; readonly fields: readonly Field[] }
 
 type Property = Readonly<Record<string, unknown>>;
 
+const isRecord = (value: unknown): value is Property =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const types = (property: Property): readonly unknown[] => {
+  const found: unknown[] = [];
   const type = property.type;
-  return Array.isArray(type) ? type : [type];
+  if (Array.isArray(type)) {
+    for (const item of type) found.push(item);
+  } else if (type !== undefined) {
+    found.push(type);
+  }
+  for (const key of ["anyOf", "oneOf"] as const) {
+    const branches = property[key];
+    if (!Array.isArray(branches)) continue;
+    for (const branch of branches) {
+      if (isRecord(branch)) found.push(...types(branch));
+    }
+  }
+  return found;
 };
 
 /** The control a property's schema asks for. */
