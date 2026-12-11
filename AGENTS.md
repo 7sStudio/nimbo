@@ -4,7 +4,7 @@ Guidance for contributors and coding agents. Nimbo is a local notebook for JavaS
 
 ## Build, run and test
 
-- **Node 22+ LTS** and **pnpm 12**: `pnpm install`, then `pnpm hooks` once for git hooks.
+- **Node 24+ LTS** and **pnpm 12**: `pnpm install`, then `pnpm hooks` once for git hooks.
 - `pnpm build` builds every package and the UI. Run the built CLI with `node packages/cli/dist/main.js open <file>.nimbo.ts`.
 - While iterating, run only what a change touches:
   - `./node_modules/.bin/tsc -b packages/<pkg>` (and `./node_modules/.bin/vue-tsc --noEmit -p packages/ui/tsconfig.json` for UI);

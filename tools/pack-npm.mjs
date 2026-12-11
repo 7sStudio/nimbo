@@ -68,14 +68,10 @@ for (const pkg of internalPackages) {
   const srcDir = join(root, "packages", pkg);
   const dstDir = join(stage, "node_modules", "@jsnb", pkg);
   const manifest = JSON.parse(readFileSync(join(srcDir, "package.json"), "utf8"));
-  const cleanDeps = {};
-  if (pkg === "output-view") {
-    if (manifest.dependencies?.zod) cleanDeps.zod = manifest.dependencies.zod;
-  } else if (pkg !== "ui") {
-    for (const [dep, range] of Object.entries(manifest.dependencies ?? {})) {
-      cleanDeps[dep] = dep.startsWith("@jsnb/") ? version : range;
-    }
-  }
+  // Omit `dependencies` from bundled `@jsnb/*` manifests: npm's Arborist marks transitive
+  // dependencies of `bundleDependencies` as `inBundle: true` during `npm install -g`, which skips
+  // unpacking third-party packages like `zod` and `esbuild`. Every runtime dependency is declared
+  // on the root `nimbo` manifest instead so global, npx, and Homebrew installs unpack them all.
   const cleanManifest = {
     name: manifest.name,
     version,
@@ -84,7 +80,6 @@ for (const pkg of internalPackages) {
     ...(manifest.main === undefined ? {} : { main: manifest.main }),
     ...(manifest.bin === undefined ? {} : { bin: manifest.bin }),
     ...(manifest.exports === undefined ? {} : { exports: manifest.exports }),
-    ...(Object.keys(cleanDeps).length === 0 ? {} : { dependencies: cleanDeps }),
   };
   mkdirSync(dstDir, { recursive: true });
   writeFileSync(join(dstDir, "package.json"), `${JSON.stringify(cleanManifest, null, 2)}\n`);
@@ -124,7 +119,7 @@ const rootPkg = {
     "Local full-stack JavaScript & TypeScript notebook: Node.js server cells, browser client cells, typed RPC bridge, SQL, Mermaid, App Mode, CLI & MCP.",
   license: "Apache-2.0",
   type: "module",
-  engines: { node: ">=22.0.0" },
+  engines: { node: ">=24.0.0" },
   bin: { nimbo: "./bin/nimbo.js" },
   files: ["bin", "README.md", "LICENSE"],
   dependencies: sortedDeps,

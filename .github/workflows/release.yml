@@ -20,7 +20,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           registry-url: "https://registry.npmjs.org"
       - run: pnpm install --frozen-lockfile
@@ -30,7 +30,7 @@ jobs:
       - run: pnpm depcruise
       - run: pnpm size
       - run: pnpm pack:npm
-      - name: Verify release tag matches tarball and formula
+      - name: Verify release tag, formula, and global install
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -39,6 +39,10 @@ jobs:
           test -f "dist-npm/nimbo-${VER}.tgz"
           grep -q "releases/download/${TAG}/nimbo-${VER}.tgz" dist-npm/nimbo.rb
           ruby -c dist-npm/nimbo.rb
+          npm install --global --ignore-scripts --prefix /tmp/nimbo-release "dist-npm/nimbo-${VER}.tgz"
+          /tmp/nimbo-release/bin/nimbo --version | grep -q "${VER}"
+          /tmp/nimbo-release/bin/nimbo doctor --json | grep -q '"ok":true'
+          rm -rf /tmp/nimbo-release
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

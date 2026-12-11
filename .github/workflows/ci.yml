@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: [24, 26]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,3 +33,10 @@ jobs:
       - run: ./node_modules/.bin/vitest run --project core --project transform --project language --project kernel-node --project server --project client --project mcp --project cli --project output-view-model --project output-view-tests
       - run: pnpm pack:npm
       - run: ruby -c dist-npm/nimbo.rb
+      - name: Smoke-test global npm install (Homebrew-compatible flags)
+        run: |
+          set -euo pipefail
+          npm install --global --ignore-scripts --prefix /tmp/nimbo-ci dist-npm/nimbo-*.tgz
+          /tmp/nimbo-ci/bin/nimbo --version
+          /tmp/nimbo-ci/bin/nimbo doctor --json
+          rm -rf /tmp/nimbo-ci
