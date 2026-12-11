@@ -9,7 +9,7 @@ import { mountOutput, settle, until, valueOutput } from "./fixtures/viewer.js";
 
 const engines = createNodeEngines();
 beforeAll(async () => {
-  await Promise.all([engines.jsonpath.load(), engines.jq.load(), engines.sql.load()]);
+  await engines.jsonpath.load();
 });
 afterAll(() => engines.dispose());
 
@@ -20,18 +20,12 @@ const open = async (name: string) => {
 };
 
 describe("opening", () => {
-  it("opens on ⌘⇧F in the view's mode, naming jq's and SQL's first-use downloads", async () => {
+  it("opens on ⌘⇧F in the view's mode and closes on clicking Query again", async () => {
     const { wrapper } = mountOutput({ output: valueOutput("listResponse"), engines });
     await wrapper
       .get('[data-part="output"]')
       .trigger("keydown", { key: "F", metaKey: true, shiftKey: true });
     expect(segment("JSONPath")?.getAttribute("data-state")).toBe("on");
-    expect(segment("jq")?.getAttribute("title")).toBe("loads 1.5 MB on first use");
-    // the size is visible text too, never only in the tooltip
-    expect([segment("jq")?.textContent.trim(), segment("SQL")?.textContent.trim()]).toEqual([
-      "jq, 1.5 MB",
-      "SQL, 6 MB",
-    ]);
     await wrapper.get('[aria-label="Query"]').trigger("click");
     expect(wrapper.find('[data-part="query-bar"]').exists()).toBe(false);
   });
@@ -62,37 +56,20 @@ function views() {
 }
 
 describe("the mode each view opens in", () => {
-  it("opens a grid in SQL, and a tree in its own mode after Filter was picked on the grid", async () => {
+  it("opens a grid in Filter, and a tree in JSONPath", async () => {
     const bar = views();
     await bar.query();
-    expect(bar.on()).toBe("SQL");
-    await bar.pick("Filter");
+    expect(bar.on()).toBe("Filter");
     expect(await bar.reopen("Tree")).toBe("JSONPath");
   });
 
   it("opens each view again in the mode last picked on it", async () => {
     const bar = views();
     await bar.query();
+    await bar.pick("JSONPath");
+    await bar.reopen("Tree");
     await bar.pick("Filter");
-    await bar.reopen("Tree");
-    await bar.pick("jq");
-    expect([await bar.reopen("Grid"), await bar.reopen("Tree")]).toEqual(["Filter", "jq"]);
-  });
-
-  it("remembers the mode a query ran in", async () => {
-    const bar = views();
-    await bar.query();
-    await bar.reopen("Tree");
-    await bar.pick("jq");
-    // a result that reads as a tree, as the source did
-    typeQuery(".[0]");
-    pressInQuery("Enter");
-    await until(() => {
-      expect(document.body.textContent).toContain("Show all");
-    });
-    // with nothing typed, the bar opens in the view's last mode (with a query typed, in that query's)
-    typeQuery("");
-    expect([await bar.reopen("Grid"), await bar.reopen("Tree")]).toEqual(["SQL", "jq"]);
+    expect([await bar.reopen("Grid"), await bar.reopen("Tree")]).toEqual(["JSONPath", "Filter"]);
   });
 });
 

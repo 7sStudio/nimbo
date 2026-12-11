@@ -80,7 +80,7 @@ function expressionRule(node: ts.Node, tools: Tools): ts.Node | undefined {
     if (node.keywordToken === ts.SyntaxKind.ImportKeyword) {
       throw new UnsupportedSyntax({ construct: "import.meta", ...rewrite.at(node) });
     }
-    if (node.keywordToken === ts.SyntaxKind.NewKeyword && isTopLevelThis(node)) {
+    if (isTopLevelThis(node)) {
       throw new UnsupportedSyntax({ construct: "new.target", ...rewrite.at(node) });
     }
     return node;

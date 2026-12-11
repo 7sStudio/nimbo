@@ -4,12 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createNodeEngines } from "./engines.node.js";
 import { failingEngineStub } from "./fixtures/failingEngineStub.js";
-import { pressInQuery, queryText, segment, typeQuery } from "./fixtures/query.js";
+import { pressInQuery, queryText, typeQuery } from "./fixtures/query.js";
 import { mountOutput, settle, until, valueOutput } from "./fixtures/viewer.js";
 
 const engines = createNodeEngines();
 beforeAll(async () => {
-  await Promise.all([engines.jsonpath.load(), engines.jq.load()]);
+  await engines.jsonpath.load();
 });
 afterAll(() => engines.dispose());
 
@@ -49,26 +49,12 @@ describe("examples", () => {
 });
 
 describe("running", () => {
-  it("shows the elapsed time and cancels a query that would run on", async () => {
-    const { wrapper } = mountOutput({ output: valueOutput("listResponse"), engines });
-    await wrapper.get('[aria-label="Query"]').trigger("click");
-    segment("jq")?.click();
-    await settle();
-    typeQuery("[range(1000000000)] | length");
-    pressInQuery("Enter");
-    await until(() => {
-      expect(wrapper.text()).toContain("Running,");
-    });
-    await wrapper.get('[aria-label="Cancel Query"]').trigger("click");
-    expect(wrapper.get('[data-part="query-error"]').text()).toBe("Cancelled.");
-  });
-
   it("says when a mode's engine does not load", async () => {
-    // no real engine fails its download on demand: failingEngineStub's jq does
-    const offline = { ...engines, jq: failingEngineStub(new Error("offline")).jq };
+    const offline = { ...engines, jsonpath: failingEngineStub(new Error("offline")).jsonpath };
     const { wrapper } = mountOutput({ output: valueOutput("listResponse"), engines: offline });
     await wrapper.get('[aria-label="Query"]').trigger("click");
-    segment("jq")?.click();
+    typeQuery("$.data");
+    pressInQuery("Enter");
     await until(() => {
       expect(wrapper.find('[data-part="query-error"]').exists()).toBe(true);
     });

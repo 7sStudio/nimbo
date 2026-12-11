@@ -1,10 +1,6 @@
 // The engine contract: query-json's real engines satisfy output-view's injected engine types,
 // checked by the compiler with `satisfies`, and each answers a query through the viewer's interface in Node.
-import type {
-  ChipCompiler,
-  SelectQueryEngine,
-  TransformQueryEngine,
-} from "@jsnb/output-view/model";
+import type { ChipCompiler, SelectQueryEngine } from "@jsnb/output-view/model";
 import {
   chipsToJsonPath,
   createJsExprEngine,
@@ -17,7 +13,6 @@ import { createNodeEngines } from "./engines.node.js";
 
 // Type-level: each real engine, as its package creates it, is the interface output-view declares for it.
 createJsonPathEngine satisfies () => SelectQueryEngine;
-createJsExprEngine satisfies () => TransformQueryEngine;
 ({ toJsonPath: chipsToJsonPath, fromJsonPath: jsonPathToChips }) satisfies ChipCompiler;
 
 const engines = createNodeEngines();

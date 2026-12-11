@@ -6,24 +6,19 @@ import { computed, onMounted, ref } from "vue";
 import Button from "../primitives/button/Button.vue";
 import { copyText } from "../store/clipboard";
 import type { Overlay } from "../store/overlay";
-import { useSessionStore } from "../store/socket";
 import { useUiStore } from "../store/ui";
+import { useWorkspaceStore } from "../store/workspace";
 import OverlayDialog from "./OverlayDialog.vue";
 
 const props = defineProps<{ overlay: Extract<Overlay, { kind: "about" }> }>();
 const ui = useUiStore();
-const session = useSessionStore();
+const workspace = useWorkspaceStore();
 const about = ref<About | null>(null);
 
 onMounted(() => {
-  const current = session.current;
-  if (current === null) return;
-  void current.client.app
-    .about()
-    .then((info) => {
-      about.value = info;
-    })
-    .catch(() => undefined);
+  void workspace.readAbout().then((info) => {
+    about.value = info;
+  });
 });
 
 const day = (iso: string) => (iso === "" ? "" : iso.slice(0, 10));

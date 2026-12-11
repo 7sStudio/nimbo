@@ -280,5 +280,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       await refreshSecrets();
       return done;
     },
+    /** app.about: product, build, Node and platform metadata. */
+    readAbout: async () => {
+      const current = session.current;
+      if (current === null) return null;
+      return current.client.app.about().catch(() => null);
+    },
   };
 });

@@ -22,7 +22,6 @@ import { createJsonEngines } from "../query/engines.js";
 import type { HeadlessService } from "../realm/headlessService.js";
 import { createHeadlessService } from "../realm/headlessService.js";
 import { serialClear } from "./cacheClear.js";
-import type { NotebooksOptions } from "./openings.js";
 import { binaryNodeVersion } from "./nodeVersion.js";
 import type { Notebooks } from "./notebooks.js";
 import { createNotebooks } from "./notebooks.js";

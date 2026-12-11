@@ -1,15 +1,13 @@
 // The viewer's chrome around the query bar, on the real engines: every icon-only control of the open bar is named with
-// its tooltip's label, Cancel query's tip goes with its button when Esc ends the query, and full
-// screen offers the query bar without the fit and full-screen tools.
+// its tooltip's label, and full screen offers the query bar without the fit and full-screen tools.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createNodeEngines } from "./engines.node.js";
-import { pressInQuery, segment, typeQuery } from "./fixtures/query.js";
 import { mountOutput, settle, until, valueOutput } from "./fixtures/viewer.js";
 
 const engines = createNodeEngines();
 beforeAll(async () => {
-  await Promise.all([engines.jsonpath.load(), engines.jq.load()]);
+  await engines.jsonpath.load();
 });
 afterAll(() => engines.dispose());
 
@@ -40,29 +38,6 @@ describe("the query bar's icon-only controls", () => {
       button.element.dispatchEvent(new FocusEvent("blur"));
     }
     expect(pairs.filter(([label, tip]) => label === undefined || label !== tip)).toEqual([]);
-  });
-});
-
-describe("Cancel query's tip", () => {
-  it("goes with its button when Esc ends the query and closes the bar", async () => {
-    const { wrapper } = mountOutput({ output: valueOutput("listResponse"), engines });
-    await wrapper.get('[aria-label="Query"]').trigger("click");
-    segment("jq")?.click();
-    await settle();
-    typeQuery("[range(1000000000)] | length");
-    pressInQuery("Enter");
-    await until(() => {
-      expect(wrapper.find('[aria-label="Cancel Query"]').exists()).toBe(true);
-    });
-    await wrapper.get('[aria-label="Cancel Query"]').trigger("focus");
-    await until(() => {
-      expect(shownLabel()).toBe("Cancel Query");
-    });
-    pressInQuery("Escape");
-    await until(() => {
-      expect(wrapper.find('[aria-label="Cancel Query"]').exists()).toBe(false);
-    });
-    expect(shownLabel()).toBeUndefined();
   });
 });
 

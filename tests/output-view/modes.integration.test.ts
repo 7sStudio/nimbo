@@ -9,19 +9,19 @@ const engines = createNodeEngines();
 afterAll(() => engines.dispose());
 
 describe("availableModes", () => {
-  it("allows Filter with JSONPath and the chip compiler, each other mode with its engine", () => {
+  it("allows Filter with JSONPath and the chip compiler, JSONPath with its engine alone", () => {
     expect(availableModes(engines)).toEqual(queryModes);
     expect(availableModes({ jsonpath: engines.jsonpath })).toEqual(["jsonpath"]);
-    expect(availableModes({ chips: engines.chips, sql: engines.sql })).toEqual(["sql"]);
+    expect(availableModes({ chips: engines.chips })).toEqual([]);
   });
 });
 
 describe("defaultMode", () => {
-  it("opens SQL on a grid and JSONPath on a tree, else the first available", () => {
+  it("opens Filter on a grid and JSONPath on a tree, else the first available", () => {
     expect([defaultMode(engines, "grid"), defaultMode(engines, "tree")]).toEqual([
-      "sql",
+      "filter",
       "jsonpath",
     ]);
-    expect(defaultMode({ jq: engines.jq }, "grid")).toBe("jq");
+    expect(defaultMode({ jsonpath: engines.jsonpath }, "grid")).toBe("jsonpath");
   });
 });

@@ -85,10 +85,7 @@ async function replace(
   if (linked) {
     const [asideId, currentId] = await Promise.all([identityOf(aside), identityOf(path)]);
     const sameInode =
-      asideId !== undefined &&
-      currentId !== undefined &&
-      asideId.dev === currentId.dev &&
-      asideId.ino === currentId.ino;
+      asideId !== undefined && currentId?.dev === asideId.dev && currentId.ino === asideId.ino;
     if (!sameInode || !replaces(await textAt(aside))) {
       await rm(aside, { force: true });
       return false;
@@ -103,7 +100,7 @@ async function replace(
     return true;
   }
   const now = await identityOf(path);
-  if (now !== undefined && now.dev === written.dev && now.ino === written.ino) {
+  if (now?.dev === written.dev && now.ino === written.ino) {
     await rename(aside, path);
   } else {
     await rm(aside, { force: true });

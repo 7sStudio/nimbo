@@ -18,7 +18,6 @@ import type { LogLevel } from "./files/logs/logger.js";
 import { levelOf } from "./files/logs/logger.js";
 import { defaultRequestTimeoutMs } from "./kernel/requests.js";
 import { maxTimerMs } from "./kernel/timers.js";
-import type { WorkspaceOptions } from "./notebook/workspace/workspace.js";
 
 export type ServerOptions = {
   /** The workspace folder (absolute or relative to the cwd); it must exist. */

@@ -57,7 +57,7 @@ export function homeLayout() {
     /** Shows `view` in the side panel, or hides the panel when it shows `view` already (an activity bar click). */
     toggleView: (view: HomeView) => {
       const now = layout.value.side;
-      const open = !(now.open && now.view === view);
+      const open = !now.open;
       layout.value = { ...layout.value, side: { ...now, open, view } };
     },
     openView: (view: HomeView) => {
