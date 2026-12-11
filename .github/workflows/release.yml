@@ -54,21 +54,27 @@ jobs:
               --generate-notes
           fi
       - name: Publish to npm (when NPM_TOKEN is configured)
-        if: ${{ secrets.NPM_TOKEN != '' }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NPM_TOKEN not configured; skipping npm publish"
+            exit 0
+          fi
           VER="${TAG#v}"
           npm publish "dist-npm/nimbo-${VER}.tgz" --access public
       - name: Update Homebrew tap (7sStudio/homebrew-nimbo)
-        if: ${{ secrets.TAP_DEPLOY_KEY != '' }}
         env:
           TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          if [ -z "${TAP_DEPLOY_KEY:-}" ]; then
+            echo "TAP_DEPLOY_KEY not configured; skipping Homebrew tap update"
+            exit 0
+          fi
           install -m 700 -d "$RUNNER_TEMP/ssh"
           (umask 077 && printf '%s\n' "$TAP_DEPLOY_KEY" > "$RUNNER_TEMP/ssh/key")
           curl -fsSL https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com \(.)"' > "$RUNNER_TEMP/ssh/known_hosts"
