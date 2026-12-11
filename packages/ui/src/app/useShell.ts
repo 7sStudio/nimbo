@@ -35,15 +35,19 @@ type Ui = ReturnType<typeof useUiStore>;
 
 /** The kernel half of the cluster; a closed socket hears nothing more of the kernel, so its last state would be a
  * guess and reads unknown; a notebook another client closed has its kernel stopped. */
-function kernelOf(notebook: Notebook): Pick<ClusterModel, "kernel" | "exit" | "pid"> {
+function kernelOf(
+  notebook: Notebook,
+): Pick<ClusterModel, "kernel" | "exit" | "pid" | "inspectorUrl"> {
   const kernel = notebook.mirror.notebook?.kernel;
   if (kernel === undefined || notebook.connection === "closed")
-    return { kernel: "unknown", exit: null, pid: null };
-  if (notebook.mirror.closed) return { kernel: "stopped", exit: null, pid: null };
+    return { kernel: "unknown", exit: null, pid: null, inspectorUrl: null };
+  if (notebook.mirror.closed)
+    return { kernel: "stopped", exit: null, pid: null, inspectorUrl: null };
   return {
     kernel: kernel.state,
     exit: exitOf(kernel),
     pid: kernel.state === "dead" ? null : kernel.pid,
+    inspectorUrl: kernel.state === "dead" ? null : kernel.inspectorUrl,
   };
 }
 

@@ -2,6 +2,7 @@
 // filter and the way to the Home page, with the overlays' from overlays.ts. They change what the page shows, never notebook state; cell-scoped ones
 // are in cells.ts.
 import { homePageUrl } from "../store/address.js";
+import { copyText } from "../store/clipboard.js";
 import { inClientOf } from "../store/missing.js";
 import { useAgentStore } from "../store/agent.js";
 import { useNotebookStore } from "../store/notebook.js";
@@ -191,15 +192,59 @@ const takeOver = (): Command =>
     () => useNotebookStore().attach.state === "viewOnly",
   );
 
+/** The active kernel's V8 inspector WebSocket URL, or null when the kernel is not running with an inspector. */
+function activeInspectorUrl(notebook: ReturnType<typeof useNotebookStore>): string | null {
+  const kernel = notebook.mirror.notebook?.kernel;
+  if (
+    kernel === undefined ||
+    notebook.connection === "closed" ||
+    notebook.mirror.closed ||
+    kernel.state === "dead"
+  )
+    return null;
+  return kernel.inspectorUrl;
+}
+
+/** Copies the active kernel's V8 inspector WebSocket URL so Chrome DevTools or VS Code / Cursor can attach. */
+function copyInspector(notebook: ReturnType<typeof useNotebookStore>, store: Ui): Command {
+  return ui(
+    "ui.kernel.copyInspector",
+    "Copy the Node inspector URL to attach a debugger",
+    () => {
+      const url = activeInspectorUrl(notebook);
+      if (url === null) return false;
+      return copyText(
+        {
+          toast: (toast) =>
+            store.toast(
+              toast.kind === "success"
+                ? {
+                    kind: "success",
+                    title: "Inspector URL copied — attach via chrome://inspect or VS Code",
+                    text: url,
+                  }
+                : toast,
+            ),
+        },
+        url,
+        "inspector URL",
+      );
+    },
+    () => activeInspectorUrl(notebook) !== null,
+  );
+}
+
 export function uiCommands(): readonly Command[] {
   const store = useUiStore();
+  const notebook = useNotebookStore();
   const undo = useUndoStore();
   return [
     ...overlayCommands(),
     ...panelCommands(store),
-    ...selectionCommands(store, useNotebookStore()),
+    ...selectionCommands(store, notebook),
     ...appCommands(),
     takeOver(),
+    copyInspector(notebook, store),
     // drafts flush on pagehide (cells/useDrafts.ts); changes not on disk ask first (LeaveDialog, SettingsLeaveDialog)
     ui("ui.home.open", "Go to Home", (args) => {
       if (leaveAsks(args, store)) return;

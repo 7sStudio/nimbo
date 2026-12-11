@@ -2,6 +2,8 @@
 <script setup lang="ts">
 import type { CellType } from "@jsnb/core";
 import {
+  Bug,
+  Check,
   CircleSlash,
   Ellipsis,
   FastForward,
@@ -32,6 +34,7 @@ import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
 import type { ClusterModel, TopBarModel } from "./models";
+import { inspectorPort } from "./models";
 import ToolbarButton from "./ToolbarButton.vue";
 import type { Fixed, Forms, Tool, ToolKey } from "./toolbarFit";
 import { adds, fit, moreOf, rulesOf, runs, toolKeys } from "./toolbarFit";
@@ -267,6 +270,29 @@ const kernelDetail = computed(() => {
   return `Kernel ${kernelWords[props.cluster.kernel]}${pid}`;
 });
 
+const port = computed(() => inspectorPort(props.cluster.inspectorUrl));
+const inspectorLabel = computed(() => (port.value === null ? "Inspect" : `Inspect :${port.value}`));
+const inspectorAriaLabel = computed(() =>
+  port.value === null ? "Copy Node inspector URL" : `Copy Node inspector URL (port ${port.value})`,
+);
+const inspectorCopied = ref(false);
+let inspectorCopiedTimer: ReturnType<typeof setTimeout> | null = null;
+function clearInspectorCopied(): void {
+  if (inspectorCopiedTimer !== null) {
+    clearTimeout(inspectorCopiedTimer);
+    inspectorCopiedTimer = null;
+  }
+}
+function copyInspector(): void {
+  run("ui.kernel.copyInspector");
+  inspectorCopied.value = true;
+  clearInspectorCopied();
+  inspectorCopiedTimer = setTimeout(() => {
+    inspectorCopied.value = false;
+    inspectorCopiedTimer = null;
+  }, 1600);
+}
+
 const bar = ref<HTMLElement | null>(null);
 const ruler = ref<HTMLElement | null>(null);
 
@@ -292,6 +318,7 @@ function refit(): void {
     rule: width(ruleElement) + px(ruleStyle?.marginInlineStart) + px(ruleStyle?.marginInlineEnd),
     more: width(element.querySelector('[data-tool="more"]')),
     plus: width(row.querySelector('[data-measure="plus"]')),
+    inspector: width(element.querySelector('[data-tool="inspector"]')),
     kernel: width(element.querySelector('[data-tool="kernel"]')),
     tools: widths,
   });
@@ -310,6 +337,7 @@ function observe(): void {
   if (element === null || observer === null) return;
   for (const target of [
     element,
+    element.querySelector('[data-tool="inspector"]'),
     element.querySelector('[data-tool="kernel"]'),
     element.querySelector('[data-tool="more"]'),
     ...(ruler.value?.children ?? []),
@@ -322,11 +350,39 @@ onMounted(() => {
   observe();
 });
 onBeforeUnmount(() => {
+  clearInspectorCopied();
   observer?.disconnect();
   observer = null;
 });
 watch(
   tools,
+  () => {
+    observe();
+    refit();
+  },
+  { flush: "post" },
+);
+watch(
+  () => props.cluster.inspectorUrl,
+  (next) => {
+    clearInspectorCopied();
+    inspectorCopied.value = false;
+    const element = bar.value;
+    if (
+      next === null &&
+      element !== null &&
+      toolOf(document.activeElement)?.dataset.tool === "inspector" &&
+      element.contains(document.activeElement)
+    ) {
+      void nextTick(() => {
+        element.querySelector<HTMLElement>('[data-tool="kernel"]')?.focus();
+      });
+    }
+  },
+  { flush: "pre" },
+);
+watch(
+  () => props.cluster.inspectorUrl,
   () => {
     observe();
     refit();
@@ -345,6 +401,7 @@ const order = computed<readonly string[]>(() => {
     : adds.filter((key) => on(key));
   keys.push(...runs.filter((key) => on(key)), "more");
   if (on("lastRun")) keys.push("lastRun");
+  if (props.cluster.inspectorUrl !== null) keys.push("inspector");
   keys.push("kernel");
   return keys;
 });
@@ -526,6 +583,33 @@ watch(
       <TooltipContent side="bottom">{{ tool.tip }}</TooltipContent>
     </Tooltip>
     <span v-if="rules.beforeKernel" :class="rule" aria-hidden="true" />
+    <Tooltip v-if="props.cluster.inspectorUrl !== null">
+      <TooltipTrigger as-child>
+        <button
+          type="button"
+          :class="[button, 'ui:font-mono ui:font-normal']"
+          data-tool="inspector"
+          data-testid="toolbar-inspector"
+          data-part="copy-inspector"
+          :aria-label="inspectorAriaLabel"
+          :tabindex="tabindex('inspector')"
+          @click="copyInspector"
+        >
+          <Check v-if="inspectorCopied" :class="[icon, 'ui:text-ok']" aria-hidden="true" />
+          <Bug v-else :class="icon" aria-hidden="true" />
+          {{ inspectorLabel }}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        <span class="ui:font-medium">Copy Node inspector URL</span>
+        <span class="ui:block ui:font-mono ui:text-pop-muted">{{
+          props.cluster.inspectorUrl
+        }}</span>
+        <span class="ui:block ui:text-pop-muted">
+          Paste in Chrome DevTools (chrome://inspect) or VS Code / Cursor
+        </span>
+      </TooltipContent>
+    </Tooltip>
     <Tip label="Kernel" :detail="kernelDetail" side="bottom">
       <button
         type="button"

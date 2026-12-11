@@ -5,6 +5,7 @@ import {
   baseName,
   elapsedText,
   exitOf,
+  inspectorPort,
   pageOf,
   plural,
   progressLine,
@@ -35,6 +36,16 @@ describe("the shell's helpers", () => {
       null,
       null,
     ]);
+  });
+
+  it("extract the port from a valid inspector WebSocket URL, else null", () => {
+    expect([
+      inspectorPort("ws://127.0.0.1:9229/abc-123"),
+      inspectorPort("ws://127.0.0.1:54749/uuid"),
+      inspectorPort("ws://127.0.0.1/no-port"),
+      inspectorPort("not-a-url"),
+      inspectorPort(null),
+    ]).toEqual(["9229", "54749", null, null, null]);
   });
 });
 

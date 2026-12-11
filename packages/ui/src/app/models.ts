@@ -33,6 +33,8 @@ export type ClusterModel = {
   readonly exit: string | null;
   /** The kernel process's pid, for the tooltip; null when none runs. */
   readonly pid: number | null;
+  /** The kernel's V8 inspector WebSocket URL (ws://127.0.0.1:<port>/<id>), or null when none is active. */
+  readonly inspectorUrl: string | null;
   /** The restart menu is open from the cluster (its halves' aria-expanded). */
   readonly menuOpen: boolean;
   /** How long the running cell has run ("12.4 s") while the kernel is busy; null otherwise. */
@@ -142,6 +144,17 @@ export function shortNode(version: string): string | null {
   return major !== undefined && minor !== undefined && /^\d+$/u.test(major)
     ? `${major}.${minor}`
     : null;
+}
+
+/** The port of a kernel inspector URL ("9229" of "ws://127.0.0.1:9229/id"), or null when missing or invalid. */
+export function inspectorPort(url: string | null): string | null {
+  if (url === null) return null;
+  try {
+    const { port } = new URL(url);
+    return port === "" ? null : port;
+  } catch {
+    return null;
+  }
 }
 
 /** The last segment of a path, either separator: the breadcrumb's folder. */

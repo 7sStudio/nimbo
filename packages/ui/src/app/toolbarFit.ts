@@ -28,6 +28,7 @@ export type FitInput = {
   readonly rule: number;
   readonly more: number;
   readonly plus: number;
+  readonly inspector?: number;
   readonly kernel: number;
   /** The items shown now (Run Stale while some cells are stale, the cell run last once one ran): each one's width with
    * its words and with its icon alone. */
@@ -164,6 +165,7 @@ export function widthOf(forms: Forms, input: FitInput): number {
   widths.push(input.more, 0);
   add("lastRun");
   if (rules.beforeKernel) widths.push(input.rule);
+  if (input.inspector !== undefined && input.inspector > 0) widths.push(input.inspector);
   widths.push(input.kernel);
   return widths.reduce((sum, each) => sum + each, 0) + input.gap * (widths.length - 1);
 }

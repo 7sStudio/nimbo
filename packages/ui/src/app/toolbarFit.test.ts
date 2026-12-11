@@ -72,6 +72,16 @@ describe("the notebook toolbar's fit", () => {
     expect(widthOf(forms, { ...base, available: 100 })).toBe(30 + 0 + 120 + 2 * 2);
   });
 
+  it("reserves width and gap for the inspector button beside the kernel when active", () => {
+    const withInspector = { ...base, inspector: 95 };
+    const wide = widthOf(at(10_000, { inspector: 95 }), { ...withInspector, available: 10_000 });
+    expect(wide).toBe(full + 95 + base.gap);
+    expect(Object.values(at(wide, { inspector: 95 })).every((form) => form === "label")).toBe(true);
+    expect(at(wide - 1, { inspector: 95 }).lastRun).toBe("icon");
+    const narrow = at(100, { inspector: 95 });
+    expect(widthOf(narrow, { ...withInspector, available: 100 })).toBe(30 + 0 + 95 + 120 + 2 * 3);
+  });
+
   it("fits at every width from wide to narrow, never wider than the bar while something can still give way", () => {
     for (let available = full + 20; available >= 200; available -= 3) {
       const forms = at(available);

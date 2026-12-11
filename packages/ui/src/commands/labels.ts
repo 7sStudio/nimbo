@@ -223,6 +223,7 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.cell.clearOutput": "Clear Cell Output",
   "ui.run.below": "Run Cell and Below",
   "ui.kernel.restartRunAll": "Restart Kernel and Run All",
+  "ui.kernel.copyInspector": "Copy Node Inspector URL",
   "ui.notebook.exportHtml": "Export as HTML (Full Notebook)",
   "ui.notebook.exportAppHtml": "Export as HTML (App Mode)",
   "ui.notebook.exportCodeHtml": "Export as HTML (Code Only)",
