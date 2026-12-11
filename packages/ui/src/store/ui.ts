@@ -85,6 +85,8 @@ export const useUiStore = defineStore("ui", () => {
   /** What the main area shows instead of the notebook or Home's list: the Settings editor, as VS Code opens it in an
    * editor tab, Keyboard Shortcuts, a diff, Home's Tutorial, or null. */
   const page = ref<"settings" | "keybindings" | "diff" | "learn" | null>(null);
+  const settingsQuery = ref("");
+  const shortcutsQuery = ref("");
   /** The inspector section last asked for by name (a link, the palette, the hidden inspector's icons, a value at a
    * line's end): the inspector brings it into view. */
   const revealed = ref<Revealed | null>(null);
@@ -141,6 +143,8 @@ export const useUiStore = defineStore("ui", () => {
     layout,
     revealed,
     page,
+    settingsQuery,
+    shortcutsQuery,
     /** The page's JSON view (Settings (JSON), Keyboard Shortcuts (JSON)) instead of its list; Cmd , and Cmd K Cmd S open
      * the list, as VS Code's do. */
     pageJson: ref(false),

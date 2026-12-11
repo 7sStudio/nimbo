@@ -101,10 +101,12 @@ export function appCommands(): readonly Command[] {
     ),
     syntaxThemeSet(),
     // Keyboard Shortcuts and Settings are editors of their own in the main area, as VS Code's
-    ui("ui.shortcuts.open", "Keyboard Shortcuts", () => {
+    ui("ui.shortcuts.open", "Keyboard Shortcuts", (args) => {
+      store.shortcutsQuery = stringArg(args, "query") ?? "";
       openPage(store, "keybindings");
     }),
-    ui("ui.settings.open", "Settings", () => {
+    ui("ui.settings.open", "Settings", (args) => {
+      store.settingsQuery = stringArg(args, "query") ?? "";
       openPage(store, "settings");
     }),
     ui(

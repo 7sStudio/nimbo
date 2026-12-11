@@ -20,6 +20,7 @@ export const useAgentStore = defineStore("agent", () => {
   const loadingProviders = ref(false);
   const sending = ref(false);
   const inlineCell = ref<CellId | null>(null);
+  const composerOpen = ref(false);
   const focusNonce = ref(0);
   const lastError = ref<string | null>(null);
 
@@ -126,8 +127,25 @@ export const useAgentStore = defineStore("agent", () => {
     inlineCell.value = null;
   }
 
-  function focusComposer(): void {
+  function openComposer(): void {
+    composerOpen.value = true;
     focusNonce.value += 1;
+  }
+
+  function closeComposer(): void {
+    composerOpen.value = false;
+  }
+
+  function toggleComposer(): void {
+    if (composerOpen.value) {
+      composerOpen.value = false;
+    } else {
+      openComposer();
+    }
+  }
+
+  function focusComposer(): void {
+    openComposer();
   }
 
   return {
@@ -138,6 +156,7 @@ export const useAgentStore = defineStore("agent", () => {
     loadingProviders,
     sending,
     inlineCell,
+    composerOpen,
     focusNonce,
     lastError,
     state,
@@ -148,6 +167,9 @@ export const useAgentStore = defineStore("agent", () => {
     reset,
     openInline,
     closeInline,
+    openComposer,
+    closeComposer,
+    toggleComposer,
     focusComposer,
   };
 });

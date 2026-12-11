@@ -1,7 +1,7 @@
 <!-- SettingsPage: the Settings editor in the main area of either page, as VS Code's: a tab with its close button, a search field over the list, User and Workspace tabs choosing the file a change is written to (a workspace value outranks the user's) and Open Settings (JSON) at their end; then a table of contents of the groups, a hairline between it and the list as VS Code draws it, beside every setting generated from settings.schema, each "Group: Title", its description and its control, a bar at its start where the chosen file sets it and a gear for Reset Setting and Copy Setting ID. The JSON view edits the chosen file itself (SettingsJson). -->
 <script setup lang="ts">
 import { FileJson, Search, Settings, X } from "@lucide/vue";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import type { Scope } from "../store/settings";
@@ -18,8 +18,14 @@ const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>]
 
 const settings = useSettingsStore();
 const scope = ref<Scope>("user");
-const query = ref("");
 const ui = useUiStore();
+const query = ref(ui.settingsQuery);
+watch(
+  () => ui.settingsQuery,
+  (next) => {
+    query.value = next;
+  },
+);
 const json = computed({
   get: () => ui.pageJson,
   set: (value: boolean) => {

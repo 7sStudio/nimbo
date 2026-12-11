@@ -1,5 +1,6 @@
 <!-- CommandPalette: Cmd Shift P or F1, the top bar's command input or ui.palette.open: 35rem wide, 15 % from the top; Commands (overlays/palette.ts: what can run now, recently used first, with shortcuts; off what this tab may not write) and Cells (every cell by number, matched on its source); ↑ ↓ ↩ Esc. A command runs once the palette has closed; a cell is selected, scrolled to and focused. Opened from a cell's editor it keeps edit mode, so the editor's commands are offered and act on that editor, which gets the focus back. -->
 <script setup lang="ts">
+import { Settings } from "@lucide/vue";
 import { computed } from "vue";
 
 import type { CellType } from "@jsnb/core";
@@ -9,6 +10,7 @@ import { typeName } from "../cells/types";
 import { useDispatcher } from "../commands/dispatch";
 import { isMac } from "../keyboard/modes";
 import { keyWords } from "../keyboard/keymap";
+import { groupsOf, itemTitle } from "../panel/settingsFields";
 import Command from "../primitives/command/Command.vue";
 import CommandEmpty from "../primitives/command/CommandEmpty.vue";
 import CommandGroup from "../primitives/command/CommandGroup.vue";
@@ -24,6 +26,7 @@ import DialogDescription from "../primitives/dialog/DialogDescription.vue";
 import DialogTitle from "../primitives/dialog/DialogTitle.vue";
 import { usePageReport } from "../store/attempt";
 import { useNotebookStore } from "../store/notebook";
+import { useSettingsStore } from "../store/settings";
 import { focusEditor } from "../store/typed";
 import { useUiStore } from "../store/ui";
 import type { PaletteEntry } from "./palette";
@@ -31,6 +34,7 @@ import { answerLine, liveEntries, paletteCatalogue, shownEntries } from "./palet
 
 const dispatcher = useDispatcher();
 const notebook = useNotebookStore();
+const settings = useSettingsStore();
 const ui = useUiStore();
 const report = usePageReport();
 const mac = isMac(navigator.userAgent);
@@ -49,6 +53,15 @@ const chip: Readonly<Record<CellType, string>> = {
   markdown: "ui:bg-md-soft ui:text-md",
 };
 const entries = computed(() => shownEntries(catalogue, dispatcher.find, ui.recent));
+const settingEntries = computed(() =>
+  groupsOf(settings.schema).flatMap((group) =>
+    group.fields.map((field) => ({
+      key: field.key,
+      label: `${group.name}: ${itemTitle(group.name, field.title)}`,
+      description: field.description,
+    })),
+  ),
+);
 const cells = computed(() =>
   notebook.cellsInOrder.map((cell, at) => ({
     id: cell.id,
@@ -83,6 +96,10 @@ function select(cell: string): void {
   chosenCell = cell;
   ui.closePalette();
   void dispatcher.dispatch("ui.select", { cell });
+}
+function openSetting(key: string): void {
+  ui.closePalette();
+  void dispatcher.dispatch("ui.settings.open", { query: key });
 }
 const rowOf = (cell: string | null) =>
   cell === null ? null : document.querySelector<HTMLElement>(`[data-cell="${cell}"]`);
@@ -119,13 +136,13 @@ function returnFocus(event: Event): void {
       >
       <Command class="ui:bg-surface ui:min-inline-0">
         <CommandInput
-          placeholder="Go to cell, file or command"
-          aria-label="Search or run a command"
+          placeholder="Search commands, settings, or cells"
+          aria-label="Search commands, settings, or cells"
           class="ui:border-0"
           ><Kbd>Esc</Kbd></CommandInput
         >
-        <CommandList aria-label="Commands and cells">
-          <CommandEmpty>No command or cell matches.</CommandEmpty>
+        <CommandList aria-label="Commands, settings, and cells">
+          <CommandEmpty>No command, setting, or cell matches.</CommandEmpty>
           <CommandGroup heading="Commands">
             <CommandItem
               v-for="entry in entries"
@@ -147,6 +164,24 @@ function returnFocus(event: Event): void {
                 class="ui:tracking-normal"
                 >{{ entry.command }}</CommandShortcut
               >
+            </CommandItem>
+          </CommandGroup>
+          <CommandGroup v-if="settingEntries.length > 0" heading="Settings">
+            <CommandItem
+              v-for="item in settingEntries"
+              :key="item.key"
+              :value="`setting:${item.key} ${item.label} ${item.description}`"
+              @select="openSetting(item.key)"
+            >
+              <Settings
+                class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5"
+                aria-hidden="true"
+              />
+              <span class="ui:ellipsis ui:min-inline-0">{{ item.label }}</span>
+              <CommandShortcut class="ui:tracking-normal ui:font-mono">{{
+                item.key
+              }}</CommandShortcut>
+              <span hidden>{{ item.description }}</span>
             </CommandItem>
           </CommandGroup>
           <CommandGroup v-if="cells.length > 0" heading="Cells">

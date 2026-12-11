@@ -1,9 +1,10 @@
-<!-- AgentComposer: floating bottom prompt bar for driving the notebook live with local CLI or HTTP agents. -->
+<!-- AgentComposer: collapsible floating bottom-right icon & prompt popover for driving the notebook live with local CLI or HTTP agents. -->
 <script setup lang="ts">
 import type { AgentProviderId } from "@jsnb/core";
 import {
   ArrowUp,
   LoaderCircle,
+  Minimize2,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -13,11 +14,14 @@ import {
 import { computed, nextTick, ref, watch } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
+import { keysShown } from "../keyboard/keymap";
+import { isMac } from "../keyboard/modes";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
 
 const agent = useAgentStore();
 const dispatcher = useDispatcher();
+const mac = isMac(navigator.userAgent);
 
 const draft = ref("");
 const input = ref<HTMLTextAreaElement | null>(null);
@@ -31,10 +35,12 @@ const currentStep = computed(() => {
   return runningStep ?? turn.steps.at(-1) ?? null;
 });
 const hasProvider = computed(() => agent.availableProviders.length > 0);
+const shortcut = computed(() => keysShown("ui.agent.focus", mac));
 
 watch(
-  () => agent.focusNonce,
-  () => {
+  () => [agent.composerOpen, agent.focusNonce] as const,
+  ([open]) => {
+    if (!open) return;
     void nextTick(() => {
       input.value?.focus();
     });
@@ -50,6 +56,11 @@ async function submit(): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    agent.closeComposer();
+    return;
+  }
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     void submit();
@@ -72,7 +83,8 @@ function toggleScope(): void {
 }
 
 function openSettings(): void {
-  void dispatcher.dispatch("ui.settings.open");
+  agent.closeComposer();
+  void dispatcher.dispatch("ui.settings.open", { query: "agent" });
 }
 
 function openAgentPanel(): void {
@@ -81,7 +93,36 @@ function openAgentPanel(): void {
 </script>
 
 <template>
+  <!-- Minimized floating launcher in the bottom-right corner -->
   <div
+    v-if="!agent.composerOpen"
+    data-part="agent-launcher"
+    class="ui:pointer-events-none ui:sticky ui:inset-be-3 ui:z-20 ui:mt-4 ui:flex ui:w-full ui:justify-end ui:px-4"
+  >
+    <Tip label="Ask Nimbo Agent" :keys="shortcut" side="left">
+      <button
+        type="button"
+        data-part="agent-fab"
+        aria-label="Open Nimbo Agent"
+        class="ui:shadow-lg ui:backdrop-blur-sm ui:pointer-events-auto ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-full ui:border ui:border-agent/40 ui:bg-sheet/95 ui:px-2.5 ui:py-2 ui:text-tiny ui:font-medium ui:text-fg ui:transition-colors ui:hover:border-agent ui:hover:bg-sheet"
+        @click="agent.openComposer()"
+      >
+        <LoaderCircle
+          v-if="running"
+          class="ui:animate-spin ui:text-agent ui:block-4 ui:inline-4"
+          aria-hidden="true"
+        />
+        <Sparkles v-else class="ui:text-agent ui:block-4 ui:inline-4" aria-hidden="true" />
+        <span v-if="running" class="ui:max-w-48 ui:truncate ui:text-agent">
+          {{ currentStep?.summary ?? "Agent working…" }}
+        </span>
+      </button>
+    </Tip>
+  </div>
+
+  <!-- Expanded floating composer popover -->
+  <div
+    v-else
     data-part="agent-composer"
     class="ui:max-w-3xl ui:pointer-events-none ui:sticky ui:inset-be-3 ui:z-20 ui:mx-auto ui:mt-4 ui:flex ui:w-full ui:flex-col ui:gap-1.5 ui:px-4"
   >
@@ -119,7 +160,7 @@ function openAgentPanel(): void {
           data-part="agent-prompt-input"
           aria-label="Ask Nimbo agent"
           :disabled="running"
-          placeholder="Describe what to build, install, run, or debug in this notebook… (Enter to run)"
+          placeholder="Describe what to build, install, run, or debug in this notebook… (Enter to run, Esc to minimize)"
           class="ui:max-h-28 ui:flex-1 ui:resize-none ui:border-0 ui:bg-transparent ui:py-1 ui:font-sans ui:text-ui ui:text-fg ui:outline-none ui:placeholder:text-muted"
           @keydown="onKeydown"
         />
@@ -144,6 +185,17 @@ function openAgentPanel(): void {
             @click="submit"
           >
             <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+          </button>
+        </Tip>
+        <Tip label="Minimize" keys="Esc">
+          <button
+            type="button"
+            data-part="agent-minimize"
+            aria-label="Minimize agent prompt"
+            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-1.5 ui:text-muted ui:hover:bg-well ui:hover:text-fg"
+            @click="agent.closeComposer()"
+          >
+            <Minimize2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
           </button>
         </Tip>
       </div>
@@ -186,7 +238,9 @@ function openAgentPanel(): void {
           </button>
         </template>
         <template v-else>
-          <span>No local agent CLI found (claude, cursor, codex, gemini, grok, opencode).</span>
+          <span
+            >No local agent CLI found (claude, agy, cursor, codex, gemini, grok, opencode).</span
+          >
           <button
             type="button"
             class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg ui:hover:bg-well"

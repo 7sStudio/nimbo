@@ -7,6 +7,7 @@ import { useDispatcher } from "../commands/dispatch";
 import type { MenuItem } from "../overlays/menus";
 import { overlayHost } from "../primitives/overlay";
 import AppMenuItems from "./AppMenuItems.vue";
+import HelpSearch from "./HelpSearch.vue";
 import type { AppMenuSpec } from "./appMenus";
 import { menuPanel } from "./appMenus";
 
@@ -15,10 +16,20 @@ const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>]
 
 const dispatcher = useDispatcher();
 const open = ref("");
+const helpSearching = ref(false);
+watch(open, () => {
+  helpSearching.value = false;
+});
 type Item = Extract<MenuItem, { kind: "item" }>;
 const available = (item: Item) => dispatcher.available(item.command, item.args);
 const choose = (item: Item) => {
   emit("command", item.command, item.args);
+};
+const chooseCommand = (command: string, args?: Record<string, unknown>) => {
+  emit("command", command, args);
+};
+const closeMenu = () => {
+  open.value = "";
 };
 // Side effect: a closed menu bar gives the focus back to where it was before a menu opened (a cell, an editor), as
 // VS Code does, rather than leaving it on the menu's title, where the notebook's keys would not reach (Enter would
@@ -54,7 +65,15 @@ watch(open, (now, was) => {
       >
       <MenubarPortal :to="overlayHost">
         <MenubarContent data-overlay="menu" :class="menuPanel" align="start" :side-offset="2">
+          <HelpSearch
+            v-if="menu.label === 'Help'"
+            :mac="props.mac"
+            @choose="chooseCommand"
+            @close="closeMenu"
+            @searching="(active) => (helpSearching = active)"
+          />
           <AppMenuItems
+            v-if="menu.label !== 'Help' || !helpSearching"
             :items="menu.items"
             :mac="props.mac"
             :available="available"

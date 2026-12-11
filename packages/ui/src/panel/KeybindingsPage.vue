@@ -1,7 +1,7 @@
 <!-- KeybindingsPage: Keyboard Shortcuts in the main area of either page, as VS Code's editor: a tab with its close button; a search over every binding with Record Keys (Alt K), Sort by Precedence and a count while filtering; rows by command title; User and Workspace tabs choosing the keybindings.json a change is written to, and Open Keyboard Shortcuts (JSON) at their end; the rules a file holds that cannot be applied; then the table (KeybindingsTable). Everything reads the live registry (keyboard/keymap.ts), so a save shows here and in every menu, tooltip and the palette at once. -->
 <script setup lang="ts">
 import { ArrowDownWideNarrow, FileJson, Keyboard, Search, X } from "@lucide/vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
 import { keymapTitles, labelOf, registryTitles } from "../commands/labels";
@@ -30,6 +30,13 @@ const field = ref<HTMLInputElement | null>(null);
 const table = ref<InstanceType<typeof KeybindingsTable> | null>(null);
 const search = keybindingSearch(mac, () => field.value?.focus());
 const { query, recording } = search;
+watch(
+  () => ui.shortcutsQuery,
+  (next) => {
+    if (next !== "") query.value = next;
+  },
+  { immediate: true },
+);
 
 const titleOf = (command: string, args?: Record<string, unknown>) =>
   labelOf(

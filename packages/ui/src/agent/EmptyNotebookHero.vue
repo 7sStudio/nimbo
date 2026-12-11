@@ -30,10 +30,8 @@ const starters: readonly { readonly title: string; readonly prompt: string }[] =
 ];
 
 function runStarter(prompt: string): void {
-  if (agent.availableProviders.length === 0) {
-    agent.focusComposer();
-    return;
-  }
+  agent.openComposer();
+  if (agent.availableProviders.length === 0) return;
   void agent.send(prompt);
 }
 </script>

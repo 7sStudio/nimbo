@@ -22,6 +22,8 @@ const help = (tutorial: MenuItem | null): AppMenuSpec => ({
   items: [
     ...(tutorial === null ? [] : [tutorial, line]),
     item("Show All Commands", "ui.palette.open"),
+    item("Settings", "ui.settings.open"),
+    item("Keyboard Shortcuts", "ui.shortcuts.open"),
     line,
     item("About", "ui.about.open"),
   ],
