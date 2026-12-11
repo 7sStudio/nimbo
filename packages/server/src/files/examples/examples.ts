@@ -7,7 +7,15 @@ import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { InvalidParams, parse, randomIds, summarize, tutorialName } from "@jsnb/core";
+import {
+  InvalidParams,
+  isNotebookFile,
+  parse,
+  randomIds,
+  stripNotebookExtension,
+  summarize,
+  tutorialName,
+} from "@jsnb/core";
 
 import { serverVersion } from "../version.js";
 
@@ -42,18 +50,23 @@ const minutesIn = (text: string): number | null => {
 const notebooksIn = async (dir: string): Promise<readonly string[]> => {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".jsnb"))
+    .filter((entry) => entry.isFile() && isNotebookFile(entry.name))
     .map((entry) => entry.name)
     .sort();
 };
 
-/** The shipped notebooks' names (their paths under `dir` without .jsnb), the lessons first, then the examples. */
-async function shippedNames(dir: string): Promise<readonly string[]> {
+type ShippedEntry = { readonly name: string; readonly file: string };
+
+/** The shipped notebooks (lessons first, then examples), preserving each file's extension (.nimbo.ts or .jsnb). */
+async function shippedEntries(dir: string): Promise<readonly ShippedEntry[]> {
   const lessons = await notebooksIn(join(dir, tutorialName));
   const examples = await notebooksIn(dir);
   return [
-    ...lessons.map((file) => `${tutorialName}/${file.replace(/\.jsnb$/u, "")}`),
-    ...examples.map((file) => file.replace(/\.jsnb$/u, "")),
+    ...lessons.map((file) => ({
+      name: `${tutorialName}/${stripNotebookExtension(file)}`,
+      file: `${tutorialName}/${file}`,
+    })),
+    ...examples.map((file) => ({ name: stripNotebookExtension(file), file })),
   ];
 }
 
@@ -61,8 +74,8 @@ const kindOf = (name: string): ExampleKind =>
   name.startsWith(`${tutorialName}/`) ? "tutorial" : "example";
 
 /** One shipped notebook read as its summary reads it: its title and the first sentence of its introduction. */
-async function readExample(dir: string, name: string): Promise<Example> {
-  const file = `${name}.jsnb`;
+async function readExample(dir: string, entry: ShippedEntry): Promise<Example> {
+  const { name, file } = entry;
   const text = await readFile(join(dir, file), "utf8");
   const parsed = parse(text, { ids: randomIds(), path: file, appVersion: serverVersion });
   if (!parsed.ok) throw parsed.error;
@@ -87,8 +100,8 @@ async function readExample(dir: string, name: string): Promise<Example> {
 
 /** Every shipped notebook: the tutorial's lessons, then the examples, each by file name. */
 export async function listExamples(dir = shippedExamples): Promise<readonly Example[]> {
-  const names = await shippedNames(dir);
-  return Promise.all(names.map((name) => readExample(dir, name)));
+  const entries = await shippedEntries(dir);
+  return Promise.all(entries.map((entry) => readExample(dir, entry)));
 }
 
 const codeOf = (error: unknown): unknown =>
@@ -113,11 +126,13 @@ async function tutorialFolder(root: string): Promise<void> {
     );
 }
 
-/** Copies the shipped notebook `name` to its path under `root`, or the next free numbered name; answers the ref. */
-async function copyOne(root: string, name: string, dir: string): Promise<string> {
-  const text = await readFile(join(dir, `${name}.jsnb`), "utf8");
+/** Copies the shipped notebook `entry` to its path under `root`, or the next free numbered name; answers the ref. */
+async function copyOne(root: string, entry: ShippedEntry, dir: string): Promise<string> {
+  const { name, file } = entry;
+  const ext = file.slice(name.length);
+  const text = await readFile(join(dir, file), "utf8");
   for (let at = 1; at <= tries; at += 1) {
-    const ref = at === 1 ? `${name}.jsnb` : `${name}-${String(at)}.jsnb`;
+    const ref = at === 1 ? file : `${name}-${String(at)}${ext}`;
     try {
       await writeFile(join(root, ref), text, { flag: "wx", mode: 0o644 });
       return ref;
@@ -126,28 +141,28 @@ async function copyOne(root: string, name: string, dir: string): Promise<string>
     }
   }
   throw refused(
-    `${name}.jsnb and ${String(tries - 1)} numbered copies exist already; rename or delete some`,
+    `${file} and ${String(tries - 1)} numbered copies exist already; rename or delete some`,
   );
 }
 
 /**
- * Copies the shipped notebook `name` into the workspace folder `root`, at its shipped path (`<name>.jsnb`, a lesson in
- * `tutorial/`), else `<name>-2.jsnb` and on; `tutorial` copies every lesson. Answers the copies' refs in order. A
- * name that is no shipped notebook is INVALID_PARAMS on `name`.
+ * Copies the shipped notebook `name` into the workspace folder `root`, at its shipped path, else `<name>-2<ext>` and
+ * on; `tutorial` copies every lesson. Answers the copies' refs in order. A name that is no shipped notebook is
+ * INVALID_PARAMS on `name`.
  */
 export async function copyExample(
   root: string,
   name: string,
   dir = shippedExamples,
 ): Promise<readonly string[]> {
-  const known = await shippedNames(dir);
-  const lessons = known.filter((each) => kindOf(each) === "tutorial");
-  const wanted = name === tutorialName ? lessons : known.filter((each) => each === name);
+  const known = await shippedEntries(dir);
+  const lessons = known.filter((each) => kindOf(each.name) === "tutorial");
+  const wanted = name === tutorialName ? lessons : known.filter((each) => each.name === name);
   if (wanted.length === 0) {
-    const names = [tutorialName, ...known].join(", ");
+    const names = [tutorialName, ...known.map((each) => each.name)].join(", ");
     throw refused(`${name} is not a shipped notebook; the names are ${names}`);
   }
-  if (wanted.some((each) => kindOf(each) === "tutorial")) await tutorialFolder(root);
+  if (wanted.some((each) => kindOf(each.name) === "tutorial")) await tutorialFolder(root);
   const refs: string[] = [];
   for (const each of wanted) refs.push(await copyOne(root, each, dir));
   return refs;

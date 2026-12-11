@@ -10,32 +10,33 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Cell } from "@jsnb/core";
-import { parse, randomIds, serialize } from "@jsnb/core";
+import { isNotebookFile, parse, randomIds, serializeForPath } from "@jsnb/core";
 import { withDaemon } from "../../fixtures/daemon.js";
 import { describe, expect, it } from "vitest";
 
 import { shippedExamples } from "./examples.js";
 
 const files = async () =>
-  (await readdir(shippedExamples)).filter((file) => file.endsWith(".jsnb")).sort();
+  (await readdir(shippedExamples)).filter((file) => isNotebookFile(file)).sort();
 const hashOf = async (file: string) =>
   createHash("sha256")
     .update(await readFile(join(shippedExamples, file)))
     .digest("hex");
 
 describe("the shipped examples", () => {
-  it("are the five, each in the file format's exact form, with a title and a purpose", async () => {
+  it("are the six, each in the file format's exact form, with a title and a purpose", async () => {
     expect(await files()).toEqual([
       "01-data.jsnb",
       "02-client-ui.jsnb",
       "03-payments.jsnb",
       "04-routes-and-agents.jsnb",
       "05-vue.jsnb",
+      "06-app-dashboard.nimbo.ts",
     ]);
     for (const file of await files()) {
       const text = await readFile(join(shippedExamples, file), "utf8");
       const parsed = parse(text, { ids: randomIds(), path: file, appVersion: "0.0.0" });
-      expect(parsed.ok && serialize(parsed.value.doc)).toBe(text);
+      expect(parsed.ok && serializeForPath(parsed.value.doc, file)).toBe(text);
     }
     await withDaemon(async (daemon) => {
       const { examples } = await daemon.client.examples.list({});
@@ -56,6 +57,7 @@ describe("the shipped examples", () => {
         ["03-payments", "example"],
         ["04-routes-and-agents", "example"],
         ["05-vue", "example"],
+        ["06-app-dashboard", "example"],
       ]);
       for (const each of examples) {
         expect(each.title).not.toBe(each.name);
@@ -132,7 +134,14 @@ describe("examples.copy of the tutorial", () => {
 });
 
 describe("Run all on each shipped example", () => {
-  it.each(["01-data", "02-client-ui", "03-payments", "04-routes-and-agents", "05-vue"])(
+  it.each([
+    "01-data",
+    "02-client-ui",
+    "03-payments",
+    "04-routes-and-agents",
+    "05-vue",
+    "06-app-dashboard",
+  ])(
     "%s runs with no failed cell, no package and no key",
     async (name) => {
       await withDaemon(async (daemon) => {
