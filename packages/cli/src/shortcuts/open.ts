@@ -124,19 +124,20 @@ async function report(
 }
 
 /** The page of `path`, opened (created first when missing), or the Home page; its address carries the token. */
-async function pageOf(session: Session, path: string | undefined) {
+async function pageOf(session: Session, path: string | undefined, app: boolean) {
   const token = encodeURIComponent(session.daemon.token);
   if (path === undefined)
     return { created: false, url: `${session.daemon.url}/ui/?token=${token}` };
   const { created } = await openOrCreate(session, path);
-  return { created, url: `${session.daemon.url}/ui/${notebookPageName(path)}?token=${token}` };
+  const query = app ? `app&token=${token}` : `token=${token}`;
+  return { created, url: `${session.daemon.url}/ui/${notebookPageName(path)}?${query}` };
 }
 
 /** What to open: the notebook the path or the -n default names, or the Home page whatever the default. */
 type Target =
   { readonly home: true } | { readonly home: false; readonly given: string | undefined };
 
-type Asked = { readonly asked: boolean; readonly json: boolean };
+type Asked = { readonly asked: boolean; readonly json: boolean; readonly app?: boolean };
 
 /** Opens the target's page in the browser through `session` and reports it. */
 async function showPage(
@@ -146,7 +147,7 @@ async function showPage(
   options: Asked & { readonly mode: Mode },
 ) {
   const path = target.home ? undefined : (target.given ?? (await defaultNotebookOrNone(session)));
-  const { created, url } = await pageOf(session, path);
+  const { created, url } = await pageOf(session, path, options.app === true);
   const opener = io.openUrl ?? platformOpener(io.platform, io.spawn);
   const browser = options.asked && (await opener(url));
   const opened = { path, created, url, browser, asked: options.asked };
@@ -205,15 +206,20 @@ async function openPage(
   return code;
 }
 
-async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
-  const flags = { browser: { type: "boolean" }, background: { type: "boolean" } } as const;
-  const args = readShortcut("open", argv, flags, { min: 0, max: 1 });
+async function run(argv: readonly string[], io: Io, forceApp = false): Promise<ExitCode> {
+  const flags = {
+    browser: { type: "boolean" },
+    background: { type: "boolean" },
+    app: { type: "boolean" },
+  } as const;
+  const command = forceApp ? "app" : "open";
+  const args = readShortcut(command, argv, flags, { min: 0, max: 1 });
   if (args.help) {
-    await writeHelp(io, "stdout", help);
+    await writeHelp(io, "stdout", forceApp ? appHelp : help);
     return exitCodes.ok;
   }
   const given =
-    (await refOf(io, args.positionals[0])) ?? (await presetNotebook(io, undefined, "open"));
+    (await refOf(io, args.positionals[0])) ?? (await presetNotebook(io, undefined, command));
   return openPage(
     io,
     { home: false, given },
@@ -221,9 +227,20 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
       asked: args.values.browser !== false,
       json: args.json,
       background: args.values.background === true,
+      app: forceApp || args.values.app === true,
     },
   );
 }
+
+const appHelp = `nimbo app [path] [--no-browser] [--background]: open a notebook in App Mode (outputs and markdown only)
+
+Opens the notebook at /ui/<name>?app, hiding code cells and workbench chrome so the notebook runs as an interactive
+local app.
+
+Examples:
+  nimbo app dashboard.nimbo.ts
+  nimbo app --background dashboard.nimbo.ts
+`;
 
 /**
  * Bare `nimbo` typed on a terminal: the Home page in the browser, the daemon started when none runs,
@@ -236,5 +253,12 @@ export const openShortcut: Shortcut = {
   name: "open",
   summary: "open a notebook (created if new) or the Home page in the browser",
   help,
-  run,
+  run: (argv, io) => run(argv, io, false),
+};
+
+export const appShortcut: Shortcut = {
+  name: "app",
+  summary: "open a notebook in App Mode (markdown and outputs only)",
+  help: appHelp,
+  run: (argv, io) => run(argv, io, true),
 };

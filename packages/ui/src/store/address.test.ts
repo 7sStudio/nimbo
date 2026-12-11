@@ -41,6 +41,15 @@ describe("pageAddress", () => {
     );
   });
 
+  it("reads ?app for App Mode", () => {
+    expect(pageAddress(at("/ui/dashboard.nimbo.ts", "?app&token=t0k"))).toEqual({
+      url: "http://127.0.0.1:4000",
+      token: "t0k",
+      notebook: "dashboard.nimbo.ts",
+      app: true,
+    });
+  });
+
   it("reads the output tab's execution and index, the name before them", () => {
     expect(pageAddress(at("/ui/sub/demo/out/x_abc/2"))).toMatchObject({
       notebook: "sub/demo.jsnb",

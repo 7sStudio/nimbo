@@ -17,6 +17,8 @@ export type PageAddress = {
   readonly output?: { readonly execution: string; readonly index: number };
   /** Set on a debug window's notebook view (`?watch`), which gets its token from the daemon, not from the address. */
   readonly watch?: true;
+  /** Set in App Mode (`?app`): renders only markdown and live outputs without notebook editor chrome. */
+  readonly app?: true;
 };
 
 type Where = Pick<Location, "origin" | "pathname" | "search">;
@@ -59,7 +61,11 @@ export function pageAddress(
   if (notebook === undefined || notebook === ".jsnb" || notebook === ".nimbo.ts") return undefined;
   const base = { ...page, notebook };
   if (output !== undefined) return { ...base, output };
-  return params.has("watch") ? { ...base, watch: true } : base;
+  return {
+    ...base,
+    ...(params.has("watch") ? { watch: true as const } : {}),
+    ...(params.has("app") ? { app: true as const } : {}),
+  };
 }
 
 /** Saves a query token into sessionStorage and removes `token` from the address bar so it never leaks in history. */

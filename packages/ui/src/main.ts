@@ -9,9 +9,11 @@
 import outputViewSheet from "@jsnb/output-view/style.css?url";
 import outputViewTheme from "@jsnb/output-view/theme.css?url";
 import { createPinia, setActivePinia } from "pinia";
-import { createApp, h } from "vue";
+import { createApp, defineAsyncComponent, h } from "vue";
 
 import App from "./App.vue";
+
+const AppView = defineAsyncComponent(() => import("./app/AppView.vue"));
 import { createPageEngines } from "./cells/engines";
 import { outputHostKey } from "./cells/outputHost";
 import { createDispatcher, dispatcherKey } from "./commands/dispatch";
@@ -94,9 +96,10 @@ function mountNotebook(page: PageAddress): void {
       return page.token === "" ? base : `${base}?token=${encodeURIComponent(page.token)}`;
     },
   };
-  createApp(App)
+  const dispatcher = createDispatcher();
+  createApp(page.app === true ? AppView : App)
     .use(pinia)
-    .provide(dispatcherKey, createDispatcher())
+    .provide(dispatcherKey, dispatcher)
     .provide(outputHostKey, host)
     .mount("#app");
   void startPage(page).then((started) => {
@@ -104,7 +107,15 @@ function mountNotebook(page: PageAddress): void {
     if (page.watch === true) {
       useNotebookStore().setAttach({ state: "watching" });
     } else mountRealm(document);
-    selectLinkedCell();
+    if (page.app === true) {
+      const store = useNotebookStore();
+      const hasUnrunCode = store.cellsInOrder.some(
+        (cell) => cell.type !== "markdown" && cell.lastExecution === null,
+      );
+      if (hasUnrunCode) void dispatcher.dispatch("notebook.runAll");
+    } else {
+      selectLinkedCell();
+    }
   });
 }
 

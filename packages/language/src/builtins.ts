@@ -79,6 +79,12 @@ export function clientBuiltins(env: readonly string[]): string {
   return `declare module "nimbo:client" {
   /** The public env: the names of secrets.publicNames only (PUBLIC_* and *_PUBLISHABLE_KEY unless changed). */
   export const env: ${envType(env)};
+  export interface DisplayControl<T> {
+    readonly value: T;
+    readonly element: HTMLElement;
+    onChange(listener: (value: T) => void): () => void;
+    valueOf(): T;
+  }
   export const display: {
     /** The cell's container, created once and emptied when the cell runs again. */
     div(): HTMLElement;
@@ -86,6 +92,49 @@ export function clientBuiltins(env: readonly string[]): string {
     html(html: unknown): void;
     /** Replaces the container's content with a sandboxed iframe and returns it. */
     iframe(options?: { readonly src?: string; readonly height?: number }): HTMLIFrameElement;
+    /** Renders a responsive SVG bar, line, or scatter chart. */
+    chart(
+      data: readonly unknown[],
+      options?: {
+        readonly type?: "bar" | "line" | "scatter";
+        readonly x?: string;
+        readonly y?: string;
+        readonly title?: string;
+        readonly width?: number;
+        readonly height?: number;
+        readonly color?: string;
+      },
+    ): SVGSVGElement;
+    /** Renders a reactive range slider control. */
+    slider(options?: {
+      readonly label?: string;
+      readonly min?: number;
+      readonly max?: number;
+      readonly step?: number;
+      readonly value?: number;
+      readonly onChange?: (value: number) => void;
+    }): DisplayControl<number>;
+    /** Renders a reactive input control. */
+    input(options?: {
+      readonly label?: string;
+      readonly value?: string;
+      readonly placeholder?: string;
+      readonly type?: "text" | "number" | "search" | "email" | "url" | "date";
+      readonly onChange?: (value: string) => void;
+    }): DisplayControl<string>;
+    /** Renders a reactive dropdown select control. */
+    select(options: {
+      readonly label?: string;
+      readonly options: readonly string[];
+      readonly value?: string;
+      readonly onChange?: (value: string) => void;
+    }): DisplayControl<string>;
+    /** Renders a reactive checkbox control. */
+    checkbox(options?: {
+      readonly label?: string;
+      readonly checked?: boolean;
+      readonly onChange?: (value: boolean) => void;
+    }): DisplayControl<boolean>;
   };
   /** Registers a cleanup that runs before the cell runs again, and when it is deleted. */
   export function dispose(cleanup: () => unknown): void;

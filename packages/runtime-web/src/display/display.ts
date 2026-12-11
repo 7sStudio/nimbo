@@ -1,4 +1,14 @@
-// The client `display` builtin of a run: the cell's container, its HTML, or a sandboxed iframe.
+// The client `display` builtin of a run: container, HTML, iframe, charts, and reactive controls.
+import type { ChartOptions } from "./chart.js";
+import { createChart } from "./chart.js";
+import type {
+  CheckboxOptions,
+  Control,
+  InputOptions,
+  SelectOptions,
+  SliderOptions,
+} from "./controls.js";
+import { createCheckbox, createInput, createSelect, createSlider } from "./controls.js";
 import { createFrame } from "./iframe.js";
 
 export type Display = {
@@ -8,6 +18,16 @@ export type Display = {
   readonly html: (html: unknown) => undefined;
   /** Replaces the container's children with a sandboxed iframe and returns it; the container stays the slot. */
   readonly iframe: (options?: unknown) => HTMLIFrameElement;
+  /** Appends a responsive SVG bar, line, or scatter chart to the cell container. */
+  readonly chart: (data: readonly unknown[], options?: ChartOptions) => SVGSVGElement;
+  /** Appends a reactive numeric range slider control. */
+  readonly slider: (options?: SliderOptions) => Control<number>;
+  /** Appends a reactive text/number/date input control. */
+  readonly input: (options?: InputOptions) => Control<string>;
+  /** Appends a reactive dropdown select control. */
+  readonly select: (options: SelectOptions) => Control<string>;
+  /** Appends a reactive checkbox control. */
+  readonly checkbox: (options?: CheckboxOptions) => Control<boolean>;
 };
 
 /** `container` returns the cell's container and marks it used by the run, so the run reports a `dom` output. */
@@ -23,5 +43,14 @@ export function createDisplay(container: () => HTMLElement): Display {
       container().replaceChildren(frame);
       return frame;
     },
+    chart: (data, options) => {
+      const svg = createChart(data, options);
+      container().append(svg);
+      return svg;
+    },
+    slider: (options) => createSlider(container(), options),
+    input: (options) => createInput(container(), options),
+    select: (options) => createSelect(container(), options),
+    checkbox: (options) => createCheckbox(container(), options),
   };
 }

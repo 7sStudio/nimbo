@@ -9,7 +9,7 @@ import { eventsShortcut } from "./events.js";
 import { lsShortcut } from "./ls.js";
 import { doctorShortcut } from "./doctor.js";
 import { mcpShortcut } from "./mcp.js";
-import { openShortcut } from "./open.js";
+import { appShortcut, openShortcut } from "./open.js";
 import { outputsShortcut } from "./outputs.js";
 import { runShortcut } from "./run.js";
 import { searchShortcut } from "./search.js";
@@ -20,6 +20,7 @@ import { stopShortcut } from "./stop.js";
 
 export const shortcuts: readonly Shortcut[] = [
   openShortcut,
+  appShortcut,
   serveShortcut,
   stopShortcut,
   statusShortcut,

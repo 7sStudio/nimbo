@@ -24,5 +24,6 @@ export { createEngineRegistry } from "./engine.ts";
 export type { QueryError, QueryErrorKind, Result } from "./errors.ts";
 export type { JsonPathEngineOptions } from "./jsonpath/engine.ts";
 export { createJsonPathEngine } from "./jsonpath/engine.ts";
+export { createJsExprEngine } from "./js/engine.ts";
 export type { PathSegment } from "./paths.ts";
 export { formatPath, joinPath, parentPath, parsePath } from "./paths.ts";
