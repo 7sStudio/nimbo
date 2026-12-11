@@ -18,7 +18,7 @@ export function codeLine(text: string, active?: readonly [number, number]): HTML
   const line = document.createElement("div");
   line.className = "cm-nimboCode";
   // inline as well, for the expand dialog outside the editor's theme
-  line.style.fontFamily = "var(--mono)";
+  line.style.fontFamily = "var(--nimbo-mono)";
   line.style.whiteSpace = "pre-wrap";
   const [from, to] = active ?? [0, 0];
   let at = 0;
@@ -29,7 +29,7 @@ export function codeLine(text: string, active?: readonly [number, number]): HTML
     span.textContent = part;
     // inline, so the same spans keep their colours in the expand dialog, outside the editor's theme; the active
     // parameter is one colour, as VS Code paints it
-    if (token !== undefined && !inActive) span.style.color = `var(--${token})`;
+    if (token !== undefined && !inActive) span.style.color = `var(--nimbo-${token})`;
     if (!inActive) {
       line.append(span);
       return;

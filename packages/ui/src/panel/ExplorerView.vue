@@ -91,7 +91,7 @@ const indent = (depth: number) => ({ paddingInlineStart: `${String(0.25 + depth 
 const guides = (depth: number) => ({
   insetInlineStart: `${String(0.5)}rem`,
   inlineSize: `${String(depth * step)}rem`,
-  backgroundImage: `repeating-linear-gradient(to right, var(--border) 0 0.0625rem, transparent 0.0625rem ${String(step)}rem)`,
+  backgroundImage: `repeating-linear-gradient(to right, var(--nimbo-border) 0 0.0625rem, transparent 0.0625rem ${String(step)}rem)`,
 });
 const notebooks = computed(() => workspace.info?.notebooks ?? []);
 const nodes = computed(() => treeOf(notebooks.value.map((each) => each.path)));

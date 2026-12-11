@@ -14,7 +14,7 @@ import { valueGroups } from "./values.js";
 const names = [
   ...Object.keys(colors),
   ...valueGroups.flatMap((group) => Object.keys(group.values)),
-].map((name) => `--${name}`);
+].map((name) => `--nimbo-${name}`);
 
 /** The rules of a sheet, each with its selector, the at-rule around it and the properties it declares. */
 async function rulesOf(

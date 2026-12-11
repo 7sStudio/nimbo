@@ -54,8 +54,8 @@ export const refusedClasses: readonly (readonly [string, string])[] = [
   ["ov:[outline:none]", "declaration-property-value-disallowed-list"],
   // z-index outside the named layers, !important
   ["ov:z-10", "declaration-property-value-allowed-list"],
-  ["ov:[z-index:var(--z-panel,999)]", "declaration-property-value-allowed-list"],
-  ["ov:shadow-[0_0_0_1px_var(--accent)]!", "declaration-no-important"],
+  ["ov:[z-index:var(--nimbo-z-panel,999)]", "declaration-property-value-allowed-list"],
+  ["ov:shadow-[0_0_0_1px_var(--nimbo-accent)]!", "declaration-no-important"],
 ];
 
 /** Classes the style rules allow: tokens, a token at an opacity (color-mix() of tokens), logical and physical utilities, motion
@@ -67,7 +67,7 @@ export const allowedClasses: readonly string[] = [
   "ov:text-fg/60",
   "ov:border-accent/50",
   "ov:border-fg/20",
-  "ov:border-[color-mix(in_oklch,var(--fg)_20%,var(--bg))]",
+  "ov:border-[color-mix(in_oklch,var(--nimbo-fg)_20%,var(--nimbo-bg))]",
   "ov:outline-accent/50",
   "ov:shadow-soft",
   "ov:ring-accent",

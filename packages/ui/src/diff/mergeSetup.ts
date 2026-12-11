@@ -21,7 +21,7 @@ export function languageOfPath(path: string): EditorLanguage | null {
 }
 
 const band = (tone: "ok" | "err", strength: number) =>
-  `color-mix(in oklch, var(--${tone}) ${String(strength)}%, transparent)`;
+  `color-mix(in oklch, var(--nimbo-${tone}) ${String(strength)}%, transparent)`;
 
 /** The theme's red and green on removed and added lines, stronger on the words that changed. */
 const diffTheme = EditorView.theme({
@@ -33,12 +33,12 @@ const diffTheme = EditorView.theme({
   ".cm-deletedText, .cm-merge-a .cm-changedText, .cm-deletedChunk .cm-deletedText": {
     background: band("err", 30),
   },
-  ".cm-changedLineGutter, .cm-insertedLineGutter": { background: "var(--ok)" },
-  ".cm-deletedLineGutter, .cm-merge-a .cm-changedLineGutter": { background: "var(--err)" },
+  ".cm-changedLineGutter, .cm-insertedLineGutter": { background: "var(--nimbo-ok)" },
+  ".cm-deletedLineGutter, .cm-merge-a .cm-changedLineGutter": { background: "var(--nimbo-err)" },
   ".cm-collapsedLines": {
-    background: "var(--surface-2)",
-    color: "var(--muted)",
-    fontFamily: "var(--font)",
+    background: "var(--nimbo-surface-2)",
+    color: "var(--nimbo-muted)",
+    fontFamily: "var(--nimbo-font)",
     fontSize: "0.75rem",
     padding: "0.125rem 0.75rem",
     cursor: "pointer",

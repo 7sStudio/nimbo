@@ -9,10 +9,10 @@
   }
 
   .jsnb-ui {
-    font-family: var(--font);
-    font-size: var(--text-ui);
+    font-family: var(--nimbo-font);
+    font-size: var(--nimbo-text-ui);
     line-height: 1.45;
-    color: var(--fg);
+    color: var(--nimbo-fg);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -32,7 +32,7 @@
   /* the keyboard's focus, the same on every control: one hairline in the focus blue on the control's own edge, where a
      framed control's border is, so it shows once, with no ring and no gap around it */
   .jsnb-ui :focus-visible:not([data-live], [data-live] *) {
-    outline: 1px solid var(--focus);
+    outline: 1px solid var(--nimbo-focus);
     outline-offset: -1px;
   }
 
@@ -49,14 +49,14 @@
 
   /* the parts the browser draws take the palette too: the warm selection and thin, neutral scrollbars */
   .jsnb-ui :not([data-live], [data-live] *)::selection {
-    background-color: var(--sel);
-    color: var(--fg);
+    background-color: var(--nimbo-sel);
+    color: var(--nimbo-fg);
   }
 
   /* and a control whose colors fade (transition-colors) fades its focus line from the blue, never from its ink */
   .jsnb-ui :not([data-live], [data-live] *) {
-    scrollbar-color: var(--grip) transparent;
+    scrollbar-color: var(--nimbo-grip) transparent;
     scrollbar-width: thin;
-    outline-color: var(--focus);
+    outline-color: var(--nimbo-focus);
   }
 }

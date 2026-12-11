@@ -18,8 +18,8 @@ const shown = (value: unknown): string => {
   const text = value === undefined ? "" : JSON.stringify(value);
   return text.length > 160 ? `${text.slice(0, 159)}…` : text;
 };
-const removed = "ui:bg-[color-mix(in_oklch,var(--err)_12%,transparent)]";
-const added = "ui:bg-[color-mix(in_oklch,var(--ok)_12%,transparent)]";
+const removed = "ui:bg-[color-mix(in_oklch,var(--nimbo-err)_12%,transparent)]";
+const added = "ui:bg-[color-mix(in_oklch,var(--nimbo-ok)_12%,transparent)]";
 </script>
 
 <template>

@@ -70,7 +70,7 @@ function apply(): void {
       <div
         role="columnheader"
         data-part="grid-header"
-        class="ov:group ov:flex ov:min-inline-0 ov:items-center ov:gap-0.5 ov:ps-2 ov:pe-0 ov:data-drop:shadow-[inset_0.125rem_0_0_var(--accent)]"
+        class="ov:group ov:flex ov:min-inline-0 ov:items-center ov:gap-0.5 ov:ps-2 ov:pe-0 ov:data-drop:shadow-[inset_0.125rem_0_0_var(--nimbo-accent)]"
         :aria-sort="ariaSort"
         :draggable="arrange"
         :data-drop="dragOver ? '' : undefined"

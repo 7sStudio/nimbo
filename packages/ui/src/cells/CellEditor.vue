@@ -248,6 +248,6 @@ onBeforeUnmount(() => {
     ref="host"
     data-part="editor"
     :data-grammar="grammar ?? undefined"
-    class="ui:bg-sheet ui:pe-4 ui:pbs-1.75 ui:pbe-2 ui:min-inline-0 ui:group-data-editing/cell:shadow-[inset_0_0_0_1px_var(--focus)]"
+    class="ui:bg-sheet ui:pe-4 ui:pbs-1.75 ui:pbe-2 ui:min-inline-0 ui:group-data-editing/cell:shadow-[inset_0_0_0_1px_var(--nimbo-focus)]"
   />
 </template>

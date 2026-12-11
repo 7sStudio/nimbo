@@ -10,8 +10,9 @@ export const valueGroups: readonly {
   {
     note: "a control's shadow from the ink, and the scrim behind a dialog, which dims the page in both themes",
     values: {
-      shadow: "0 1px 2px color-mix(in oklch, var(--fg) 6%, transparent)",
-      scrim: "light-dark(color-mix(in oklch, var(--fg) 35%, transparent), oklch(0% 0 0 / 55%))",
+      shadow: "0 1px 2px color-mix(in oklch, var(--nimbo-fg) 6%, transparent)",
+      scrim:
+        "light-dark(color-mix(in oklch, var(--nimbo-fg) 35%, transparent), oklch(0% 0 0 / 55%))",
     },
   },
   {

@@ -12,25 +12,25 @@ import { syntaxTokens } from "./syntax.js";
 import { languageRules, onDarkLayer } from "./languageTheme.js";
 
 export const editorHighlight = HighlightStyle.define([
-  ...syntaxTokens.map(({ tag, token }) => ({ tag, color: `var(--${token})` })),
-  { tag: tags.heading, color: "var(--fg)", fontWeight: "600" },
-  { tag: [tags.link, tags.url], color: "var(--client)" },
+  ...syntaxTokens.map(({ tag, token }) => ({ tag, color: `var(--nimbo-${token})` })),
+  { tag: tags.heading, color: "var(--nimbo-fg)", fontWeight: "600" },
+  { tag: [tags.link, tags.url], color: "var(--nimbo-client)" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.strong, fontWeight: "600" },
-  { tag: tags.monospace, color: "var(--str)" },
-  { tag: tags.invalid, color: "var(--err)" },
+  { tag: tags.monospace, color: "var(--nimbo-str)" },
+  { tag: tags.invalid, color: "var(--nimbo-err)" },
 ]);
 
 /** Brackets by depth, indent guides, the darker guide and the boxed pair of the scope holding the caret. */
 const bracketRules = {
-  ".cm-bracket-1, .cm-bracket-1 span": { color: "var(--bracket-1)" },
-  ".cm-bracket-2, .cm-bracket-2 span": { color: "var(--bracket-2)" },
-  ".cm-bracket-3, .cm-bracket-3 span": { color: "var(--bracket-3)" },
-  ".cm-guide": { boxShadow: "inset 1px 0 0 var(--guide)" },
-  "&.cm-focused .cm-guide-on": { boxShadow: "inset 1px 0 0 var(--guide-on)" },
+  ".cm-bracket-1, .cm-bracket-1 span": { color: "var(--nimbo-bracket-1)" },
+  ".cm-bracket-2, .cm-bracket-2 span": { color: "var(--nimbo-bracket-2)" },
+  ".cm-bracket-3, .cm-bracket-3 span": { color: "var(--nimbo-bracket-3)" },
+  ".cm-guide": { boxShadow: "inset 1px 0 0 var(--nimbo-guide)" },
+  "&.cm-focused .cm-guide-on": { boxShadow: "inset 1px 0 0 var(--nimbo-guide-on)" },
   "&.cm-focused .cm-scopeBracket": {
-    backgroundColor: "var(--well)",
-    boxShadow: "0 0 0 1px var(--guide-on)",
+    backgroundColor: "var(--nimbo-well)",
+    boxShadow: "0 0 0 1px var(--nimbo-guide-on)",
     borderRadius: "1px",
   },
 };
@@ -45,9 +45,9 @@ const findControl = {
   minInlineSize: "1.5rem",
   padding: "0",
   border: "1px solid transparent",
-  borderRadius: "var(--radius-control)",
+  borderRadius: "var(--nimbo-radius-control)",
   backgroundColor: "transparent",
-  color: "var(--fg-2)",
+  color: "var(--nimbo-fg-2)",
   font: "inherit",
   whiteSpace: "nowrap",
   cursor: "pointer",
@@ -56,7 +56,7 @@ const findControl = {
 /** The find row: on the header's tone under the header, its fields as the output viewer's find field (the code's white,
  * a --well hairline, the count in a slot the find field always keeps at its end, so the field never moves). */
 const findRowRules = {
-  ".cm-panels": { backgroundColor: "var(--head)", color: "var(--fg)", border: "none" },
+  ".cm-panels": { backgroundColor: "var(--nimbo-head)", color: "var(--nimbo-fg)", border: "none" },
   ".cm-panels.cm-panels-top": {
     marginBlockStart: "-0.4375rem",
     marginBlockEnd: "0.4375rem",
@@ -73,8 +73,8 @@ const findRowRules = {
     minBlockSize: "1.875rem",
     paddingBlock: "0.1875rem",
     paddingInlineEnd: "0.625rem",
-    color: "var(--fg-2)",
-    fontFamily: "var(--font)",
+    color: "var(--nimbo-fg-2)",
+    fontFamily: "var(--nimbo-font)",
     fontSize: "0.6875rem",
   },
   ".cm-findRow > .cm-findIcon": {
@@ -84,7 +84,7 @@ const findRowRules = {
     marginInlineEnd: "1.4375rem",
     flexShrink: "0",
     fill: "none",
-    stroke: "var(--muted)",
+    stroke: "var(--nimbo-muted)",
     strokeWidth: "2",
   },
   ".cm-findBox": {
@@ -101,13 +101,13 @@ const findRowRules = {
     flex: "0 1 11rem",
     minInlineSize: "5.75rem",
     paddingInline: "0.375rem",
-    border: "1px solid var(--well)",
-    borderRadius: "var(--radius-control)",
-    backgroundColor: "var(--code)",
-    color: "var(--fg)",
-    fontFamily: "var(--mono)",
+    border: "1px solid var(--nimbo-well)",
+    borderRadius: "var(--nimbo-radius-control)",
+    backgroundColor: "var(--nimbo-code)",
+    color: "var(--nimbo-fg)",
+    fontFamily: "var(--nimbo-mono)",
     fontSize: "0.75rem",
-    caretColor: "var(--fill)",
+    caretColor: "var(--nimbo-fill)",
   },
   ".cm-findBox > .cm-findField": {
     flex: "1 1 auto",
@@ -115,8 +115,11 @@ const findRowRules = {
     minInlineSize: "0",
     paddingInlineEnd: "4.5rem",
   },
-  ".cm-findField::placeholder": { color: "var(--muted)" },
-  ".cm-findField[aria-invalid='true']": { borderColor: "var(--err)", outlineColor: "var(--err)" },
+  ".cm-findField::placeholder": { color: "var(--nimbo-muted)" },
+  ".cm-findField[aria-invalid='true']": {
+    borderColor: "var(--nimbo-err)",
+    outlineColor: "var(--nimbo-err)",
+  },
   ".cm-findCount": {
     position: "absolute",
     insetInlineEnd: "0.375rem",
@@ -125,8 +128,8 @@ const findRowRules = {
     pointerEvents: "none",
     textAlign: "end",
     whiteSpace: "nowrap",
-    color: "var(--muted)",
-    fontFamily: "var(--font)",
+    color: "var(--nimbo-muted)",
+    fontFamily: "var(--nimbo-font)",
     fontSize: "0.6875rem",
     fontVariantNumeric: "tabular-nums",
   },
@@ -140,10 +143,10 @@ const findRowRules = {
     whiteSpace: "nowrap",
   },
   ".cm-findButton": findControl,
-  ".cm-findButton:hover": { backgroundColor: "var(--well)", color: "var(--fg)" },
+  ".cm-findButton:hover": { backgroundColor: "var(--nimbo-well)", color: "var(--nimbo-fg)" },
   ".cm-findButton[aria-pressed='true']": {
-    backgroundColor: "color-mix(in oklch, var(--fg) 12%, transparent)",
-    color: "var(--fg)",
+    backgroundColor: "color-mix(in oklch, var(--nimbo-fg) 12%, transparent)",
+    color: "var(--nimbo-fg)",
   },
   ".cm-findButton .cm-findIcon": {
     inlineSize: "0.875rem",
@@ -156,7 +159,7 @@ const findRowRules = {
   },
   ".cm-findText": { paddingInline: "0.375rem", fontWeight: "500" },
   ".cm-findToggles": { display: "inline-flex", gap: "0.125rem" },
-  ".cm-findGlyph": { fontFamily: "var(--mono)", fontSize: "0.6875rem", lineHeight: "1" },
+  ".cm-findGlyph": { fontFamily: "var(--nimbo-mono)", fontSize: "0.6875rem", lineHeight: "1" },
   ".cm-findToggle-word .cm-findGlyph": {
     textDecoration: "underline",
     textUnderlineOffset: "0.15em",
@@ -169,7 +172,7 @@ const completionRules = {
   ".cm-tooltip.cm-nimboComplete": { borderRadius: "0", padding: "0.25rem" },
   ".cm-tooltip.cm-nimboComplete > ul": {
     ...onDarkLayer,
-    fontFamily: "var(--mono)",
+    fontFamily: "var(--nimbo-mono)",
     fontSize: "0.75rem",
     minInlineSize: "16rem",
     maxBlockSize: "12rem",
@@ -183,15 +186,15 @@ const completionRules = {
     lineHeight: "1.3",
   },
   ".cm-tooltip.cm-nimboComplete > ul > li[aria-selected]": {
-    backgroundColor: "color-mix(in oklch, var(--pop-fg) 14%, transparent)",
-    color: "var(--pop-fg)",
+    backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 14%, transparent)",
+    color: "var(--nimbo-pop-fg)",
     fontWeight: "500",
   },
 
   ".cm-tooltip.cm-nimboComplete .cm-completionMatchedText": {
     textDecoration: "none",
     fontWeight: "600",
-    color: "var(--client)",
+    color: "var(--nimbo-client)",
   },
   // the row's signature is in the details pane beside the list, as VS Code has it
   ".cm-tooltip.cm-nimboComplete .cm-completionDetail": { display: "none" },
@@ -217,7 +220,7 @@ const lineValueRules = {
     marginInlineStart: "2rem",
     fontSize: "0.75rem",
     lineHeight: "inherit",
-    color: "var(--muted)",
+    color: "var(--nimbo-muted)",
     whiteSpace: "pre",
     textIndent: "0",
     userSelect: "none",
@@ -230,7 +233,7 @@ const lineValueRules = {
     inlineSize: "0.6875rem",
     blockSize: "0.6875rem",
     fill: "none",
-    stroke: "var(--faint)",
+    stroke: "var(--nimbo-faint)",
     strokeWidth: "2",
   },
   ".cm-lineValue-part": {
@@ -248,33 +251,33 @@ const lineValueRules = {
     padding: "0 0.25rem",
     marginInline: "-0.25rem",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-control)",
+    borderRadius: "var(--nimbo-radius-control)",
     backgroundColor: "transparent",
     color: "inherit",
     font: "inherit",
     cursor: "pointer",
   },
-  ".cm-lineValue-item:hover": { color: "var(--fg)", backgroundColor: "var(--well)" },
+  ".cm-lineValue-item:hover": { color: "var(--nimbo-fg)", backgroundColor: "var(--nimbo-well)" },
 };
 
 /** The frame around the text: transparent on the cell's white, the orange caret, the selection and the active line. */
 export const editorTheme = EditorView.theme({
   "&": {
     backgroundColor: "transparent",
-    color: "var(--fg)",
-    fontSize: "var(--editor-size, var(--text-code))",
+    color: "var(--nimbo-fg)",
+    fontSize: "var(--editor-size, var(--nimbo-text-code))",
   },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.3rem", overflow: "visible" },
-  ".cm-content": { padding: "0", caretColor: "var(--fill)" },
+  ".cm-scroller": { fontFamily: "var(--nimbo-mono)", lineHeight: "1.3rem", overflow: "visible" },
+  ".cm-content": { padding: "0", caretColor: "var(--nimbo-fill)" },
   ".cm-line": { padding: "0" },
   // line numbers end under the cell number of the header row; the code starts on the cell's text edge
   ".cm-gutters": {
     backgroundColor: "transparent",
-    color: "var(--faint)",
+    color: "var(--nimbo-faint)",
     border: "none",
     fontSize: "0.75rem",
-    inlineSize: "var(--cell-gutter)",
+    inlineSize: "var(--nimbo-cell-gutter)",
     marginInlineEnd: "1rem",
   },
   ".cm-lineNumbers": { flex: "1" },
@@ -282,52 +285,55 @@ export const editorTheme = EditorView.theme({
   ".cm-activeLineGutter": { backgroundColor: "transparent" },
   // the line the last run failed at: its number in red on a red tint that runs on into the gap before the code
   ".cm-lineNumbers .cm-gutterElement.cm-failedLine": {
-    color: "var(--err)",
+    color: "var(--nimbo-err)",
     fontWeight: "500",
-    backgroundImage: "linear-gradient(90deg, transparent 1.5rem, var(--err-soft) 1.5rem)",
-    boxShadow: "0.5rem 0 0 var(--err-soft)",
+    backgroundImage: "linear-gradient(90deg, transparent 1.5rem, var(--nimbo-err-soft) 1.5rem)",
+    boxShadow: "0.5rem 0 0 var(--nimbo-err-soft)",
   },
   // the lines an agent changed that no one reviewed: a thin violet bar at the gutter's outer edge, as VS Code marks changed
   // lines, and the number in violet; no tint, so the code reads as code
   ".cm-lineNumbers .cm-gutterElement.cm-agentLine": {
-    color: "var(--agent)",
-    boxShadow: "inset 0.1875rem 0 0 var(--agent)",
+    color: "var(--nimbo-agent)",
+    boxShadow: "inset 0.1875rem 0 0 var(--nimbo-agent)",
     cursor: "default",
   },
   // ringed while the cell's button for the edit has the keyboard's focus (cells/AgentMarks.vue)
   ".cm-lineNumbers .cm-gutterElement.cm-agentLine.cm-agentFocus": {
-    outline: "2px solid var(--agent)",
+    outline: "2px solid var(--nimbo-agent)",
     outlineOffset: "-2px",
   },
-  "&.cm-focused .cm-activeLineGutter": { backgroundColor: "var(--line)", color: "var(--fg)" },
+  "&.cm-focused .cm-activeLineGutter": {
+    backgroundColor: "var(--nimbo-line)",
+    color: "var(--nimbo-fg)",
+  },
   ".cm-cursor, .cm-dropCursor": {
-    borderInlineStartColor: "var(--fill)",
+    borderInlineStartColor: "var(--nimbo-fill)",
     borderInlineStartWidth: "2px",
   },
   // the selection tints the selected text alone (marks.ts textSelection), so CodeMirror's own layer, which runs a
   // selected line out to the right edge, stays transparent; a selected line break is a half-character at the line's end
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground":
     { backgroundColor: "transparent" },
-  ".cm-textSelection, .cm-lineBreakSelection": { backgroundColor: "var(--sel)" },
+  ".cm-textSelection, .cm-lineBreakSelection": { backgroundColor: "var(--nimbo-sel)" },
   ".cm-lineBreakSelection": { inlineSize: "0.5ch" },
   ".cm-activeLine": { backgroundColor: "transparent" },
   // translucent: CodeMirror paints the selection on a layer under the lines, which an opaque active line hid (testing
   // note 6); the editor gets no stacking context of its own, or its tooltips (completions) would fall under the next card
   // --line is translucent in both palettes, and the same band as the active line's gutter
-  "&.cm-focused .cm-activeLine": { backgroundColor: "var(--line)" },
+  "&.cm-focused .cm-activeLine": { backgroundColor: "var(--nimbo-line)" },
   "&.cm-focused .cm-matchingBracket": {
-    backgroundColor: "var(--well)",
-    outline: "1px solid var(--guide-on)",
+    backgroundColor: "var(--nimbo-well)",
+    outline: "1px solid var(--nimbo-guide-on)",
   },
   // a find match's text in the ink, as an output's find paints it: the syntax colors fall under 4.5:1 on the amber
-  ".cm-searchMatch": { backgroundColor: "var(--match)" },
-  ".cm-searchMatch, .cm-searchMatch span": { color: "var(--fg)" },
+  ".cm-searchMatch": { backgroundColor: "var(--nimbo-match)" },
+  ".cm-searchMatch, .cm-searchMatch span": { color: "var(--nimbo-fg)" },
   // the other places the selected word appears: the find match's tone, never CodeMirror's own green
-  ".cm-selectionMatch": { backgroundColor: "var(--match)" },
+  ".cm-selectionMatch": { backgroundColor: "var(--nimbo-match)" },
   // the match the find row stands on: the full amber under dark ink, flat, as in an output's find
-  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--match-current)" },
+  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--nimbo-match-current)" },
   ".cm-searchMatch.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected span": {
-    color: "var(--match-current-fg)",
+    color: "var(--nimbo-match-current-fg)",
   },
   ...bracketRules,
   ...findRowRules,
@@ -335,20 +341,20 @@ export const editorTheme = EditorView.theme({
   ...languageRules,
   ...lineValueRules,
   ".cm-tooltip": {
-    backgroundColor: "var(--pop)",
-    color: "var(--pop-fg)",
+    backgroundColor: "var(--nimbo-pop)",
+    color: "var(--nimbo-pop-fg)",
     border: "none",
-    borderRadius: "var(--radius-control)",
-    boxShadow: "var(--shadow-pop)",
+    borderRadius: "var(--nimbo-radius-control)",
+    boxShadow: "var(--nimbo-shadow-pop)",
   },
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
-    backgroundColor: "color-mix(in oklch, var(--pop-fg) 14%, transparent)",
-    color: "var(--pop-fg)",
+    backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 14%, transparent)",
+    color: "var(--nimbo-pop-fg)",
   },
   ...hangRules,
   ".cm-lintRange-error": {
     backgroundImage: "none",
-    textDecoration: "underline wavy var(--err)",
+    textDecoration: "underline wavy var(--nimbo-err)",
     textUnderlineOffset: "0.2em",
   },
 });

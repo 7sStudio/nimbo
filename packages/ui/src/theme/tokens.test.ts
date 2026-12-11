@@ -21,7 +21,7 @@ describe("the page's tokens", () => {
   });
 
   it("redefines no shared token in tokens.css", () => {
-    const declared = [...read("tokens.css").matchAll(/^\s*--([a-z0-9-]+):/gmu)].map(
+    const declared = [...read("tokens.css").matchAll(/^\s*--nimbo-([a-z0-9-]+):/gmu)].map(
       ([, name]) => name,
     );
     expect(declared.length).toBeGreaterThan(30);

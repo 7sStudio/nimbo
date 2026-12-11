@@ -27,7 +27,7 @@ export const csp =
  * 4.5:1, palette.ts ansiPalettes), any other as the stream gives it. */
 const rgb = (color: AnsiColor | null): string | undefined => {
   if (color === null) return undefined;
-  if ("index" in color && color.index < 16) return `var(--ansi-${String(color.index)})`;
+  if ("index" in color && color.index < 16) return `var(--nimbo-ansi-${String(color.index)})`;
   const [r, g, b] = ansiRgb(color);
   return `rgb(${String(r)} ${String(g)} ${String(b)})`;
 };

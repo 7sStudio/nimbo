@@ -16,9 +16,9 @@ const blocks = computed(() => blockDiff(props.before ?? "", props.after ?? ""));
 const rows = computed(() => blockRows(blocks.value));
 const tone = (block: Block) =>
   block.kind === "removed"
-    ? "ui:bg-[color-mix(in_oklch,var(--err)_12%,transparent)] ui:shadow-[inset_0.1875rem_0_var(--err)]"
+    ? "ui:bg-[color-mix(in_oklch,var(--nimbo-err)_12%,transparent)] ui:shadow-[inset_0.1875rem_0_var(--nimbo-err)]"
     : block.kind === "added"
-      ? "ui:bg-[color-mix(in_oklch,var(--ok)_12%,transparent)] ui:shadow-[inset_0.1875rem_0_var(--ok)]"
+      ? "ui:bg-[color-mix(in_oklch,var(--nimbo-ok)_12%,transparent)] ui:shadow-[inset_0.1875rem_0_var(--nimbo-ok)]"
       : "";
 const html = (block: Block) => render.value?.(block.text) ?? "";
 const single = computed(() => props.before === null || props.after === null);

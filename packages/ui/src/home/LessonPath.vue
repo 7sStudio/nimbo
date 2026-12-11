@@ -67,9 +67,9 @@ defineExpose({ focus });
 
 const node = (state: LessonState, isNext: boolean) => {
   if (isNext) return "ui:bg-fg ui:text-chip-fg";
-  if (state === "done") return "ui:text-ok-text ui:shadow-[inset_0_0_0_1px_var(--ok)]";
-  if (state === "started") return "ui:text-fg ui:shadow-[inset_0_0_0_1px_var(--fg-2)]";
-  return "ui:text-muted ui:shadow-[inset_0_0_0_1px_var(--grip)]";
+  if (state === "done") return "ui:text-ok-text ui:shadow-[inset_0_0_0_1px_var(--nimbo-ok)]";
+  if (state === "started") return "ui:text-fg ui:shadow-[inset_0_0_0_1px_var(--nimbo-fg-2)]";
+  return "ui:text-muted ui:shadow-[inset_0_0_0_1px_var(--nimbo-grip)]";
 };
 const rail =
   "ui:pointer-events-none ui:absolute ui:inset-s-6 ui:border-s ui:border-grip ui:inline-0";

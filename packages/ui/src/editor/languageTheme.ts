@@ -14,10 +14,10 @@ const darkOf = (name: ColorName): string => {
 export const onDarkLayer: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
     (["kw", "ctl", "str", "num", "bool", "typ", "fn", "key", "cmt", "punc"] as const).map(
-      (name) => [`--${name}`, `var(--${name}-pop, ${darkOf(name)})`],
+      (name) => [`--nimbo-${name}`, `var(--nimbo-${name}-pop, ${darkOf(name)})`],
     ),
   ),
-  "--client": darkOf("client"),
+  "--nimbo-client": darkOf("client"),
 };
 
 /** The language service's popups (popups.ts): hover, the completion's details pane and the parameter hints in
@@ -32,7 +32,7 @@ export const languageRules = {
     whiteSpace: "normal",
     paddingBlock: "0.375rem",
     paddingInline: "0.625rem",
-    fontFamily: "var(--font)",
+    fontFamily: "var(--nimbo-font)",
     fontSize: "0.75rem",
     lineHeight: "1.45",
   },
@@ -40,23 +40,23 @@ export const languageRules = {
   ".cm-nimboHintPart": {
     marginBlockStart: "0.375rem",
     paddingBlockStart: "0.375rem",
-    borderBlockStart: "1px solid color-mix(in oklch, var(--pop-fg) 16%, transparent)",
+    borderBlockStart: "1px solid color-mix(in oklch, var(--nimbo-pop-fg) 16%, transparent)",
   },
   ".cm-nimboCode": {
-    fontFamily: "var(--mono)",
+    fontFamily: "var(--nimbo-mono)",
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
   ".cm-nimboSignature": { display: "flex", alignItems: "baseline", gap: "0.5rem" },
   ".cm-nimboHint .cm-lsp-signature-num": {
     position: "static",
-    color: "var(--pop-muted)",
-    fontFamily: "var(--mono)",
+    color: "var(--nimbo-pop-muted)",
+    fontFamily: "var(--nimbo-mono)",
     fontSize: "inherit",
     lineHeight: "inherit",
     flex: "none",
   },
-  ".cm-lsp-active-parameter": { color: "var(--client)", fontWeight: "600" },
+  ".cm-lsp-active-parameter": { color: "var(--nimbo-client)", fontWeight: "600" },
   ".cm-nimboExpand": {
     position: "absolute",
     insetBlockStart: "0.25rem",
@@ -70,13 +70,13 @@ export const languageRules = {
     border: "none",
     borderRadius: "var(--radius-small, 0.25rem)",
     backgroundColor: "transparent",
-    color: "var(--pop-muted)",
+    color: "var(--nimbo-pop-muted)",
     cursor: "pointer",
   },
   ".cm-nimboHint[data-overflow] .cm-nimboExpand": { display: "inline-flex" },
   ".cm-nimboExpand:hover": {
-    color: "var(--pop-fg)",
-    backgroundColor: "color-mix(in oklch, var(--pop-fg) 14%, transparent)",
+    color: "var(--nimbo-pop-fg)",
+    backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 14%, transparent)",
   },
   ".cm-nimboExpand svg": {
     blockSize: "0.875rem",
@@ -106,23 +106,23 @@ export const languageRules = {
   ".cm-tooltip .cm-lsp-documentation p:first-child": { marginBlockStart: "0" },
   ".cm-tooltip .cm-lsp-documentation p:last-child": { marginBlockEnd: "0" },
   ".cm-tooltip .cm-lsp-documentation code": {
-    fontFamily: "var(--mono)",
+    fontFamily: "var(--nimbo-mono)",
     fontSize: "0.95em",
     paddingInline: "0.3em",
     borderRadius: "0.1875rem",
-    backgroundColor: "color-mix(in oklch, var(--pop-fg) 10%, transparent)",
+    backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 10%, transparent)",
   },
   ".cm-tooltip .cm-lsp-documentation pre": {
     paddingBlock: "0.375rem",
     paddingInline: "0.5rem",
     borderRadius: "0.25rem",
-    backgroundColor: "color-mix(in oklch, var(--pop-fg) 6%, transparent)",
+    backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 6%, transparent)",
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
   ".cm-tooltip .cm-lsp-documentation pre code": { padding: "0", backgroundColor: "transparent" },
-  ".cm-tooltip .cm-lsp-documentation a": { color: "var(--client)" },
-  ".cm-tooltip .cm-lsp-documentation em": { color: "var(--pop-muted)" },
+  ".cm-tooltip .cm-lsp-documentation a": { color: "var(--nimbo-client)" },
+  ".cm-tooltip .cm-lsp-documentation em": { color: "var(--nimbo-pop-muted)" },
   // the completion list's details pane: the frame pads it
   ".cm-tooltip.cm-completionInfo": { padding: "0", maxInlineSize: "28rem" },
   ".cm-nimboRename": {
@@ -136,10 +136,10 @@ export const languageRules = {
     minInlineSize: "12rem",
     paddingInline: "0.5rem",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-control)",
-    backgroundColor: "var(--code)",
-    color: "var(--fg)",
-    fontFamily: "var(--mono)",
+    borderRadius: "var(--nimbo-radius-control)",
+    backgroundColor: "var(--nimbo-code)",
+    color: "var(--nimbo-fg)",
+    fontFamily: "var(--nimbo-mono)",
     fontSize: "0.75rem",
   },
 };

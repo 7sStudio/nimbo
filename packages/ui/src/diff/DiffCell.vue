@@ -68,9 +68,9 @@ const markdown = computed(() => type.value === "markdown" && !props.rawMarkdown)
 const language = computed(() => (type.value === "markdown" ? "markdown" : "code"));
 const band = computed(() =>
   props.row.status === "added"
-    ? "ui:bg-[color-mix(in_oklch,var(--ok)_8%,transparent)]"
+    ? "ui:bg-[color-mix(in_oklch,var(--nimbo-ok)_8%,transparent)]"
     : props.row.status === "removed"
-      ? "ui:bg-[color-mix(in_oklch,var(--err)_8%,transparent)]"
+      ? "ui:bg-[color-mix(in_oklch,var(--nimbo-err)_8%,transparent)]"
       : "",
 );
 const label = computed(() => `Cell ${String((side.value?.index ?? 0) + 1)} source`);

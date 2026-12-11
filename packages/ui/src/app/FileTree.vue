@@ -57,7 +57,7 @@ const indent = (level: number) => ({
 const guides = (level: number) => ({
   insetInlineStart: `${String(0.25 + 0.4375)}rem`,
   inlineSize: `${String((level - 1) * step)}rem`,
-  backgroundImage: `repeating-linear-gradient(to right, var(--border) 0 0.0625rem, transparent 0.0625rem ${String(step)}rem)`,
+  backgroundImage: `repeating-linear-gradient(to right, var(--nimbo-border) 0 0.0625rem, transparent 0.0625rem ${String(step)}rem)`,
 });
 
 /** Enter on a notebook opens it, F2 renames, Delete or Backspace deletes; the tree keeps its other keys. */

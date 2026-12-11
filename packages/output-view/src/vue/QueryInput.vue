@@ -110,15 +110,15 @@ const oneLine = [
   // the completion list in the page's popover colours, as the cell editor's, never CodeMirror's own blue
   EditorView.theme({
     ".cm-tooltip": {
-      backgroundColor: "var(--pop)",
-      color: "var(--pop-fg)",
+      backgroundColor: "var(--nimbo-pop)",
+      color: "var(--nimbo-pop-fg)",
       border: "none",
-      borderRadius: "var(--radius-control)",
-      boxShadow: "var(--shadow-pop, var(--shadow))",
+      borderRadius: "var(--nimbo-radius-control)",
+      boxShadow: "var(--nimbo-shadow-pop, var(--nimbo-shadow))",
     },
     ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
-      backgroundColor: "color-mix(in oklch, var(--pop-fg) 14%, transparent)",
-      color: "var(--pop-fg)",
+      backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 14%, transparent)",
+      color: "var(--nimbo-pop-fg)",
     },
   }),
   EditorView.focusChangeEffect.of((state, focusing) =>

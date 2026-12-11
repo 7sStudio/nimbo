@@ -10,7 +10,7 @@ import { overlayHost } from "../overlay";
     <ToastViewport
       data-slot="toast-viewport"
       aria-live="off"
-      class="ui:fixed ui:inset-e-4 ui:inset-be-[calc(var(--footer)+0.75rem)] ui:z-(--z-toast) ui:m-0 ui:flex ui:list-none ui:flex-col ui:gap-2 ui:p-0 ui:max-inline-[min(90vw,24rem)]"
+      class="ui:fixed ui:inset-e-4 ui:inset-be-[calc(var(--nimbo-footer)+0.75rem)] ui:z-(--z-toast) ui:m-0 ui:flex ui:list-none ui:flex-col ui:gap-2 ui:p-0 ui:max-inline-[min(90vw,24rem)]"
     />
   </ToastPortal>
 </template>

@@ -10,7 +10,7 @@ const oklch = (shade: Shade): string => `oklch(${shade.oklch})`;
 
 /** A color as CSS: another token's, one oklch() for both themes, or light-dark() of the two. */
 const value = (color: Color): string => {
-  if ("of" in color) return `var(--${color.of})`;
+  if ("of" in color) return `var(--nimbo-${color.of})`;
   if (color.light.oklch === color.dark.oklch) return oklch(color.light);
   return `light-dark(${oklch(color.light)}, ${oklch(color.dark)})`;
 };
@@ -18,11 +18,11 @@ const value = (color: Color): string => {
 const groups = (): readonly { readonly note: string; readonly lines: readonly string[] }[] => [
   ...colorGroups.map(({ note, colors }) => ({
     note,
-    lines: Object.entries(colors).map(([name, color]) => `--${name}: ${value(color)};`),
+    lines: Object.entries(colors).map(([name, color]) => `--nimbo-${name}: ${value(color)};`),
   })),
   ...valueGroups.map(({ note, values }) => ({
     note,
-    lines: Object.entries(values).map(([name, css]) => `--${name}: ${css};`),
+    lines: Object.entries(values).map(([name, css]) => `--nimbo-${name}: ${css};`),
   })),
 ];
 

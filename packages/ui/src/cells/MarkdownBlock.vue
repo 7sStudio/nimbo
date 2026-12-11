@@ -70,7 +70,7 @@ const toggleSection = () => {
           :aria-expanded="!collapsed"
           :disabled="props.page.off"
           :class="[
-            'ui:absolute ui:inset-s-[calc(var(--cell-inset)-1.75rem)] ui:inset-bs-3.5 ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-faint ui:block-5 ui:inline-5 ui:hover:bg-well ui:hover:text-fg-2 ui:disabled:cursor-default',
+            'ui:absolute ui:inset-s-[calc(var(--nimbo-cell-inset)-1.75rem)] ui:inset-bs-3.5 ui:flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-faint ui:block-5 ui:inline-5 ui:hover:bg-well ui:hover:text-fg-2 ui:disabled:cursor-default',
             collapsed
               ? ''
               : 'ui:opacity-0 ui:group-hover/cell:opacity-100 ui:group-data-selected/cell:opacity-100 ui:focus-visible:opacity-100',

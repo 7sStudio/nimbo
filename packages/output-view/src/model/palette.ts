@@ -49,7 +49,7 @@ export const viewerBackground: SurfaceToken = "bg";
 export const minimumContrast = 4.5;
 
 /** The shared color each of the viewer's names paints with; a name the palette shares is its own. theme.css declares
- * the others alike (`--bg: var(--result)`), and the theme test compares the two. */
+ * the others alike (`--bg: var(--nimbo-result)`), and the theme test compares the two. */
 export const viewerTones: Readonly<Record<PaletteToken, ColorName>> = {
   bg: "result",
   "bg-2": "result",

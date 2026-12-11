@@ -18,12 +18,12 @@ describe("toHTML page", () => {
     );
     expect(html).toContain("<title>cell &lt;3&gt;</title>");
     // the shared palette (@jsnb/tokens): a value on the result tone, its keys in the editor's property blue
-    expect(html).toContain("--bg:#f5f4f1");
-    expect(html).toContain("--key:#0f4e9c");
-    expect(html).toContain("--bg:#18191c");
+    expect(html).toContain("--nimbo-bg:#f5f4f1");
+    expect(html).toContain("--nimbo-key:#0f4e9c");
+    expect(html).toContain("--nimbo-bg:#18191c");
     // the named ANSI colors at 4.5:1, light by default and dark where the page pins it (palette.ts ansiPalettes)
-    expect(html).toContain("--ansi-3:#727400");
-    expect(html).toContain("--ansi-0:#818181");
+    expect(html).toContain("--nimbo-ansi-3:#727400");
+    expect(html).toContain("--nimbo-ansi-0:#818181");
     expect(body(html)).toContain(
       '<header><b data-part="summary-name">Object</b><span>1 key, 7 B</span></header>',
     );
@@ -99,7 +99,7 @@ describe("toHTML streams and errors", () => {
       "\u001b[1;31;44mfail\u001b[0m <b>\u001b]8;;https://x.io\u0007link\u001b]8;;\u0007 \u001b[7;4;9;2;3;8mz";
     const html = body(toHTML({ kind: "stream", stream: "stderr", text }));
     expect(html).toContain(
-      '<pre data-stream="stderr"><span style="color:var(--ansi-1);background:var(--ansi-4);font-weight:600">fail</span> &lt;b&gt;<a href="https://x.io">link</a> ',
+      '<pre data-stream="stderr"><span style="color:var(--nimbo-ansi-1);background:var(--nimbo-ansi-4);font-weight:600">fail</span> &lt;b&gt;<a href="https://x.io">link</a> ',
     );
     expect(
       toHTML({ kind: "stream", stream: "stdout", text: "\u001b[38;5;208mx\u001b[38;2;1;2;3my" }),

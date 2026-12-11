@@ -51,11 +51,11 @@ export const queryLanguage = (mode: QueryMode): StreamLanguage<unknown> =>
 
 /** The viewer's token colors for the query input. */
 export const queryHighlight = HighlightStyle.define([
-  { tag: tags.keyword, color: "var(--bool)" },
-  { tag: tags.string, color: "var(--str)" },
-  { tag: tags.number, color: "var(--num)" },
-  { tag: tags.atom, color: "var(--bool)" },
-  { tag: tags.operator, color: "var(--fn)" },
-  { tag: tags.propertyName, color: "var(--key)" },
-  { tag: tags.variableName, color: "var(--typ)" },
+  { tag: tags.keyword, color: "var(--nimbo-bool)" },
+  { tag: tags.string, color: "var(--nimbo-str)" },
+  { tag: tags.number, color: "var(--nimbo-num)" },
+  { tag: tags.atom, color: "var(--nimbo-bool)" },
+  { tag: tags.operator, color: "var(--nimbo-fn)" },
+  { tag: tags.propertyName, color: "var(--nimbo-key)" },
+  { tag: tags.variableName, color: "var(--nimbo-typ)" },
 ]);

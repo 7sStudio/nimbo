@@ -78,7 +78,7 @@ class ActionsMarker extends GutterMarker {
 const theme = View.theme({
   // the gutters' fixed width holds the line numbers alone: the actions widen them
   "&.cm-editor .cm-gutters": { inlineSize: "auto" },
-  "&.cm-editor .cm-lineNumbers": { minInlineSize: "var(--cell-gutter)" },
+  "&.cm-editor .cm-lineNumbers": { minInlineSize: "var(--nimbo-cell-gutter)" },
   ".cm-chunkActions .cm-gutterElement": { display: "flex", alignItems: "flex-start" },
   ".cm-chunkActions-box": { display: "flex", gap: "0.125rem", visibility: "hidden" },
   "&:hover .cm-chunkActions-box, .cm-chunkActions-box:focus-within": { visibility: "visible" },
@@ -92,10 +92,13 @@ const theme = View.theme({
     border: "0",
     borderRadius: "0.25rem",
     background: "transparent",
-    color: "var(--muted)",
+    color: "var(--nimbo-muted)",
     cursor: "pointer",
   },
-  ".cm-chunkActions-box button:hover": { background: "var(--surface-2)", color: "var(--fg)" },
+  ".cm-chunkActions-box button:hover": {
+    background: "var(--nimbo-surface-2)",
+    color: "var(--nimbo-fg)",
+  },
   ".cm-chunkActions-box button svg": { inlineSize: "0.75rem", blockSize: "0.75rem" },
 });
 

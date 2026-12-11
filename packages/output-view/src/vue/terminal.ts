@@ -9,7 +9,7 @@ export const tailLines = 2000;
 /** A named color (0–15) as the theme's --ansi-N, at 4.5:1 on --bg (palette.ts); any other as the stream gives it. */
 const css = (color: AnsiColor): string =>
   "index" in color && color.index < 16
-    ? `var(--ansi-${String(color.index)})`
+    ? `var(--nimbo-ansi-${String(color.index)})`
     : `rgb(${ansiRgb(color).join(" ")})`;
 
 /** The flags a run carries as data- attributes, which StreamView's stylesheet draws (no inline styles). */
@@ -41,8 +41,8 @@ const paint = (
 export function runAttrs(span: Span): Record<string, unknown> {
   const { style } = span;
   const colors = {
-    ...paint("--run-fg", style.inverse ? style.bg : style.fg, style.inverse, "var(--bg)"),
-    ...paint("--run-bg", style.inverse ? style.fg : style.bg, style.inverse, "var(--fg)"),
+    ...paint("--run-fg", style.inverse ? style.bg : style.fg, style.inverse, "var(--nimbo-bg)"),
+    ...paint("--run-bg", style.inverse ? style.fg : style.bg, style.inverse, "var(--nimbo-fg)"),
   };
   const attrs: Record<string, unknown> = {
     style: Object.keys(colors).length > 0 ? colors : undefined,

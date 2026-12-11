@@ -108,7 +108,9 @@ async function open(cell: Cell): Promise<void> {
             <span
               :class="[
                 'ui:ellipsis ui:font-mono ui:font-medium',
-                row.diagnostic.severity === 'error' ? 'ui:text-err' : 'ui:text-[var(--warn-text)]',
+                row.diagnostic.severity === 'error'
+                  ? 'ui:text-err'
+                  : 'ui:text-[var(--nimbo-warn-text)]',
               ]"
               >{{ row.code }}</span
             >

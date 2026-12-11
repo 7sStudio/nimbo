@@ -10,7 +10,7 @@
       [data-live],
       [data-live] *
     ):focus-visible {
-    outline: 1px solid var(--focus);
+    outline: 1px solid var(--nimbo-focus);
     outline-offset: -1px;
     box-shadow: none;
   }
@@ -31,11 +31,11 @@
         [data-live],
         [data-live] *
       ) {
-      transition: background var(--dur) var(--ease-out);
+      transition: background var(--nimbo-dur) var(--nimbo-ease-out);
     }
 
     .jsnb-ov [data-part="tools"]:not([data-live], [data-live] *) {
-      transition: opacity var(--dur) var(--ease-out);
+      transition: opacity var(--nimbo-dur) var(--nimbo-ease-out);
     }
   }
 }

@@ -15,9 +15,12 @@ const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
 const distance = (rgb: readonly number[], hex: string): number =>
   Math.max(...channels(hex).map((channel, i) => Math.abs(channel - (rgb[i] ?? -999))));
 
-/** The `--name: var(--other);` declarations of theme.css, by name. */
+/** The `--nimbo-name: var(--nimbo-other);` declarations of theme.css, by name. */
 const mapped = new Map(
-  [...code.matchAll(/--([a-z0-9-]+):\s*var\(--([a-z0-9-]+)\);/g)].map((m) => [m[1], m[2]]),
+  [...code.matchAll(/--nimbo-([a-z0-9-]+):\s*var\(--nimbo-([a-z0-9-]+)\);/g)].map((m) => [
+    m[1],
+    m[2],
+  ]),
 );
 
 describe("theme.css", () => {
@@ -37,16 +40,16 @@ describe("theme.css", () => {
   });
 
   it.each(ansiPalettes.light.map((_, index) => index))(
-    "--ansi-%d matches the ANSI palette within 1 per channel in both themes",
+    "--nimbo-ansi-%d matches the ANSI palette within 1 per channel in both themes",
     (index) => {
-      const token = tokens.get(`ansi-${String(index)}`);
+      const token = tokens.get(`nimbo-ansi-${String(index)}`);
       expect(distance(token?.light ?? [], ansiPalettes.light[index] ?? "")).toBeLessThanOrEqual(1);
       expect(distance(token?.dark ?? [], ansiPalettes.dark[index] ?? "")).toBeLessThanOrEqual(1);
     },
   );
 
   it("holds no color literal but the ANSI colors", () => {
-    expect([...tokens.keys()].filter((name) => !name.startsWith("ansi-"))).toEqual([]);
+    expect([...tokens.keys()].filter((name) => !name.startsWith("nimbo-ansi-"))).toEqual([]);
     expect(code.match(/oklch\(/g)).toHaveLength(32);
   });
 
@@ -59,6 +62,6 @@ describe("theme.css", () => {
 
   it("pins a theme through data-theme and leaves find's highlights to the palette", () => {
     expect(css).toMatch(/\.jsnb-ov\[data-theme="dark"\]\s*\{\s*color-scheme: dark;/);
-    expect(code).not.toMatch(/--match(?:-current)?:/);
+    expect(code).not.toMatch(/--nimbo-match(?:-current)?:/);
   });
 });

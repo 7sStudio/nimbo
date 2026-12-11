@@ -32,87 +32,87 @@
   --spacing: 0.25rem;
   --color-transparent: transparent;
   --color-current: currentcolor;
-  --color-ground: var(--ground);
-  --color-side: var(--side);
+  --color-ground: var(--nimbo-ground);
+  --color-side: var(--nimbo-side);
 
   /* the code's white is "sheet" here: a color named code would collide with the code type size (text-code) */
-  --color-sheet: var(--code);
-  --color-sheet-2: var(--code-2);
-  --color-result: var(--result);
-  --color-head: var(--head);
-  --color-head-focus: var(--head-focus);
-  --color-focus: var(--focus);
-  --color-focus-fg: var(--focus-fg);
-  --color-well: var(--well);
-  --color-grip: var(--grip);
-  --color-faint: var(--faint);
-  --color-hot: var(--hot);
-  --color-fill: var(--fill);
-  --color-fill-fg: var(--fill-fg);
-  --color-agent: var(--agent);
-  --color-agent-soft: var(--agent-soft);
-  --color-pop: var(--pop);
-  --color-pop-fg: var(--pop-fg);
-  --color-pop-muted: var(--pop-muted);
-  --color-agent-pop: var(--agent-pop);
-  --color-diff-removed: var(--diff-removed);
-  --color-diff-added: var(--diff-added);
-  --color-diff-removed-fg: var(--diff-removed-fg);
-  --color-diff-added-fg: var(--diff-added-fg);
-  --color-chip: var(--chip);
-  --color-chip-fg: var(--chip-fg);
-  --color-bg: var(--bg);
-  --color-bg-2: var(--bg-2);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-surface-3: var(--surface-3);
-  --color-border: var(--border);
-  --color-border-2: var(--border-2);
-  --color-fg: var(--fg);
-  --color-fg-2: var(--fg-2);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-fg: var(--accent-fg);
-  --color-accent-text: var(--accent-text);
-  --color-server-text: var(--server-text);
-  --color-client-text: var(--client-text);
-  --color-md-text: var(--md-text);
-  --color-ok-text: var(--ok-text);
-  --color-warn-text: var(--warn-text);
-  --color-err-text: var(--err-text);
-  --color-server: var(--server);
-  --color-server-soft: var(--server-soft);
-  --color-client: var(--client);
-  --color-client-soft: var(--client-soft);
-  --color-md: var(--md);
-  --color-md-soft: var(--md-soft);
-  --color-ok: var(--ok);
-  --color-ok-soft: var(--ok-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-err: var(--err);
-  --color-err-soft: var(--err-soft);
-  --color-match: var(--match);
-  --color-key: var(--key);
-  --color-typ: var(--typ);
+  --color-sheet: var(--nimbo-code);
+  --color-sheet-2: var(--nimbo-code-2);
+  --color-result: var(--nimbo-result);
+  --color-head: var(--nimbo-head);
+  --color-head-focus: var(--nimbo-head-focus);
+  --color-focus: var(--nimbo-focus);
+  --color-focus-fg: var(--nimbo-focus-fg);
+  --color-well: var(--nimbo-well);
+  --color-grip: var(--nimbo-grip);
+  --color-faint: var(--nimbo-faint);
+  --color-hot: var(--nimbo-hot);
+  --color-fill: var(--nimbo-fill);
+  --color-fill-fg: var(--nimbo-fill-fg);
+  --color-agent: var(--nimbo-agent);
+  --color-agent-soft: var(--nimbo-agent-soft);
+  --color-pop: var(--nimbo-pop);
+  --color-pop-fg: var(--nimbo-pop-fg);
+  --color-pop-muted: var(--nimbo-pop-muted);
+  --color-agent-pop: var(--nimbo-agent-pop);
+  --color-diff-removed: var(--nimbo-diff-removed);
+  --color-diff-added: var(--nimbo-diff-added);
+  --color-diff-removed-fg: var(--nimbo-diff-removed-fg);
+  --color-diff-added-fg: var(--nimbo-diff-added-fg);
+  --color-chip: var(--nimbo-chip);
+  --color-chip-fg: var(--nimbo-chip-fg);
+  --color-bg: var(--nimbo-bg);
+  --color-bg-2: var(--nimbo-bg-2);
+  --color-surface: var(--nimbo-surface);
+  --color-surface-2: var(--nimbo-surface-2);
+  --color-surface-3: var(--nimbo-surface-3);
+  --color-border: var(--nimbo-border);
+  --color-border-2: var(--nimbo-border-2);
+  --color-fg: var(--nimbo-fg);
+  --color-fg-2: var(--nimbo-fg-2);
+  --color-muted: var(--nimbo-muted);
+  --color-accent: var(--nimbo-accent);
+  --color-accent-soft: var(--nimbo-accent-soft);
+  --color-accent-fg: var(--nimbo-accent-fg);
+  --color-accent-text: var(--nimbo-accent-text);
+  --color-server-text: var(--nimbo-server-text);
+  --color-client-text: var(--nimbo-client-text);
+  --color-md-text: var(--nimbo-md-text);
+  --color-ok-text: var(--nimbo-ok-text);
+  --color-warn-text: var(--nimbo-warn-text);
+  --color-err-text: var(--nimbo-err-text);
+  --color-server: var(--nimbo-server);
+  --color-server-soft: var(--nimbo-server-soft);
+  --color-client: var(--nimbo-client);
+  --color-client-soft: var(--nimbo-client-soft);
+  --color-md: var(--nimbo-md);
+  --color-md-soft: var(--nimbo-md-soft);
+  --color-ok: var(--nimbo-ok);
+  --color-ok-soft: var(--nimbo-ok-soft);
+  --color-warn: var(--nimbo-warn);
+  --color-warn-soft: var(--nimbo-warn-soft);
+  --color-err: var(--nimbo-err);
+  --color-err-soft: var(--nimbo-err-soft);
+  --color-match: var(--nimbo-match);
+  --color-key: var(--nimbo-key);
+  --color-typ: var(--nimbo-typ);
 
   /* the editor's other syntax colours, for code shown outside an editor (Home's peek at a notebook's cells) */
-  --color-kw: var(--kw);
-  --color-ctl: var(--ctl);
-  --color-str: var(--str);
-  --color-num: var(--num);
-  --color-bool: var(--bool);
-  --color-fn: var(--fn);
-  --color-cmt: var(--cmt);
-  --color-punc: var(--punc);
-  --color-sel: var(--sel);
-  --color-tip-bg: var(--tip-bg);
-  --color-tip-fg: var(--tip-fg);
-  --color-tip-rule: var(--tip-rule);
-  --color-scrim: var(--scrim);
-  --font-sans: var(--font);
-  --font-mono: var(--mono);
+  --color-kw: var(--nimbo-kw);
+  --color-ctl: var(--nimbo-ctl);
+  --color-str: var(--nimbo-str);
+  --color-num: var(--nimbo-num);
+  --color-bool: var(--nimbo-bool);
+  --color-fn: var(--nimbo-fn);
+  --color-cmt: var(--nimbo-cmt);
+  --color-punc: var(--nimbo-punc);
+  --color-sel: var(--nimbo-sel);
+  --color-tip-bg: var(--nimbo-tip-bg);
+  --color-tip-fg: var(--nimbo-tip-fg);
+  --color-tip-rule: var(--nimbo-tip-rule);
+  --color-scrim: var(--nimbo-scrim);
+  --font-sans: var(--nimbo-font);
+  --font-mono: var(--nimbo-mono);
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -136,15 +136,15 @@
   --leading-code: 1.6;
   --leading-row: 1;
   --radius-small: 0.25rem;
-  --radius-control: var(--radius-control);
-  --radius-card: var(--radius-card);
-  --radius-pill: var(--radius-pill);
-  --shadow-card: var(--shadow);
-  --shadow-pop: var(--shadow-pop);
-  --default-transition-duration: var(--dur);
-  --default-transition-timing-function: var(--ease-out);
-  --ease-out: var(--ease-out);
-  --animate-enter: jsnb-ui-enter var(--dur) var(--ease-out);
+  --radius-control: var(--nimbo-radius-control);
+  --radius-card: var(--nimbo-radius-card);
+  --radius-pill: var(--nimbo-radius-pill);
+  --shadow-card: var(--nimbo-shadow);
+  --shadow-pop: var(--nimbo-shadow-pop);
+  --default-transition-duration: var(--nimbo-dur);
+  --default-transition-timing-function: var(--nimbo-ease-out);
+  --ease-out: var(--nimbo-ease-out);
+  --animate-enter: jsnb-ui-enter var(--nimbo-dur) var(--nimbo-ease-out);
   --animate-spin: jsnb-ui-spin 1s linear infinite;
   --animate-blink: jsnb-ui-blink 1.1s steps(1) infinite;
 }
@@ -203,31 +203,31 @@
   &[data-current]::before {
     position: absolute;
     inset-block: 0;
-    inset-inline-start: calc(-1 * (var(--cell-bar) + var(--cell-bar-gap)));
-    inline-size: var(--cell-bar);
+    inset-inline-start: calc(-1 * (var(--nimbo-cell-bar) + var(--nimbo-cell-bar-gap)));
+    inline-size: var(--nimbo-cell-bar);
     pointer-events: none;
     content: "";
-    background: var(--focus);
-    border-radius: var(--radius-pill);
+    background: var(--nimbo-focus);
+    border-radius: var(--nimbo-radius-pill);
   }
 
   &[data-current]::after {
     position: absolute;
-    z-index: var(--z-toolbar);
+    z-index: var(--nimbo-z-toolbar);
     inset: 0;
     pointer-events: none;
     content: "";
-    border: 1px solid var(--focus);
-    border-radius: var(--radius-cell);
-    box-shadow: 0 0 0 var(--radius-cell) var(--ground);
+    border: 1px solid var(--nimbo-focus);
+    border-radius: var(--nimbo-radius-cell);
+    box-shadow: 0 0 0 var(--nimbo-radius-cell) var(--nimbo-ground);
     clip-path: inset(0);
   }
 
   &[data-selected]:not([data-current]),
   :where(ol:has(> li > [data-selected]:not([data-current]))) &[data-current] {
-    --head: var(--range-head);
-    --code: var(--range-code);
-    --result: var(--range-result);
+    --nimbo-head: var(--nimbo-range-head);
+    --nimbo-code: var(--nimbo-range-code);
+    --nimbo-result: var(--nimbo-range-result);
   }
 }
 
@@ -235,6 +235,6 @@
    inside the focus blue's, so the blue reads against the fill as it does against the page. */
 @utility focus-on-fill {
   &:focus-visible {
-    box-shadow: inset 0 0 0 1px var(--code);
+    box-shadow: inset 0 0 0 1px var(--nimbo-code);
   }
 }

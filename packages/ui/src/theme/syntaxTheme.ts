@@ -18,11 +18,14 @@ export function applySyntaxTheme(root: HTMLElement, id: SyntaxThemeId): void {
   const theme = syntaxThemes[id];
   for (const role of syntaxRoles) {
     if (theme === null) {
-      root.style.removeProperty(`--${role}`);
-      root.style.removeProperty(`--${role}-pop`);
+      root.style.removeProperty(`--nimbo-${role}`);
+      root.style.removeProperty(`--nimbo-${role}-pop`);
     } else {
-      root.style.setProperty(`--${role}`, `light-dark(${theme.light[role]}, ${theme.dark[role]})`);
-      root.style.setProperty(`--${role}-pop`, theme.dark[role]);
+      root.style.setProperty(
+        `--nimbo-${role}`,
+        `light-dark(${theme.light[role]}, ${theme.dark[role]})`,
+      );
+      root.style.setProperty(`--nimbo-${role}-pop`, theme.dark[role]);
     }
   }
 }

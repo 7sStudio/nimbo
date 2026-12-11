@@ -195,7 +195,7 @@ const output = (each: BindingValue) => ({
           </button>
           <div
             v-if="open === binding.name"
-            class="ui:px-1.75 ui:pbs-1 ui:pbe-2 ui:[--result:var(--side)]"
+            class="ui:px-1.75 ui:pbs-1 ui:pbe-2 ui:[--result:var(--nimbo-side)]"
             data-testid="variable-value"
           >
             <p v-if="value === undefined" :class="note">Undefined</p>

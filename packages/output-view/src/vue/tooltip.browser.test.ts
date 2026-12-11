@@ -42,12 +42,12 @@ describe("ViewerTooltip in a browser", () => {
   });
 });
 
-/** The background `var(--tip-bg)` resolves to inside a viewer of `theme`. */
+/** The background `var(--nimbo-tip-bg)` resolves to inside a viewer of `theme`. */
 function tipBackground(theme: "light" | "dark"): string {
   const probe = document.createElement("div");
   probe.className = "jsnb-ov";
   probe.dataset.theme = theme;
-  probe.style.background = "var(--tip-bg)";
+  probe.style.background = "var(--nimbo-tip-bg)";
   document.body.append(probe);
   const color = getComputedStyle(probe).backgroundColor;
   probe.remove();

@@ -25,9 +25,9 @@ export const refusedSheets: readonly (readonly [string, string])[] = [
 
 export const allowedSheet = `
   @layer utilities { ${defaults} { --tw-shadow: 0 0 #0000; --tw-ring-offset-color: #fff; } }
-  .jsnb-ov :is(button, a):not([data-live], [data-live] *):focus-visible { outline: 2px solid var(--accent); }
+  .jsnb-ov :is(button, a):not([data-live], [data-live] *):focus-visible { outline: 2px solid var(--nimbo-accent); }
   @media (prefers-reduced-motion: no-preference) {
-    .jsnb-ov [data-part="tools"]:not([data-live], [data-live] *) { transition: opacity var(--dur) var(--ease-out); }
+    .jsnb-ov [data-part="tools"]:not([data-live], [data-live] *) { transition: opacity var(--nimbo-dur) var(--nimbo-ease-out); }
   }
   .ov\\:live-slot { all: initial; display: block; color-scheme: inherit; -webkit-locale: inherit; }
   .ov\\:fixed { position: fixed; }

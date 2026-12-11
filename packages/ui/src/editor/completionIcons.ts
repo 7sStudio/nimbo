@@ -101,7 +101,7 @@ export function completionIcon(completion: Completion): SVGSVGElement {
   icon.setAttribute("viewBox", "0 0 24 24");
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("class", "cm-nimboKind");
-  if (token !== null) icon.style.color = `var(--${token})`;
+  if (token !== null) icon.style.color = `var(--nimbo-${token})`;
   for (const [tag, attributes] of glyphs[glyph] ?? []) {
     const shape = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);

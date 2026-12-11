@@ -130,7 +130,7 @@ const all = {
   ...syntax,
 };
 
-/** The name of a color, its custom property without the dashes: `result` is `--result`. */
+/** The name of a color, its custom property without the dashes: `result` is `--nimbo-result`. */
 export type ColorName = keyof typeof all;
 
 /** A color of its own, or another one's (`var(--of)`). */

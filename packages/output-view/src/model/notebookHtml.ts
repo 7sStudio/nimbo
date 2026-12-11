@@ -36,13 +36,13 @@ const notebookRules = [
   "main.jsnb-nb{max-inline-size:60rem;margin-inline:auto;gap:1rem;padding-block:2rem}",
   "h1.jsnb-title{font:600 1.25rem Geist,system-ui,sans-serif;margin:0 0 0.5rem}",
   "section[data-cell]{display:grid;gap:0.375rem}",
-  "section[data-cell] > header{font:500 0.6875rem 'JetBrains Mono',ui-monospace,monospace;color:var(--muted)}",
-  "pre.jsnb-src{padding:0.625rem 0.75rem;border:1px solid var(--border);border-radius:0.375rem;background:var(--bg-2,transparent);overflow-x:auto;white-space:pre}",
+  "section[data-cell] > header{font:500 0.6875rem 'JetBrains Mono',ui-monospace,monospace;color:var(--nimbo-muted)}",
+  "pre.jsnb-src{padding:0.625rem 0.75rem;border:1px solid var(--nimbo-border);border-radius:0.375rem;background:var(--nimbo-bg-2,transparent);overflow-x:auto;white-space:pre}",
   "div.jsnb-out{display:grid;gap:0.375rem;padding-inline:1.25rem;overflow-x:auto}",
   ".jsnb-md{font:0.875rem/1.6 Geist,system-ui,sans-serif}",
   ".jsnb-md :is(h1,h2,h3){margin:0.75rem 0 0.25rem}",
   ".jsnb-md code{font-family:'JetBrains Mono',ui-monospace,monospace}",
-  ".jsnb-md pre{padding:0.5rem 0.75rem;border:1px solid var(--border);border-radius:0.375rem}",
+  ".jsnb-md pre{padding:0.5rem 0.75rem;border:1px solid var(--nimbo-border);border-radius:0.375rem}",
 ];
 
 function outputsHtml(cell: NotebookHtmlCell, options: HtmlOptions): string {
