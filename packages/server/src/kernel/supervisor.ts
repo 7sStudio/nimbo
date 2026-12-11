@@ -15,6 +15,7 @@ import type {
   KernelLimits,
   KernelSecrets,
   LateOutput,
+  ModuleVersions,
   NodeKernel,
 } from "@jsnb/kernel-node";
 import { createNodeKernel } from "@jsnb/kernel-node";
@@ -195,6 +196,11 @@ export class KernelSupervisor {
   /** New secrets.* settings for the kernel started or starting (a later one reads them at its creation). */
   secrets(secrets: KernelSecrets): void {
     this.#current?.kernel.secrets(secrets);
+  }
+
+  /** Workspace-local module version stamps for the kernel started or starting. */
+  moduleVersions(versions: ModuleVersions): void {
+    this.#current?.kernel.moduleVersions(versions);
   }
 
   /** The cell whose run the kernel executes now (busy), or null (idle). */

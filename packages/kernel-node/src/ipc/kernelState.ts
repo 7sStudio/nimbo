@@ -9,7 +9,13 @@ import type { Executions } from "./executions.js";
 import type { Cdp } from "./inspector.js";
 import type { InterruptRefusal } from "./interrupt.js";
 import type { NodeKernelOptions } from "./kernelOptions.js";
-import type { DaemonMessage, ExportEntry, KernelMessage, KernelSecrets } from "./messages.js";
+import type {
+  DaemonMessage,
+  ExportEntry,
+  KernelMessage,
+  KernelSecrets,
+  ModuleVersions,
+} from "./messages.js";
 import { defaultSecrets } from "./messages.js";
 import { notice } from "./notice.js";
 import type { Requests } from "./requests.js";
@@ -75,6 +81,8 @@ export type Context = {
   readonly refresh: () => void;
   /** The secrets.* settings the kernel was last sent. */
   secrets: KernelSecrets;
+  /** Monotonic workspace-local module versions sent to this kernel. */
+  moduleVersions: ModuleVersions;
   /** Applies new secrets.* settings to the log's redaction. */
   readonly secretsChanged: (secrets: KernelSecrets) => void;
 };
@@ -118,6 +126,7 @@ export function createContext(
     chunk,
     refresh,
     secrets,
+    moduleVersions: {},
     secretsChanged: logFilter.configure,
   };
 }

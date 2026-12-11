@@ -98,6 +98,10 @@ const RequestId = z.number().int().nonnegative();
 const BytesLimit = z.number().int().positive();
 const Names = z.array(z.string()).readonly();
 
+/** Workspace-local module version stamps (workspace-relative POSIX paths → monotonic version). */
+export const ModuleVersions = z.record(z.string(), z.number().int().positive()).readonly();
+export type ModuleVersions = z.infer<typeof ModuleVersions>;
+
 /**
  * Daemon → kernel. `call.args` is the wire form of the whole argument array, itself an array: the
  * kernel decodes its elements.
@@ -131,6 +135,8 @@ export const DaemonMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("page"), listening: z.boolean() }),
   /** The secrets.* settings now: applied at once, to the runs queued too. */
   z.object({ type: z.literal("secrets"), secrets: KernelSecrets }),
+  /** Updated version stamps for workspace-local modules so the next import busts Node's ESM cache. */
+  z.object({ type: z.literal("moduleVersions"), versions: ModuleVersions }),
   /** Requests whose signal aborted before their result: the kernel starts none of them. */
   z.object({ type: z.literal("cancel"), ids: z.array(RequestId).readonly() }),
   z.object({ type: z.literal("shutdown") }),

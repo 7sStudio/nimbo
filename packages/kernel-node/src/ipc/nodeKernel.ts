@@ -14,7 +14,7 @@ import type { Context, LogFilter } from "./kernelState.js";
 import { requestInterrupt } from "./interrupting.js";
 import { createContext, died, fire, live, receive, send } from "./kernelState.js";
 import { launch } from "./launch.js";
-import type { ExportEntry, KernelSecrets } from "./messages.js";
+import type { ExportEntry, KernelSecrets, ModuleVersions } from "./messages.js";
 import { checkedMessage } from "./messages.js";
 import { createRequests } from "./requests.js";
 
@@ -34,6 +34,8 @@ export type NodeKernel = Kernel &
     readonly listening: (listening: boolean) => void;
     /** The secrets.* settings changed: the kernel applies them at once. */
     readonly secrets: (secrets: KernelSecrets) => void;
+    /** Workspace-local module versions changed: the next import busts Node's ESM cache without restart. */
+    readonly moduleVersions: (versions: ModuleVersions) => void;
     /** SIGKILL now; like stop(), idempotent and never reported to onExit. */
     readonly kill: () => Promise<void>;
   };
@@ -65,6 +67,9 @@ async function begin(
   state.session = session;
   send(context, session, { type: "page", listening: options.pageListening?.() ?? true });
   send(context, session, { type: "secrets", secrets: context.secrets });
+  if (Object.keys(context.moduleVersions).length > 0) {
+    send(context, session, { type: "moduleVersions", versions: context.moduleVersions });
+  }
   const { inspectorUrl } = session.ready;
   return inspectorUrl === undefined ? {} : { inspectorUrl };
 }
@@ -129,6 +134,18 @@ export function createKernel(options: NodeKernelOptions, logFilter: LogFilter): 
       context.secretsChanged(secrets);
       const { session } = context.state;
       if (session) send(context, session, { type: "secrets", secrets });
+    },
+    moduleVersions: (versions) => {
+      const merged: Record<string, number> = { ...context.moduleVersions };
+      for (const [path, version] of Object.entries(versions)) {
+        if (!Number.isInteger(version) || version <= 0) continue;
+        merged[path] = Math.max(merged[path] ?? 0, version);
+      }
+      context.moduleVersions = merged;
+      const { session } = context.state;
+      if (session && Object.keys(versions).length > 0) {
+        send(context, session, { type: "moduleVersions", versions });
+      }
     },
   };
 }

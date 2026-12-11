@@ -35,7 +35,8 @@ describe("writeLoader", () => {
   it("writes .nimbo/loader.mjs with its one export, creating the folder", async () => {
     expect(await writeLoader(workspace)).toBe(loaderPath());
     expect(readFileSync(loaderPath(), "utf8")).toBe(loaderSource);
-    expect(loaderSource).toContain("export const load = (specifier) => import(specifier);");
+    expect(loaderSource).toContain("export const load = (specifier, version) =>");
+    expect(loaderSource).toContain("nimbo_v=");
   });
 
   it("rewrites a loader that differs and leaves a current one untouched", async () => {

@@ -6,6 +6,8 @@ import { encode } from "@jsnb/core";
 import type { Disposers } from "./builtins/disposers.js";
 import { createDisposers } from "./builtins/disposers.js";
 import { createImport } from "./builtins/imports.js";
+import type { ModuleVersionStore } from "./builtins/moduleVersions.js";
+import { createModuleVersions } from "./builtins/moduleVersions.js";
 import type { RouteTable } from "./builtins/routes.js";
 import { createRoutes } from "./builtins/routes.js";
 import type { Builtins } from "./builtinsLayer.js";
@@ -54,9 +56,12 @@ export type RealmDeps = {
   readonly hooks: ProcessHooks;
   /** Ends the process at once, whatever is still being sent: a kernel that can no longer hear the daemon. */
   readonly exit: (code: number) => void;
+  /** Shared workspace-local module version store (created fresh when omitted). */
+  readonly moduleVersions?: ModuleVersionStore;
 };
 
 export type Realm = RealmDeps & {
+  readonly moduleVersions: ModuleVersionStore;
   readonly stores: Stores;
   readonly environment: Environment;
   readonly scope: Scope;
@@ -178,10 +183,11 @@ export function createRealm(deps: RealmDeps): Realm {
       maxBytes: config.limits.maxBytesPerValue,
     },
   });
+  const moduleVersions = deps.moduleVersions ?? createModuleVersions(workspace);
   const scope = createScope({
     builtins: builtins.layer,
     plumbing: {
-      __import: createImport({ workspace, load: deps.load }),
+      __import: createImport({ workspace, load: deps.load, moduleVersions }),
       __export: (name, from = name) => {
         const store = stores.current();
         if (store) exports.register(name, from, store.cell);
@@ -195,6 +201,7 @@ export function createRealm(deps: RealmDeps): Realm {
   exposeScope(scope.record);
   return {
     ...deps,
+    moduleVersions,
     environment,
     sink,
     compiler,

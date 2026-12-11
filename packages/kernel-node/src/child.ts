@@ -12,6 +12,7 @@ import { notice } from "./ipc/notice.js";
 import type { PatchableStream, StdioTake } from "./outputs/stdio.js";
 import { patchStdio } from "./outputs/stdio.js";
 import type { Runtime } from "./runtime.js";
+import type { ModuleVersionStore } from "./builtins/moduleVersions.js";
 import { startUserCode, userCodeFrame } from "./builtins/userCode.js";
 import { pushedContext } from "./asyncContexts.js";
 import { connectTerminate, createInterrupts, installHook } from "./interruptHook.js";
@@ -55,6 +56,8 @@ type StartOptions = {
   readonly terminate?: () => void;
   /** Runs `check` every `ms`: the periodic process-hook check, an unref'd interval of the captured setInterval. */
   readonly every?: (ms: number, check: () => void) => void;
+  /** Shared workspace-local module version store wired to the process's ESM hooks. */
+  readonly moduleVersions?: ModuleVersionStore;
 };
 
 /**
@@ -157,6 +160,7 @@ export function startKernel(proc: KernelProcess, options: StartOptions = {}): Pr
     clock: options.clock ?? (() => new NativeDate().toISOString()),
     hooks,
     exit,
+    ...(options.moduleVersions === undefined ? {} : { moduleVersions: options.moduleVersions }),
     end: (code) => {
       channel.afterLastSend(() => {
         exit(code);

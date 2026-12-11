@@ -34,7 +34,7 @@ import { moveSidecarState } from "../../files/notebooks/sidecarState.js";
 import { recoverOnOpen, recoveryKeeper } from "./recoveryCopy.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
 import { diffDisk } from "./diffDisk.js";
-import { watchLocalModules } from "./moduleWatch.js";
+import { createHotReload } from "./hotReload.js";
 import { reloadSession } from "./reload.js";
 import { disposeDeleted } from "./runs/disposeDeleted.js";
 import type { SessionRuns } from "./runApi.js";
@@ -75,8 +75,8 @@ export type Session = SessionRuns & {
   readonly outputQuery: (request: OutputQueryRequest) => Promise<OutputQueryAnswer>;
   /** cell.compare: the cell's last run against the one before it. */
   readonly compare: (cell: CellId, limit: number) => ReturnType<typeof compareCell>;
-  /** notebook.export: the notebook as one HTML page, written into the workspace when a path is given. */
-  readonly exportPage: (request: ExportRequest) => Promise<{ html: string; path?: string }>;
+  /** notebook.export: the notebook as HTML, Markdown, or a standalone .ts script, written into the workspace when a path is given. */
+  readonly exportPage: (request: ExportRequest) => ReturnType<typeof exportNotebook>;
   /** The page that runs its client cells, the bridge calls into its kernel; its `restart` is realm.restart: the queued client runs end, then the page's full reset, every
    * client cell idle with no outputs. */
   readonly realm: SessionRealm & { readonly restart: () => Promise<void> };
@@ -282,14 +282,20 @@ export function createSession(options: SessionOptions): Session {
   const realm = createRealm(context, options.realm);
   const runs = createRuns(context, realm);
   const query = queryParts(options, context);
+  const hotReload = createHotReload(context);
   context.hooks.beforeServerRun = () => {
     syncSecrets(options, context);
+    hotReload.syncKernel();
     return Promise.resolve();
   };
   // the merge of another program's edits into the session, unless files.mergeExternalChanges is off: run by
   // the watch on the file, and by a write that finds the file changed
   const state = externalState();
-  const merge = () => reconcileExternal(context, state, (cell) => void runs.dropRuns(cell));
+  const merge = async () => {
+    const outcome = await reconcileExternal(context, state, (cell) => void runs.dropRuns(cell));
+    hotReload.refresh();
+    return outcome;
+  };
   const on = () => context.settings()["files.mergeExternalChanges"];
   hook.run = async () => {
     if (!on()) return "off";
@@ -305,13 +311,15 @@ export function createSession(options: SessionOptions): Session {
       if (on()) await context.autosave.exclusive(merge);
     },
   });
-  const localModules = watchLocalModules(context);
   const prevEdited = context.hooks.edited;
   context.hooks.edited = (cell, before) => {
     prevEdited(cell, before);
-    localModules.refresh();
+    hotReload.refresh();
   };
-  const opened = recoveryParts(options, context, { state, hook });
+  const opened = recoveryParts(options, context, { state, hook }).then(() => {
+    hotReload.refresh();
+  });
+  const cellEdits = edits(context, state);
   return {
     ...runs,
     get ref() {
@@ -326,15 +334,22 @@ export function createSession(options: SessionOptions): Session {
     },
     context,
     state: () => stateOf(context, realm.status()),
-    ...edits(context, state),
+    ...cellEdits,
+    add: (input, editor) => {
+      const added = cellEdits.add(input, editor);
+      hotReload.refresh();
+      return added;
+    },
     diskNotice: (input) => diskNotice(context, state, input),
     remove: (cell) => {
       removeCell(context, runs, cell);
+      hotReload.refresh();
     },
     save: (force) => saved(context, state, force),
     compareDisk: (content) => compareDisk(options, context, content),
     reload: async () => {
       await reloaded(context, state);
+      hotReload.refresh();
       return stateOf(context, realm.status());
     },
     // the app's own git operations: brought in step whatever files.mergeExternalChanges says of other programs' edits
@@ -349,7 +364,7 @@ export function createSession(options: SessionOptions): Session {
       sendSecrets(context, options.realm.secrets.kernelSecrets());
     },
     close: async () => {
-      localModules.close();
+      hotReload.close();
       watch.close();
       await context.autosave.flush();
       context.autosave.close();

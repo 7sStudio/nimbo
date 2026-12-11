@@ -12,7 +12,12 @@ import { readRegularFile, writeRegularFile } from "./regularFile.js";
 /** The loader's whole text: a header and the one export the kernel calls. */
 export const loaderSource = `// Written by nimbo when a kernel starts: kernels import packages through this module, so Node
 // resolves them from this workspace's node_modules with their exports conditions. Edits are overwritten.
-export const load = (specifier) => import(specifier);
+export const load = (specifier, version) =>
+  import(
+    version === undefined
+      ? specifier
+      : \`\${specifier}\${specifier.includes("?") ? "&" : "?"}nimbo_v=\${String(version)}\`,
+  );
 `;
 
 /** The most the loader read back may hold: its source is a few hundred bytes. */

@@ -12,7 +12,7 @@ export {
   UnsupportedNode,
 } from "./ipc/errors.js";
 export type { EventBatch, LateOutput, NodeKernelOptions } from "./ipc/kernelOptions.js";
-export type { ExportEntry, KernelLimits, KernelSecrets } from "./ipc/messages.js";
+export type { ExportEntry, KernelLimits, KernelSecrets, ModuleVersions } from "./ipc/messages.js";
 export type { RequestOptions } from "./ipc/kernelRequests.js";
 export type { NodeKernel } from "./ipc/nodeKernel.js";
 export { createNodeKernel } from "./nodeKernel.js";
