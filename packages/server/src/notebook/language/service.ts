@@ -2,15 +2,15 @@
 // worker with each request, the transform's refusals merged into the diagnostics, rename applied through the session.
 import type { BridgeExport, CellDiagnostics, CellId, CellPosition, Diagnostic } from "@jsnb/core";
 import { InvalidParams, LanguageUnavailable, RenameRefused } from "@jsnb/core";
-import type { Hover, RenameResult } from "@jsnb/language";
+import type { Details, EnvNames, Hover, LanguageCell, RenameResult } from "@jsnb/language";
 
 import type { Editor } from "../session/provenance.js";
 import { analysisOf } from "../session/analysis.js";
 import type { Session } from "../session/session.js";
 import { analysisDiagnostics } from "./analysisDiagnostics.js";
 import { bridgeOf } from "./bridge.js";
-import type { QueryName, Snapshot } from "./protocol.js";
-import type { LanguageWorker } from "./spawn.js";
+import type { QueryName, Snapshot, SnapshotSync } from "./protocol.js";
+import type { LanguageWorker, RequestOptions } from "./spawn.js";
 
 export type LanguageDeps = {
   readonly session: (notebook: string) => Promise<Session>;
@@ -32,7 +32,13 @@ export type LanguageCalls = {
     notebook: string,
     request: { readonly query: QueryName; readonly cell: CellId; readonly position: CellPosition },
     overlay?: Overlay,
+    options?: RequestOptions,
   ) => Promise<unknown>;
+  readonly completionDetails: (
+    notebook: string,
+    request: { readonly cell: CellId; readonly position: CellPosition; readonly label: string },
+    overlay?: Overlay,
+  ) => Promise<Details | null>;
   readonly rename: (
     request: {
       readonly notebook: string;
@@ -80,15 +86,90 @@ async function snapshotOf(
   return { notebook, cells, env: await deps.envNames() };
 }
 
+type SyncedState = {
+  readonly generation: number;
+  readonly cells: ReadonlyMap<CellId, LanguageCell>;
+  readonly envKey: string;
+};
+
+type DeltaTracker = {
+  readonly send: <T>(taken: Snapshot, run: (payload: SnapshotSync) => Promise<T>) => Promise<T>;
+  readonly forget: (notebook: string) => void;
+  readonly clear: () => void;
+};
+
+const envKeyOf = (env: EnvNames): string =>
+  `${env.server.join("\0")}\u0001${env.client.join("\0")}`;
+
+function createDeltaTracker(worker: LanguageWorker): DeltaTracker {
+  const synced = new Map<string, SyncedState>();
+  const active = new Map<string, number>();
+
+  return {
+    send: async (taken, run) => {
+      const { notebook } = taken;
+      const inFlight = active.get(notebook) ?? 0;
+      const gen = worker.generation();
+      const prev = synced.get(notebook);
+      let payload: SnapshotSync = taken;
+      if (inFlight === 0 && gen > 0 && prev?.generation === gen) {
+        const changed: LanguageCell[] = [];
+        for (const cell of taken.cells) {
+          const old = prev.cells.get(cell.id);
+          if (old?.type !== cell.type || old.source !== cell.source) changed.push(cell);
+        }
+        const envKey = envKeyOf(taken.env);
+        payload = {
+          notebook,
+          delta: true,
+          order: taken.cells.map((cell) => cell.id),
+          changed,
+          ...(envKey === prev.envKey ? {} : { env: taken.env }),
+        };
+      }
+      active.set(notebook, inFlight + 1);
+      try {
+        const result = await run(payload);
+        const remaining = (active.get(notebook) ?? 1) - 1;
+        if (remaining <= 0) {
+          active.delete(notebook);
+          synced.set(notebook, {
+            generation: worker.generation(),
+            cells: new Map(taken.cells.map((cell) => [cell.id, cell])),
+            envKey: envKeyOf(taken.env),
+          });
+        } else {
+          active.set(notebook, remaining);
+        }
+        return result;
+      } catch (error) {
+        const remaining = (active.get(notebook) ?? 1) - 1;
+        if (remaining <= 0) active.delete(notebook);
+        else active.set(notebook, remaining);
+        synced.delete(notebook);
+        throw error;
+      }
+    },
+    forget: (notebook) => {
+      synced.delete(notebook);
+    },
+    clear: () => {
+      synced.clear();
+    },
+  };
+}
+
 /** TypeScript's diagnostics from the worker, each cell's transform refusal first. */
 async function diagnosticsOf(
   deps: LanguageDeps,
+  tracker: DeltaTracker,
   notebook: string,
   cell: CellId | undefined,
 ): Promise<readonly CellDiagnostics[]> {
   const taken = await snapshotOf(deps, notebook);
-  const task = { op: "diagnostics", snapshot: taken, ...(cell ? { cell } : {}) } as const;
-  const value = await deps.worker.request(task);
+  const value = await tracker.send(taken, (snapshot) =>
+    deps.worker.request({ op: "diagnostics", snapshot, ...(cell ? { cell } : {}) }),
+  );
   const refusals = new Map<CellId, Diagnostic[]>(
     taken.cells.map((each) => [each.id, analysisDiagnostics(each.type, each.source)]),
   );
@@ -195,42 +276,66 @@ function isHover(value: unknown): value is Hover {
   return typeof value === "object" && value !== null && "signature" in value;
 }
 
+function isDetails(value: unknown): value is Details {
+  return typeof value === "object" && value !== null && "signature" in value;
+}
+
 /** The hover at the first place of `name` in `cell` that has one (its declaration, as a rule); null with IntelliSense
  * off or when none of its places reads. */
 async function hoverOf(
   deps: LanguageDeps,
+  tracker: DeltaTracker,
   taken: Snapshot,
   cell: Snapshot["cells"][number],
   name: string,
 ): Promise<Hover | null> {
   if (!deps.intellisense()) return null;
   for (const position of placesOf(cell.source, name)) {
-    const task = { op: "query", snapshot: taken, query: "hover", cell: cell.id, position } as const;
-    const value = await deps.worker.request(task).catch(() => null);
+    const value = await tracker
+      .send(taken, (snapshot) =>
+        deps.worker.request({ op: "query", snapshot, query: "hover", cell: cell.id, position }),
+      )
+      .catch(() => null);
     if (isHover(value)) return value;
   }
   return null;
 }
 
 export function createLanguageCalls(deps: LanguageDeps): LanguageCalls {
+  const tracker = createDeltaTracker(deps.worker);
   return {
-    diagnostics: (notebook, cell) => diagnosticsOf(deps, notebook, cell),
-    query: async (notebook, request, overlay) => {
+    diagnostics: (notebook, cell) => diagnosticsOf(deps, tracker, notebook, cell),
+    query: async (notebook, request, overlay, options) => {
       if (!deps.intellisense())
         throw new LanguageUnavailable({ reason: "editor.intellisense is off." });
-      const snapshot = await snapshotOf(deps, notebook, overlay);
-      return deps.worker.request({ op: "query", snapshot, ...request });
+      const taken = await snapshotOf(deps, notebook, overlay);
+      return tracker.send(taken, (snapshot) =>
+        deps.worker.request({ op: "query", snapshot, ...request }, options),
+      );
+    },
+    completionDetails: async (notebook, request, overlay) => {
+      if (!deps.intellisense())
+        throw new LanguageUnavailable({ reason: "editor.intellisense is off." });
+      const taken = await snapshotOf(deps, notebook, overlay);
+      const value = await tracker.send(taken, (snapshot) =>
+        deps.worker.request({ op: "completionDetails", snapshot, ...request }),
+      );
+      return isDetails(value) ? value : null;
     },
     rename: (request, editor) => renameOf(deps, request, editor),
     bridge: async (notebook) => {
       const graph = (await deps.session(notebook)).graph().cells;
       const taken = await snapshotOf(deps, notebook);
-      return bridgeOf(graph, taken.cells, (cell, name) => hoverOf(deps, taken, cell, name));
+      return bridgeOf(graph, taken.cells, (cell, name) =>
+        hoverOf(deps, tracker, taken, cell, name),
+      );
     },
     close: async (notebook) => {
+      tracker.forget(notebook);
       if (deps.worker.running()) await deps.worker.request({ op: "close", notebook });
     },
     reset: async () => {
+      tracker.clear();
       if (deps.worker.running()) await deps.worker.request({ op: "reset" });
     },
   };

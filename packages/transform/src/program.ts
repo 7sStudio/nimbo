@@ -27,6 +27,46 @@ export const compilerOptions: ts.CompilerOptions = {
   outDir: "/out",
 };
 
+/** Parses `source` as an ESNext TypeScript module without creating a ts.Program or TypeChecker. */
+export function parseCellSource(source: string, name = "cell.ts"): ts.SourceFile {
+  return ts.createSourceFile(
+    `/${name}`,
+    source,
+    {
+      languageVersion: ts.ScriptTarget.ES2024,
+      setExternalModuleIndicator: (sf) => {
+        Reflect.set(sf, "externalModuleIndicator", sf);
+      },
+    },
+    true,
+    ts.ScriptKind.TS,
+  );
+}
+
+function isMessageChain(value: unknown): value is ts.DiagnosticMessageChain {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "messageText") === "string"
+  );
+}
+
+/** Checks a parsed SourceFile's parseDiagnostics directly, throwing `InvalidSyntax` on the first error. */
+export function checkFileSyntax(file: ts.SourceFile): void {
+  const diagnostics: unknown = Reflect.get(file, "parseDiagnostics");
+  if (!Array.isArray(diagnostics) || diagnostics.length === 0) return;
+  const first: unknown = diagnostics[0];
+  if (typeof first !== "object" || first === null) return;
+  const start: unknown = Reflect.get(first, "start");
+  const messageText: unknown = Reflect.get(first, "messageText");
+  const pos = typeof start === "number" ? start : 0;
+  const { line, character } = file.getLineAndCharacterOfPosition(pos);
+  const text =
+    typeof messageText === "string" || isMessageChain(messageText) ? messageText : undefined;
+  const detail = ts.flattenDiagnosticMessageText(text, "\n");
+  throw new InvalidSyntax({ line: line + 1, col: character + 1, detail });
+}
+
 /** The syntax check: the first syntactic diagnostic is an `InvalidSyntax`; nothing semantic is read. */
 export function checkSyntax(program: ts.Program, file: ts.SourceFile): void {
   const [first] = program.getSyntacticDiagnostics(file);

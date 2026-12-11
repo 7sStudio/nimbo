@@ -1,6 +1,5 @@
-// The messages between the daemon and its language worker. Every request carries the
-// notebook's cells as the daemon holds them (with a socket's open documents laid over them), so the worker never holds
-// state the daemon could not rebuild after a restart.
+// The messages between the daemon and its language worker. Full snapshots or
+// incremental cell deltas keep the worker synced without cloning unchanged cell sources on every query.
 import type { CellId, CellPosition } from "@jsnb/core";
 import type { EnvNames, LanguageCell } from "@jsnb/language";
 
@@ -10,20 +9,37 @@ export type Snapshot = {
   readonly env: EnvNames;
 };
 
+export type SnapshotDelta = {
+  readonly notebook: string;
+  readonly delta: true;
+  readonly order: readonly CellId[];
+  readonly changed: readonly LanguageCell[];
+  readonly env?: EnvNames;
+};
+
+export type SnapshotSync = Snapshot | SnapshotDelta;
+
 export type QueryName = "completions" | "hover" | "signature" | "definition";
 
 export type WorkerTask =
-  | { readonly op: "diagnostics"; readonly snapshot: Snapshot; readonly cell?: CellId }
+  | { readonly op: "diagnostics"; readonly snapshot: SnapshotSync; readonly cell?: CellId }
   | {
       readonly op: "query";
-      readonly snapshot: Snapshot;
+      readonly snapshot: SnapshotSync;
       readonly query: QueryName;
       readonly cell: CellId;
       readonly position: CellPosition;
     }
   | {
+      readonly op: "completionDetails";
+      readonly snapshot: SnapshotSync;
+      readonly cell: CellId;
+      readonly position: CellPosition;
+      readonly label: string;
+    }
+  | {
       readonly op: "rename";
-      readonly snapshot: Snapshot;
+      readonly snapshot: SnapshotSync;
       readonly cell: CellId;
       readonly position: CellPosition;
       readonly newName: string;

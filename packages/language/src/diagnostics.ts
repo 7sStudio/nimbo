@@ -29,20 +29,18 @@ const cannotFindModule = 2307;
 
 let domNames: ReadonlySet<string> | undefined;
 
-/** The globals lib.dom declares (`window`, `localStorage`, `alert`, …), read once from TypeScript's own file. */
+/** The globals lib.dom declares (`window`, `localStorage`, `alert`, …), scanned lightly without full AST parsing. */
 function domGlobals(): ReadonlySet<string> {
   if (domNames) return domNames;
   const path = `${dirname(ts.getDefaultLibFilePath({}))}/lib.dom.d.ts`;
-  const file = ts.createSourceFile(path, ts.sys.readFile(path) ?? "", ts.ScriptTarget.ESNext);
-  domNames = new Set(
-    file.statements.flatMap((statement) => {
-      if (ts.isFunctionDeclaration(statement)) return statement.name ? [statement.name.text] : [];
-      if (!ts.isVariableStatement(statement)) return [];
-      return statement.declarationList.declarations.flatMap((d) =>
-        ts.isIdentifier(d.name) ? [d.name.text] : [],
-      );
-    }),
-  );
+  const source = ts.sys.readFile(path) ?? "";
+  const names = new Set<string>();
+  const decl = /^declare\s+(?:var|let|const|function)\s+([A-Za-z_$][\w$]*)\b/gmu;
+  for (const match of source.matchAll(decl)) {
+    const name = match[1];
+    if (name !== undefined) names.add(name);
+  }
+  domNames = names;
   return domNames;
 }
 

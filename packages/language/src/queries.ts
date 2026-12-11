@@ -31,8 +31,8 @@ function replacementOf(entry: ts.CompletionEntry): Pick<CompletionEntry, "insert
   return entry.insertText === undefined ? {} : { insertText: entry.insertText };
 }
 
-/** A list this long or shorter (a member list) carries each entry's type and documentation. */
-export const detailedListMax = 100;
+/** A small list (typical member list) carries each entry's type and documentation eagerly; larger lists resolve on demand. */
+export const detailedListMax = 40;
 
 export function completions(lookup: Lookup, at: At): CompletionEntry[] {
   const result = lookup

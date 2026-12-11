@@ -73,7 +73,7 @@ for (const region of ["side", "inspector", "bottom"] as const)
 <template>
   <div
     data-slot="shell"
-    class="ui:grid ui:grid-cols-[minmax(0,1fr)] ui:grid-rows-[var(--nimbo-bar)_auto_minmax(0,1fr)_var(--nimbo-footer)] ui:overflow-clip ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:tabular-nums ui:block-dvh ui:min-inline-[75rem]"
+    class="ui:grid ui:grid-cols-[minmax(0,1fr)] ui:grid-rows-[var(--nimbo-bar)_auto_minmax(0,1fr)_var(--nimbo-footer)] ui:overflow-clip ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:tabular-nums ui:block-dvh ui:min-inline-0"
   >
     <div class="ui:min-inline-0"><slot name="top" /></div>
     <div class="ui:min-inline-0"><slot name="banners" /></div>

@@ -97,3 +97,31 @@ describe("dependenciesOf", () => {
     expect(dependenciesOf(graph, "c_000005")).toEqual(["c_000001", "c_000004"]);
   });
 });
+
+describe("redefinition order and scale", () => {
+  it("resolves a redefined name to the nearest preceding definer without creating a false cycle", () => {
+    const redefined = buildGraph([
+      cell("c_000001", "server", { defines: ["data"] }),
+      cell("c_000002", "server", { defines: ["data"], uses: ["data"] }),
+      cell("c_000003", "server", { defines: ["out"], uses: ["data"] }),
+    ]);
+    expect(redefined.cells[0]?.dependsOn).toEqual([]);
+    expect(redefined.cells[1]?.dependsOn).toEqual(["c_000001"]);
+    expect(redefined.cells[2]?.dependsOn).toEqual(["c_000002"]);
+    expect(dependentsOf(redefined, "c_000001")).toEqual(["c_000002", "c_000003"]);
+    expect(dependentsOf(redefined, "c_000002")).toEqual(["c_000003"]);
+  });
+
+  it("handles a 250-cell chain in linear time", () => {
+    const chain = Array.from({ length: 250 }, (_, index) => {
+      const id = `c_${String(index).padStart(6, "0")}`;
+      const defines = [`v${String(index)}`];
+      const uses = index > 0 ? [`v${String(index - 1)}`] : [];
+      return cell(id, "server", { defines, uses });
+    });
+    const built = buildGraph(chain);
+    expect(built.cells.at(-1)?.dependsOn).toEqual(["c_000248"]);
+    expect(dependentsOf(built, "c_000000")).toHaveLength(249);
+    expect(dependenciesOf(built, "c_000249")).toHaveLength(249);
+  });
+});

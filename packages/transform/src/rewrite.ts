@@ -29,11 +29,7 @@ export type Rewrite = {
 };
 
 /** The shared state of one cell's rewrite (a closure over the recorder, not a class). */
-export function createRewrite(
-  file: ts.SourceFile,
-  context: ts.TransformationContext,
-  checker: ts.TypeChecker,
-): Rewrite {
+export function createRewrite(file: ts.SourceFile, context: ts.TransformationContext): Rewrite {
   const { factory } = context;
   // The name is mapped to `range` too, not only the access: V8 places a ReferenceError (and a call's error) on the
   // name, and a position past the access's own mapping would be shifted by the `__scope.` prefix (8 columns).
@@ -46,7 +42,7 @@ export function createRewrite(
     file,
     context,
     factory,
-    classify: createClassify(checker, file),
+    classify: createClassify(file),
     recorder: createRecorder(),
     scoped: (name, range) => ts.setSourceMapRange(scopeAccess(name, range), range),
     plumbing: (name, args, range) =>

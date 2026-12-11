@@ -37,10 +37,9 @@ export function transform(source: string, options: TransformOptions): TransformR
     filename.slice(filename.lastIndexOf("/") + 1),
   );
   checkSyntax(program, file);
-  const checker = program.getTypeChecker();
   let analysis: CellAnalysis | undefined;
   const before: ts.TransformerFactory<ts.SourceFile> = (context) => (sourceFile) => {
-    const rewrite = createRewrite(sourceFile, context, checker);
+    const rewrite = createRewrite(sourceFile, context);
     const rewritten = rewriteStatements(rewrite);
     analysis = rewrite.recorder.freeze();
     return rewritten;

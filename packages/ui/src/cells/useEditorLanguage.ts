@@ -18,17 +18,48 @@ type Props = {
   readonly pending: boolean;
 };
 
+function sameDiagnostics(
+  a: readonly Diagnostic[] | null,
+  b: readonly Diagnostic[] | null,
+): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (x === undefined || y === undefined) return false;
+    if (
+      x.code !== y.code ||
+      x.severity !== y.severity ||
+      x.message !== y.message ||
+      x.source !== y.source ||
+      x.range.start.line !== y.range.start.line ||
+      x.range.start.character !== y.range.start.character ||
+      x.range.end.line !== y.range.end.line ||
+      x.range.end.character !== y.range.end.character
+    )
+      return false;
+  }
+  return true;
+}
+
 export function useEditorLanguage(
   props: Props,
   view: () => EditorView | undefined,
   diagnostics: () => readonly Diagnostic[] | null,
 ) {
   let unmount: (() => void) | undefined;
+  let lastDiagnostics: readonly Diagnostic[] | null = diagnostics();
+  let lastPending = props.pending;
   const underline = (): Promise<void> => markDiagnostics(view, props.syntax, diagnostics());
   watch(
-    () => [JSON.stringify(diagnostics()), props.pending] as const,
-    ([, pending]) => {
-      if (!pending) void underline();
+    () => [diagnostics(), props.pending] as const,
+    ([nextDiagnostics, pending]) => {
+      const changed = !sameDiagnostics(lastDiagnostics, nextDiagnostics) || lastPending !== pending;
+      lastDiagnostics = nextDiagnostics;
+      lastPending = pending;
+      if (changed && !pending) void underline();
     },
   );
   return {

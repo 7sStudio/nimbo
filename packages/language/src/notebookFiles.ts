@@ -46,9 +46,11 @@ function realmServices(options: {
   readonly fallbackTypeRoots: readonly string[];
   readonly memory: MemoryFiles;
   readonly rootFiles: (realm: Realm) => string[];
+  readonly documentRegistry?: ts.DocumentRegistry | undefined;
 }) {
   const { root, memory } = options;
-  const registry = ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root);
+  const registry =
+    options.documentRegistry ?? ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root);
   const services = new Map<Realm, ts.LanguageService>();
   const service = (realm: Realm): ts.LanguageService => {
     const existing = services.get(realm);
@@ -73,6 +75,7 @@ export function createNotebookFiles(options: {
   readonly root: string;
   readonly notebook: string;
   readonly fallbackTypeRoots: readonly string[];
+  readonly documentRegistry?: ts.DocumentRegistry | undefined;
 }): NotebookFiles {
   const root = options.root.replace(/\\/gu, "/").replace(/\/+$/u, "");
   const key = notebookKey(options.notebook);

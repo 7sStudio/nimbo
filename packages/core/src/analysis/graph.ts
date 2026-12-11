@@ -1,4 +1,4 @@
-// The dependency graph of a notebook: edges from uses to defines and exports.
+// The dependency graph of a notebook: O(N * M) build with provider Maps and O(N + E) cached closure traversal.
 import type { CellType } from "../model/cell.js";
 import type { CellId } from "../model/ids.js";
 import type { CellAnalysis } from "../model/analysis.js";
@@ -21,53 +21,136 @@ export type GraphCell = {
 
 export type Graph = { readonly cells: readonly GraphCell[] };
 
-const intersects = (a: readonly string[], b: readonly string[]): boolean =>
-  a.some((name) => b.includes(name));
+type Provider = { readonly id: CellId; readonly order: number };
 
-/** The names of `provider` that a cell of `kind` can see: defines in the same realm, a server cell's exports
- * from a client cell. A client cell provides nothing to a server cell: nothing crosses that way. */
-function provided(provider: GraphInput, kind: CellType): readonly string[] {
-  if (provider.type === "markdown") return [];
-  if (provider.type === kind) return provider.analysis.defines;
-  return provider.type === "server" ? provider.analysis.exports : [];
+function addProvider(map: Map<string, Provider[]>, name: string, provider: Provider): void {
+  const list = map.get(name);
+  if (list) list.push(provider);
+  else map.set(name, [provider]);
 }
 
-/** Builds the graph in notebook order; markdown cells have no names and no edges. */
+/** Resolves providers for `name` read by cell at `order`: prefers nearest preceding cell in the same realm when
+ * multiple cells redefine the same name (preventing false mutual cycles), falling back to later cells if none precedes. */
+function resolveProviders(
+  providers: readonly Provider[] | undefined,
+  selfId: CellId,
+  selfOrder: number,
+  out: Set<CellId>,
+): boolean {
+  if (!providers || providers.length === 0) return false;
+  let nearestBefore: Provider | undefined;
+  const after: Provider[] = [];
+  for (const p of providers) {
+    if (p.id === selfId) continue;
+    if (p.order < selfOrder) {
+      if (nearestBefore === undefined || p.order > nearestBefore.order) nearestBefore = p;
+    } else {
+      after.push(p);
+    }
+  }
+  if (nearestBefore !== undefined) {
+    out.add(nearestBefore.id);
+    return true;
+  }
+  if (after.length > 0) {
+    for (const p of after) out.add(p.id);
+    return true;
+  }
+  return false;
+}
+
+/** Builds the graph in notebook order in O(N * M); markdown cells have no names and no edges. */
 export function buildGraph(cells: readonly GraphInput[]): Graph {
+  const serverDefines = new Map<string, Provider[]>();
+  const serverExports = new Map<string, Provider[]>();
+  const clientDefines = new Map<string, Provider[]>();
+  const orderById = new Map<CellId, number>();
+
+  cells.forEach((cell, order) => {
+    orderById.set(cell.id, order);
+    if (cell.type === "server") {
+      const p: Provider = { id: cell.id, order };
+      for (const name of cell.analysis.defines) addProvider(serverDefines, name, p);
+      for (const name of cell.analysis.exports) addProvider(serverExports, name, p);
+    } else if (cell.type === "client") {
+      const p: Provider = { id: cell.id, order };
+      for (const name of cell.analysis.defines) addProvider(clientDefines, name, p);
+    }
+  });
+
   return {
-    cells: cells.map((cell) => {
+    cells: cells.map((cell, order) => {
       if (cell.type === "markdown") {
         return { id: cell.id, type: cell.type, defines: [], uses: [], exports: [], dependsOn: [] };
       }
-      const others = cells.filter((other) => other.id !== cell.id);
-      const visible = others.flatMap((other) => provided(other, cell.type));
+      const uses: string[] = [];
+      const depIds = new Set<CellId>();
+      for (const name of cell.analysis.uses) {
+        if (cell.type === "server") {
+          if (resolveProviders(serverDefines.get(name), cell.id, order, depIds)) uses.push(name);
+        } else {
+          const fromClient = resolveProviders(clientDefines.get(name), cell.id, order, depIds);
+          let fromServer = false;
+          const exported = serverExports.get(name);
+          if (exported && exported.length > 0) {
+            fromServer = true;
+            for (const p of exported) depIds.add(p.id);
+          }
+          if (fromClient || fromServer) uses.push(name);
+        }
+      }
+      const dependsOn = [...depIds].sort(
+        (a, b) => (orderById.get(a) ?? 0) - (orderById.get(b) ?? 0),
+      );
       return {
         id: cell.id,
         type: cell.type,
         defines: cell.analysis.defines,
-        uses: cell.analysis.uses.filter((name) => visible.includes(name)),
+        uses,
         exports: cell.analysis.exports,
-        dependsOn: others
-          .filter((other) => intersects(cell.analysis.uses, provided(other, cell.type)))
-          .map((other) => other.id),
+        dependsOn,
       };
     }),
   };
+}
+
+type GraphIndex = {
+  readonly byId: ReadonlyMap<CellId, GraphCell>;
+  readonly reverse: ReadonlyMap<CellId, readonly CellId[]>;
+};
+
+const indexCache = new WeakMap<Graph, GraphIndex>();
+
+function indexOf(graph: Graph): GraphIndex {
+  const cached = indexCache.get(graph);
+  if (cached) return cached;
+  const byId = new Map<CellId, GraphCell>();
+  const reverse = new Map<CellId, CellId[]>();
+  for (const cell of graph.cells) {
+    byId.set(cell.id, cell);
+    for (const dep of cell.dependsOn) {
+      const list = reverse.get(dep);
+      if (list) list.push(cell.id);
+      else reverse.set(dep, [cell.id]);
+    }
+  }
+  const built: GraphIndex = { byId, reverse };
+  indexCache.set(graph, built);
+  return built;
 }
 
 /** Transitive closure over `next`, in graph order, excluding `start` unless it is reached through a cycle. */
 function closure(
   graph: Graph,
   start: CellId,
-  next: (cell: GraphCell) => readonly CellId[],
+  next: (id: CellId) => readonly CellId[] | undefined,
 ): CellId[] {
   const reached = new Set<CellId>();
   const pending = [start];
   while (pending.length > 0) {
     const id = pending.pop();
     if (id === undefined) break;
-    const cell = graph.cells.find((c) => c.id === id);
-    for (const target of cell ? next(cell) : []) {
+    for (const target of next(id) ?? []) {
       if (reached.has(target)) continue;
       reached.add(target);
       pending.push(target);
@@ -78,12 +161,12 @@ function closure(
 
 /** Every cell that depends on `id`, directly or through other cells, in notebook order. */
 export function dependentsOf(graph: Graph, id: CellId): CellId[] {
-  return closure(graph, id, (cell) =>
-    graph.cells.filter((c) => c.dependsOn.includes(cell.id)).map((c) => c.id),
-  );
+  const { reverse } = indexOf(graph);
+  return closure(graph, id, (cellId) => reverse.get(cellId));
 }
 
 /** Every cell `id` depends on, directly or through other cells, in notebook order. */
 export function dependenciesOf(graph: Graph, id: CellId): CellId[] {
-  return closure(graph, id, (cell) => cell.dependsOn);
+  const { byId } = indexOf(graph);
+  return closure(graph, id, (cellId) => byId.get(cellId)?.dependsOn);
 }

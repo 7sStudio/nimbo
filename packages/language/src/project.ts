@@ -1,6 +1,7 @@
 // One notebook's language project: its cells' virtual files and two TypeScript
 // language services, one per realm, over one document registry. Pure and synchronous.
 import type { CellDiagnostics, CellId, CellPosition } from "@jsnb/core";
+import ts from "typescript";
 
 import { cellDiagnostics } from "./diagnostics.js";
 import type { At } from "./lookup.js";
@@ -30,7 +31,14 @@ export type LanguageProjectOptions = {
   readonly notebook: string;
   /** Where the daemon's own `@types` live (the folder holding `node`), after the workspace's. */
   readonly fallbackTypeRoots: readonly string[];
+  /** Shared document registry across notebooks in the same workspace. */
+  readonly documentRegistry?: ts.DocumentRegistry | undefined;
 };
+
+/** Creates a shared TypeScript DocumentRegistry for reuse across notebook projects in one worker. */
+export function createDocumentRegistry(root: string): ts.DocumentRegistry {
+  return ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root);
+}
 
 export type LanguageProject = {
   /** The notebook's code cells in document order, and the env names; replaces what was there. */

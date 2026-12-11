@@ -57,11 +57,15 @@ const emit = defineEmits<{
 }>();
 
 const host = ref<HTMLElement | null>(null);
+const cmHost = ref<HTMLElement | null>(null);
+/** True once the CodeMirror EditorView has been mounted into `cmHost`. */
+const ready = ref(false);
 /** The language whose grammar the view has (the editor's data-grammar, which a journey waits for). */
 const grammar = ref<EditorLanguage | null>(null);
 let view: View | undefined;
 let parts: Compartments | undefined;
 let unregister: (() => void) | undefined;
+let observer: IntersectionObserver | undefined;
 const language = useEditorLanguage(
   props,
   () => view,
@@ -72,6 +76,14 @@ let underlined = false;
 
 /** The failing line's mark in the gutter, like the underline, holds until the text changes. */
 let marked = false;
+
+function sameAgentLines(a: AgentLines | null, b: AgentLines | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  if (a.label !== b.label || a.lines.length !== b.lines.length) return false;
+  for (let i = 0; i < a.lines.length; i += 1) if (a.lines[i] !== b.lines[i]) return false;
+  return true;
+}
 
 /** Clears the underline and the gutter's mark once the text changed; after the update that reported the change, never
  * inside it. */
@@ -96,6 +108,7 @@ function selectionOf(caret: NonNullable<Caret>, doc: View["state"]["doc"]) {
 }
 
 function focusAt(caret: Caret): void {
+  ensureMounted();
   if (view === undefined) return;
   if (caret !== null)
     view.dispatch({ selection: selectionOf(caret, view.state.doc), scrollIntoView: true });
@@ -125,8 +138,11 @@ const handlers = {
     emit("caret", line, column);
   },
 };
-onMounted(() => {
-  if (host.value === null) return;
+
+function ensureMounted(): void {
+  if (view !== undefined || cmHost.value === null) return;
+  observer?.disconnect();
+  observer = undefined;
   const made = editorState(props.source, {
     language: props.language,
     wordWrap: props.wordWrap,
@@ -142,19 +158,46 @@ onMounted(() => {
     ...handlers,
   });
   parts = made.parts;
-  view = new EditorView({ parent: host.value, state: made.state });
+  ready.value = true;
+  view = new EditorView({ parent: cmHost.value, state: made.state });
   language.mounted(view, parts.lsp);
   underlined = props.syntax !== null;
   marked = (props.failedLine ?? null) !== null;
-  if (props.editing) focusAt(props.caret);
   void applyGrammar(props.language);
+}
+
+onMounted(() => {
   if (props.cell !== undefined)
-    unregister = addTypedEditor(props.cell, { write: typeIn, run, focus: () => view?.focus() });
+    unregister = addTypedEditor(props.cell, {
+      write: typeIn,
+      run,
+      focus: () => {
+        ensureMounted();
+        view?.focus();
+      },
+    });
+  if (host.value === null) return;
+  if (props.editing || typeof IntersectionObserver === "undefined") {
+    ensureMounted();
+    if (props.editing) focusAt(props.caret);
+    return;
+  }
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        ensureMounted();
+        if (props.editing) focusAt(props.caret);
+      }
+    },
+    { rootMargin: "600px 0px" },
+  );
+  observer.observe(host.value);
 });
 
 /** Makes the text `text` as if it were typed: in the editor's undo history and sent as the user's edit (a revert of an
  * agent's edit), unlike the store's text, which replaceWith keeps out of both. */
 function typeIn(text: string): void {
+  ensureMounted();
   const change = view === undefined ? null : replaceWith(view.state, text);
   if (change !== null)
     view?.dispatch({ changes: change.changes, userEvent: "input.revert", scrollIntoView: true });
@@ -162,6 +205,7 @@ function typeIn(text: string): void {
 
 /** Runs a page command's edit (a comment key, Trigger Suggest) on the view, the focus kept in it. */
 function run(action: EditorAction): boolean {
+  ensureMounted();
   if (view === undefined) return false;
   const done = editorActions[action](view);
   view.focus();
@@ -219,9 +263,14 @@ watch(
     marked = line !== null;
   },
 );
+let lastAgentLines: AgentLines | null = props.agentLines ?? null;
 watch(
-  () => JSON.stringify(props.agentLines ?? null),
-  () => parts && view?.dispatch(reconfigure.agent(parts, props.agentLines ?? null)),
+  () => props.agentLines ?? null,
+  (next) => {
+    if (sameAgentLines(lastAgentLines, next)) return;
+    lastAgentLines = next;
+    if (parts !== undefined) view?.dispatch(reconfigure.agent(parts, next));
+  },
 );
 watch(
   () => props.lineValues,
@@ -236,6 +285,8 @@ watch(
   },
 );
 onBeforeUnmount(() => {
+  observer?.disconnect();
+  observer = undefined;
   unregister?.();
   language.unmounted();
   view?.destroy();
@@ -249,5 +300,13 @@ onBeforeUnmount(() => {
     data-part="editor"
     :data-grammar="grammar ?? undefined"
     class="ui:bg-sheet ui:pe-4 ui:pbs-1.75 ui:pbe-2 ui:min-inline-0 ui:group-data-editing/cell:shadow-[inset_0_0_0_1px_var(--nimbo-focus)]"
-  />
+    @pointerdown="ensureMounted"
+  >
+    <div v-show="ready" ref="cmHost" />
+    <pre
+      v-if="!ready"
+      data-part="editor-placeholder"
+      class="ui:m-0 ui:overflow-hidden ui:ps-10 ui:font-mono ui:text-code ui:leading-code ui:whitespace-pre ui:text-fg-2"
+      >{{ props.source || " " }}</pre>
+  </div>
 </template>

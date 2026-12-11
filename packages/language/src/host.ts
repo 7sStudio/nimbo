@@ -8,17 +8,19 @@ import ts from "typescript";
 
 import type { Realm } from "./visibility.js";
 
-/** In-memory files: the cells' virtual files and the built-in declarations, each with a version bumped on change. */
+/** In-memory files: the cells' virtual files and the built-in declarations, each with a version and cached snapshot. */
 export type MemoryFiles = {
   readonly get: (
     fileName: string,
-  ) => { readonly text: string; readonly version: number } | undefined;
+  ) =>
+    | { readonly text: string; readonly version: number; readonly snapshot: ts.IScriptSnapshot }
+    | undefined;
   readonly set: (fileName: string, text: string) => void;
   readonly delete: (fileName: string) => void;
 };
 
 export function createMemoryFiles(): MemoryFiles {
-  const files = new Map<string, { text: string; version: number }>();
+  const files = new Map<string, { text: string; version: number; snapshot: ts.IScriptSnapshot }>();
   let clock = 0;
   return {
     get: (fileName) => files.get(fileName),
@@ -26,7 +28,7 @@ export function createMemoryFiles(): MemoryFiles {
       const current = files.get(fileName);
       if (current?.text === text) return;
       clock += 1;
-      files.set(fileName, { text, version: clock });
+      files.set(fileName, { text, version: clock, snapshot: ts.ScriptSnapshot.fromString(text) });
     },
     delete: (fileName) => {
       files.delete(fileName);
@@ -44,20 +46,51 @@ function workspaceTypeRoots(root: string): string[] {
   }
 }
 
-/** The compiler options for a realm. */
+/** Compiler options read from the workspace's nearest tsconfig.json, if present and valid. */
+function workspaceCompilerOptions(root: string): ts.CompilerOptions {
+  const configPath = ts.findConfigFile(root, (file) => ts.sys.fileExists(file), "tsconfig.json");
+  if (!configPath) return {};
+  const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
+  if (read.error || read.config === undefined) return {};
+  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, dirname(configPath));
+  const allowed: ts.CompilerOptions = {};
+  const src = parsed.options;
+  if (src.paths !== undefined) allowed.paths = src.paths;
+  if (src.pathsBasePath !== undefined) allowed.pathsBasePath = src.pathsBasePath;
+  if (src.jsx !== undefined) allowed.jsx = src.jsx;
+  if (src.jsxFactory !== undefined) allowed.jsxFactory = src.jsxFactory;
+  if (src.jsxFragmentFactory !== undefined) allowed.jsxFragmentFactory = src.jsxFragmentFactory;
+  if (src.jsxImportSource !== undefined) allowed.jsxImportSource = src.jsxImportSource;
+  if (src.experimentalDecorators !== undefined)
+    allowed.experimentalDecorators = src.experimentalDecorators;
+  if (src.emitDecoratorMetadata !== undefined)
+    allowed.emitDecoratorMetadata = src.emitDecoratorMetadata;
+  if (src.useDefineForClassFields !== undefined)
+    allowed.useDefineForClassFields = src.useDefineForClassFields;
+  if (src.noUncheckedIndexedAccess !== undefined)
+    allowed.noUncheckedIndexedAccess = src.noUncheckedIndexedAccess;
+  if (src.exactOptionalPropertyTypes !== undefined)
+    allowed.exactOptionalPropertyTypes = src.exactOptionalPropertyTypes;
+  if (src.strictNullChecks !== undefined) allowed.strictNullChecks = src.strictNullChecks;
+  return allowed;
+}
+
+/** The compiler options for a realm, merging workspace tsconfig.json settings beneath notebook invariants. */
 export function compilerOptions(
   realm: Realm,
   root: string,
   fallbackTypeRoots: readonly string[],
 ): ts.CompilerOptions {
+  const workspace = workspaceCompilerOptions(root);
   const shared: ts.CompilerOptions = {
+    strict: true,
+    ...workspace,
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     moduleDetection: ts.ModuleDetectionKind.Force,
     allowImportingTsExtensions: true,
     noEmit: true,
-    strict: true,
     noImplicitAny: false,
     skipLibCheck: true,
     allowJs: true,
@@ -102,15 +135,19 @@ export function createHost(options: {
 }): ts.LanguageServiceHost {
   const { memory } = options;
   const disk = diskReader(dirname(ts.getDefaultLibFilePath(options.compilerOptions)));
-  return {
+  const getCanonicalFileName = (fileName: string): string =>
+    ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase();
+  const moduleResolutionCache = ts.createModuleResolutionCache(
+    options.root,
+    getCanonicalFileName,
+    options.compilerOptions,
+  );
+  const host: ts.LanguageServiceHost = {
     getCompilationSettings: () => options.compilerOptions,
     getScriptFileNames: () => [...options.rootFiles()],
     getScriptVersion: (fileName) =>
       String(memory.get(fileName)?.version ?? `disk:${disk.version(fileName)}`),
-    getScriptSnapshot: (fileName) => {
-      const inMemory = memory.get(fileName);
-      return inMemory ? ts.ScriptSnapshot.fromString(inMemory.text) : disk.snapshot(fileName);
-    },
+    getScriptSnapshot: (fileName) => memory.get(fileName)?.snapshot ?? disk.snapshot(fileName),
     getCurrentDirectory: () => options.root,
     getDefaultLibFileName: (settings) => ts.getDefaultLibFilePath(settings),
     fileExists: (fileName) => memory.get(fileName) !== undefined || ts.sys.fileExists(fileName),
@@ -121,5 +158,17 @@ export function createHost(options: {
     getDirectories: (dir) => ts.sys.getDirectories(dir),
     realpath: (path) => (memory.get(path) ? path : (ts.sys.realpath?.(path) ?? path)),
     useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
+    resolveModuleNameLiterals: (moduleLiterals, containingFile, redirectedReference, opts) =>
+      moduleLiterals.map((literal) =>
+        ts.resolveModuleName(
+          literal.text,
+          containingFile,
+          opts,
+          host,
+          moduleResolutionCache,
+          redirectedReference,
+        ),
+      ),
   };
+  return host;
 }

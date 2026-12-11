@@ -212,3 +212,25 @@ test("a member of a possibly undefined value carries `?.amount` as its text", as
     ]);
   });
 });
+
+test("workspace tsconfig.json path aliases resolve for completions and diagnostics", async () => {
+  const files = {
+    "tsconfig.json": json({
+      compilerOptions: {
+        baseUrl: ".",
+        paths: { "@lib/*": ["./src/lib/*"] },
+      },
+    }),
+    "src/lib/math.ts": "export function double(n: number): number { return n * 2; }\n",
+  };
+  const source = 'import { double } from "@lib/math";\nconst result = double(21);\nresult.';
+  await withProject(
+    [server("c_000001", source)],
+    (p) => {
+      expect(p.diagnostics("c_000001")[0]?.diagnostics.filter((d) => d.code === 2307)).toEqual([]);
+      const labels = p.completions("c_000001", { line: 2, character: 7 }).map((e) => e.label);
+      expect(labels).toContain("toFixed");
+    },
+    { files },
+  );
+});

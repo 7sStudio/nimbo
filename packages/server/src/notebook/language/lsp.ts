@@ -5,14 +5,21 @@ import type { CellId, CellPosition } from "@jsnb/core";
 import { cellUrl, CellId as CellIdSchema, isJsnbError } from "@jsnb/core";
 import type { Hover, SignatureHelp } from "@jsnb/language";
 
-import { completionList, hoverOf, locationsOf, signatureHelpOf } from "./lspShapes.js";
+import {
+  completionList,
+  hoverOf,
+  locationsOf,
+  resolvedCompletion,
+  signatureHelpOf,
+} from "./lspShapes.js";
 import type { QueryName } from "./protocol.js";
 import type { LanguageCalls } from "./service.js";
+import { RequestSuperseded } from "./spawn.js";
 
 /** The capabilities `initialize` answers, and nothing more: the library's rename, format and references stay off. */
 const capabilities = {
   textDocumentSync: 1,
-  completionProvider: { triggerCharacters: [".", '"', "'", "/"] },
+  completionProvider: { triggerCharacters: [".", '"', "'", "/"], resolveProvider: true },
   hoverProvider: true,
   signatureHelpProvider: { triggerCharacters: ["(", ","] },
   definitionProvider: true,
@@ -107,9 +114,16 @@ const queries: Readonly<Record<string, QueryName>> = {
 };
 
 /** The LSP shape of a query's answer. */
-function shaped(notebook: string, query: QueryName, value: unknown): unknown {
+function shaped(
+  notebook: string,
+  query: QueryName,
+  value: unknown,
+  cell: CellId,
+  position: CellPosition,
+): unknown {
   // The worker answers with the package's own types for each query (protocol.ts).
-  if (query === "completions") return completionList(isList(value) ? value : []);
+  if (query === "completions")
+    return completionList(isList(value) ? value : [], { cell, position });
   if (query === "hover") return hoverOf(isHover(value) ? value : null);
   if (query === "signature") return signatureHelpOf(isSignatureHelp(value) ? value : null);
   return locationsOf(notebook, isList(value) ? value : []);
@@ -141,6 +155,7 @@ function overlayOf(notebook: string, documents: ReadonlyMap<string, string>): Ma
 type Context = {
   readonly calls: LanguageCalls;
   readonly notebook: string;
+  readonly peerId: string;
   readonly documents: ReadonlyMap<string, string>;
 };
 
@@ -151,14 +166,40 @@ async function queried(context: Context, message: Message, query: QueryName): Pr
   const cell = cellOf(notebook, record(params.textDocument).uri);
   const empty = query === "completions" ? { isIncomplete: false, items: [] } : null;
   if (!cell) return reply(message.id, empty);
+  const position = positionOf(params.position);
   try {
-    const request = { query, cell, position: positionOf(params.position) };
+    const request = { query, cell, position };
+    const supersedeKey =
+      query === "definition" ? undefined : `${context.peerId}:${notebook}:${query}`;
     const value = await context.calls.query(
       notebook,
       request,
       overlayOf(notebook, context.documents),
+      supersedeKey ? { supersedeKey } : undefined,
     );
-    return reply(message.id, shaped(notebook, query, value));
+    return reply(message.id, shaped(notebook, query, value, cell, position));
+  } catch (error) {
+    if (error instanceof RequestSuperseded) return failure(message.id, -32800, error.message);
+    const name = isJsnbError(error) ? error.name : "LanguageUnavailable";
+    const text = error instanceof Error ? error.message : String(error);
+    return failure(message.id, -32603, text, { name });
+  }
+}
+
+/** Lazy completionItem/resolve for items whose detail/documentation was deferred. */
+async function resolveItem(context: Context, message: Message): Promise<string> {
+  const item = record(message.params);
+  const label = typeof item.label === "string" ? item.label : undefined;
+  const data = record(item.data);
+  const cellParsed = CellIdSchema.safeParse(data.cell);
+  if (!label || !cellParsed.success || data.position === undefined) return reply(message.id, item);
+  try {
+    const details = await context.calls.completionDetails(
+      context.notebook,
+      { cell: cellParsed.data, position: positionOf(data.position), label },
+      overlayOf(context.notebook, context.documents),
+    );
+    return reply(message.id, resolvedCompletion(item, details));
   } catch (error) {
     const name = isJsnbError(error) ? error.name : "LanguageUnavailable";
     const text = error instanceof Error ? error.message : String(error);
@@ -166,11 +207,12 @@ async function queried(context: Context, message: Message, query: QueryName): Pr
   }
 }
 
-/** One request: initialize, shutdown, one of the four queries, or -32601. */
+/** One request: initialize, shutdown, completionItem/resolve, one of the four queries, or -32601. */
 function requested(context: Context, message: Message): Promise<string> | string {
   const { id, method = "" } = message;
   if (method === "initialize") return reply(id, { capabilities, serverInfo: { name: "nimbo" } });
   if (method === "shutdown") return reply(id, null);
+  if (method === "completionItem/resolve") return resolveItem(context, message);
   const query = queries[method];
   return query
     ? queried(context, message, query)
@@ -187,7 +229,7 @@ export function createLspEndpoint(calls: LanguageCalls): LspEndpoint {
         if (message.method) notify(documents(peer), message.method, message.params);
         return null;
       }
-      return requested({ calls, notebook, documents: documents(peer) }, message);
+      return requested({ calls, notebook, peerId: peer.id, documents: documents(peer) }, message);
     },
   };
 }

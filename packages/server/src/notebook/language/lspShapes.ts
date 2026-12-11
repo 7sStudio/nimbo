@@ -3,11 +3,22 @@
 // @codemirror/lsp-client reads, so the types are written here rather than taken from a protocol package.
 import { pathToFileURL } from "node:url";
 
-import type { CellRange } from "@jsnb/core";
+import type { CellId, CellPosition, CellRange } from "@jsnb/core";
 import { cellUrl } from "@jsnb/core";
-import type { CompletionEntry, DefinitionTarget, Hover, SignatureHelp } from "@jsnb/language";
+import type {
+  CompletionEntry,
+  DefinitionTarget,
+  Details,
+  Hover,
+  SignatureHelp,
+} from "@jsnb/language";
 
 type Markup = { readonly kind: "markdown"; readonly value: string };
+
+export type CompletionResolveData = {
+  readonly cell: CellId;
+  readonly position: CellPosition;
+};
 
 type LspCompletionItem = {
   readonly label: string;
@@ -16,6 +27,7 @@ type LspCompletionItem = {
   readonly insertText?: string;
   readonly detail?: string;
   readonly documentation?: Markup;
+  readonly data?: CompletionResolveData;
 };
 
 /** TypeScript's ScriptElementKind → LSP's CompletionItemKind. */
@@ -50,7 +62,10 @@ const kinds: Readonly<Record<string, number>> = {
 
 const markdown = (value: string): Markup => ({ kind: "markdown", value });
 
-export function completionList(entries: readonly CompletionEntry[]) {
+export function completionList(
+  entries: readonly CompletionEntry[],
+  resolve?: CompletionResolveData,
+) {
   const items: LspCompletionItem[] = entries.map((entry) => ({
     label: entry.label,
     kind: kinds[entry.kind] ?? 1,
@@ -60,8 +75,21 @@ export function completionList(entries: readonly CompletionEntry[]) {
     ...(entry.insertText === undefined ? {} : { insertText: entry.insertText }),
     ...(entry.detail === undefined ? {} : { detail: entry.detail }),
     ...(entry.documentation ? { documentation: markdown(entry.documentation) } : {}),
+    ...(entry.detail === undefined && resolve !== undefined ? { data: resolve } : {}),
   }));
   return { isIncomplete: false, items };
+}
+
+export function resolvedCompletion(
+  item: Record<string, unknown>,
+  details: Details | null,
+): Record<string, unknown> {
+  if (!details) return item;
+  return {
+    ...item,
+    detail: details.signature,
+    ...(details.documentation ? { documentation: markdown(details.documentation) } : {}),
+  };
 }
 
 /** The signature in a `ts` fence, then the documentation and its tags. */

@@ -7,12 +7,26 @@ import { LanguageUnavailable } from "@jsnb/core";
 
 import type { WorkerData, WorkerReply, WorkerTask } from "./protocol.js";
 
+export class RequestSuperseded extends Error {
+  constructor() {
+    super("Request superseded by a newer request.");
+    this.name = "RequestSuperseded";
+  }
+}
+
+export type RequestOptions = {
+  /** If another queued (not yet dispatched) request shares this key, supersede it immediately. */
+  readonly supersedeKey?: string;
+};
+
 export type LanguageWorker = {
-  readonly request: (task: WorkerTask) => Promise<unknown>;
+  readonly request: (task: WorkerTask, options?: RequestOptions) => Promise<unknown>;
   /** Ends the worker; the next request starts a new one. */
   readonly stop: () => Promise<void>;
   /** A worker thread is running (a close or a reset has nothing to do without one). */
   readonly running: () => boolean;
+  /** Monotonic generation incremented each time a worker thread starts. */
+  readonly generation: () => number;
 };
 
 export type WorkerOptions = WorkerData & {
@@ -100,17 +114,25 @@ function startWorker(
   return started;
 }
 
+type Queued = {
+  readonly task: WorkerTask;
+  readonly resolve: (value: unknown) => void;
+  readonly reject: (error: Error) => void;
+  readonly supersedeKey?: string | undefined;
+};
+
 export function createLanguageWorker(options: WorkerOptions): LanguageWorker {
   const now = options.now ?? Date.now;
   const pending = pendingRequests();
+  const queue: Queued[] = [];
+  let inFlight = false;
   let worker: NodeWorker | undefined;
+  let gen = 0;
   let deaths: number[] = [];
   const recentDeaths = (): number[] => deaths.filter((at) => now() - at < restartWindowMs);
-  const onExit = (exited: NodeWorker): void => {
-    if (worker !== exited) return;
-    worker = undefined;
-    deaths = [...recentDeaths(), now()];
-    pending.failAll("the language worker stopped; the next request starts it again.");
+  const failQueued = (reason: string): void => {
+    const dropped = queue.splice(0, queue.length);
+    for (const item of dropped) item.reject(new LanguageUnavailable({ reason }));
   };
   const running = (): NodeWorker => {
     if (worker) return worker;
@@ -118,20 +140,72 @@ export function createLanguageWorker(options: WorkerOptions): LanguageWorker {
       throw new LanguageUnavailable({
         reason: "the language worker failed twice within a minute.",
       });
-    worker = startWorker(options, pending.answer, onExit);
+    gen += 1;
+    worker = startWorker(options, onReply, onExit);
     return worker;
   };
+  const pump = (): void => {
+    if (inFlight) return;
+    const next = queue.shift();
+    if (!next) return;
+    let target: NodeWorker;
+    try {
+      target = running();
+    } catch (error) {
+      next.reject(error instanceof Error ? error : new Error(String(error)));
+      pump();
+      return;
+    }
+    inFlight = true;
+    const id = pending.add({
+      resolve: (value) => {
+        inFlight = false;
+        next.resolve(value);
+        pump();
+      },
+      reject: (error) => {
+        inFlight = false;
+        next.reject(error);
+        pump();
+      },
+    });
+    target.postMessage({ ...next.task, id });
+  };
+  const onReply = (reply: WorkerReply): void => {
+    pending.answer(reply);
+  };
+  const onExit = (exited: NodeWorker): void => {
+    if (worker !== exited) return;
+    worker = undefined;
+    inFlight = false;
+    deaths = [...recentDeaths(), now()];
+    const reason = "the language worker stopped; the next request starts it again.";
+    pending.failAll(reason);
+    failQueued(reason);
+  };
   return {
-    request: (task) =>
+    request: (task, reqOptions) =>
       new Promise((resolve, reject) => {
-        const target = running();
-        target.postMessage({ ...task, id: pending.add({ resolve, reject }) });
+        const key = reqOptions?.supersedeKey;
+        if (key !== undefined) {
+          for (let i = queue.length - 1; i >= 0; i -= 1) {
+            if (queue[i]?.supersedeKey === key) {
+              const [stale] = queue.splice(i, 1);
+              stale?.reject(new RequestSuperseded());
+            }
+          }
+        }
+        queue.push({ task, resolve, reject, supersedeKey: key });
+        pump();
       }),
     running: () => worker !== undefined,
+    generation: () => gen,
     stop: async () => {
       const current = worker;
       worker = undefined;
+      inFlight = false;
       pending.failAll("the language service stopped.");
+      failQueued("the language service stopped.");
       await current?.terminate();
     },
   };
