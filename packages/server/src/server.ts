@@ -99,7 +99,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       installTimeoutMs: resolved.installTimeoutMs,
       requestTimeoutMs: resolved.requestTimeoutMs,
       moveCheckMs: resolved.rootCheckMs,
-      debugWindowsHeadless: resolved.debugWindowsHeadless,
     });
     const requestStop = (): void => void stopper.stop();
     const about = () => aboutOf(async () => (await workspace.info()).nodeVersion);

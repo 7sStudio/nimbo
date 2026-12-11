@@ -100,8 +100,6 @@ export function mirrorSync(context: Context) {
 
   function apply(event: EventEnvelope): void {
     mirror.value = reduce(mirror.value, event);
-    if (event.type === "debug.resumed" && event.data.notice !== undefined)
-      context.notice?.(event.data.notice);
     if (event.type === "cell.status" && isTerminal(event.data.status))
       void refreshRun(event.data.cell);
     if (graphEvents.has(event.type)) void refreshGraph();

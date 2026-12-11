@@ -1,7 +1,8 @@
 // Where a debugger attached to the page finds the cells' names: a paused frame that does not close over
 // the cell's scope, a breakpoint's condition and an evaluation with nothing paused read them through these getters on
 // `globalThis`, which no code can redefine or delete; the latest realm and run of the page are the ones they answer.
-import { pageRecordKey, pageScopeKey } from "@jsnb/core";
+const pageRecordKey = "jsnb.page.record";
+const pageScopeKey = "jsnb.page.scope";
 
 let record: Record<string, unknown> | undefined;
 let view: Record<string, unknown> | undefined;

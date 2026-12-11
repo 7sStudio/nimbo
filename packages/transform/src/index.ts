@@ -3,5 +3,4 @@
 export { analyze } from "./analyze.js";
 export type { TransformOptions, TransformResult } from "./transform.js";
 export { transform } from "./transform.js";
-export { conditionOf, evaluationOf, withDebuggerStatements } from "./debugging.js";
 export { sourceOf } from "./source-map.js";

@@ -101,7 +101,6 @@ function shut(state: State, reason: string): void {
   if (window?.view !== undefined) void window.view.close();
   if (page === undefined) return;
   state.context.log.info({ reason, window: window !== undefined }, "the headless page closed");
-  state.context.hooks.pageDebug.closing();
   void page.close();
 }
 
@@ -110,7 +109,7 @@ function touch(state: State): void {
   clearTimeout(state.idle);
   if (state.window !== undefined) return;
   state.idle = setTimeout(() => {
-    if (state.realm.running.size > 0 || state.context.hooks.pageDebug.held()) touch(state);
+    if (state.realm.running.size > 0) touch(state);
     else shut(state, "idle");
   }, state.context.settings()["realm.headlessIdleMs"]);
   state.idle.unref();

@@ -16,7 +16,6 @@ import {
   NotebookExists,
   NotebookNotFound,
   NotebookOpen,
-  NotPaused,
   PageTimeout,
   RealmAttached,
   RealmNotAttached,
@@ -81,7 +80,6 @@ const catalogue: Readonly<Record<number, Build>> = {
   1010: from(refusal, (data) => new InterruptRefused(data)),
   1011: from(z.looseObject({ notebook: z.string() }), (data) => new RealmAttached(data)),
   1012: from(path, (data) => new NotebookOpen(data)),
-  1014: from(z.looseObject({ command: z.string() }), (data) => new NotPaused(data)),
   1015: from(
     z.looseObject({ notebook: z.string(), request: z.string(), timeoutMs: z.number() }),
     (data) => new PageTimeout(data),

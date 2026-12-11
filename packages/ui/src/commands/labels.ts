@@ -101,7 +101,6 @@ const places: readonly (readonly [which: string, title: string])[] = [
   ["search", "View: Search"],
   ["environment", "View: Environment"],
   ["agent", "View: Agent"],
-  ["debug", "View: Run and Debug"],
   ["pinned", "Inspector: Pinned"],
   ["variables", "Inspector: Variables"],
   ["bridge", "Inspector: Bridge"],

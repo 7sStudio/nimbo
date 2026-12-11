@@ -60,10 +60,7 @@ describe("commands", () => {
 });
 
 // the tags
-const debugReads = new Set(["debug.state", "debug.stack", "debug.scope", "debug.variables"]);
-const debugMutations = expected.filter((n) => n.startsWith("debug.") && !debugReads.has(n));
-
-it("the tags mark the mutating commands, the debug.* that change state included", () => {
+it("the tags mark the mutating commands", () => {
   const base = [
     "notebook.create",
     "notebook.open",
@@ -87,7 +84,6 @@ it("the tags mark the mutating commands, the debug.* that change state included"
     ...[
       ...packages,
       ...["secrets.set", "secrets.flag", "secrets.accept", "secrets.remove"],
-      ...debugMutations,
       "settings.set",
       "settings.writeFile",
     ],

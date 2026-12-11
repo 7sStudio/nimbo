@@ -11,7 +11,6 @@ import { watch } from "vue";
 import { useActivityStore } from "../store/activity.js";
 import { useContainersStore } from "../store/containers.js";
 import type { PageAttach } from "../store/notebook.js";
-import { useDebugStore } from "../store/debug.js";
 import { useNotebookStore } from "../store/notebook.js";
 import { notOpen } from "../store/sync.js";
 import { useSessionStore } from "../store/socket.js";
@@ -152,8 +151,7 @@ export function mountRealm(doc: Document): MountedRealm {
   doc.body.append(host.park);
   containers.connect(host);
   const transport = transportOf(client, useActivityStore());
-  const pauses = useDebugStore().pauseClock;
-  const realm = new Realm({ notebook, transport, mount: host.mount, pauses });
+  const realm = new Realm({ notebook, transport, mount: host.mount });
   answerTheDaemon(client, realm, store);
 
   const attach = attacher(realm, store);

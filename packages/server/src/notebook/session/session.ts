@@ -6,7 +6,6 @@ import type { KernelSecrets } from "@jsnb/kernel-node";
 
 import { identityOf } from "../../files/atomicWrite.js";
 import { kernelLogPath } from "../../files/logs/kernelLog.js";
-import { DebugSession } from "../debug/session.js";
 import type { SessionRealm } from "../realm/realm.js";
 import { createRealm } from "../realm/realm.js";
 import { heldKey } from "../query/engines.js";
@@ -80,8 +79,6 @@ export type Session = SessionRuns & {
   /** The page that runs its client cells, the bridge calls into its kernel; its `restart` is realm.restart: the queued client runs end, then the page's full reset, every
    * client cell idle with no outputs. */
   readonly realm: SessionRealm & { readonly restart: () => Promise<void> };
-  /** The notebook's debugger. */
-  readonly debug: DebugSession;
   /** The secrets.* settings changed: the live kernel applies them at once (the next one starts with them). */
   readonly secretsChanged: () => void;
   readonly close: () => Promise<void>;
@@ -208,45 +205,6 @@ function syncSecrets(options: SessionOptions, context: SessionContext): void {
   if (sentSecrets.get(context) !== JSON.stringify(secrets)) sendSecrets(context, secrets);
 }
 
-function debuggerOf(
-  options: SessionOptions,
-  context: SessionContext,
-  realm: SessionRealm,
-): DebugSession {
-  const debug = new DebugSession(context, {
-    adapter: options.debugAdapter,
-    listen: options.bus.listen,
-    redact: options.realm.secrets.view("log"),
-    realm: {
-      page: realm.headlessPage,
-      // a debug window's realm page is the daemon's own page, as the headless one
-      kind: () => {
-        const { kind } = realm.status();
-        return kind === "window" ? "headless" : (kind ?? undefined);
-      },
-      headlessOn: () => context.settings()["realm.headless"],
-    },
-  });
-  context.hooks.beforeServerRun = async (cell) => {
-    await debug.beforeRun(cell);
-    syncSecrets(options, context);
-  };
-  context.hooks.beforeClientRun = (cell) => debug.beforeClientRun(cell);
-  context.hooks.debuggerLines = (cell) => debug.clientLines(cell);
-  context.hooks.debugPause = (realm) => debug.pauseDetails(realm);
-  context.hooks.debugResumed = () => debug.resumed();
-  context.hooks.pageDebug = {
-    clock: debug.pagePauses,
-    paused: () => debug.pagePaused(),
-    held: () => debug.pageDebugged(),
-    release: () => debug.releasePage(),
-    closing: () => {
-      debug.pageClosing();
-    },
-  };
-  return debug;
-}
-
 /** notebook.reload: the file's text in place of the session's; the cells whose text it changed are the file's (a page
  * edit still made on their old text is a conflict), and the conflict is over. */
 async function reloaded(context: SessionContext, state: ExternalState): Promise<void> {
@@ -323,7 +281,10 @@ export function createSession(options: SessionOptions): Session {
   const realm = createRealm(context, options.realm);
   const runs = createRuns(context, realm);
   const query = queryParts(options, context);
-  const debug = debuggerOf(options, context, realm);
+  context.hooks.beforeServerRun = () => {
+    syncSecrets(options, context);
+    return Promise.resolve();
+  };
   // the merge of another program's edits into the session, unless files.mergeExternalChanges is off: run by
   // the watch on the file, and by a write that finds the file changed
   const state = externalState();
@@ -357,7 +318,7 @@ export function createSession(options: SessionOptions): Session {
       realm.moved();
     },
     context,
-    state: () => stateOf(context, realm.status(), debug.state()),
+    state: () => stateOf(context, realm.status()),
     ...edits(context, state),
     diskNotice: (input) => diskNotice(context, state, input),
     remove: (cell) => {
@@ -367,7 +328,7 @@ export function createSession(options: SessionOptions): Session {
     compareDisk: (content) => compareDisk(options, context, content),
     reload: async () => {
       await reloaded(context, state);
-      return stateOf(context, realm.status(), debug.state());
+      return stateOf(context, realm.status());
     },
     // the app's own git operations: brought in step whatever files.mergeExternalChanges says of other programs' edits
     mergeDisk: () => context.autosave.exclusive(merge),
@@ -377,13 +338,11 @@ export function createSession(options: SessionOptions): Session {
     compare: (cell, limit) => compareCell(context, cell, limit),
     exportPage: (request) => exportNotebook(context, request, options.realm.secrets.view("file")),
     realm: { ...realm, restart: runs.restartRealm },
-    debug,
     secretsChanged: () => {
       sendSecrets(context, options.realm.secrets.kernelSecrets());
     },
     close: async () => {
       watch.close();
-      await debug.close();
       await context.autosave.flush();
       context.autosave.close();
       realm.close();

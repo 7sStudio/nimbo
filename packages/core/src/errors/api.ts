@@ -212,18 +212,6 @@ export class NotAvailable extends ApiError {
   }
 }
 
-export class NotPaused extends ApiError {
-  declare readonly data: { readonly command: string };
-  constructor(data: { readonly command: string }, options: Cause = {}) {
-    super(1014, {
-      name: "NotPaused",
-      message: `Nothing is paused there: ${data.command} needs a paused realm (the kernel, or the headless page with realm client).`,
-      data,
-      ...options,
-    });
-  }
-}
-
 const bridgeCallFailedMessage = (error: ErrorInfo): string =>
   `The server function failed: ${error.name}: ${error.message}`;
 

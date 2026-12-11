@@ -2,7 +2,7 @@
 // the gap beside it. The side panel (left) holds what exists before the notebook runs (and Run and Debug, as VS Code), the inspector (right) what
 // exists once it runs, the bottom panel the logs; the two categories never mix. Kept in localStorage under
 // jsnb.ui.layout; a size is in rem and null until the user drags, when the CSS default applies.
-const sideViews = ["explorer", "search", "environment", "agent", "debug"] as const;
+const sideViews = ["explorer", "search", "environment", "agent"] as const;
 export type SideView = (typeof sideViews)[number];
 const bottomTabs = ["console", "activity", "kernelLog", "problems"] as const;
 export type BottomTab = (typeof bottomTabs)[number];
@@ -49,7 +49,6 @@ const places: Readonly<Record<string, Place>> = {
   packages: { region: "side", view: "environment" },
   secrets: { region: "side", view: "environment" },
   agent: { region: "side", view: "agent" },
-  debug: { region: "side", view: "debug" },
   inspector: { region: "inspector" },
   pinned: { region: "inspector", section: "pinned" },
   variables: { region: "inspector", section: "variables" },

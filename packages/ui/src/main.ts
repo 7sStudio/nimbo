@@ -96,7 +96,6 @@ function mountNotebook(page: PageAddress): void {
     if (!started) return;
     if (page.watch === true) {
       useNotebookStore().setAttach({ state: "watching" });
-      useUiStore().openPlace({ region: "side", view: "debug" });
     } else mountRealm(document);
     selectLinkedCell();
   });

@@ -130,11 +130,6 @@ export async function snapshotCell(
   const { attachment } = state;
   if (!attachment) throw new RealmNotAttached({ notebook: context.ref });
   const own = attachment.kind === "headless" ? given.headless : undefined;
-  if (own !== undefined && context.hooks.pageDebug.paused())
-    throw new NotAvailable({
-      feature: "cell.snapshot",
-      reason: "the client page is paused in the debugger; resume it (debug.resume) first.",
-    });
   const { image: drawn, imageFailed, ...asked } = await askPage(context, deps, attachment, request);
   const read = asked.rendered ? asked : { ...asked, text: notRendered };
   if (request.image === undefined || !read.rendered) return read;

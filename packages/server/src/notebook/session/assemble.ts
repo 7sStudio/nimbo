@@ -7,7 +7,6 @@ import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 import { kernelLogPath } from "../../files/logs/kernelLog.js";
 import { KernelSupervisor } from "../../kernel/supervisor.js";
-import type { Adapter } from "../../kernel/debug/adapter.js";
 import type { JsonEngines } from "../query/engines.js";
 import type { RealmDeps } from "../realm/state.js";
 import { createCellStore } from "./cells.js";
@@ -17,7 +16,6 @@ import { savesOutputs, textOf } from "./fileForm.js";
 import type { FileHooks } from "./sessionFile.js";
 import { autosaverOf, followingKernelLog, livePlace } from "./sessionFile.js";
 import { createExportsClock } from "./runs/exportsClock.js";
-import { createPauseClock } from "../../kernel/pauses.js";
 import { createRetained } from "./runs/retained.js";
 
 export type SessionOptions = {
@@ -45,8 +43,6 @@ export type SessionOptions = {
   readonly realm: RealmDeps;
   /** How long the session waits for its kernel's snapshot or bindings answer and its page's reset. */
   readonly requestTimeoutMs: number;
-  /** The daemon's js-debug, which the notebook's debugger attaches to its kernel. */
-  readonly debugAdapter: Adapter;
   /** A save found nothing at the notebook's path: the workspace looks for where the file moved (moves.ts). */
   readonly missing?: () => Promise<void>;
   /** How often the file is stat'ed for an external edit the folder's events missed (watch.ts); 2 s by default. */
@@ -153,16 +149,6 @@ const defaultHooks = (): SessionHooks => ({
   kernelEnded: () => undefined,
   beforeServerRun: () => Promise.resolve(),
   beforeClientRun: () => Promise.resolve(),
-  debuggerLines: () => [],
-  debugPause: (realm) => Promise.resolve({ realm, reason: "pause" }),
-  pageDebug: {
-    clock: createPauseClock(),
-    paused: () => false,
-    held: () => false,
-    release: () => Promise.resolve(undefined),
-    closing: () => undefined,
-  },
-  debugResumed: () => Promise.resolve(),
   events: () => undefined,
   disposeClient: () => undefined,
   pageAttached: () => false,

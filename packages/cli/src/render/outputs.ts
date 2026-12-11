@@ -62,17 +62,6 @@ function outputText(output: Output, cell: string): string {
   }
 }
 
-/** Where a realm is paused and the verbs that go on from there, for a run whose wait answered on the pause. */
-function pausedNote(execution: Execution): string | undefined {
-  const { paused } = execution;
-  if (paused === undefined) return undefined;
-  const where =
-    paused.cell === undefined ? "" : ` at ${paused.cell} line ${String(paused.line ?? "?")}`;
-  const what = paused.realm === "client" ? "the client page" : "the kernel";
-  const stale = paused.stale === true ? ", in the cell's code from before its last edit" : "";
-  return ` (${what} is paused in the debugger${where}${stale}: ${paused.reason})\n  nimbo debug stack to see where, nimbo debug resume to go on`;
-}
-
 /** `, run by claude-code over MCP`, `, run over the CLI`; "" for a run asked for at the page. */
 function requesterNote(execution: Execution): string {
   const words = runByWords(execution.requestedBy);
@@ -87,7 +76,7 @@ function statusLine(execution: Execution, requester: boolean): string {
   const waited = execution.timedOut === true ? " (still running; the wait timed out)" : "";
   const by = requester ? requesterNote(execution) : "";
   const saved = execution.restored === true ? " (saved: an earlier session's run)" : "";
-  return `${execution.cell} ${execution.id} ${execution.status}${took}${by}${saved}${pausedNote(execution) ?? waited}\n`;
+  return `${execution.cell} ${execution.id} ${execution.status}${took}${by}${saved}${waited}\n`;
 }
 
 /**

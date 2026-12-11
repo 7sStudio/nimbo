@@ -10,8 +10,6 @@ import type { CDPSession, CookieData, Page } from "puppeteer-core";
 import { z } from "zod";
 
 import type { Log } from "../../events/log.js";
-import type { CdpRelay } from "../debug/relay.js";
-import { openPageRelay } from "./relay.js";
 
 export type PageTarget = {
   /** `http://127.0.0.1:<port>`: the only origin the page's top frame may load. */
@@ -53,10 +51,7 @@ export type GuardedPage = {
   readonly startRealm: (start: RealmStart) => Promise<void>;
   /** Runs a debug window's notebook view with `token`: the notebook page loaded with `?watch` waits for it. */
   readonly startView: (token: string) => Promise<void>;
-  /** A new CDP relay to this page for js-debug (relay.ts). */
-  readonly relay: () => Promise<CdpRelay>;
-  /** Ends the JavaScript the page runs now, or the next it runs: a page paused in the debugger ends what it paused in
-   * once it resumes (the page answers only then, so this does not wait for it). */
+  /** Ends the JavaScript the page runs now. */
   readonly terminate: () => void;
   /** A PNG of the cell's container, scaled down until it fits `maxBytes`; undefined when it has no box; "timeout" when
    * the page did not let itself be taken within `timeoutMs`. */
@@ -237,7 +232,6 @@ export async function guardPage(
       startRealm: ({ token, notebook, key }) =>
         callEntry(page, "__nimboHeadless", [token, notebook, key]),
       startView: (token) => callEntry(page, "__nimboWatch", [token]),
-      relay: () => openPageRelay(page, { dir: options.dir, log }),
       terminate: () => {
         cdp.send("Runtime.terminateExecution").catch((error: unknown) => {
           log.debug({ err: error }, "the headless page did not take Runtime.terminateExecution");

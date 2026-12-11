@@ -6,7 +6,7 @@ import type { CellAnalysis } from "@jsnb/core";
 import { afterRun, cellUrl, isJsnbError, MissingPackage } from "@jsnb/core";
 import type { NodeKernel } from "@jsnb/kernel-node";
 import { missingPackages } from "@jsnb/kernel-node";
-import { transform, withDebuggerStatements } from "@jsnb/transform";
+import { transform } from "@jsnb/transform";
 
 import { clientNameError } from "../../realm/names.js";
 import type { SessionContext } from "../context.js";
@@ -33,23 +33,12 @@ const failed = (error: unknown, record: CellRecord): Prepared => ({
   ending: { status: "error", durationMs: 0, error: runError(error, record.id, record.source) },
 });
 
-/** A client cell's code with a `debugger;` on each breakpoint line; it goes without them if they break it. */
-function clientSource(context: SessionContext, record: CellRecord): string {
-  const lines = context.hooks.debuggerLines(record.id);
-  if (record.type !== "client" || lines.length === 0) return record.source;
-  try {
-    return withDebuggerStatements(record.source, lines);
-  } catch {
-    return record.source;
-  }
-}
-
 /** The transform with the cell's URL, or the ending of a run whose cell does not parse (a result). */
 export function compileCell(context: SessionContext, record: CellRecord): Prepared {
   try {
     return {
       ok: true,
-      compiled: transform(clientSource(context, record), {
+      compiled: transform(record.source, {
         filename: cellUrl(context.ref, record.id),
       }),
     };

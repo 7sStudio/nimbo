@@ -2,7 +2,6 @@
 import { z } from "zod";
 
 import { Cell } from "./cell.js";
-import { DebugState } from "./debug.js";
 import { CellId } from "./ids.js";
 
 export const KernelState = z.enum(["starting", "idle", "busy", "paused", "dead"]);
@@ -50,8 +49,6 @@ export const NotebookState = z
     /** The session took unsaved text from the recovery copy a previous session left: when it was
      * written. */
     recovered: z.string().optional(),
-    /** The debugger's state: breakpoints, and where a paused realm stopped. */
-    debug: DebugState.optional(),
     /** execution.autoRunDependents at work: the dependent running and those waiting, in run order. */
     autoRun: z
       .object({ running: CellId.nullable(), pending: z.array(CellId).readonly() })

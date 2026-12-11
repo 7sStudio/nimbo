@@ -3,14 +3,12 @@
 import type {
   Cell,
   CellId,
-  DebugState,
   Diagnostic,
   EventEnvelope,
   EventOf,
   Execution,
   NotebookState,
 } from "@jsnb/core";
-import { debugAfter } from "@jsnb/core";
 
 import type { GraphEntry, Mirror } from "./mirror.js";
 import { mapCell, reindexed } from "./mirror.js";
@@ -19,18 +17,6 @@ type Notebook = NotebookState;
 
 const withNotebook = (mirror: Mirror, next: (notebook: Notebook) => Notebook): Mirror =>
   mirror.notebook === null ? mirror : { ...mirror, notebook: next(mirror.notebook) };
-
-/** The debugger's state before the daemon said anything of it: off, no breakpoint. */
-export const noDebug: DebugState = {
-  state: "off",
-  paused: null,
-  pauses: [],
-  realms: { server: "off", client: "off" },
-  breakpoints: [],
-};
-
-const withDebug = (mirror: Mirror, next: (debug: DebugState) => DebugState): Mirror =>
-  withNotebook(mirror, (notebook) => ({ ...notebook, debug: next(notebook.debug ?? noDebug) }));
 
 /** An edit: the cells change and autosave has something to write. */
 const edited = (mirror: Mirror, cells: (cells: readonly Cell[]) => readonly Cell[]): Mirror => {
@@ -130,11 +116,6 @@ function applied(mirror: Mirror, event: EventEnvelope): Mirror {
       };
     case "notebook.reconciled":
       return { ...mirror, external: { ...event.data, seq: event.seq } };
-
-    case "debug.paused":
-    case "debug.resumed":
-    case "debug.breakpoints":
-      return withDebug(mirror, (debug) => debugAfter(debug, event));
 
     case "cell.added":
       return edited(mirror, (cells) => added(cells, event.data.cell));

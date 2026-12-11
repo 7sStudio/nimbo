@@ -1,7 +1,6 @@
 // Execution and ExecutionSummary: one run of a cell, in full and as the cell's last-run summary.
 import { z } from "zod";
 
-import { DebugPause } from "./debug.js";
 import { CellId, ExecutionId } from "./ids.js";
 import { ErrorInfo, Output } from "./output.js";
 import { Requester } from "./requester.js";
@@ -21,9 +20,6 @@ export const Execution = z
     endedAt: z.string().optional(),
     durationMs: z.number().optional(),
     timedOut: z.boolean().optional(),
-    /** A waiting cell.run or notebook.run answered early: a realm (the kernel, or the headless page) is paused in the
-     * debugger, where and why (the run goes on once it resumes; `timedOut` is true with it). */
-    paused: DebugPause.optional(),
     outputs: z.array(Output).readonly(),
     error: ErrorInfo.optional(),
     /** A run notebook.run's stopOnError ended `interrupted` before it started: the cell whose run failed. */

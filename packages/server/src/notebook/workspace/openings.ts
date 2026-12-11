@@ -8,7 +8,6 @@ import type { IdGenerator, Settings } from "@jsnb/core";
 import { NotebookExists, NotebookNotFound } from "@jsnb/core";
 import type { KernelEntry } from "@jsnb/kernel-node";
 
-import type { Adapter } from "../../kernel/debug/adapter.js";
 import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 
@@ -37,7 +36,6 @@ export type NotebooksOptions = {
   readonly sqlDirectory: string;
   readonly realm: RealmDeps;
   readonly requestTimeoutMs: number;
-  readonly debugAdapter: Adapter;
   /** Announces the workspace's notebook list after a command changed it (notebooks.changed); never rejects. */
   readonly listChanged: () => Promise<void>;
   /** Where the notebooks' recovery copies live. */

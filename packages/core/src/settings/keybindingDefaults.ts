@@ -50,17 +50,6 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   ...row(["Mod+Shift+E"], "ui.home.view.open", "home", { view: "explorer" }),
   ...row(["Alt+F5"], "ui.diff.next"),
   ...row(["Alt+Shift+F5"], "ui.diff.previous"),
-  // the debugger, VS Code's keys, each only where it acts, so the browser keeps F5 (reload), F6 (address bar), F11
-  // (full screen) and Shift F5 the rest of the time; Ctrl Shift F5 starts, as Ctrl F5 is the browsers' hard reload on
-  // Linux and macOS's toolbar focus
-  ...row(["Ctrl+Shift+F5"], "ui.debug.start", "notebook && !fieldFocus"),
-  ...row(["F5"], "ui.debug.continue", "notebook && debugPaused"),
-  ...row(["F6"], "ui.debug.pause", "notebook && debugRunning && !fieldFocus"),
-  ...row(["F10"], "ui.debug.stepOver", "notebook && debugPaused"),
-  ...row(["F11"], "ui.debug.stepInto", "notebook && debugPaused"),
-  ...row(["Shift+F11"], "ui.debug.stepOut", "notebook && debugPaused"),
-  ...row(["Shift+F5"], "ui.debug.stop", "notebook && inDebugMode && !fieldFocus"),
-  ...row(["F9"], "ui.debug.toggleBreakpoint", "notebook && editMode"),
   // the editor's comment keys, VS Code's; a chord's second key is also taken without its modifier
   ...row(["Mod+/"], "ui.editor.toggleLineComment", "notebook && editMode"),
   ...row(["Mod+K Mod+C", "Mod+K C"], "ui.editor.addLineComment", "notebook && editMode"),
@@ -68,7 +57,6 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   ...row(["Alt+Shift+A"], "ui.editor.toggleBlockComment", "notebook && editMode"),
   // VS Code's Trigger Suggest keys; Ctrl Space is often macOS's input source switch, so Cmd I and Alt Esc stand by
   ...row(["Ctrl+Space", "Mod+I", "Alt+Escape"], "ui.editor.triggerSuggest", "notebook && editMode"),
-  ...row(["Mod+Shift+D"], "ui.panel.open", nb, { which: "debug" }),
   // the context menu key, as VS Code opens a focused item's menu
   ...row(["Shift+F10"], "ui.cellMenu.open", nbCommand),
   ...row(["Alt+Enter"], "ui.run.insertBelow", nb),

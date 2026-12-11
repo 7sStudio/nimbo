@@ -97,7 +97,6 @@ const areaSummaries: Readonly<Record<string, string>> = {
   realm: "the page that runs client cells: status and restart",
   packages: "list, add, remove and search packages",
   secrets: "list, set, flag and remove the secrets in the workspace's .env",
-  debug: "debug cells: breakpoints, stepping, the stack and variables",
   settings: "read and change settings",
   keybindings: "list and change keyboard shortcuts",
   examples: "list and copy the example notebooks",

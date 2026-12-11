@@ -16,7 +16,6 @@ import { editorState, grammarOf, reconfigure, replaceWith } from "../editor/setu
 import { editorActions } from "../editor/comments";
 import type { EditorAction } from "../commands/command";
 import { addTypedEditor } from "../store/typed";
-import { useEditorDebug } from "./useEditorDebug";
 import { useEditorLanguage } from "./useEditorLanguage";
 import type { Caret } from "../store/ui";
 
@@ -68,7 +67,6 @@ const language = useEditorLanguage(
   () => view,
   () => props.diagnostics ?? null,
 );
-const debugGutter = useEditorDebug(props);
 /** The last run's syntax error is underlined: the user's first change to the text clears it (it no longer ran). */
 let underlined = false;
 
@@ -146,7 +144,6 @@ onMounted(() => {
   parts = made.parts;
   view = new EditorView({ parent: host.value, state: made.state });
   language.mounted(view, parts.lsp);
-  debugGutter.mounted(view, parts.debug);
   underlined = props.syntax !== null;
   marked = (props.failedLine ?? null) !== null;
   if (props.editing) focusAt(props.caret);
@@ -241,7 +238,6 @@ watch(
 onBeforeUnmount(() => {
   unregister?.();
   language.unmounted();
-  debugGutter.unmounted();
   view?.destroy();
   view = undefined;
 });

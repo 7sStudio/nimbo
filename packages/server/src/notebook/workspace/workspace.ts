@@ -17,7 +17,6 @@ import { notebookList } from "../../files/notebooks/list.js";
 import type { JsnbDir } from "../../files/workspaceDir.js";
 import type { Language, LanguageOptions } from "../language/language.js";
 import { createLanguage } from "../language/language.js";
-import { createAdapter } from "../../kernel/debug/adapter.js";
 import type { JsonEngines } from "../query/engines.js";
 import { createJsonEngines } from "../query/engines.js";
 import type { HeadlessService } from "../realm/headlessService.js";
@@ -97,8 +96,6 @@ export type WorkspaceOptions = {
   readonly moveCheckMs?: number;
   /** How often the notebook list is read again for files created, deleted or renamed outside nimbo; default 5 s. */
   readonly listCheckMs?: number;
-  /** The debug windows' browser runs headless (the tests'). */
-  readonly debugWindowsHeadless?: boolean;
   /** The language worker's options (the tests hear each worker started). */
   readonly languageWorker?: LanguageOptions["worker"];
 };
@@ -226,15 +223,11 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     },
   );
   const headless = headlessOf(options, settings, { window: false, headed: false });
-  const headed = options.debugWindowsHeadless !== true;
-  const windows = headlessOf(options, settings, { window: true, headed });
-  const realm = { secrets: redactor, publicEnv: secrets.publicEnv, headless, windows };
-  const debugAdapter = createAdapter({ log });
+  const realm = { secrets: redactor, publicEnv: secrets.publicEnv, headless };
   const readNodeVersion = binaryNodeVersion();
   const kernelNodePath = (): string | null => settings.current()["kernel.nodePath"];
   const listChanged = announcer(facts.root, () => notebooks.openRefs(), bus, log); // read once created
   const notebooks = createNotebooks({
-    debugAdapter,
     root: facts.root,
     logsDir: jsnb.logs,
     bus,
@@ -312,11 +305,10 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
       stopSecretsWatch();
       stopHeadlessWatch();
       stopListWatch();
-      debugAdapter.stop();
       await language.close();
       await packages.close();
       await notebooks.closeAll();
-      await Promise.all([headless?.stop(), windows?.stop()]);
+      await headless?.stop();
       await engines.dispose();
       settings.close();
       keybindings.close();

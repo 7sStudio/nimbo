@@ -16,22 +16,6 @@ import {
   cellSnapshot,
   cellUpdate,
 } from "./cell.js";
-import {
-  debugEvaluate,
-  debugPause,
-  debugRemoveBreakpoint,
-  debugResume,
-  debugScope,
-  debugSetBreakpoint,
-  debugStack,
-  debugStepInto,
-  debugStepOut,
-  debugStepOver,
-  debugState,
-  debugUnwatch,
-  debugVariables,
-  debugWatch,
-} from "./debug.js";
 import type { AnyCommand } from "./define.js";
 import { eventsSubscribe } from "./events.js";
 import { examplesCopy, examplesList } from "./examples.js";
@@ -157,20 +141,6 @@ export const commands: readonly AnyCommand[] = [
   secretsAccept,
   secretsRemove,
   eventsSubscribe,
-  debugState,
-  debugSetBreakpoint,
-  debugRemoveBreakpoint,
-  debugPause,
-  debugResume,
-  debugStepOver,
-  debugStepInto,
-  debugStepOut,
-  debugStack,
-  debugScope,
-  debugVariables,
-  debugEvaluate,
-  debugWatch,
-  debugUnwatch,
   settingsGet,
   settingsSet,
   settingsSchemaCommand,

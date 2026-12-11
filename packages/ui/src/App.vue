@@ -36,14 +36,7 @@ const SettingsPage = defineAsyncComponent(() => import("./panel/SettingsPage.vue
 const KeybindingsPage = defineAsyncComponent(() => import("./panel/KeybindingsPage.vue"));
 const InspectorRail = defineAsyncComponent(() => import("./panel/InspectorRail.vue"));
 const DiffPage = defineAsyncComponent(() => import("./diff/DiffPage.vue"));
-const DebugToolbar = defineAsyncComponent(() => import("./app/DebugToolbar.vue"));
 const LessonFooter = defineAsyncComponent(() => import("./app/LessonFooter.vue"));
-/** VS Code's debug toolbar shows while a session runs: here while the kernel is paused, or runs a cell under the
- * debugger. */
-const debugging = computed(() => {
-  const state = notebook.mirror.notebook?.debug?.state ?? "off";
-  return state === "paused" || (state === "running" && notebook.runningCell !== null);
-});
 
 const dispatcher = useDispatcher();
 const ui = useUiStore();
@@ -142,12 +135,6 @@ const pinnedFrom = computed(() => {
           />
           <DiffPage v-else-if="ui.page === 'diff'" @command="run" />
           <template v-else-if="notebook.mirror.notebook !== null">
-            <div
-              v-if="debugging"
-              class="ui:pointer-events-none ui:sticky ui:inset-bs-1 ui:z-(--z-toolbar) ui:flex ui:items-start ui:justify-center ui:block-0"
-            >
-              <DebugToolbar />
-            </div>
             <CellList />
             <LessonFooter
               v-if="notebook.mirror.notebook.path.startsWith('tutorial/')"

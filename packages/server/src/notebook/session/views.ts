@@ -1,13 +1,6 @@
 // What a session answers about itself: the NotebookState of notebook.get, the dependency graph of
 // notebook.graph (uses restricted to names other cells provide) and the failed last runs of notebook.errors.
-import type {
-  CellId,
-  DebugState,
-  ErrorInfo,
-  ExecutionId,
-  NotebookState,
-  RealmStatus,
-} from "@jsnb/core";
+import type { CellId, ErrorInfo, ExecutionId, NotebookState, RealmStatus } from "@jsnb/core";
 
 import type { SessionContext } from "./context.js";
 
@@ -31,11 +24,7 @@ export type ErrorsView = {
 };
 
 /** notebook.get's state; `realm` comes from the session's realm part. */
-export function stateOf(
-  context: SessionContext,
-  realm: RealmStatus,
-  debug: DebugState,
-): NotebookState {
+export function stateOf(context: SessionContext, realm: RealmStatus): NotebookState {
   const { savedAt, dirty, conflict, conflictCells } = context.autosave.state();
   return {
     path: context.ref,
@@ -46,7 +35,6 @@ export function stateOf(
     dirty,
     ...(conflict ? { conflict: { cells: [...conflictCells] } } : {}),
     ...(context.recovered === undefined ? {} : { recovered: context.recovered }),
-    debug,
     autoRun: context.hooks.autoRunState(),
   };
 }

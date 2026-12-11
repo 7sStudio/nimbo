@@ -78,8 +78,6 @@ export type Compartments = {
   readonly agent: Compartment;
   /** The language service's extensions (editor/language/host.ts): none until its chunk is loaded. */
   readonly lsp: Compartment;
-  /** The breakpoint gutter (debugGutter.ts): none until its chunk is loaded, never in a markdown cell. */
-  readonly debug: Compartment;
 };
 
 let grammars: Promise<typeof Grammars> | undefined;
@@ -147,7 +145,6 @@ function listeners(options: EditorOptions): Extension {
 function extensionsOf(options: EditorOptions, parts: Compartments): Extension[] {
   return [
     editorKeys(options.onLeave),
-    parts.debug.of([]),
     lineNumbers(),
     drawSelection(),
     textSelection,
@@ -196,7 +193,6 @@ export function editorState(
     failed: new Compartment(),
     agent: new Compartment(),
     lsp: new Compartment(),
-    debug: new Compartment(),
   };
   const state = EditorState.create({ doc, extensions: extensionsOf(options, parts) });
   return { state, parts };

@@ -4,7 +4,6 @@ import { z } from "zod";
 import { Route } from "./binding.js";
 import { Cell } from "./cell.js";
 import { ExecStatus } from "./execution.js";
-import { Breakpoint, DebugPause, DebugRealm, DebugStatus } from "./debug.js";
 import { CellId, ExecutionId } from "./ids.js";
 import { keybindingFilesSchema } from "./keybinding.js";
 import { CellDiagnostics } from "./language.js";
@@ -39,9 +38,6 @@ export const eventTypes = [
   "bridge.activity",
   "kernel.status",
   "realm.status",
-  "debug.paused",
-  "debug.resumed",
-  "debug.breakpoints",
   "packages.progress",
   "packages.done",
   "sql.progress",
@@ -118,18 +114,6 @@ export const eventData = {
   "bridge.activity": z.object({ at: z.string() }).readonly(),
   "kernel.status": KernelStatus,
   "realm.status": RealmStatus,
-  "debug.paused": DebugPause,
-  /** `realm` is not paused any more: `running` with the debugger still attached to it, `off` once it left (the kernel
-   * ended, the headless page closed); `notice` when it left unexpectedly (js-debug exited) and the daemon resumed the
-   * kernel itself. */
-  "debug.resumed": z
-    .object({
-      realm: DebugRealm,
-      state: DebugStatus.exclude(["paused"]),
-      notice: z.string().optional(),
-    })
-    .readonly(),
-  "debug.breakpoints": z.object({ breakpoints: z.array(Breakpoint).readonly() }).readonly(),
   "packages.progress": z.object({ names, line: z.string(), action: packageAction }).readonly(),
   "packages.done": z
     .object({
@@ -188,9 +172,6 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   envelope("bridge.activity"),
   envelope("kernel.status"),
   envelope("realm.status"),
-  envelope("debug.paused"),
-  envelope("debug.resumed"),
-  envelope("debug.breakpoints"),
   envelope("packages.progress"),
   envelope("packages.done"),
   envelope("sql.progress"),

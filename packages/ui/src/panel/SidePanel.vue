@@ -16,7 +16,6 @@ const bodies: Readonly<Record<SideView, Component>> = {
   search: lazy(() => import("./SearchView.vue")),
   environment: lazy(() => import("./EnvironmentView.vue")),
   agent: lazy(() => import("./AgentView.vue")),
-  debug: lazy(() => import("./DebugView.vue")),
 };
 const ui = useUiStore();
 </script>

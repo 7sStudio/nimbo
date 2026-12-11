@@ -41,20 +41,11 @@ const modeKeys: Readonly<Record<KeyMode, readonly string[]>> = {
   markdown: ["markdownEditing"],
 };
 
-const debugKeys: Readonly<Record<NonNullable<KeyContext["debug"]>, readonly string[]>> = {
-  running: ["inDebugMode", "debugRunning"],
-  paused: ["inDebugMode", "debugPaused"],
-};
-
-/** The context keys that hold on `page` with `modes` (modesOf's) and the debugger's `debug`, for the when clauses. */
-function contextOf(
-  page: KeyPage,
-  modes: readonly KeyMode[],
-  debug: KeyContext["debug"],
-): ReadonlySet<string> {
+/** The context keys that hold on `page` with `modes`, for the when clauses. */
+function contextOf(page: KeyPage, modes: readonly KeyMode[]): ReadonlySet<string> {
   const keys = modes.flatMap((mode) => modeKeys[mode]);
   const focus = keys.length === 0 ? ["fieldFocus"] : keys;
-  return new Set([page, ...focus, ...(debug === undefined ? [] : debugKeys[debug])]);
+  return new Set([page, ...focus]);
 }
 
 /** The keys an output viewer handles where its tree, grid or toolbar has the focus ('s last row): moving,
@@ -198,11 +189,10 @@ export function createShortcuts(dispatcher: Dispatcher, options: Options) {
     const first = takePending();
     const early = before(dispatcher, table, { combo, focus, overlay: context.overlay }, event);
     if (early !== undefined) return early === "ran";
-    const where = contextOf(page, context.overlay ? ["any"] : modes, context.debug);
+    const where = contextOf(page, context.overlay ? ["any"] : modes);
     const row = acting(rowFor(table, combo, first, where), context);
     if (row === undefined) {
-      if (startsChord(table, combo, contextOf(page, modes, context.debug)))
-        pending = { key: combo, at: now() };
+      if (startsChord(table, combo, contextOf(page, modes))) pending = { key: combo, at: now() };
       // true makes the listener prevent the browser's default (a chord's first key, Cmd S under Settings); a second key
       // that completes no chord is dropped as VS Code drops it, so Cmd K Cmd X never cuts nor Cmd K X types an x
       return pending !== undefined || first !== undefined || swallowsSave(combo, focus, context);

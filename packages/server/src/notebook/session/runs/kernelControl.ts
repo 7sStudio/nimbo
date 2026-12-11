@@ -95,7 +95,6 @@ export async function interruptRuns(
   try {
     if (kernel) {
       await interruptWithin(context, kernel);
-      await context.hooks.debugResumed();
     }
   } finally {
     if (page) ended = await page;

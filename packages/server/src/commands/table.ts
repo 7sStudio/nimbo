@@ -2,7 +2,6 @@
 // `commands`.
 import type { Bound } from "./bind.js";
 import { cellHandlers } from "./handlers/cell.js";
-import { debugHandlers } from "./handlers/debug.js";
 import { eventsHandlers } from "./handlers/events.js";
 import { examplesHandlers } from "./handlers/examples.js";
 import { cacheHandlers } from "./handlers/cache.js";
@@ -41,7 +40,6 @@ export function createCommandTable(services: Services): ReadonlyMap<string, Boun
     ...sqlHandlers(services),
     ...updateHandlers(services),
     ...languageHandlers(services),
-    ...debugHandlers(services),
   ];
   return new Map(bound.map((entry) => [entry.command.name, entry]));
 }

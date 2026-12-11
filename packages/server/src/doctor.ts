@@ -70,14 +70,7 @@ async function duckdbCheck(): Promise<
   }
 }
 
-async function jsDebugCheck(): Promise<Check & { readonly present: boolean }> {
-  const folder = fileURLToPath(new URL("../vendor/js-debug", import.meta.url));
-  if (!existsSync(folder)) return { ok: true, present: false, detail: "not bundled" };
-  const version = (await readFile(join(folder, "VERSION"), "utf8").catch(() => "")).trim();
-  return { ok: true, present: true, detail: version === "" ? "bundled" : `bundled, ${version}` };
-}
-
-/** The npm beside the Node running the daemon: the bundled one in a release. */
+/** The npm beside the Node running the daemon. */
 async function npmCheck(): Promise<Check> {
   const npm = join(dirname(process.execPath), "npm");
   if (!existsSync(npm)) return { ok: false, detail: `no npm beside ${process.execPath}` };
@@ -115,17 +108,16 @@ async function managerCheck(): Promise<
   }
 }
 
-const [esbuild, typescript, duckdb, jsDebug, npm, packageManager] = await Promise.all([
+const [esbuild, typescript, duckdb, npm, packageManager] = await Promise.all([
   esbuildCheck(),
   typescriptCheck(),
   duckdbCheck(),
-  jsDebugCheck(),
   npmCheck(),
   managerCheck(),
 ]);
 // DuckDB's handles and esbuild's service may outlive the checks: the answer is complete once written.
 process.stdout.write(
-  `${JSON.stringify({ esbuild, typescript, duckdb, jsDebug, npm, packageManager })}\n`,
+  `${JSON.stringify({ esbuild, typescript, duckdb, npm, packageManager })}\n`,
   () => {
     process.exit(0);
   },

@@ -53,10 +53,7 @@ export type ServerOptions = {
   /** The daemon's own process entry, which workspace.open runs to start another folder's daemon; default the built
    * `dist/main.js` beside this module, when this module is the built one. */
   readonly daemonEntry?: string;
-  /** The debug windows' browser runs headless, nothing drawn on a screen (the tests'); default false. */
-  readonly debugWindowsHeadless?: boolean;
-  /** The CLI entry (`dist/main.js` of the CLI that started this daemon), whose `textconv` git runs with this
-   * process's Node as the notebook text driver; default NIMBO_CLI_ENTRY, which the CLI sets for what it starts. */
+  /** The CLI entry (`dist/main.js` of the CLI that started this daemon). */
   readonly cliEntry?: string;
   /** Optional explicit bearer token (otherwise 32 random bytes). */
   readonly token?: string;
@@ -79,7 +76,6 @@ export type ResolvedOptions = {
   readonly requestTimeoutMs: number;
   readonly rootCheckMs: number;
   readonly daemonEntry: string | undefined;
-  readonly debugWindowsHeadless: boolean;
   readonly cliEntry: string | undefined;
   readonly token: string | undefined;
 };
@@ -101,7 +97,6 @@ const Plain = z.object({
   requestTimeoutMs: z.number().int().positive().max(maxTimerMs).optional(),
   rootCheckMs: z.number().int().positive().max(maxTimerMs).optional(),
   daemonEntry: z.string().min(1).optional(),
-  debugWindowsHeadless: z.boolean().optional(),
   cliEntry: z.string().min(1).optional(),
   token: z
     .string()
@@ -157,7 +152,6 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     logToStderr: options.logToStderr ?? false,
     ...limitsOf(options),
     daemonEntry: options.daemonEntry ?? builtEntry(),
-    debugWindowsHeadless: options.debugWindowsHeadless ?? false,
     cliEntry: options.cliEntry ?? cliEntryOf(process.env),
     token: options.token,
   };

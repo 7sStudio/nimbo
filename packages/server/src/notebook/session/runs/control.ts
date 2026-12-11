@@ -3,7 +3,7 @@
 // queues the selected cells in notebook order (markdown left out, client cells with no page listed as skipped) and
 // stops after an error when asked. A client cell run with no page (and none the headless realm can open) is the call
 // failure REALM_NOT_ATTACHED.
-import type { AutoRunReport, CellId, DebugPause, Execution, Selection } from "@jsnb/core";
+import type { AutoRunReport, CellId, Execution, Selection } from "@jsnb/core";
 import { resolveSelection } from "@jsnb/core";
 
 import type { SessionContext } from "../context.js";
@@ -14,7 +14,7 @@ import type { AutoRun } from "./autoRun.js";
 import { createExecution } from "./executions.js";
 import type { Batch, RunQueue } from "./queue.js";
 import { queuedRun } from "./queue.js";
-import { eitherPaused, pausableTimer } from "../../../kernel/pauses.js";
+import { pausableTimer } from "../../../kernel/pauses.js";
 
 export type Waiting = {
   readonly wait: boolean;
@@ -32,50 +32,33 @@ export type Runs = {
   readonly realmReady: () => Promise<void>;
 };
 
-/** How a caller's wait for a run ended: the run settled, the time ran out, or a realm is paused in the debugger. */
-type Waited = { readonly late: boolean; readonly paused?: DebugPause };
+type Waited = { readonly late: boolean };
 
-/** Waits for `done` at most `timeoutMs`, and no longer than until a realm (the kernel, the headless page) is paused in
- * the debugger: a paused realm runs nothing until someone resumes it, which the caller may be the one to do. */
+/** Waits for `done` at most `timeoutMs` (pausing the timer if an external debugger pauses the kernel via --inspect). */
 async function waited(
   context: SessionContext,
   done: Promise<void>,
   timeoutMs: number,
 ): Promise<Waited> {
-  const pauses = eitherPaused(context.kernel.pauses, context.hooks.pageDebug.clock);
   let timer: { readonly stop: () => void } | undefined;
-  let stopListening: (() => void) | undefined;
   const late = new Promise<Waited>((resolve) => {
-    timer = pausableTimer(timeoutMs, pauses, () => {
+    timer = pausableTimer(timeoutMs, context.kernel.pauses, () => {
       resolve({ late: true });
     });
   });
-  // a pause the debugger resumes on its own (a step left over from an ended run) is not one to answer on
-  const paused = new Promise<Waited>((resolve) => {
-    const heard = async (): Promise<void> => {
-      const realm = context.kernel.pauses.paused() ? "server" : "client";
-      const pause = await context.hooks.debugPause(realm);
-      if (pause !== undefined && pauses.paused()) resolve({ late: true, paused: pause });
-    };
-    stopListening = pauses.onPause(() => void heard());
-    if (pauses.paused()) void heard();
-  });
   try {
-    return await Promise.race([done.then(() => ({ late: false })), late, paused]);
+    return await Promise.race([done.then(() => ({ late: false })), late]);
   } finally {
     timer?.stop();
-    stopListening?.();
-    pauses.stop();
   }
 }
 
-/** The answer's form of a run: `timedOut` when the wait ended first, with where the kernel is paused when it is. */
+/** The answer's form of a run: `timedOut` when the wait ended first. */
 const answer = (execution: ExecutionRecord, wait: Waited): Execution =>
   wait.late && !terminalStatuses.has(execution.status)
     ? {
         ...toExecution(execution),
         timedOut: true,
-        ...(wait.paused === undefined ? {} : { paused: wait.paused }),
       }
     : toExecution(execution);
 
