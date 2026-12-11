@@ -95,6 +95,33 @@ function valueHtml(json: unknown, options: HtmlOptions): string {
   return grid ? gridHtml(grid, options) : treeHtml(json, options);
 }
 
+function httpCardHtml(data: string, options: HtmlOptions): string {
+  try {
+    const parsed: unknown = JSON.parse(data);
+    if (parsed === null || typeof parsed !== "object") return `<pre>${escapeHtml(data)}</pre>`;
+    const get = (key: string): unknown => Reflect.get(parsed, key);
+    const rawMethod = get("method");
+    const rawUrl = get("url");
+    const rawStatus = get("status");
+    const rawStatusText = get("statusText");
+    const method = typeof rawMethod === "string" ? rawMethod : "GET";
+    const url = typeof rawUrl === "string" ? rawUrl : "";
+    const status = typeof rawStatus === "number" ? rawStatus : 200;
+    const statusText = typeof rawStatusText === "string" ? rawStatusText : "";
+    const ms = get("durationMs");
+    const timing = typeof ms === "number" ? ` · ${String(Math.round(ms))} ms` : "";
+    const bodyKind = get("bodyKind");
+    const body = get("body");
+    const renderedBody =
+      bodyKind === "json"
+        ? valueHtml(body, options)
+        : `<pre>${escapeHtml(typeof body === "string" ? body : "")}</pre>`;
+    return `<div data-part="http"><p><strong>${escapeHtml(`${method} ${String(status)} ${statusText}`.trim())}</strong> ${escapeHtml(url)}${escapeHtml(timing)}</p>${renderedBody}</div>`;
+  } catch {
+    return `<pre>${escapeHtml(data)}</pre>`;
+  }
+}
+
 function displayHtml(
   input: ViewInput & { readonly kind: "display" },
   options: HtmlOptions,
@@ -105,6 +132,7 @@ function displayHtml(
       ? `<pre>${escapeHtml(input.data)}</pre>`
       : `<div class="jsnb-mermaid">${svg}</div>`;
   }
+  if (input.mime === "application/vnd.nimbo.http+json") return httpCardHtml(input.data, options);
   const parsed = displayJson(input);
   if (parsed !== undefined) return valueHtml(parsed.json, options);
   if (detect(input) !== "display") return `<pre>${escapeHtml(input.data)}</pre>`;

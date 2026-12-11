@@ -10,6 +10,7 @@ import type { EventsMessage } from "./builtins/emit.js";
 import { createEmit } from "./builtins/emit.js";
 import { createWorkspaceRequire } from "./builtins/imports.js";
 import type { RouteTable } from "./builtins/routes.js";
+import { createSql } from "./builtins/sql.js";
 import { createTimers } from "./builtins/timers.js";
 import type { Environment } from "./environment.js";
 import type { Sink, StreamName } from "./outputs/sink.js";
@@ -91,7 +92,9 @@ export function createBuiltins(deps: BuiltinsDeps): Builtins {
       emit: emitHere,
       encode: deps.encode,
       redact: deps.environment.redact,
+      cwd: deps.workspace,
     }),
+    sql: createSql(deps.workspace),
     route: deps.routes.route,
     routeUrl: deps.routes.routeUrl,
     emit: events.emit,

@@ -38,9 +38,12 @@ export function detectValue(json: unknown): "tree" | "grid" | "primitive" | "byt
   return gridOf(json) ? "grid" : "tree";
 }
 
-/** Mimes the renderer registry draws in v1: html and images. */
+/** Mimes the renderer registry draws natively: html, images, mermaid diagrams, and HTTP response cards. */
 export const isRenderedMime = (mime: string): boolean =>
-  mime === "text/html" || /^image\/[\w.+-]+$/.test(mime);
+  mime === "text/html" ||
+  mime === "text/vnd.mermaid" ||
+  mime === "application/vnd.nimbo.http+json" ||
+  /^image\/[\w.+-]+$/.test(mime);
 
 /** The mime of display.table (kernel-node's builtins): rows as JSON, shown as a grid. */
 export const tableMime = "application/vnd.jsnb.table+json";

@@ -6,6 +6,7 @@
 export const serverBuiltinNames = [
   "env",
   "display",
+  "sql",
   "route",
   "routeUrl",
   "emit",
@@ -38,6 +39,35 @@ const serverDisplay = `  export const display: {
     image(source: Uint8Array | ArrayBuffer | string, options?: { readonly mime?: string }): void;
     /** Renders a Mermaid diagram as a themed SVG via Pele. */
     mermaid(source: string): void;
+    /** Inspects a Fetch Response or HTTP response object with status badge, redacted headers, and formatted body. */
+    http(
+      response:
+        | Response
+        | {
+            readonly method?: string;
+            readonly url?: string;
+            readonly status: number;
+            readonly statusText?: string;
+            readonly durationMs?: number;
+            readonly headers?: Readonly<Record<string, string>>;
+            readonly body?: unknown;
+          },
+      options?: { readonly method?: string; readonly url?: string; readonly durationMs?: number },
+    ): Promise<void>;
+  };
+  /** Zero-dependency in-memory SQL helper backed by Node's built-in \`node:sqlite\`. */
+  export const sql: {
+    (strings: TemplateStringsArray, ...values: readonly unknown[]): Record<string, unknown>[];
+    /** Creates or replaces a SQLite table from an array of JS objects. */
+    from(table: string, rows: readonly unknown[]): { readonly table: string; readonly rows: number };
+    /** Loads a workspace \`.json\` or \`.csv\` file into a SQLite table. */
+    load(table: string, filePath: string): { readonly table: string; readonly rows: number };
+    /** Runs a parameterized SQL query and returns plain row objects. */
+    query(statement: string, params?: readonly unknown[]): Record<string, unknown>[];
+    /** Executes DDL/DML SQL statements. */
+    exec(statement: string): void;
+    /** Lists tables and row counts in the in-memory database. */
+    tables(): readonly { readonly name: string; readonly rows: number }[];
   };`;
 
 /** The declaration file of the server realm's built-ins. */

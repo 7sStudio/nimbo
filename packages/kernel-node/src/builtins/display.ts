@@ -17,6 +17,11 @@ export type DisplayOptions = {
 
 type TableOptions = { readonly columns?: readonly string[] };
 type ImageOptions = { readonly mime?: string };
+type HttpOptions = {
+  readonly method?: string;
+  readonly url?: string;
+  readonly durationMs?: number;
+};
 
 export type Display = {
   readonly html: (html: unknown) => void;
@@ -24,10 +29,13 @@ export type Display = {
   readonly table: (rows: unknown, options?: TableOptions) => void;
   readonly image: (source: unknown, options?: ImageOptions) => void;
   readonly mermaid: (source: unknown) => void;
+  readonly http: (response: unknown, options?: HttpOptions) => Promise<void>;
 };
 
 /** The mime of display.table: the rows' JSON, shown as a grid. */
 const tableMime = "application/vnd.jsnb.table+json";
+/** The mime of display.http: an HTTP response card (status, URL, headers, body). */
+const httpMime = "application/vnd.nimbo.http+json";
 
 type DisplayOutput = Extract<Output, { readonly kind: "display" }>;
 
@@ -127,6 +135,102 @@ function rowsOf(rows: unknown, columns: readonly string[] | undefined): readonly
   );
 }
 
+const sensitiveHeaders = new Set([
+  "authorization",
+  "proxy-authorization",
+  "cookie",
+  "set-cookie",
+  "x-api-key",
+]);
+
+const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);
+
+function isFetchResponse(value: unknown): value is Response {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "status" in value &&
+    typeof prop(value, "status") === "number" &&
+    "headers" in value &&
+    typeof prop(value, "clone") === "function"
+  );
+}
+
+function redactHeaders(
+  headers: Readonly<Record<string, string>>,
+  redact: (text: string) => string,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(headers)) {
+    out[k] = sensitiveHeaders.has(k.toLowerCase()) ? "***" : redact(v);
+  }
+  return out;
+}
+
+async function httpPayloadOf(
+  value: unknown,
+  options: HttpOptions | undefined,
+  redact: (text: string) => string,
+  encode: (v: unknown) => unknown,
+): Promise<Record<string, unknown>> {
+  if (isFetchResponse(value)) {
+    const cloned = value.clone();
+    const rawHeaders: Record<string, string> = {};
+    cloned.headers.forEach((v, k) => {
+      rawHeaders[k] = v;
+    });
+    const text = await cloned.text();
+    const contentType = cloned.headers.get("content-type") ?? "";
+    let body: unknown = redact(text);
+    let bodyKind: "json" | "text" = "text";
+    if (contentType.includes("json") || /^\s*[[{]/u.test(text)) {
+      try {
+        body = encode(JSON.parse(text));
+        bodyKind = "json";
+      } catch {
+        body = redact(text);
+      }
+    }
+    return {
+      method: options?.method ?? "GET",
+      url: redact(options?.url ?? cloned.url),
+      status: cloned.status,
+      statusText: cloned.statusText,
+      ...(options?.durationMs === undefined ? {} : { durationMs: options.durationMs }),
+      headers: redactHeaders(rawHeaders, redact),
+      bodyKind,
+      body,
+    };
+  }
+  const obj: object = value !== null && typeof value === "object" ? value : { body: value };
+  const rawHeaders: Record<string, string> = {};
+  const h = prop(obj, "headers");
+  if (h !== null && typeof h === "object") {
+    for (const [k, v] of Object.entries(h)) rawHeaders[k] = typeof v === "string" ? v : String(v);
+  }
+  const rawBody = prop(obj, "body");
+  const isText = typeof rawBody === "string";
+  const rawMethod = prop(obj, "method");
+  const rawUrl = prop(obj, "url");
+  const rawStatus = prop(obj, "status");
+  const rawStatusText = prop(obj, "statusText");
+  const rawDuration = prop(obj, "durationMs");
+  return {
+    method: options?.method ?? (typeof rawMethod === "string" ? rawMethod : "GET"),
+    url: redact(options?.url ?? (typeof rawUrl === "string" ? rawUrl : "")),
+    status: typeof rawStatus === "number" ? rawStatus : 200,
+    statusText: typeof rawStatusText === "string" ? rawStatusText : "",
+    ...(options?.durationMs !== undefined
+      ? { durationMs: options.durationMs }
+      : typeof rawDuration === "number"
+        ? { durationMs: rawDuration }
+        : {}),
+    headers: redactHeaders(rawHeaders, redact),
+    bodyKind: isText ? "text" : "json",
+    body: isText ? redact(rawBody) : encode(rawBody),
+  };
+}
+
 /** `display` for server cells. */
 export function createDisplay(options: DisplayOptions): Display {
   const cwd = options.cwd ?? process.cwd();
@@ -155,6 +259,10 @@ export function createDisplay(options: DisplayOptions): Display {
     mermaid: (source: unknown) => {
       const data = options.redact(typeof source === "string" ? source : String(source));
       options.emit({ kind: "display", mime: "text/vnd.mermaid", data });
+    },
+    http: async (response: unknown, httpOptions?: HttpOptions) => {
+      const payload = await httpPayloadOf(response, httpOptions, options.redact, options.encode);
+      options.emit({ kind: "display", mime: httpMime, data: stringify(payload) });
     },
   });
 }

@@ -6,6 +6,7 @@ import type { ShownView } from "../model/detect.js";
 import type { RendererRegistry } from "../vue/renderers.js";
 import { mergeRegistries } from "../vue/renderers.js";
 import HtmlRenderer from "./HtmlRenderer.vue";
+import HttpRenderer from "./HttpRenderer.vue";
 import ImageRenderer from "./ImageRenderer.vue";
 import MermaidRenderer from "./MermaidRenderer.vue";
 
@@ -14,6 +15,7 @@ export const defaultRenderers: RendererRegistry = {
     "text/html": HtmlRenderer,
     "image/*": ImageRenderer,
     "text/vnd.mermaid": MermaidRenderer,
+    "application/vnd.nimbo.http+json": HttpRenderer,
   },
   kinds: {},
 };
