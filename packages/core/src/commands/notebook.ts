@@ -177,13 +177,14 @@ export const notebookGraph = defineCommand({
 export const notebookExport = defineCommand({
   name: "notebook.export",
   description:
-    "Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted unless the user's secrets.redactFiles is off; no script runs in it. With path, also written there (inside the workspace).",
+    "Export the notebook as HTML or a standalone .ts script. With app: true, HTML omits code cells and chrome. Markdown and Mermaid render as static SVG with no scripts; secrets are redacted unless secrets.redactFiles is off.",
   input: z.object({
     notebook: NotebookRef,
-    format: z.literal("html").default("html"),
+    format: z.enum(["html", "ts"]).default("html"),
     outputs: z.boolean().default(true),
+    app: z.boolean().default(false),
     theme: z.enum(["light", "dark"]).optional(),
     path: z.string().optional(),
   }),
-  output: z.object({ html: z.string(), path: z.string().optional() }),
+  output: z.object({ html: z.string(), ts: z.string().optional(), path: z.string().optional() }),
 });

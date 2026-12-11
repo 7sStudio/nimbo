@@ -18,6 +18,8 @@ import { summarize, summaryParts } from "./summary.js";
 export type HtmlOptions = ValueHtmlOptions & {
   readonly title?: string;
   readonly theme?: "light" | "dark";
+  /** Renders a `text/vnd.mermaid` diagram source into an inline SVG string. */
+  readonly mermaid?: (source: string) => string | undefined;
 };
 
 export const csp =
@@ -97,6 +99,12 @@ function displayHtml(
   input: ViewInput & { readonly kind: "display" },
   options: HtmlOptions,
 ): string {
+  if (input.mime === "text/vnd.mermaid") {
+    const svg = options.mermaid?.(input.data);
+    return svg === undefined
+      ? `<pre>${escapeHtml(input.data)}</pre>`
+      : `<div class="jsnb-mermaid">${svg}</div>`;
+  }
   const parsed = displayJson(input);
   if (parsed !== undefined) return valueHtml(parsed.json, options);
   if (detect(input) !== "display") return `<pre>${escapeHtml(input.data)}</pre>`;

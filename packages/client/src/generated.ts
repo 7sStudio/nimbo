@@ -116,7 +116,7 @@ const notebook = (call: Caller) =>
     errors: bind(call, notebookErrors),
     /** Show what each cell defines, uses and exports. The dependency graph, from static analysis. */
     graph: bind(call, notebookGraph),
-    /** Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted unless the user's secrets.redactFiles is off; no script runs in it. With path, also written there (inside the workspace). */
+    /** Export the notebook as HTML or a standalone .ts script. With app: true, HTML omits code cells and chrome. Markdown and Mermaid render as static SVG with no scripts; secrets are redacted unless secrets.redactFiles is off. */
     export: bind(call, notebookExport),
     /** List type errors and unknown names in the notebook's code. In its code cells, or in one cell. */
     diagnostics: bind(call, notebookDiagnostics),

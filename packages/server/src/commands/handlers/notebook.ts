@@ -42,8 +42,8 @@ export function notebookHandlers({ workspace }: Services): readonly Bound[] {
     }),
     bind(notebookErrors, async ({ notebook }) => (await notebooks.require(notebook)).errors()),
     bind(notebookGraph, async ({ notebook }) => (await notebooks.require(notebook)).graph()),
-    bind(notebookExport, async ({ notebook, outputs, theme, path }) =>
-      (await notebooks.require(notebook)).exportPage({ outputs, theme, path }),
+    bind(notebookExport, async ({ notebook, format, outputs, app, theme, path }) =>
+      (await notebooks.require(notebook)).exportPage({ format, outputs, app, theme, path }),
     ),
   ];
 }

@@ -592,6 +592,9 @@ importers:
       marked:
         specifier: ~18.4.0
         version: 18.4.0
+      pele:
+        specifier: ^1.13.0
+        version: 1.13.0
       pino:
         specifier: ^10.4.0
         version: 10.4.0

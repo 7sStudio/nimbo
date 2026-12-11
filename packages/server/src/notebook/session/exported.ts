@@ -8,7 +8,8 @@ import type { CellId } from "@jsnb/core";
 import { cellName, compareRuns, Execution, InvalidParams } from "@jsnb/core";
 import { notebookToHTML } from "@jsnb/output-view/model";
 import type { NotebookHtmlCell } from "@jsnb/output-view/model";
-import { marked } from "marked";
+import { Marked } from "marked";
+import { render as renderMermaidSvg } from "pele";
 
 import { writeAtomically } from "../../files/atomicWrite.js";
 import type { SessionContext } from "./context.js";
@@ -32,7 +33,9 @@ export function compareCell(context: SessionContext, cell: CellId, limit: number
 }
 
 export type ExportRequest = {
+  readonly format?: "html" | "ts" | undefined;
   readonly outputs: boolean;
+  readonly app?: boolean | undefined;
   readonly theme?: "light" | "dark" | undefined;
   readonly path?: string | undefined;
 };
@@ -82,10 +85,10 @@ async function realAncestor(path: string): Promise<string> {
   return up === path ? path : realAncestor(up);
 }
 
-/** Where an export goes: an .html path inside the workspace, its folder made, never through a symbolic link. */
-async function exportTarget(root: string, path: string): Promise<string> {
-  if (isAbsolute(path) || !path.endsWith(".html"))
-    throw outside(path, "expected a relative .html path");
+/** Where an export goes: a relative `.html` or `.ts` path inside the workspace, never through a symbolic link. */
+async function exportTarget(root: string, path: string, ext: ".html" | ".ts"): Promise<string> {
+  if (isAbsolute(path) || !path.endsWith(ext))
+    throw outside(path, `expected a relative ${ext} path`);
   const target = resolve(root, path);
   const realRoot = await realpath(root);
   if (!inside(root, target) || !inside(realRoot, await realAncestor(dirname(target))))
@@ -99,23 +102,86 @@ async function exportTarget(root: string, path: string): Promise<string> {
   return target;
 }
 
-/** notebook.export: the page, and the workspace-relative path it was written to when `path` was given. */
+/** Renders Mermaid diagram markup via Pele synchronously; undefined when Pele cannot parse it. */
+function mermaidSvg(source: string): string | undefined {
+  try {
+    const result = renderMermaidSvg(source);
+    return result.svg.trimStart().startsWith("<svg") ? result.svg : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const exportMarked = new Marked({
+  gfm: true,
+  breaks: false,
+  async: false,
+  renderer: {
+    code({ text, lang }) {
+      if ((lang ?? "").trim().toLowerCase() === "mermaid") {
+        const svg = mermaidSvg(text);
+        if (svg !== undefined) return `<div class="jsnb-mermaid">${svg}</div>\n`;
+      }
+      return false;
+    },
+  },
+});
+
+/** Exports server cells as a clean, runnable standalone TypeScript script. */
+function exportScript(
+  context: SessionContext,
+  title: string,
+  redact: (text: string) => string,
+): string {
+  const parts: string[] = [`// Exported from ${title} by nimbo`, ""];
+  for (const record of context.cells.list()) {
+    if (record.type === "markdown") {
+      const heading = record.source
+        .split("\n")
+        .map((line) => line.trim())
+        .find((line) => line.startsWith("#"));
+      if (heading !== undefined) parts.push(`// ${heading.replace(/^#+\s*/u, "")}`);
+      continue;
+    }
+    if (record.type !== "server") continue;
+    const code = redact(record.source).trimEnd();
+    if (code === "") continue;
+    parts.push(code, "");
+  }
+  return `${parts.join("\n").trimEnd()}\n`;
+}
+
+/** notebook.export: the page (or standalone `.ts` script), and the workspace-relative path it was written to when `path` was given. */
 export async function exportNotebook(
   context: SessionContext,
   request: ExportRequest,
   redact: (text: string) => string,
-): Promise<{ html: string; path?: string }> {
+): Promise<{ html: string; ts?: string; path?: string }> {
   const title = basename(context.ref).replace(/(?:\.nimbo\.ts|\.jsnb)$/u, "");
+  if (request.format === "ts") {
+    const ts = exportScript(context, title, redact);
+    if (request.path === undefined) return { html: "", ts };
+    const target = await exportTarget(context.root, request.path, ".ts");
+    await writeAtomically(target, ts);
+    return { html: "", ts, path: relative(context.root, target).split("\\").join("/") };
+  }
   // the page's CSP blocks scripts already; a markdown cell's <script> is dropped so the page carries none
-  const markdown = (source: string): string =>
-    marked.parse(source, { async: false }).replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/giu, "");
+  const markdown = (source: string): string => {
+    const parsed = exportMarked.parse(source);
+    return (typeof parsed === "string" ? parsed : "").replace(
+      /<script\b[^>]*>[\s\S]*?<\/script\s*>/giu,
+      "",
+    );
+  };
   const html = notebookToHTML(exportCells(context, request.outputs, redact), {
     title,
     markdown,
+    mermaid: mermaidSvg,
+    ...(request.app === true ? { app: true } : {}),
     ...(request.theme === undefined ? {} : { theme: request.theme }),
   });
   if (request.path === undefined) return { html };
-  const target = await exportTarget(context.root, request.path);
+  const target = await exportTarget(context.root, request.path, ".html");
   await writeAtomically(target, html);
   return { html, path: relative(context.root, target).split("\\").join("/") };
 }
