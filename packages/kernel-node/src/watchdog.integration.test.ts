@@ -13,13 +13,14 @@ import { alive } from "./fixtures/launchWorld.js";
 import { startStandIn } from "./fixtures/standInDaemon.js";
 
 /** Node's permission model with everything a kernel uses allowed except threads, so the watchdog's Worker is refused. */
+const major = Number(process.versions.node.split(".")[0]);
 const noThreads = [
   "--permission",
   "--allow-fs-read=*",
   "--allow-fs-write=*",
   "--allow-inspector",
   "--allow-child-process",
-  "--allow-net",
+  ...(major >= 25 ? ["--allow-net"] : []),
 ];
 
 describe("a kernel whose watchdog cannot start", () => {

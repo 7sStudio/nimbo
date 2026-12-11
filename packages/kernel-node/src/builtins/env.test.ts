@@ -31,7 +31,9 @@ describe("createEnv reads", () => {
     const { env } = make({ A: "1", B: "2" });
     expect(Object.keys(env)).toEqual(["A", "B"]);
     expect("A" in env).toBe(true);
-    expect(inspect(env)).toBe("Proxy([Object: null prototype] { A: '1', B: '2' })");
+    expect(inspect(env)).toMatch(
+      /^(?:Proxy\()?\[Object: null prototype\] \{ A: '1', B: '2' \}\)?$/u,
+    );
   });
 });
 

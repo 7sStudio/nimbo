@@ -145,11 +145,10 @@ describe("toErrorInfo of a thrown value that fights back", () => {
     });
     const trap = throwing("trap");
     const hostile = new Proxy({}, { get: trap, getPrototypeOf: trap, ownKeys: trap, has: trap });
-    expect(toErrorInfo(hostile, context)).toEqual({
-      name: "Error",
-      message: "Proxy({})",
-      frames: [],
-      raw: "Proxy({})",
-    });
+    const hostileInfo = toErrorInfo(hostile, context);
+    expect(hostileInfo.name).toBe("Error");
+    expect(hostileInfo.frames).toEqual([]);
+    expect(hostileInfo.message).toMatch(/^(?:Proxy\()?\{\}\)?$/u);
+    expect(hostileInfo.raw).toBe(hostileInfo.message);
   });
 });
