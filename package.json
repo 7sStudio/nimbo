@@ -6,7 +6,7 @@
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "engines": {
-    "node": ">=26"
+    "node": ">=22"
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json && node tools/fetch-js-debug.mjs && pnpm --filter @jsnb/output-view build && pnpm --filter @jsnb/ui build",

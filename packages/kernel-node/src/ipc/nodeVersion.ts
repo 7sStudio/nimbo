@@ -1,11 +1,11 @@
-// The Node check: kernels run on Node 26 or later; the version of kernel.nodePath is asked of that
+// The Node check: kernels run on Node 22 or later; the version of kernel.nodePath is asked of that
 // binary itself, the daemon's own is read in place.
 import { execFile } from "node:child_process";
 
 import { UnsupportedNode } from "./errors.js";
 
 /** The oldest Node major kernels run on. */
-export const minimumNodeMajor = 26;
+export const minimumNodeMajor = 22;
 
 type Found = { readonly version: string; readonly cause?: unknown };
 
@@ -29,7 +29,7 @@ export async function nodeVersionOf(nodePath: string | undefined): Promise<strin
   return nodePath === undefined ? process.versions.node : (await versionOf(nodePath)).version;
 }
 
-/** Resolves when the Node at `nodePath` (the daemon's when undefined) is 26 or later; else rejects UnsupportedNode. */
+/** Resolves when the Node at `nodePath` (the daemon's when undefined) is 22 or later; else rejects UnsupportedNode. */
 export async function checkNodeVersion(nodePath: string | undefined): Promise<void> {
   const found: Found =
     nodePath === undefined ? { version: process.versions.node } : await versionOf(nodePath);
