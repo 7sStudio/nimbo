@@ -52,7 +52,7 @@ export function createImport(options: ImportOptions): (specifier: string) => Pro
     return load;
   };
   return async (specifier) => {
-    if (/\.vue(?:[?#]|$)/i.test(specifier)) throw new ClientOnlyModule({ spec: specifier });
+    if (/\.(?:vue|css)(?:[?#]|$)/i.test(specifier)) throw new ClientOnlyModule({ spec: specifier });
     if (isPath(specifier)) return options.load(pathUrl(options.workspace, specifier));
     if (specifier.startsWith("file:")) return options.load(specifier);
     // Kept once loaded; until then every import asks again (Node caches the module), so a load that failed, or that an

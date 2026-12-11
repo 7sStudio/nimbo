@@ -34,6 +34,7 @@ import { moveSidecarState } from "../../files/notebooks/sidecarState.js";
 import { recoverOnOpen, recoveryKeeper } from "./recoveryCopy.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
 import { diffDisk } from "./diffDisk.js";
+import { watchLocalModules } from "./moduleWatch.js";
 import { reloadSession } from "./reload.js";
 import { disposeDeleted } from "./runs/disposeDeleted.js";
 import type { SessionRuns } from "./runApi.js";
@@ -304,6 +305,12 @@ export function createSession(options: SessionOptions): Session {
       if (on()) await context.autosave.exclusive(merge);
     },
   });
+  const localModules = watchLocalModules(context);
+  const prevEdited = context.hooks.edited;
+  context.hooks.edited = (cell, before) => {
+    prevEdited(cell, before);
+    localModules.refresh();
+  };
   const opened = recoveryParts(options, context, { state, hook });
   return {
     ...runs,
@@ -342,6 +349,7 @@ export function createSession(options: SessionOptions): Session {
       sendSecrets(context, options.realm.secrets.kernelSecrets());
     },
     close: async () => {
+      localModules.close();
       watch.close();
       await context.autosave.flush();
       context.autosave.close();
