@@ -53,9 +53,11 @@ function certificate(options: {
   readonly extensions: readonly Buffer[];
 }): string {
   const now = Date.now();
+  const serial = randomBytes(8);
+  serial[0] = ((serial[0] ?? 0) | 0x01) & 0x7f;
   const tbs = sequence(
     explicit(0, integer(Buffer.from([2]))),
-    integer(randomBytes(8)),
+    integer(serial),
     ecdsaSha256,
     name(options.issuer),
     sequence(time(new Date(now - 3_600_000)), time(new Date(now + 86_400_000))),

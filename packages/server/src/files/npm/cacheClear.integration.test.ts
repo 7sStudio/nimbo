@@ -32,7 +32,7 @@ describe("cache.clear", () => {
       expect(existsSync(`${cache}/@demo/lib@1.2.3/meta.json`)).toBe(true);
       await daemon.client.cache.clear({});
       expect(await daemon.client.cache.clear({})).toEqual({ entries: 0, bytes: 0 });
-      expect((await readdir(ws.path(".nimbo/cache"))).sort()).toEqual(["npm", "sql"]);
+      expect((await readdir(ws.path(".nimbo/cache"))).sort()).toEqual(["npm"]);
     });
   });
 

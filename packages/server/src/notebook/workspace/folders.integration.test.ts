@@ -19,7 +19,7 @@ async function world(ws: Workspace) {
   const home = await within(ws, "home");
   await writeFile(home.path("first.jsnb"), '{ "version": 1, "cells": [] }\n');
   const projects = await within(ws, "projects");
-  for (const name of ["alpha", "beta/.jsnb", "beta/inner", ".hidden/deep", "10-ten", "2-two"])
+  for (const name of ["alpha", "beta/.nimbo", "beta/inner", ".hidden/deep", "10-ten", "2-two"])
     await mkdir(projects.path(name), { recursive: true });
   for (const name of ["one.jsnb", "two.jsnb", "secret-notes.txt"])
     await writeFile(projects.path("alpha", name), "x");

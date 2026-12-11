@@ -96,7 +96,7 @@ describe("display", () => {
 
   it("cannot be changed", () => {
     const { display } = capture();
-    expect(Object.keys(display)).toEqual(["html", "json", "table", "image"]);
+    expect(Object.keys(display)).toEqual(["html", "json", "table", "image", "mermaid", "http"]);
     expect(Object.isFrozen(display)).toBe(true);
   });
 });

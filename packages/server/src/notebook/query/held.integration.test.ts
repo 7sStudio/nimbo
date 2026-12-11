@@ -74,7 +74,8 @@ describe("retained values past outputs.retainMaxBytes in the engine", () => {
     await withWorkspace(async (ws) => {
       const workspace = await openTestWorkspace(ws);
       try {
-        // each notebook retains its 409 KB value, which the engine cannot hold both of
+        // each notebook retains its ~409 KB value, which the engine cannot hold both of within 600 KB;
+        // `$[?@.i == $[1].i].i` has a non-linear filter so jsonpath runs it in the worker and enforces eviction
         await workspace.settings.set("outputs.retainMaxBytes", 600_000, "workspace");
         const [a, b] = await Promise.all(
           ["a.jsnb", "b.jsnb"].map((ref) => workspace.notebooks.create(ref)),
@@ -84,10 +85,11 @@ describe("retained values past outputs.retainMaxBytes in the engine", () => {
         const cellB = b.add({ type: "server", source: items(10_000) }, editor).id;
         const keyA = heldKey("a.jsnb", await ran(a, cellA), 0);
         const keyB = heldKey("b.jsnb", await ran(b, cellB), 0);
-        await ask(a, cellA, "jsonpath", "$[1].i");
-        await ask(b, cellB, "jsonpath", "$[1].i");
+        const workerQuery = "$[?@.i == $[1].i].i";
+        await ask(a, cellA, "jsonpath", workerQuery);
+        await ask(b, cellB, "jsonpath", workerQuery);
         expect(await heldSelect(workspace, keyA)).toEqual(nothingHeld(keyA));
-        expect((await ask(a, cellA, "jsonpath", "$[1].i")).result.value).toEqual([1]);
+        expect((await ask(a, cellA, "jsonpath", workerQuery)).result.value).toEqual([1]);
         expect(await heldSelect(workspace, keyA)).toMatchObject({ ok: true });
         expect(await heldSelect(workspace, keyB)).toEqual(nothingHeld(keyB));
       } finally {

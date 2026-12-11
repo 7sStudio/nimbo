@@ -35,7 +35,7 @@ describe("the tutorial's progress", () => {
       expect((await lessonOf(daemon)).progress?.of).toBe(code.length);
       expect(
         examples.filter((each) => each.kind === "example").map((each) => each.minutes),
-      ).toEqual([null, null, null, null, null]);
+      ).toEqual([null, null, null, null, null, null]);
 
       await daemon.client.examples.copy({ name: "tutorial" });
       expect((await lessonOf(daemon)).progress?.state).toBe("new");
