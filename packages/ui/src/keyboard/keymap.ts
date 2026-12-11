@@ -30,8 +30,20 @@ export const keyFiles = shallowRef<KeybindingFiles>({ user: [], workspace: [] })
 /** The page the keys are read for: useShortcuts sets it when a page mounts. */
 export const keyPage = shallowRef<KeyPage>("notebook");
 
+/** UI-owned default bindings that extend core's table without modifying `@jsnb/core`. */
+const pageDefaultBindings: readonly Keybinding[] = [
+  { key: "Mod+P", command: "ui.switcher.open", when: "notebook", source: "default" },
+];
+
+const removesCommand = (files: KeybindingFiles, command: string): boolean =>
+  [...files.user, ...files.workspace].some((rule) => rule.command === `-${command}`);
+
 /** Every binding in effect, the files' rules applied over the defaults, and the rules that could not be read. */
-export const resolvedKeys = computed(() => resolveKeybindings(keyFiles.value, pageMac));
+export const resolvedKeys = computed(() => {
+  const base = resolveKeybindings(keyFiles.value, pageMac);
+  const extra = pageDefaultBindings.filter((row) => !removesCommand(keyFiles.value, row.command));
+  return { entries: [...extra, ...base.entries], problems: base.problems };
+});
 /** The bindings that act somewhere on each page: a binding a later one shadows everywhere shows in no menu. */
 const liveKeys = computed(() => ({
   home: liveKeybindings(resolvedKeys.value.entries, "home"),

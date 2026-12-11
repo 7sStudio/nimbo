@@ -20,7 +20,7 @@ watch(
 );
 // Side effect: from the key that opens a quick pick on, the keys are its own, never the editor's under it; at once, in
 // that key's own handler, since the quick pick mounts later
-const quickPicks = new Set<string>();
+const quickPicks = new Set<string>(["quickSwitcher"]);
 watch(() => ui.palette.open || quickPicks.has(ui.overlay?.kind ?? ""), holdKeys, {
   flush: "sync",
   immediate: true,
@@ -56,6 +56,7 @@ const views: Readonly<Record<Overlay["kind"], Component>> = {
   confirmSettings: lazy(() => import("./SettingsLeaveDialog.vue")),
   hint: lazy(() => import("./HintDialog.vue")),
   about: lazy(() => import("./AboutDialog.vue")),
+  quickSwitcher: lazy(() => import("./QuickSwitcher.vue")),
 };
 </script>
 

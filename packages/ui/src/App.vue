@@ -4,6 +4,7 @@ import { syntaxThemeOf } from "./theme/syntaxTheme";
 import { computed, defineAsyncComponent, watchEffect } from "vue";
 
 import Banners from "./app/Banners.vue";
+import NotebookTabs from "./app/NotebookTabs.vue";
 import NotebookToolbar from "./app/NotebookToolbar.vue";
 import StatusBar from "./app/StatusBar.vue";
 import Toasts from "./app/Toasts.vue";
@@ -104,6 +105,7 @@ const pinnedFrom = computed(() => {
           ><TopBar :model="topBar" :menus="menus" :mac="mac" @command="run"
         /></template>
         <template #banners><Banners :banners="banners" @command="run" /></template>
+        <template #tabs><NotebookTabs :mac="mac" @command="run" /></template>
         <template #rail>
           <IconBar
             :open="ui.layout.side.open ? ui.layout.side.view : null"

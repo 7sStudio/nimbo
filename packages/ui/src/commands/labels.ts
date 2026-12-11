@@ -148,6 +148,7 @@ export function labelOf(
 export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.palette.open": "Command Palette",
   "ui.palette.close": "Close Command Palette",
+  "ui.switcher.open": "Quick Switcher",
   "ui.escape": "Cancel",
   "ui.overlay.close": "Close Dialog",
   "ui.mode.command": "Leave Editor",
@@ -226,6 +227,7 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.notebook.exportAppHtml": "Export as HTML (App Mode)",
   "ui.notebook.exportCodeHtml": "Export as HTML (Code Only)",
   "ui.notebook.exportTs": "Export as TypeScript Script (.ts)",
+  "ui.notebook.exportMarkdown": "Export as Markdown (.md)",
   "ui.appMode.open": "Open in App Mode",
   "ui.agent.focus": "Focus Nimbo Agent",
   "ui.agent.toggle": "Toggle Nimbo Agent",

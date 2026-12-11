@@ -124,6 +124,7 @@ const closesCompletion = (combo: string, target: EventTarget | null): boolean =>
  * as VS Code's work over any editor. Cmd S is left to the editor (Settings (JSON) saves its file). */
 const windowKeys = new Set([
   "ui.palette.open",
+  "ui.switcher.open",
   "ui.shortcuts.open",
   "ui.settings.open",
   "ui.panel.toggle",

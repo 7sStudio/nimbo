@@ -37,4 +37,6 @@ export type Overlay =
       readonly args?: Readonly<Record<string, unknown>>;
     }
   /** A language hint (hover, parameter hints, a completion's details) in full, from its expand button. */
-  | { readonly kind: "hint"; readonly title: string; readonly html: string };
+  | { readonly kind: "hint"; readonly title: string; readonly html: string }
+  /** Quick notebook & cell switcher (⌘P / Ctrl+P). */
+  | { readonly kind: "quickSwitcher" };

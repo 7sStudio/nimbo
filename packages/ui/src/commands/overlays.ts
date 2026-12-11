@@ -70,6 +70,9 @@ export function overlayCommands(): readonly Command[] {
     ui("ui.palette.close", "Close the command palette", () => {
       store.closePalette();
     }),
+    ui("ui.switcher.open", "Open the quick switcher", () => {
+      show(store, { kind: "quickSwitcher" });
+    }),
     ui("ui.escape", "Close the top overlay, else leave the editor", () => {
       if (store.palette.open) store.closePalette();
       else if (store.overlay !== null) store.overlay = null;
