@@ -13,6 +13,7 @@ import {
 import { computed, nextTick, ref, watch } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
 
 const agent = useAgentStore();
@@ -133,17 +134,18 @@ function openAgentPanel(): void {
           <Square class="ui:fill-current ui:block-3 ui:inline-3" aria-hidden="true" />
           Stop
         </button>
-        <button
-          v-else
-          type="button"
-          data-part="agent-send"
-          aria-label="Send prompt to agent"
-          :disabled="draft.trim() === '' || !hasProvider"
-          class="ui:text-white ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-agent ui:p-1.5 ui:disabled:cursor-not-allowed ui:disabled:opacity-40"
-          @click="submit"
-        >
-          <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-        </button>
+        <Tip v-else label="Send prompt to agent">
+          <button
+            type="button"
+            data-part="agent-send"
+            aria-label="Send prompt to agent"
+            :disabled="draft.trim() === '' || !hasProvider"
+            class="ui:text-white ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-agent ui:p-1.5 ui:disabled:cursor-not-allowed ui:disabled:opacity-40"
+            @click="submit"
+          >
+            <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+          </button>
+        </Tip>
       </div>
 
       <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-2 ui:px-1 ui:text-tiny ui:text-muted">

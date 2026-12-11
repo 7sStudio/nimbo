@@ -4,6 +4,7 @@ import type { CellId } from "@jsnb/core";
 import { ArrowUp, Sparkles, X } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
 
 const props = defineProps<{
@@ -57,13 +58,15 @@ async function submit(): Promise<void> {
       <ArrowUp class="ui:block-3 ui:inline-3" aria-hidden="true" />
       Run
     </button>
-    <button
-      type="button"
-      aria-label="Close cell prompt"
-      class="ui:inline-flex ui:cursor-pointer ui:items-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:text-fg"
-      @click="agent.closeInline()"
-    >
-      <X class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-    </button>
+    <Tip label="Close cell prompt">
+      <button
+        type="button"
+        aria-label="Close cell prompt"
+        class="ui:inline-flex ui:cursor-pointer ui:items-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:text-fg"
+        @click="agent.closeInline()"
+      >
+        <X class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      </button>
+    </Tip>
   </div>
 </template>
