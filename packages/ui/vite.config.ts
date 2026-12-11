@@ -57,8 +57,7 @@ const released = (name: string): string | undefined => {
   return value === undefined || value === "" ? undefined : value;
 };
 
-/** The build's commit, `+dirty` when the checkout had changes: what a saved feedback entry was seen on; a release build
- * passes its own as NIMBO_RELEASE_COMMIT. */
+/** The build's commit, `+dirty` when the checkout had changes; a release build passes NIMBO_RELEASE_COMMIT. */
 const commit =
   released("NIMBO_RELEASE_COMMIT") ??
   `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "--untracked-files=no") === "" ? "" : "+dirty"}`;

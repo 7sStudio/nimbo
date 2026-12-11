@@ -1,5 +1,5 @@
 // The daemon's endpoints besides /rpc: the notebooks' routes below /n/, the one surface without a
-// token; `/ui/` and `/npm/` take the bearer header or the page cookie, `/outputs/`, `/feedback/` and `/schema/settings.json`
+// token; `/ui/` and `/npm/` take the bearer header or the page cookie, `/outputs/` and `/schema/settings.json`
 // the bearer header only; `/` sends a browser to the Home page `/ui/`, keeping only its `?token=`;
 // anything else is 404.
 import type { IncomingMessage, ServerResponse } from "node:http";

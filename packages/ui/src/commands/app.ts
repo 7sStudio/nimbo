@@ -1,5 +1,4 @@
-// What both pages' dispatchers share: the theme (toggled, or set from the View menu and the gear), the Keyboard
-// Shortcuts editor, the Settings editor, the feedback mode with its list, About and the app's update.
+// What both pages' dispatchers share: the theme, Keyboard Shortcuts editor, Settings editor, and About.
 import { syntaxThemes } from "@jsnb/tokens";
 
 import { useSettingsStore } from "../store/settings.js";

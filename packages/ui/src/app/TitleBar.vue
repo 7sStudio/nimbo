@@ -1,4 +1,4 @@
-<!-- TitleBar: the window's top row on both pages, as VS Code and Cursor lay it out: the app's name (a link to Home from every page and from Settings) and the menu bar on the left, the command center in the middle (it shows where you are and opens the palette), Feedback Mode's toggle (pressed while it is on) and the page's own actions on the right. -->
+<!-- TitleBar: the window's top row on both pages: the app's name (a link to Home) and menu bar on the left, the command center in the middle, and page actions on the right. -->
 <script setup lang="ts">
 import { Search } from "@lucide/vue";
 import { computed } from "vue";

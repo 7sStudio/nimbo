@@ -49,8 +49,6 @@ const quoted: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     }),
     c_t60012: 500,
   },
-  "07-debugging": { c_t70003: 27.1 },
-  "09-files-and-git": { c_t90006: "written" },
 };
 
 const lessons = async () =>
@@ -68,9 +66,9 @@ afterAll(async () => {
 });
 
 describe("the tutorial's lessons", () => {
-  it("are nine, each in the file format's exact form, with no warning and no saved outputs", async () => {
+  it("are seven, each in the file format's exact form, with no warning and no saved outputs", async () => {
     const files = await lessons();
-    expect(files).toHaveLength(9);
+    expect(files).toHaveLength(7);
     for (const file of files) {
       const text = await readFile(join(lessonsFolder, file), "utf8");
       const parsed = parse(text, { ids: randomIds(), path: file, appVersion: "0.0.0" });
@@ -97,9 +95,7 @@ describe(`each lesson run cell by cell${withoutBrowser}`, () => {
     "04-client-and-bridge",
     "05-packages-and-secrets",
     "06-routes",
-    "07-debugging",
     "08-agents",
-    "09-files-and-git",
   ])(
     "%s ends every cell as the lesson says",
     async (lesson) => {
