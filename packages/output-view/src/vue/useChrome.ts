@@ -19,6 +19,8 @@ export type ToolbarState = {
   readonly summary: Summary;
   readonly shown: ShownView;
   readonly views: readonly SwitchView[];
+  /** Whether the output is tabular with >= 1 numeric column and can be charted in 1 click. */
+  readonly chartable: boolean;
   readonly find: boolean;
   /** Undefined when no engine was injected (the Query button is then hidden). */
   readonly query: boolean | undefined;
@@ -74,6 +76,7 @@ export function useChrome(
       summary: summary.value,
       shown: out.shown.shown.value,
       views: out.shown.views.value,
+      chartable: out.chart.available.value,
       find: out.find.value,
       query: engines.value === undefined ? undefined : out.bar.open.value,
       fit: out.layout.height.value === "fit",

@@ -16,6 +16,15 @@ export type DisplayOptions = {
 };
 
 type TableOptions = { readonly columns?: readonly string[] };
+type ChartType = "bar" | "line" | "area" | "scatter" | "pie";
+type ChartOptions = {
+  readonly type?: ChartType;
+  readonly x?: string;
+  readonly y?: string | readonly string[];
+  readonly stacked?: boolean;
+  readonly title?: string;
+  readonly height?: number;
+};
 type ImageOptions = { readonly mime?: string };
 type HttpOptions = {
   readonly method?: string;
@@ -27,6 +36,7 @@ export type Display = {
   readonly html: (html: unknown) => void;
   readonly json: (value: unknown) => void;
   readonly table: (rows: unknown, options?: TableOptions) => void;
+  readonly chart: (rows: unknown, options?: ChartOptions) => void;
   readonly image: (source: unknown, options?: ImageOptions) => void;
   readonly mermaid: (source: unknown) => void;
   readonly http: (response: unknown, options?: HttpOptions) => Promise<void>;
@@ -34,8 +44,12 @@ export type Display = {
 
 /** The mime of display.table: the rows' JSON, shown as a grid. */
 const tableMime = "application/vnd.jsnb.table+json";
+/** The mime of display.chart: structured chart spec & capped rows for interactive ECharts + SVG export. */
+const chartMime = "application/vnd.jsnb.chart+json";
 /** The mime of display.http: an HTTP response card (status, URL, headers, body). */
 const httpMime = "application/vnd.nimbo.http+json";
+/** Safe row ceiling for display.chart payloads. */
+const maxChartRows = 5000;
 
 type DisplayOutput = Extract<Output, { readonly kind: "display" }>;
 
@@ -231,6 +245,38 @@ async function httpPayloadOf(
   };
 }
 
+/** Encodes a single primitive chart field value safely, redacting strings and converting Dates/BigInts. */
+function chartCellValue(value: unknown, redact: (text: string) => string): unknown {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") return redact(value);
+  if (typeof value === "bigint") {
+    const asNum = Number(value);
+    return Number.isSafeInteger(asNum) ? asNum : value.toString();
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  if (typeof value === "symbol") return redact(value.toString());
+  return null;
+}
+
+/** Encodes up to `maxChartRows` chart rows without hitting the generic wire-tree node cap. */
+function chartRowsOf(rows: unknown, redact: (text: string) => string): unknown[] {
+  const capped = listOf(rows).slice(0, maxChartRows);
+  return capped.map((row) => {
+    if (row !== null && typeof row === "object" && !Array.isArray(row) && !(row instanceof Date)) {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(row)) {
+        out[k] = chartCellValue(v, redact);
+      }
+      return out;
+    }
+    return chartCellValue(row, redact);
+  });
+}
+
 /** `display` for server cells. */
 export function createDisplay(options: DisplayOptions): Display {
   const cwd = options.cwd ?? process.cwd();
@@ -246,6 +292,24 @@ export function createDisplay(options: DisplayOptions): Display {
     table: (rows: unknown, table?: TableOptions) => {
       const data = stringify(options.encode(rowsOf(rows, table?.columns)));
       options.emit({ kind: "display", mime: tableMime, data });
+    },
+    chart: (rows: unknown, chart?: ChartOptions) => {
+      const y: string | readonly string[] | undefined =
+        typeof chart?.y === "string"
+          ? chart.y
+          : Array.isArray(chart?.y)
+            ? chart.y.filter((item): item is string => typeof item === "string")
+            : undefined;
+      const payload = {
+        type: chart?.type ?? "bar",
+        ...(chart?.x === undefined ? {} : { x: chart.x }),
+        ...(y === undefined ? {} : { y }),
+        ...(chart?.stacked === undefined ? {} : { stacked: chart.stacked }),
+        ...(chart?.title === undefined ? {} : { title: options.redact(chart.title) }),
+        ...(chart?.height === undefined ? {} : { height: chart.height }),
+        rows: chartRowsOf(rows, options.redact),
+      };
+      options.emit({ kind: "display", mime: chartMime, data: stringify(payload) });
     },
     image: (source: unknown, image?: ImageOptions) => {
       const mime = image?.mime;

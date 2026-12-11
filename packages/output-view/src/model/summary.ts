@@ -1,5 +1,6 @@
 // The summary line every output shows (always visible), in words: what the result is called, then its kind,
 // count and size, `Balance, object, 6 keys, 1.2 KB`, `Output, 5 lines`. No pill and no dot between the words.
+import { chartMime, parseChartPayload } from "./chartSpec.js";
 import { displayJson, tableMime } from "./detect.js";
 import { bytesLength } from "./leaf.js";
 import type { ViewInput } from "./output.js";
@@ -104,8 +105,18 @@ function valueSummary(json: unknown): Named {
     : containerSummary(json, kind, container);
 }
 
-/** A display: "Table" (display.table) and "Image" (display.image) by their kind, others by their mime. */
+/** A display: "Table" (display.table), "Chart" (display.chart) and "Image" (display.image) by their kind, others by their mime. */
 function displayNamed(input: ViewInput & { readonly kind: "display" }): Named {
+  if (input.mime === chartMime) {
+    const payload = parseChartPayload(input.data);
+    if (payload !== undefined) {
+      return {
+        name: "Chart",
+        parts: [payload.type ?? "bar", plural(payload.rows.length, "row", "rows")],
+      };
+    }
+    return { name: "Chart", parts: [] };
+  }
   const parsed = displayJson(input);
   if (parsed === undefined)
     return input.mime.startsWith("image/")

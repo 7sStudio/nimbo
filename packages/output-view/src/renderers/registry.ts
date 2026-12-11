@@ -2,9 +2,11 @@
 // (`image/*` covers a family) or by view kind, a later entry winning.
 import type { Component } from "vue";
 
+import { chartMime } from "../model/chartSpec.js";
 import type { ShownView } from "../model/detect.js";
 import type { RendererRegistry } from "../vue/renderers.js";
 import { mergeRegistries } from "../vue/renderers.js";
+import ChartRenderer from "./ChartRenderer.vue";
 import HtmlRenderer from "./HtmlRenderer.vue";
 import HttpRenderer from "./HttpRenderer.vue";
 import ImageRenderer from "./ImageRenderer.vue";
@@ -15,6 +17,7 @@ export const defaultRenderers: RendererRegistry = {
     "text/html": HtmlRenderer,
     "image/*": ImageRenderer,
     "text/vnd.mermaid": MermaidRenderer,
+    [chartMime]: ChartRenderer,
     "application/vnd.nimbo.http+json": HttpRenderer,
   },
   kinds: {},

@@ -96,7 +96,63 @@ describe("display", () => {
 
   it("cannot be changed", () => {
     const { display } = capture();
-    expect(Object.keys(display)).toEqual(["html", "json", "table", "image", "mermaid", "http"]);
+    expect(Object.keys(display)).toEqual([
+      "html",
+      "json",
+      "table",
+      "chart",
+      "image",
+      "mermaid",
+      "http",
+    ]);
     expect(Object.isFrozen(display)).toBe(true);
+  });
+
+  it("emits display.chart payloads with options, redaction, and safe row capping", () => {
+    const { display, outputs } = capture();
+    display.chart(
+      [
+        { month: "Jan", revenue: 100, note: "secret-value" },
+        { month: "Feb", revenue: 150, note: "ok" },
+      ],
+      {
+        type: "area",
+        x: "month",
+        y: ["revenue"],
+        stacked: true,
+        title: "Report secret-value",
+        height: 360,
+      },
+    );
+    expect(outputs).toHaveLength(1);
+    const first = outputs[0];
+    expect(first?.kind).toBe("display");
+    if (first?.kind === "display") {
+      expect(first.mime).toBe("application/vnd.jsnb.chart+json");
+      expect(JSON.parse(first.data)).toEqual({
+        type: "area",
+        x: "month",
+        y: ["revenue"],
+        stacked: true,
+        title: "Report ***",
+        height: 360,
+        rows: [
+          { month: "Jan", revenue: 100, note: "***" },
+          { month: "Feb", revenue: 150, note: "ok" },
+        ],
+      });
+    }
+
+    const huge = Array.from({ length: 5050 }, (_, i) => ({ x: String(i), y: i }));
+    const { display: cappedDisplay, outputs: cappedOutputs } = capture();
+    cappedDisplay.chart(huge);
+    const second = cappedOutputs[0];
+    expect(second?.kind).toBe("display");
+    if (second?.kind === "display") {
+      const parsed: unknown = JSON.parse(second.data);
+      const parsedRows: unknown =
+        typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "rows") : undefined;
+      expect(Array.isArray(parsedRows) ? parsedRows.length : 0).toBe(5000);
+    }
   });
 });

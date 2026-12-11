@@ -18,6 +18,7 @@ import type { ToolbarState } from "./useChrome.js";
 
 const props = defineProps<{ readonly state: ToolbarState }>();
 const view = defineModel<SwitchView>("view", { required: true });
+const chart = defineModel<boolean>("chart", { default: false });
 const wrap = defineModel<boolean>("wrap", { default: true });
 const times = defineModel<boolean>("times", { default: false });
 const raw = defineModel<boolean>("raw", { default: false });
@@ -177,11 +178,24 @@ const labels: Readonly<Record<SwitchView, string>> = {
         />
       </template>
     </span>
+    <button
+      v-if="state.chartable"
+      type="button"
+      data-part="view-chart"
+      :aria-pressed="chart"
+      :data-state="chart ? 'on' : 'off'"
+      class="ov:cursor-pointer ov:rounded-box ov:border ov:border-border ov:bg-surface-3 ov:px-1.75 ov:py-0.25 ov:font-inherit ov:text-meta ov:text-fg-2 ov:hover:text-fg ov:data-[state=on]:border-border-2 ov:data-[state=on]:bg-surface ov:data-[state=on]:font-medium ov:data-[state=on]:text-fg"
+      @click="chart = !chart"
+    >
+      Chart
+    </button>
     <Segments
       v-if="state.views.length > 1"
       v-model="view"
+      :inactive="chart"
       label="View"
       :options="state.views.map((value) => ({ value, label: labels[value] }))"
+      @select="chart = false"
     />
   </div>
 </template>

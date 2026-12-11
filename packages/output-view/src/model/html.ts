@@ -4,6 +4,7 @@ import type { ErrorInfo } from "@jsnb/core";
 
 import { ansiRgb, parseAnsi } from "./ansi.js";
 import type { AnsiColor, AnsiStyle, Span } from "./ansi.js";
+import { chartMime, parseChartPayload, renderChartSvg, resolveChartSpec } from "./chartSpec.js";
 import { detect, displayJson } from "./detect.js";
 import { errorModel, frameWords } from "./frames.js";
 import { frameDoc } from "./frameDoc.js";
@@ -143,6 +144,11 @@ function displayHtml(
     return svg === undefined
       ? `<pre>${escapeHtml(input.data)}</pre>`
       : `<div class="jsnb-mermaid">${svg}</div>`;
+  }
+  if (input.mime === chartMime) {
+    const payload = parseChartPayload(input.data);
+    if (payload === undefined) return `<pre>${escapeHtml(input.data)}</pre>`;
+    return `<div class="jsnb-chart">${renderChartSvg(resolveChartSpec(payload))}</div>`;
   }
   if (input.mime === "application/vnd.nimbo.http+json") return httpCardHtml(input.data, options);
   const parsed = displayJson(input);

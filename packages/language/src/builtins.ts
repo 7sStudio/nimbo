@@ -5,6 +5,7 @@
 /** The server built-ins a cell file imports from `nimbo:server` (kernel-node's layer, less console and the timers). */
 export const serverBuiltinNames = [
   "env",
+  "params",
   "display",
   "sql",
   "route",
@@ -35,6 +36,18 @@ const serverDisplay = `  export const display: {
     json(value: unknown): void;
     /** Shows rows as a grid under the cell; \`columns\` picks and orders the keys shown. */
     table(rows: readonly unknown[] | Readonly<Record<string, unknown>> | Map<unknown, unknown>, options?: { readonly columns?: readonly string[] }): void;
+    /** Renders an interactive bar, line, area, scatter, or pie chart under the cell. */
+    chart(
+      rows: readonly unknown[] | Readonly<Record<string, unknown>> | Map<unknown, unknown>,
+      options?: {
+        readonly type?: "bar" | "line" | "area" | "scatter" | "pie";
+        readonly x?: string;
+        readonly y?: string | readonly string[];
+        readonly stacked?: boolean;
+        readonly title?: string;
+        readonly height?: number;
+      },
+    ): void;
     /** Shows an image: bytes (a Buffer), a data: or https URL, SVG markup, or a file path in the workspace. */
     image(source: Uint8Array | ArrayBuffer | string, options?: { readonly mime?: string }): void;
     /** Renders a Mermaid diagram as a themed SVG via Pele. */
@@ -82,6 +95,8 @@ interface Response {
 declare module "nimbo:server" {
   /** The workspace .env, re-read per run. Reading a name .env does not set throws EnvNotSet. */
   export const env: ${envType(env)};
+  /** Run parameters passed via \`nimbo run --param key=val\` (frozen object, empty by default). */
+  export const params: Readonly<Record<string, string | number | boolean>>;
 ${serverDisplay}
   /** The request a route's handler gets: the Fetch Request, its JSON body untyped as a webhook's payload is. */
   export interface RouteRequest extends Request {
@@ -124,13 +139,14 @@ export function clientBuiltins(env: readonly string[]): string {
     html(html: unknown): void;
     /** Replaces the container's content with a sandboxed iframe and returns it. */
     iframe(options?: { readonly src?: string; readonly height?: number }): HTMLIFrameElement;
-    /** Renders a responsive SVG bar, line, or scatter chart. */
+    /** Renders a responsive SVG bar, line, area, scatter, or pie chart. */
     chart(
       data: readonly unknown[],
       options?: {
-        readonly type?: "bar" | "line" | "scatter";
+        readonly type?: "bar" | "line" | "area" | "scatter" | "pie";
         readonly x?: string;
-        readonly y?: string;
+        readonly y?: string | readonly string[];
+        readonly stacked?: boolean;
         readonly title?: string;
         readonly width?: number;
         readonly height?: number;

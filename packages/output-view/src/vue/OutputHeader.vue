@@ -15,6 +15,7 @@ defineProps<{ readonly out: ReturnType<typeof useOutputView>; readonly chrome: C
 
 <template>
   <OutputToolbar
+    :chart="out.chart.active.value"
     :wrap="chrome.switches.wrap.value"
     :times="chrome.switches.times.value"
     :raw="chrome.switches.raw.value"
@@ -24,6 +25,7 @@ defineProps<{ readonly out: ReturnType<typeof useOutputView>; readonly chrome: C
         : 'tree'
     "
     :state="chrome.toolbar.value"
+    @update:chart="out.chart.setActive"
     @update:view="out.layout.setView"
     @update:wrap="(on) => chrome.toggle('wrap', on)"
     @update:times="(on) => chrome.toggle('times', on)"

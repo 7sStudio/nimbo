@@ -4,12 +4,14 @@ for the kind or the display's mime, and raw text for a mime nobody renders. -->
 import type { Component } from "vue";
 import { ref } from "vue";
 
+import type { ChartPayload } from "../model/chartSpec.js";
 import type { ShownView } from "../model/detect.js";
 import type { Chip } from "../model/chips.js";
 import type { ViewInput } from "../model/output.js";
 import type { ColumnLayout, Grid } from "../model/records.js";
 import type { SearchMatch } from "../model/search.js";
 import type { Focus } from "../model/tree.js";
+import ChartView from "./ChartView.vue";
 import ActivityRow from "./ActivityRow.vue";
 import DomView from "./DomView.vue";
 import ErrorView from "./ErrorView.vue";
@@ -40,6 +42,8 @@ defineProps<{
   readonly onChip: ((chip: Chip) => void) | undefined;
   readonly columns: ColumnLayout | undefined;
   readonly arrange: boolean;
+  readonly chartActive?: boolean | undefined;
+  readonly chartPayload?: ChartPayload | undefined;
 }>();
 const selection = defineModel<readonly number[]>("selection", { default: () => [] });
 const emit = defineEmits<{ "show-all": []; columns: [layout: ColumnLayout] }>();
@@ -54,6 +58,7 @@ defineExpose({ tree });
 
 <template>
   <component :is="renderer" v-if="renderer" :output="input" />
+  <ChartView v-else-if="chartActive && chartPayload" :payload="chartPayload" :interactive="true" />
   <ValueTree
     v-else-if="shown === 'tree'"
     ref="tree"

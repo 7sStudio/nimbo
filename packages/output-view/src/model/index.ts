@@ -137,3 +137,27 @@ export type { ValueSlice } from "./slices.js";
 export { loadLimit, moreAt, spliceSlice } from "./slices.js";
 export type { ShownOutput } from "./streams.js";
 export { mergeStreams } from "./streams.js";
+export type {
+  ChartColumnInfo,
+  ChartColumnKind,
+  ChartEChartsOption,
+  ChartPayload,
+  ChartRow,
+  ChartTheme,
+  ChartType,
+  ResolvedChartSpec,
+} from "./chartSpec.js";
+export {
+  analyzeChartColumns,
+  buildEChartsOption,
+  canChartTabular,
+  chartMime,
+  chartTypes,
+  defaultChartTheme,
+  isChartType,
+  normalizeChartRows,
+  parseChartPayload,
+  renderChartSvg,
+  resolveChartSpec,
+  tabularChartPayload,
+} from "./chartSpec.js";

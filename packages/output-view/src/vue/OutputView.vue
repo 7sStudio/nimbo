@@ -104,6 +104,8 @@ function arrangeColumns(layout: ColumnLayout): void {
           :on-chip="bar.modes.value.includes('filter') ? bar.addChip : undefined"
           :columns="columnLayout"
           :arrange="options?.readonly !== true"
+          :chart-active="out.chart.active.value"
+          :chart-payload="out.chart.payload.value"
           @show-all="out.search.showAll.value = true"
           @columns="arrangeColumns"
         >

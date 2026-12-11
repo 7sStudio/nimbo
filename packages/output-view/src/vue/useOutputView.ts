@@ -2,10 +2,11 @@
 // query bar with SQL's table, what the body shows, the full-screen dialog (or, nested in it, the way down), and the
 // context every view below reads.
 import type { Path } from "@jsnb/core";
-import { computed, inject, provide, ref, shallowReactive, shallowRef, toRef } from "vue";
+import { computed, inject, provide, ref, shallowReactive, shallowRef, toRef, watch } from "vue";
 
+import { tabularChartPayload } from "../model/chartSpec.js";
 import type { SwitchView } from "../model/detect.js";
-import { chooseView } from "../model/detect.js";
+import { chooseView, tableMime } from "../model/detect.js";
 import type { HintContext } from "../model/hints.js";
 import type { QueryPin } from "../model/query.js";
 import { writeClipboard } from "./clipboard.js";
@@ -110,6 +111,22 @@ export function useOutputView(props: Readonly<OutputViewProps>, notify: Notify) 
     rootOf: (json) => placeOf(context, json).root,
   });
   late.value = shown;
+
+  const chartActive = ref(false);
+  const chartPayload = computed(() => {
+    const input = shown.input.value;
+    if (input === undefined) return undefined;
+    const isTabular =
+      input.kind === "value" ||
+      (input.kind === "display" && (input.mime === tableMime || input.mime === "application/json"));
+    if (!isTabular) return undefined;
+    const json = shown.json.value;
+    return tabularChartPayload(json, placeOf(context, json).root);
+  });
+  watch(chartPayload, (next) => {
+    if (next === undefined) chartActive.value = false;
+  });
+
   // Full screen opens with find, its keys / values / both scope offered.
   const nested = context.drills;
   const find = ref(nested || props.options?.search !== undefined);
@@ -119,6 +136,14 @@ export function useOutputView(props: Readonly<OutputViewProps>, notify: Notify) 
     search,
     bar,
     shown,
+    chart: {
+      active: chartActive,
+      payload: chartPayload,
+      available: computed(() => chartPayload.value !== undefined),
+      setActive: (on: boolean): void => {
+        chartActive.value = on;
+      },
+    },
     fullscreen,
     context,
     find,

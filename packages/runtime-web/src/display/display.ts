@@ -24,7 +24,7 @@ export type Display = {
   readonly html: (html: unknown) => undefined;
   /** Replaces the container's children with a sandboxed iframe and returns it; the container stays the slot. */
   readonly iframe: (options?: unknown) => HTMLIFrameElement;
-  /** Appends a responsive SVG bar, line, or scatter chart to the cell container. */
+  /** Appends a responsive SVG bar, line, area, scatter, or pie chart to the cell container. */
   readonly chart: (data: readonly unknown[], options?: ChartOptions) => SVGSVGElement;
   /** Appends a reactive numeric range slider control. */
   readonly slider: (options?: SliderOptions) => Control<number>;

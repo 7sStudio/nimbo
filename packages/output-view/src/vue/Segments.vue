@@ -12,19 +12,27 @@ type Segment<V extends string> = {
   readonly size?: string | undefined;
 };
 
-const props = defineProps<{ readonly label: string; readonly options: readonly Segment<T>[] }>();
+const props = defineProps<{
+  readonly label: string;
+  readonly options: readonly Segment<T>[];
+  readonly inactive?: boolean | undefined;
+}>();
 const model = defineModel<T>({ required: true });
+const emit = defineEmits<{ select: [value: T] }>();
 
 /** Reka answers "" when the pressed option is pressed again; the control keeps it on instead. */
 function pick(value: unknown): void {
   const option = props.options.find((candidate) => candidate.value === value);
-  if (option) model.value = option.value;
+  if (option) {
+    model.value = option.value;
+    emit("select", option.value);
+  }
 }
 </script>
 
 <template>
   <ToggleGroupRoot
-    :model-value="model"
+    :model-value="inactive ? '' : model"
     type="single"
     :aria-label="label"
     data-part="segments"

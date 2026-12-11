@@ -1,6 +1,7 @@
 // Picks the view for an output (`view: "auto"`) and resolves the view a user or a cell asked for.
 import type { OutputView } from "@jsnb/core";
 
+import { chartMime } from "./chartSpec.js";
 import type { ViewInput } from "./output.js";
 import { gridOf } from "./records.js";
 import { isContainer, kindOf } from "./wire.js";
@@ -38,10 +39,11 @@ export function detectValue(json: unknown): "tree" | "grid" | "primitive" | "byt
   return gridOf(json) ? "grid" : "tree";
 }
 
-/** Mimes the renderer registry draws natively: html, images, mermaid diagrams, and HTTP response cards. */
+/** Mimes the renderer registry draws natively: html, images, mermaid diagrams, charts, and HTTP response cards. */
 export const isRenderedMime = (mime: string): boolean =>
   mime === "text/html" ||
   mime === "text/vnd.mermaid" ||
+  mime === chartMime ||
   mime === "application/vnd.nimbo.http+json" ||
   /^image\/[\w.+-]+$/.test(mime);
 
