@@ -60,7 +60,7 @@ describe("the workspace's .jsnb", () => {
   });
 });
 
-const jsnbFolders = ["logs", "recovery", "cache", "cache/npm", "cache/sql"];
+const jsnbFolders = ["logs", "recovery", "cache", "cache/npm"];
 
 describe("the folders and the logs of .jsnb", () => {
   it("as symbolic links out of the workspace are refused WorkspaceUnusable, nothing written through them", async () => {

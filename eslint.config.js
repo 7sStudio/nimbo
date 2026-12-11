@@ -33,6 +33,8 @@ const noNodeSpecifier = {
 export default defineConfig([
   globalIgnores([
     "**/dist/**",
+    "dist-npm/**",
+    "**/*.nimbo.ts",
     "coverage/**",
     ".worktrees/**",
     "**/vendor/**",

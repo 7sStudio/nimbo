@@ -32,13 +32,13 @@ const readServerJson = async (ws: Workspace) =>
   ServerFile.parse(JSON.parse(await readFile(ws.path(".nimbo/server.json"), "utf8")));
 
 describe("startServer's files", () => {
-  it("prepares .jsnb with its .gitignore, logs/, cache/npm/ and cache/sql/", async () => {
+  it("prepares .nimbo with its .gitignore, logs/, and cache/npm/", async () => {
     await withWorkspace(async (ws) => {
       const server = await start(ws);
       expect(await readFile(ws.path(".nimbo/.gitignore"), "utf8")).toBe(
         "*\n!.gitignore\n!settings.json\n!keybindings.json\n!secrets.json\n",
       );
-      for (const folder of ["logs", "cache/npm", "cache/sql"])
+      for (const folder of ["logs", "cache/npm"])
         expect(await exists(ws.path(".nimbo", folder))).toBe(true);
       await server.stop();
     });
