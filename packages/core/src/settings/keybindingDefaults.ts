@@ -97,6 +97,8 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   // or unfolds them all when they are folded
   ...row(["Mod+K Mod+0"], "ui.cells.foldAll", nb),
   ...row(["Mod+K Mod+J"], "ui.cells.unfold", nb),
+  ...row(["Mod+L"], "ui.agent.focus", nb),
+  ...row(["Mod+Shift+K"], "ui.agent.inline", nb),
   // P: pin the selected cell's result to the inspector, or unpin it (JupyterLab's command mode leaves P free)
   ...row(["P"], "ui.cell.pin", nbCommand),
   ...row(["I I"], "kernel.interrupt", nbCommand),

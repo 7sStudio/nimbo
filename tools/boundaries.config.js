@@ -20,7 +20,7 @@ const allow = (from, to) => ({
   allow: { to: { element: { type: to } } },
 });
 
-const uiViews = ["ui:app", "ui:cells", "ui:panel", "ui:overlays", "ui:home", "ui:diff"];
+const uiViews = ["ui:app", "ui:cells", "ui:panel", "ui:overlays", "ui:home", "ui:diff", "ui:agent"];
 const uiLeaves = [
   "ui:commands",
   "ui:store",
@@ -43,7 +43,7 @@ export const boundariesSettings = {
     ]),
     ...layers("kernel-node", ["scope", "outputs", "builtins", "ipc"]),
     ...layers("runtime-web", ["realm", "display", "bridge"]),
-    ...layers("server", ["http", "commands", "notebook", "kernel", "files", "events"]),
+    ...layers("server", ["http", "commands", "notebook", "kernel", "files", "events", "agent"]),
     ...layers("output-view", ["renderers", "vue", "model"]),
     ...layers("ui", [
       "app",
@@ -52,6 +52,7 @@ export const boundariesSettings = {
       "panel",
       "overlays",
       "home",
+      "agent",
       "primitives",
       "commands",
       "store",
@@ -120,9 +121,11 @@ export const boundariesRules = {
           "server:kernel",
           "server:files",
           "server:events",
+          "server:agent",
         ]),
         allow("server:http", ["server:commands", "server:events"]),
-        allow("server:commands", ["server:notebook", "server:events"]),
+        allow("server:commands", ["server:notebook", "server:events", "server:agent"]),
+        allow("server:agent", ["server:commands", "server:notebook", "server:events"]),
         allow("server:notebook", ["server:kernel", "server:files", "server:events"]),
         allow("server:kernel", "server:events"),
 

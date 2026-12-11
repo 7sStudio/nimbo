@@ -3,6 +3,7 @@
 // are in cells.ts.
 import { homePageUrl } from "../store/address.js";
 import { inClientOf } from "../store/missing.js";
+import { useAgentStore } from "../store/agent.js";
 import { useNotebookStore } from "../store/notebook.js";
 import type { Place } from "../store/layout.js";
 import { placeOf } from "../store/layout.js";
@@ -235,6 +236,17 @@ export function uiCommands(): readonly Command[] {
     ui("ui.filter.agentEdits", "Show only the cells with an agent edit to review", () => {
       store.filter = store.filter === "agentEdits" ? "all" : "agentEdits";
     }),
+    ui("ui.agent.focus", "Focus the notebook agent prompt bar", () => {
+      useAgentStore().focusComposer();
+    }),
+    ui(
+      "ui.agent.inline",
+      "Edit or fix the selected cell with the agent",
+      () => {
+        if (store.selected !== null) useAgentStore().openInline(store.selected);
+      },
+      () => store.selected !== null,
+    ),
     {
       ...ui(
         "undo.restore",

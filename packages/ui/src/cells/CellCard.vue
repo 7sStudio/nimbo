@@ -2,11 +2,12 @@
 <script setup lang="ts">
 import type { MetaPatch } from "./card";
 import type { CopyEvent, JumpTarget } from "@jsnb/output-view";
-import { ChevronRight } from "@lucide/vue";
+import { ChevronRight, Sparkles } from "@lucide/vue";
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 
 import { useStuck } from "../composables/useStuck";
 import type { NamedValue } from "../editor/lineValues";
+import { useAgentStore } from "../store/agent";
 import type { Lines } from "./resultLines";
 
 import { plural } from "../app/models";
@@ -17,6 +18,8 @@ import CellEditor from "./CellEditor.vue";
 import CellHead from "./CellHead.vue";
 import CellResult from "./CellResult.vue";
 import type { CellModel } from "./models";
+
+const CellPromptBar = defineAsyncComponent(() => import("../agent/CellPromptBar.vue"));
 
 // the prompts a failed run asks for are chunks of their own: most pages never show one (the first-load budget)
 const InstallPrompt = defineAsyncComponent(() => import("./InstallPrompt.vue"));
@@ -88,6 +91,9 @@ const stuckWords = computed(() => {
 });
 /** Folded, the name column says what is inside (cells/summary.ts). */
 const about = computed(() => (folded.value ? props.cell.inside : props.cell.about));
+const agent = useAgentStore();
+const agentActive = computed(() => agent.state.activeCell === props.cell.id);
+const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
 </script>
 
 <template>
@@ -99,7 +105,9 @@ const about = computed(() => (folded.value ? props.cell.inside : props.cell.abou
     :data-current="props.cell.current ? '' : undefined"
     :data-folded="folded ? '' : undefined"
     :data-editing="props.cell.editing ? '' : undefined"
+    :data-agent-active="agentActive ? '' : undefined"
     class="ui:group/cell ui:cell-block ui:flex ui:flex-col ui:min-inline-0"
+    :class="agentActive ? 'ui:ring-2 ui:ring-agent/60' : ''"
   >
     <CellHead
       :cell="props.cell"
@@ -110,6 +118,11 @@ const about = computed(() => (folded.value ? props.cell.inside : props.cell.abou
       :sticky="expanded"
       :stuck="stuckWords"
       @command="(id, args) => emit('command', id, args)"
+    />
+    <CellPromptBar
+      v-if="showInlinePrompt"
+      :cell="props.cell.id"
+      :has-error="props.state.error !== null"
     />
     <template v-if="!folded">
       <AgentMarks
@@ -186,6 +199,21 @@ const about = computed(() => (folded.value ? props.cell.inside : props.cell.abou
         @jump="(target) => emit('jump', target)"
         @copy-text="(text, what) => emit('copyText', text, what)"
       />
+      <div
+        v-if="!outputsHidden && props.state.error !== null && !props.page.off"
+        class="ui:flex ui:items-center ui:gap-2 ui:bg-result ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:pb-2"
+      >
+        <button
+          type="button"
+          data-part="fix-with-agent"
+          :disabled="agent.state.running || agent.sending"
+          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent/10 ui:px-2.5 ui:py-1 ui:text-tiny ui:font-medium ui:text-agent ui:hover:bg-agent/20 ui:disabled:opacity-40"
+          @click="agent.openInline(props.cell.id)"
+        >
+          <Sparkles class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          Fix with Agent
+        </button>
+      </div>
       <InstallPrompt
         v-if="props.state.missing.length > 0"
         :names="props.state.missing"

@@ -161,6 +161,8 @@ function applied(mirror: Mirror, event: EventEnvelope): Mirror {
       return withStatus(mirror, event);
     case "cell.output":
       return withOutput(mirror, event);
+    case "agent.state":
+      return { ...mirror, agent: event.data };
     default:
       return mirror;
   }

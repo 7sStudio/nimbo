@@ -33,6 +33,7 @@ const SidePanel = defineAsyncComponent(() => import("./panel/SidePanel.vue"));
 const Inspector = defineAsyncComponent(() => import("./panel/Inspector.vue"));
 const BottomPanel = defineAsyncComponent(() => import("./panel/BottomPanel.vue"));
 const SettingsPage = defineAsyncComponent(() => import("./panel/SettingsPage.vue"));
+const AgentComposer = defineAsyncComponent(() => import("./agent/AgentComposer.vue"));
 const KeybindingsPage = defineAsyncComponent(() => import("./panel/KeybindingsPage.vue"));
 const InspectorRail = defineAsyncComponent(() => import("./panel/InspectorRail.vue"));
 const DiffPage = defineAsyncComponent(() => import("./diff/DiffPage.vue"));
@@ -140,6 +141,7 @@ const pinnedFrom = computed(() => {
               v-if="notebook.mirror.notebook.path.startsWith('tutorial/')"
               :path="notebook.mirror.notebook.path"
             />
+            <AgentComposer v-if="!runsOff(notebook)" />
           </template>
         </template>
         <template #bottom><BottomPanel /></template>

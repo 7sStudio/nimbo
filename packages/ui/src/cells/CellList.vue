@@ -5,10 +5,12 @@ import { computed, inject, ref, watch } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
 import { isMac } from "../keyboard/modes";
+import { useAgentStore } from "../store/agent";
 import { useContainersStore } from "../store/containers";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
+import EmptyNotebookHero from "../agent/EmptyNotebookHero.vue";
 import AddCellRow from "./AddCellRow.vue";
 import CellCard from "./CellCard.vue";
 import MarkdownBlock from "./MarkdownBlock.vue";
@@ -30,8 +32,16 @@ import { useLanguage } from "./useLanguage";
 import { useValues } from "./useValues";
 
 const dispatcher = useDispatcher();
+const agent = useAgentStore();
 const store = useNotebookStore();
 const ui = useUiStore();
+const isEmptyNotebook = computed(() => {
+  if (agent.state.turns.length > 0 || agent.state.running) return false;
+  const all = store.cellsInOrder;
+  if (all.length === 0) return true;
+  if (all.length === 1) return (all[0]?.source.trim() ?? "") === "";
+  return false;
+});
 const host = inject(outputHostKey, {
   engines: undefined,
   fetchFullValue: (url: string, signal: AbortSignal) =>
@@ -202,4 +212,6 @@ const lineBefore = (cell: CellId | null) =>
     />
   </ol>
   <AddCellRow place="last" :off="off" @add="(type) => addAfter(type, shown.at(-1)?.id)" />
+  <EmptyNotebookHero v-if="isEmptyNotebook && !off" />
+  <div aria-hidden="true" class="ui:block-20" />
 </template>

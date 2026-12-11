@@ -4,6 +4,8 @@
 import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 
+import { createAgentService } from "./agent/service.js";
+import type { Dispatch } from "./commands/dispatch.js";
 import { createDispatch } from "./commands/dispatch.js";
 import { createCommandTable } from "./commands/table.js";
 import { createEventBus } from "./events/bus.js";
@@ -123,9 +125,21 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       },
     });
     const agentView = createAgentView(redactor);
-    const services = { workspace, bus, folders, tutorial, requestStop, agentView, about };
+    let dispatchRef: Dispatch | null = null;
+    const agent = createAgentService({
+      workspace,
+      bus,
+      log,
+      now: resolved.now,
+      dispatch: () => {
+        if (dispatchRef === null) throw new Error("Daemon dispatcher is not ready.");
+        return dispatchRef;
+      },
+    });
+    const services = { workspace, bus, folders, tutorial, requestStop, agentView, about, agent };
     const table = createCommandTable(services);
     const dispatch = createDispatch(table, log, agentView.filter);
+    dispatchRef = dispatch;
     const { uiDir, routeTimeoutMs, bundleTimeoutMs } = resolved;
     const pages = pageEndpoints(workspace, jsnb, { uiDir, routeTimeoutMs, bundleTimeoutMs, log });
     const http = await startHttp({
@@ -162,6 +176,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     // the stop sequence; each step runs even when an earlier one failed, which is logged
     const shutdown = async (): Promise<void> => {
       const steps: readonly (readonly [string, () => Promise<void>])[] = [
+        [
+          "stop running agent turns",
+          () => {
+            agent.close();
+            return Promise.resolve();
+          },
+        ],
         ["close the notebooks", () => workspace.close()],
         ["write the tutorial's progress", () => tutorial.close()],
         ["close the sockets and the listener", () => http.close()],

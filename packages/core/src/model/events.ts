@@ -1,6 +1,7 @@
 // The events as one envelope union, so `type` and `data` stay paired per event.
 import { z } from "zod";
 
+import { AgentNotebookState } from "./agent.js";
 import { Route } from "./binding.js";
 import { Cell } from "./cell.js";
 import { ExecStatus } from "./execution.js";
@@ -43,6 +44,7 @@ export const eventTypes = [
   "settings.changed",
   "keybindings.changed",
   "notebooks.changed",
+  "agent.state",
 ] as const;
 export type EventType = (typeof eventTypes)[number];
 
@@ -126,6 +128,7 @@ export const eventData = {
   "settings.changed": z.object({ key: z.string(), ...resolvedValueSchema.shape }).readonly(),
   "keybindings.changed": keybindingFilesSchema.readonly(),
   "notebooks.changed": z.object({ notebooks: NotebookList }).readonly(),
+  "agent.state": AgentNotebookState,
 } as const satisfies Record<EventType, z.ZodType>;
 
 const envelope = <T extends EventType>(type: T) =>
@@ -167,6 +170,7 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   envelope("settings.changed"),
   envelope("keybindings.changed"),
   envelope("notebooks.changed"),
+  envelope("agent.state"),
 ]);
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 

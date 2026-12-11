@@ -2,7 +2,15 @@
 // read; the connection state the top bar shows; and the command actions, each one registry command for the notebook
 // the page shows. Runs do not wait; their progress arrives as events. A failure becomes a toast and the action
 // resolves undefined (attempt.ts). Undo of a delete is undo.ts.
-import type { Cell, CellId, CellPosition, CellType, Execution, Selection } from "@jsnb/core";
+import type {
+  AgentNotebookState,
+  Cell,
+  CellId,
+  CellPosition,
+  CellType,
+  Execution,
+  Selection,
+} from "@jsnb/core";
 import { bridgeEvents, isJsnbError, languageLsp, languageRename, notebookBridge } from "@jsnb/core";
 import type { ConnectionStatus, SocketClient } from "@jsnb/client";
 import { defineStore } from "pinia";
@@ -324,6 +332,10 @@ export const useNotebookStore = defineStore("notebook", () => {
       const done = await deleteOne(order, cell);
       if (done !== undefined) undo.remember([done.deleted]);
       return done?.answer;
+    },
+    /** Replaces the mirror's hydrated agent state (before live agent.state events arrive). */
+    setAgentState: (state: AgentNotebookState) => {
+      mirror.value = { ...mirror.value, agent: state };
     },
     /** Deletes `ids` (a marked range, in order) bottom-up, so each one's place is still there when an undo of the
      * whole range puts it back; one toast offers that undo. */

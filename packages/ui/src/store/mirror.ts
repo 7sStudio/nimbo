@@ -1,6 +1,7 @@
 // The notebook mirror: the page's copy of one notebook, a pure value the reducer derives from notebook.get
 // and the event stream. No Vue here; store/notebook.ts holds it in a Pinia store.
 import type {
+  AgentNotebookState,
   Cell,
   CellId,
   Diagnostic,
@@ -10,6 +11,7 @@ import type {
   NotebookState,
   Route,
 } from "@jsnb/core";
+import { emptyAgentState } from "@jsnb/core";
 
 /** "writing" while an edit waits for autosave; "failed" and "conflict" come from notebook.saveFailed and .conflict. */
 type SaveState = "saved" | "writing" | "failed" | "conflict";
@@ -48,6 +50,8 @@ export type Mirror = {
   readonly recovered: string | null;
   /** execution.autoRunDependents at work (cells.autoRun): the dependent running and those waiting, in order. */
   readonly autoRun: { readonly running: CellId | null; readonly pending: readonly CellId[] };
+  /** Live in-UI agent state (agent.state events and initial hydration). */
+  readonly agent: AgentNotebookState;
 };
 
 export const emptyMirror: Mirror = {
@@ -64,6 +68,7 @@ export const emptyMirror: Mirror = {
   external: null,
   recovered: null,
   autoRun: { running: null, pending: [] },
+  agent: emptyAgentState,
 };
 
 /** The mirror after a (re)hydrate: the full state replaces the cells; executions, graph and routes of cells that still

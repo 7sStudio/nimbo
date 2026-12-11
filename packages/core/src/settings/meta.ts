@@ -215,4 +215,28 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Extra patterns",
     "Regular expressions whose matches are redacted too.",
   ),
+  "agent.provider": userOnly(
+    "Agent provider",
+    "Which local agent CLI or HTTP endpoint powers the in-UI prompt ('auto' picks the first available).",
+  ),
+  "agent.scope": userOnly(
+    "Agent tool scope",
+    "Default tool scope for local CLI agents: 'notebook' restricts to Nimbo MCP tools; 'workspace' also allows shell/file tools.",
+  ),
+  "agent.http.baseUrl": userOnly(
+    "Agent HTTP base URL",
+    "Base URL of an OpenAI-compatible (LiteLLM, Ollama, corporate gateway) or Anthropic HTTP endpoint for the in-UI agent.",
+  ),
+  "agent.http.model": userOnly(
+    "Agent HTTP model",
+    "Model identifier sent to the configured HTTP agent endpoint.",
+  ),
+  "agent.http.format": userOnly(
+    "Agent HTTP format",
+    "API wire format of the configured HTTP endpoint: 'openai' (/chat/completions) or 'anthropic' (/v1/messages).",
+  ),
+  "agent.http.apiKeyEnv": userOnly(
+    "Agent HTTP API key env var",
+    "Environment variable name holding the bearer/API key for the HTTP endpoint (never stored in settings).",
+  ),
 };

@@ -9,7 +9,7 @@ import { ToolSchema } from "@modelcontextprotocol/sdk/types.js";
 /** Which tool set `tools/list` advertises: the curated 24-tool core set (default) or every public command. */
 export type ToolSet = "core" | "all";
 
-/** The curated core tools for coding agents: notebook/cell CRUD+run, outputs/query/snapshot, diagnostics, kernel, packages. */
+/** The curated core tools for coding agents: notebook/cell CRUD+run, outputs/query/snapshot, diagnostics, kernel, packages, secrets names. */
 export const coreToolCommands: ReadonlySet<string> = new Set([
   "workspace.info",
   "notebook.create",
@@ -34,7 +34,9 @@ export const coreToolCommands: ReadonlySet<string> = new Set([
   "kernel.status",
   "kernel.interrupt",
   "kernel.restart",
+  "packages.list",
   "packages.add",
+  "secrets.list",
 ]);
 
 /** `cell.run` → `cell_run`. */

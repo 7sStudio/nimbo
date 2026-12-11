@@ -61,5 +61,11 @@ export const settingsKeys = [
   "secrets.minLength",
   "secrets.publicNames",
   "secrets.patterns",
+  "agent.provider",
+  "agent.scope",
+  "agent.http.baseUrl",
+  "agent.http.model",
+  "agent.http.format",
+  "agent.http.apiKeyEnv",
 ] as const;
 export type SettingsKey = (typeof settingsKeys)[number];

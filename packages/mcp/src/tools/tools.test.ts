@@ -9,7 +9,7 @@ describe("MCP tools curation", () => {
   it("exposes the curated core set by default, omits outputSchema, and stays under 20 KiB", () => {
     const core = tools();
     expect(core.length).toBe(coreToolCommands.size);
-    expect(core.length).toBe(24);
+    expect(core.length).toBe(26);
     for (const tool of core) {
       expect(tool.outputSchema).toBeUndefined();
       expect(tool.inputSchema).toBeDefined();

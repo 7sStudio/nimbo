@@ -40,12 +40,16 @@ function agentName(name: string | undefined): string | undefined {
 /** What the server tells the agent once, in its `initialize` answer. */
 const instructions =
   "nimbo notebook tools (cell.run is cell_run). Paths are relative to the workspace root (nearest ancestor with .nimbo/); " +
-  "mutating tools start the daemon and open the notebook automatically. Server cells run in Node; client cells run in the " +
-  "browser (`nimbo open <path>`) or headless Chrome (`realm.headless` on). Use notebook_diagnostics for type errors without " +
-  "running cells, notebook_bridge for exported server functions, cell_outputValue or cell_outputQuery (filter or JSONPath) " +
-  "to inspect large values, and cell_snapshot (with image: true) to inspect rendered client DOM. Results cap at 128 KiB " +
-  "(ResultTooLarge tells you what to call instead). Secrets (.env, key prefixes) are always redacted as ***. Pass cell_get's " +
-  "textHash as base to cell_update.";
+  "mutating tools start the daemon and open the notebook automatically. Server cells run in Node 22+ with built-in sql`...` / " +
+  "sql.from(table, rows) / sql.load(table, csvOrJsonPath) (node:sqlite) and display.table/chart/http/mermaid/html/json; " +
+  "export functions/values from server cells to expose them as typed RPCs/constants in client cells. Client cells run in the " +
+  "browser with TSX/JSX auto-mount (return a JSX or DOM element directly, or display.react/div/chart/mermaid) and reactive " +
+  "display.slider/select/input/checkbox controls that automatically re-run downstream cells. Check packages_list before " +
+  "packages_add and secrets_list (names only) before using process.env secrets (never ask users to paste keys in chat). " +
+  "Debug loop: call notebook_diagnostics for TypeScript errors, notebook_run or cell_run to execute, then notebook_errors " +
+  "and cell_outputs (full stack traces & logs) or cell_snapshot (rendered client DOM) to fix every error until green. " +
+  "When updating an existing cell, pass cell_get's textHash as base to cell_update; reuse an existing empty cell instead of " +
+  "leaving blank cells behind.";
 
 /** Rejects with the JSON-RPC error for a request that is no tool call. */
 const answering = async <T>(work: Promise<T>): Promise<T> => {

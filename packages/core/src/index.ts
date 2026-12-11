@@ -33,6 +33,7 @@ export * from "./model/gitDiff.js";
 export * from "./model/keybinding.js";
 export * from "./model/packageQuery.js";
 export * from "./model/update.js";
+export * from "./model/agent.js";
 
 // errors
 export * from "./errors/jsnbError.js";
@@ -106,5 +107,6 @@ export * from "./commands/settings.js";
 export * from "./commands/keybindings.js";
 export * from "./commands/bridge.js";
 export * from "./commands/language.js";
+export * from "./commands/agent.js";
 export * from "./commands/registry.js";
 export * from "./commands/jsonSchema.js";

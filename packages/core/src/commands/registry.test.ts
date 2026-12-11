@@ -91,6 +91,9 @@ it("the tags mark the mutating commands", () => {
     "examples.copy",
     "cache.clear",
     "language.rename",
+    "agent.prompt",
+    "agent.cancel",
+    "agent.reset",
   ];
   expect(tagged("mutating")).toEqual([...base, ...cells, ...rest]);
 });
@@ -109,6 +112,11 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "keybindings.file",
     "keybindings.writeFile",
     "language.lsp",
+    "agent.providers",
+    "agent.state",
+    "agent.prompt",
+    "agent.cancel",
+    "agent.reset",
     "bridge.call",
   ]);
   expect(tagged("streaming")).toEqual(["packages.add", "packages.remove", "events.subscribe"]);
@@ -124,6 +132,7 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "keybindings.set",
     "keybindings.reset",
     "cache.clear",
+    "agent.reset",
   ]);
 });
 

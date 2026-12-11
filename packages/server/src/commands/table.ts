@@ -1,6 +1,7 @@
 // The daemon's side of the registry: one bound handler per command name; the contract test holds it against core's
 // `commands`.
 import type { Bound } from "./bind.js";
+import { agentHandlers } from "./handlers/agent.js";
 import { cellHandlers } from "./handlers/cell.js";
 import { eventsHandlers } from "./handlers/events.js";
 import { examplesHandlers } from "./handlers/examples.js";
@@ -38,6 +39,7 @@ export function createCommandTable(services: Services): ReadonlyMap<string, Boun
     ...cacheHandlers(services),
     ...updateHandlers(services),
     ...languageHandlers(services),
+    ...agentHandlers(services),
   ];
   return new Map(bound.map((entry) => [entry.command.name, entry]));
 }

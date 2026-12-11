@@ -76,5 +76,10 @@ export const expected: readonly string[] = [
   "app.about",
   "language.lsp",
   "language.rename",
+  "agent.providers",
+  "agent.state",
+  "agent.prompt",
+  "agent.cancel",
+  "agent.reset",
   "bridge.call",
 ];

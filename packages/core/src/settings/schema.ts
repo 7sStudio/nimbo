@@ -124,6 +124,26 @@ export const settingsShape = {
       .max(patternsMax, { error: `at most ${String(patternsMax)} patterns` })
       .default([]),
   ),
+  "agent.provider": describe(
+    "agent.provider",
+    z
+      .enum(["auto", "claude", "cursor", "codex", "gemini", "opencode", "grok", "http"])
+      .default("auto"),
+  ),
+  "agent.scope": describe("agent.scope", z.enum(["notebook", "workspace"]).default("notebook")),
+  "agent.http.baseUrl": describe(
+    "agent.http.baseUrl",
+    z
+      .url({ protocol: /^https?$/u, error: "must be an http or https address" })
+      .nullable()
+      .default(null),
+  ),
+  "agent.http.model": describe("agent.http.model", z.string().min(1).default("gpt-4o")),
+  "agent.http.format": describe(
+    "agent.http.format",
+    z.enum(["openai", "anthropic"]).default("openai"),
+  ),
+  "agent.http.apiKeyEnv": describe("agent.http.apiKeyEnv", z.string().default("OPENAI_API_KEY")),
 };
 
 /** One Zod object with every key; parsing `{}` gives the defaults. */
