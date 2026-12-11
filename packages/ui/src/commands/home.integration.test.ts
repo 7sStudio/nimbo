@@ -19,7 +19,7 @@ describe("New and Open", () => {
       expect(await dispatcher.dispatch("ui.notebook.new")).toBe(true);
       expect([home.naming, home.searchFocus]).toEqual([true, 1]);
       await dispatcher.dispatch("ui.notebook.new", { name: "first", folder: "sub dir" });
-      expect(sent).toEqual(["/ui/sub%20dir/first?token=t"]);
+      expect(sent).toEqual(["/ui/sub%20dir/first.nimbo.ts?token=t"]);
       await agentCreates(daemon, "b.jsnb");
       await dispatcher.dispatch("ui.notebook.close", { path: "b.jsnb" });
       await listed(home, "b.jsnb", false);
@@ -39,7 +39,7 @@ describe("a second submit", () => {
       const { home, ui, dispatcher, sent } = await startHomePage(daemon);
       const twice = [1, 2].map(() => dispatcher.dispatch("ui.notebook.new", { name: "once" }));
       await Promise.all(twice);
-      expect([sent, ui.toasts, home.pending.size]).toEqual([["/ui/once?token=t"], [], 0]);
+      expect([sent, ui.toasts, home.pending.size]).toEqual([["/ui/once.nimbo.ts?token=t"], [], 0]);
     });
   });
 });

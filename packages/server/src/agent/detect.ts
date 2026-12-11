@@ -223,9 +223,10 @@ let cachedCli: {
   readonly at: number;
   readonly items: readonly (AgentProviderInfo & { readonly path?: string })[];
 } | null = null;
-const cacheTtlMs = 30_000;
+let inflightCli: Promise<readonly (AgentProviderInfo & { readonly path?: string })[]> | null = null;
+const cacheTtlMs = 300_000;
 
-/** Detects local CLIs (cached briefly) plus the user-configured HTTP endpoint. */
+/** Detects local CLIs (cached and deduplicated across concurrent callers) plus the user-configured HTTP endpoint. */
 export async function detectProviders(
   settings: Settings,
   now: () => Date = () => new Date(),
@@ -235,10 +236,17 @@ export async function detectProviders(
   if (cachedCli !== null && ts - cachedCli.at < cacheTtlMs) {
     cliItems = cachedCli.items;
   } else {
-    const home = homedir();
-    const baseDirs = commonBinDirs(home, process.env);
-    cliItems = await Promise.all(cliDefs.map((def) => probeCli(def, home, baseDirs, process.env)));
-    cachedCli = { at: ts, items: cliItems };
+    if (inflightCli === null) {
+      const home = homedir();
+      const baseDirs = commonBinDirs(home, process.env);
+      inflightCli = Promise.all(
+        cliDefs.map((def) => probeCli(def, home, baseDirs, process.env)),
+      ).finally(() => {
+        inflightCli = null;
+      });
+    }
+    cliItems = await inflightCli;
+    cachedCli = { at: now().getTime(), items: cliItems };
   }
 
   const baseUrl = settings["agent.http.baseUrl"];
@@ -291,4 +299,5 @@ export async function detectProviders(
 /** Clears the CLI probe cache (used in tests). */
 export function resetProviderCache(): void {
   cachedCli = null;
+  inflightCli = null;
 }

@@ -61,9 +61,16 @@ export const useAgentStore = defineStore("agent", () => {
   }
 
   watch(
-    () => [session.current, notebook.mirror.notebook?.path] as const,
-    ([cur, path]) => {
+    () => session.current,
+    (cur) => {
       if (cur !== null) void refreshProviders();
+    },
+    { immediate: true },
+  );
+
+  watch(
+    [() => session.current, () => notebook.mirror.notebook?.path] as const,
+    ([cur, path]) => {
       if (cur !== null && path !== undefined) void refreshState();
     },
     { immediate: true },

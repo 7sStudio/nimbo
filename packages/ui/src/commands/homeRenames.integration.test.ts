@@ -23,7 +23,7 @@ describe("a create and a rename", () => {
       expect([...home.pending].sort()).toEqual(["create", "rename"]);
       await Promise.all(both);
       expect([sent, home.renaming, home.selected, home.searchFocus, home.pending.size]).toEqual([
-        ["/ui/made?token=t"],
+        ["/ui/made.nimbo.ts?token=t"],
         null,
         "new.jsnb",
         1,
