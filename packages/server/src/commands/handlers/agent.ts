@@ -26,13 +26,14 @@ export function agentHandlers({ agent }: Services): readonly Bound[] {
       const st = agent.state(notebook);
       return { ...st, turns: [...st.turns] };
     }),
-    bind(agentPrompt, ({ notebook, prompt, cell, provider, model, mentions, scope }) =>
+    bind(agentPrompt, ({ notebook, prompt, cell, provider, model, effort, mentions, scope }) =>
       agent.prompt({
         notebook,
         prompt,
         ...(cell === undefined ? {} : { cell }),
         ...(provider === undefined ? {} : { provider }),
         ...(model === undefined ? {} : { model }),
+        ...(effort === undefined ? {} : { effort }),
         ...(mentions === undefined ? {} : { mentions }),
         ...(scope === undefined ? {} : { scope }),
       }),

@@ -28,7 +28,7 @@ import type { HttpConversation } from "./httpDriver.js";
 import { runHttpAgent } from "./httpDriver.js";
 import { installProviderMcp } from "./mcpConfig.js";
 import { hydrateMentions } from "./mentions.js";
-import { listProviderModels } from "./models.js";
+import { listProviderModels, resolveModelAndEffort } from "./models.js";
 import {
   deletePersistedAgentState,
   loadPersistedAgentStateSync,
@@ -42,6 +42,7 @@ type PromptRequest = {
   readonly cell?: CellId;
   readonly provider?: AgentProviderId;
   readonly model?: string;
+  readonly effort?: string;
   readonly mentions?: readonly AgentMention[];
   readonly scope?: AgentScope;
 };
@@ -336,8 +337,14 @@ export function createAgentService(options: {
       const overrideModel =
         (requestedModel !== undefined && requestedModel !== "" ? requestedModel : undefined) ??
         (configuredModel !== undefined && configuredModel !== "" ? configuredModel : undefined);
-      const resolvedModel =
-        provider === "http" ? (overrideModel ?? settings["agent.http.model"]) : overrideModel;
+      const resolved = await resolveModelAndEffort({
+        provider,
+        model: overrideModel ?? null,
+        effort: request.effort ?? null,
+        settings,
+        binaries: detected.binaries,
+        now: options.now,
+      });
 
       const sessionPlan = resolveSessionAction({
         nextProvider: provider,
@@ -394,7 +401,8 @@ export function createAgentService(options: {
         prompt: request.prompt,
         ...(request.cell === undefined ? {} : { cell: request.cell }),
         provider,
-        ...(resolvedModel === undefined ? {} : { model: resolvedModel }),
+        ...(resolved.turnModel === undefined ? {} : { model: resolved.turnModel }),
+        ...(resolved.turnEffort === undefined ? {} : { effort: resolved.turnEffort }),
         scope,
         status: "running",
         startedAt: options.now().toISOString(),
@@ -476,7 +484,7 @@ export function createAgentService(options: {
           }
           await runHttpAgent({
             settings,
-            model: resolvedModel ?? null,
+            model: resolved.cliModel ?? null,
             systemPrompt,
             turnPrompt,
             dispatch: options.dispatch(),
@@ -498,7 +506,8 @@ export function createAgentService(options: {
             turnPrompt,
             scope,
             mcpConfigured,
-            model: overrideModel ?? null,
+            model: resolved.cliModel ?? null,
+            effort: resolved.cliEffort ?? null,
             sessionId: sessionPlan.resumeSessionId,
             signal: abort.signal,
             callbacks,
@@ -521,7 +530,8 @@ export function createAgentService(options: {
               turnPrompt: retryPrompts.turnPrompt,
               scope,
               mcpConfigured,
-              model: overrideModel ?? null,
+              model: resolved.cliModel ?? null,
+              effort: resolved.cliEffort ?? null,
               sessionId: null,
               signal: abort.signal,
               callbacks,

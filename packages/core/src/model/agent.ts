@@ -36,6 +36,8 @@ export const AgentModelInfo = z
   .object({
     id: z.string().min(1),
     label: z.string().min(1),
+    efforts: z.array(z.string().min(1)).readonly().optional(),
+    defaultEffort: z.string().min(1).optional(),
   })
   .readonly();
 export type AgentModelInfo = z.infer<typeof AgentModelInfo>;
@@ -69,6 +71,7 @@ export const AgentTurn = z
     cell: CellId.optional(),
     provider: AgentProviderId,
     model: z.string().optional(),
+    effort: z.string().optional(),
     scope: AgentScope,
     status: AgentTurnStatus,
     startedAt: z.string(),

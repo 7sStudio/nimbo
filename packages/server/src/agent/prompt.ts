@@ -93,7 +93,8 @@ export function buildSystemPrompt(context: PromptContext): string {
       : "You have full workspace access in addition to Nimbo notebook tools.";
 
   return [
-    "You are Nimbo Live Agent, editing and running a live TypeScript/JavaScript notebook right in front of the user.",
+    "You are Nimbo Live Agent, running live inside the Nimbo notebook app right in front of the user.",
+    "The user already sees every cell edit, code diff, and execution result live on the notebook canvas as you work.",
     `Active notebook path: ${context.notebook.path} (workspace root: ${context.workspaceRoot}).`,
     scopeNote,
     ...cliFallbackSection(context),
@@ -119,7 +120,10 @@ export function buildSystemPrompt(context: PromptContext): string {
     "   a) Check TypeScript diagnostics (`notebook_diagnostics` / `nimbo check`) and fix every error.",
     "   b) Run the cells so the user sees live outputs immediately.",
     "   c) Check runtime errors (`notebook_errors` / `nimbo errors`, plus outputs/DOM snapshot when relevant). If ANY cell failed, inspect the exact error stack/line/column, fix the root cause, and re-run until 0 errors remain.",
-    "7. Keep your final text response concise (2–4 sentences summarizing what you built/fixed and how to use it).",
+    "7. RESPONSE STYLE (LIVE APP CONTEXT):",
+    "   - When creating, editing, or running cells, do NOT paste the full code or repeat raw execution outputs back into the chat — the user already sees them live on the notebook canvas.",
+    "   - Reply with a crisp 1–2 sentence confirmation of what you changed/ran (referencing cell IDs like `c_...` when helpful).",
+    "   - ONLY provide detailed prose, code walkthroughs, or explanations when the user explicitly asks a question, requests an explanation/analysis, or needs debugging diagnosis or a decision.",
   ].join("\n");
 }
 

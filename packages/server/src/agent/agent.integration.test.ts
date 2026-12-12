@@ -782,4 +782,95 @@ describe("live HTTP agent driver", () => {
       });
     }
   });
+
+  it("groups variant HTTP models with efforts and resolves selected effort to exact model ID", async () => {
+    const receivedModels: string[] = [];
+    const mockLlm = createServer((req, res) => {
+      if (req.method === "GET" && req.url === "/v1/models") {
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            data: [
+              { id: "corp-reason-high", display_name: "Corp Reason (High)" },
+              { id: "corp-reason-low", display_name: "Corp Reason (Low)" },
+              { id: "corp-fast", display_name: "Corp Fast" },
+            ],
+          }),
+        );
+        return;
+      }
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (parsed !== null && typeof parsed === "object") {
+          const model: unknown = Reflect.get(parsed, "model");
+          if (typeof model === "string") receivedModels.push(model);
+        }
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            choices: [{ message: { role: "assistant", content: "Done." } }],
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      mockLlm.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+    const addr = mockLlm.address();
+    const port = addr !== null && typeof addr === "object" ? addr.port : 0;
+
+    try {
+      await withWorkspace(async (ws) => {
+        const daemon = await startDaemon(ws);
+        await daemon.client.settings.set({
+          key: "agent.http.baseUrl",
+          value: `http://127.0.0.1:${String(port)}/v1`,
+          scope: "user",
+        });
+        await daemon.client.notebook.create({ path: "effort-test.nimbo.ts" });
+
+        const modelsRes = await daemon.client.call(agentModels, { provider: "http" });
+        expect(modelsRes.models).toEqual([
+          {
+            id: "corp-reason",
+            label: "Corp Reason",
+            efforts: ["low", "high"],
+            defaultEffort: "high",
+          },
+          { id: "corp-fast", label: "Corp Fast" },
+        ]);
+
+        await daemon.client.call(agentPrompt, {
+          notebook: "effort-test.nimbo.ts",
+          prompt: "Check effort routing",
+          provider: "http",
+          model: "corp-reason",
+          effort: "low",
+        });
+
+        let st = await daemon.client.call(agentState, { notebook: "effort-test.nimbo.ts" });
+        const deadline = Date.now() + 10_000;
+        while (st.running && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 30));
+          st = await daemon.client.call(agentState, { notebook: "effort-test.nimbo.ts" });
+        }
+
+        expect(receivedModels).toEqual(["corp-reason-low"]);
+        expect(st.turns[0]?.model).toBe("corp-reason");
+        expect(st.turns[0]?.effort).toBe("low");
+        await daemon.stop();
+      });
+    } finally {
+      await new Promise<void>((resolve) => {
+        mockLlm.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
 });

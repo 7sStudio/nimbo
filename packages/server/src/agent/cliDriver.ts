@@ -31,6 +31,7 @@ export type CliRunInput = {
   readonly scope: AgentScope;
   readonly mcpConfigured?: boolean;
   readonly model?: string | null;
+  readonly effort?: string | null;
   readonly sessionId: string | null;
   readonly signal: AbortSignal;
   readonly callbacks: DriverCallbacks;
@@ -373,11 +374,18 @@ function handleGenericJsonLine(
   }
 }
 
-/** Builds provider-specific CLI arguments, including optional `--model` and `--resume`. */
+/** Builds provider-specific CLI arguments, including optional `--model`, `--effort`, and `--resume`. */
 export function buildCliArgs(
   input: Pick<
     CliRunInput,
-    "provider" | "systemPrompt" | "turnPrompt" | "scope" | "mcpConfigured" | "model" | "sessionId"
+    | "provider"
+    | "systemPrompt"
+    | "turnPrompt"
+    | "scope"
+    | "mcpConfigured"
+    | "model"
+    | "effort"
+    | "sessionId"
   >,
   mcpConfigPath: string,
   mcp: McpCommand,
@@ -385,6 +393,8 @@ export function buildCliArgs(
   const combinedPrompt = `${input.systemPrompt}\n\n${input.turnPrompt}`;
   const model = input.model?.trim() ?? "";
   const hasModel = model !== "";
+  const effort = input.effort?.trim() ?? "";
+  const hasEffort = effort !== "";
   const sessionId = input.sessionId ?? "";
 
   switch (input.provider) {
@@ -402,6 +412,7 @@ export function buildCliArgs(
         input.systemPrompt,
       ];
       if (hasModel) args.push("--model", model);
+      if (hasEffort) args.push("--effort", effort);
       if (input.scope === "notebook") {
         args.push("--tools", "", "--allowedTools", "mcp__nimbo__*");
       } else {
@@ -430,6 +441,7 @@ export function buildCliArgs(
     case "cursor": {
       const args = ["-p", "--output-format", "stream-json", "--force"];
       if (hasModel) args.push("--model", model);
+      if (hasEffort) args.push("-c", `model_reasoning_effort=${effort}`);
       args.push(combinedPrompt);
       return args;
     }
@@ -445,6 +457,7 @@ export function buildCliArgs(
         ...(input.scope === "notebook" ? ["--sandbox", "read-only"] : ["--full-auto"]),
       ];
       if (hasModel) args.push("--model", model);
+      if (hasEffort) args.push("-c", `model_reasoning_effort=${effort}`);
       args.push(combinedPrompt);
       return args;
     }
@@ -459,6 +472,7 @@ export function buildCliArgs(
     case "opencode": {
       const args = ["run", "--format", "json"];
       if (hasModel) args.push("--model", model);
+      if (hasEffort) args.push("-c", `model_reasoning_effort=${effort}`);
       args.push(combinedPrompt);
       return args;
     }

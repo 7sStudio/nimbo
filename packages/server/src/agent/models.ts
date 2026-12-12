@@ -1,4 +1,5 @@
-// Live per-provider model discovery with 5-minute TTL caching and in-flight deduplication.
+// Live per-provider model & effort discovery with variant grouping, 5-minute TTL caching,
+// in-flight deduplication, and exact CLI model/effort resolution.
 import { execFile } from "node:child_process";
 
 import type { AgentModelInfo, AgentProviderId, Settings } from "@jsnb/core";
@@ -6,10 +7,26 @@ import type { AgentModelInfo, AgentProviderId, Settings } from "@jsnb/core";
 const cacheTtlMs = 300_000;
 const probeTimeoutMs = 4_000;
 
+const effortOrder = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const effortRank: ReadonlyMap<string, number> = new Map(
+  effortOrder.map((level, index) => [level, index]),
+);
+const effortSuffixPattern = /^(.+)-(minimal|low|medium|high|xhigh|max)$/iu;
+
 const curatedByProvider: Readonly<Partial<Record<AgentProviderId, readonly AgentModelInfo[]>>> = {
   claude: [
-    { id: "sonnet", label: "Claude Sonnet" },
-    { id: "opus", label: "Claude Opus" },
+    {
+      id: "sonnet",
+      label: "Claude Sonnet",
+      efforts: ["low", "medium", "high", "max"],
+      defaultEffort: "medium",
+    },
+    {
+      id: "opus",
+      label: "Claude Opus",
+      efforts: ["low", "medium", "high", "max"],
+      defaultEffort: "high",
+    },
     { id: "haiku", label: "Claude Haiku" },
   ],
   cursor: [
@@ -18,9 +35,14 @@ const curatedByProvider: Readonly<Partial<Record<AgentProviderId, readonly Agent
     { id: "gpt-5", label: "GPT-5" },
   ],
   codex: [
-    { id: "o3", label: "o3" },
-    { id: "o4-mini", label: "o4-mini" },
-    { id: "gpt-5", label: "GPT-5" },
+    { id: "o3", label: "o3", efforts: ["low", "medium", "high"], defaultEffort: "medium" },
+    {
+      id: "o4-mini",
+      label: "o4-mini",
+      efforts: ["low", "medium", "high"],
+      defaultEffort: "medium",
+    },
+    { id: "gpt-5", label: "GPT-5", efforts: ["low", "medium", "high"], defaultEffort: "medium" },
   ],
   gemini: [
     { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
@@ -51,8 +73,110 @@ function stripAnsi(text: string): string {
   return out;
 }
 
-/** Parses tab-separated `id\tLabel` lines from `agy models` (skipping status/header lines without tabs). */
-export function parseAntigravityModels(stdout: string): readonly AgentModelInfo[] {
+type VariantFamily = {
+  readonly baseId: string;
+  readonly hasBare: boolean;
+  readonly defaultEffort: string;
+  readonly byEffort: ReadonlyMap<string, string>;
+};
+
+export type GroupedModels = {
+  readonly models: readonly AgentModelInfo[];
+  readonly variants: ReadonlyMap<string, VariantFamily>;
+};
+
+function cleanVariantLabel(label: string, effort: string, baseId: string, rawId: string): string {
+  if (label.trim() === rawId) return baseId;
+  const withoutParens = label
+    .trim()
+    .replace(/\s*\((?:minimal|low|medium|high|xhigh|max)\)\s*$/iu, "")
+    .trim();
+  const trailingWord = new RegExp(`(?:\\s*[-–—]\\s*|\\s+)${effort}$`, "iu");
+  const cleaned = withoutParens.replace(trailingWord, "").trim();
+  return cleaned === "" ? baseId : cleaned;
+}
+
+function pickDefaultEffort(sortedEfforts: readonly string[]): string {
+  if (sortedEfforts.includes("medium")) return "medium";
+  if (sortedEfforts.includes("high")) return "high";
+  return sortedEfforts[0] ?? "medium";
+}
+
+/**
+ * Groups variant-suffixed model IDs (`<base>-(minimal|low|medium|high|xhigh|max)`) into a single
+ * base `AgentModelInfo` with sorted `efforts`, `defaultEffort`, and an exact `(baseId, effort) -> rawId` map.
+ */
+export function groupModelVariants(raw: readonly AgentModelInfo[]): GroupedModels {
+  type Accumulator = {
+    readonly baseId: string;
+    bare?: AgentModelInfo;
+    readonly variants: Map<string, AgentModelInfo>;
+  };
+  const families = new Map<string, Accumulator>();
+  const order: string[] = [];
+
+  const getFamily = (baseId: string): Accumulator => {
+    const existing = families.get(baseId);
+    if (existing !== undefined) return existing;
+    const created: Accumulator = { baseId, variants: new Map() };
+    families.set(baseId, created);
+    order.push(baseId);
+    return created;
+  };
+
+  for (const item of raw) {
+    const match = effortSuffixPattern.exec(item.id);
+    if (match?.[1] !== undefined && match[2] !== undefined) {
+      const baseId = match[1];
+      const effort = match[2].toLowerCase();
+      const fam = getFamily(baseId);
+      if (!fam.variants.has(effort)) fam.variants.set(effort, item);
+    } else {
+      const fam = getFamily(item.id);
+      fam.bare ??= item;
+    }
+  }
+
+  const models: AgentModelInfo[] = [];
+  const variants = new Map<string, VariantFamily>();
+
+  for (const baseId of order) {
+    const fam = families.get(baseId);
+    if (fam === undefined) continue;
+    if (fam.variants.size >= 2) {
+      const sortedEfforts = [...fam.variants.keys()].sort(
+        (a, b) => (effortRank.get(a) ?? 99) - (effortRank.get(b) ?? 99),
+      );
+      const defaultEffort = pickDefaultEffort(sortedEfforts);
+      const sampleEffort = sortedEfforts[0] ?? defaultEffort;
+      const sampleItem = fam.variants.get(sampleEffort);
+      const label =
+        fam.bare?.label ??
+        (sampleItem !== undefined
+          ? cleanVariantLabel(sampleItem.label, sampleEffort, baseId, sampleItem.id)
+          : baseId);
+      const byEffort = new Map<string, string>();
+      for (const effort of sortedEfforts) {
+        const entry = fam.variants.get(effort);
+        if (entry !== undefined) byEffort.set(effort, entry.id);
+      }
+      models.push({ id: baseId, label, efforts: sortedEfforts, defaultEffort });
+      variants.set(baseId, {
+        baseId,
+        hasBare: fam.bare !== undefined,
+        defaultEffort,
+        byEffort,
+      });
+    } else {
+      if (fam.bare !== undefined) models.push(fam.bare);
+      for (const entry of fam.variants.values()) models.push(entry);
+    }
+  }
+
+  return { models, variants };
+}
+
+function parseAntigravityRaw(stdout: string): readonly AgentModelInfo[] {
   const models: AgentModelInfo[] = [];
   const seen = new Set<string>();
   for (const rawLine of stdout.split(/\r?\n/u)) {
@@ -77,8 +201,12 @@ export function parseAntigravityModels(stdout: string): readonly AgentModelInfo[
   return models;
 }
 
-/** Parses one model ID per line from `opencode models`. */
-export function parseOpencodeModels(stdout: string): readonly AgentModelInfo[] {
+/** Parses tab-separated `id\tLabel` lines from `agy models` and groups effort variants cleanly. */
+export function parseAntigravityModels(stdout: string): readonly AgentModelInfo[] {
+  return groupModelVariants(parseAntigravityRaw(stdout)).models;
+}
+
+function parseOpencodeRaw(stdout: string): readonly AgentModelInfo[] {
   const models: AgentModelInfo[] = [];
   const seen = new Set<string>();
   for (const rawLine of stdout.split(/\r?\n/u)) {
@@ -90,6 +218,11 @@ export function parseOpencodeModels(stdout: string): readonly AgentModelInfo[] {
     models.push({ id: line, label: line });
   }
   return models;
+}
+
+/** Parses one model ID per line from `opencode models` and groups effort variants cleanly. */
+export function parseOpencodeModels(stdout: string): readonly AgentModelInfo[] {
+  return groupModelVariants(parseOpencodeRaw(stdout)).models;
 }
 
 function runModelsCommand(binary: string): Promise<string> {
@@ -118,7 +251,7 @@ const asStr = (obj: object | null, key: string): string | undefined => {
   return typeof v === "string" ? v : undefined;
 };
 
-async function fetchHttpModels(settings: Settings): Promise<readonly AgentModelInfo[]> {
+async function fetchHttpModelsRaw(settings: Settings): Promise<readonly AgentModelInfo[]> {
   const baseUrl = settings["agent.http.baseUrl"];
   if (baseUrl === null || baseUrl === "") return [];
   const cleanBase = baseUrl.replace(/\/+$/u, "");
@@ -171,11 +304,11 @@ async function fetchHttpModels(settings: Settings): Promise<readonly AgentModelI
 
 type CacheEntry = {
   readonly at: number;
-  readonly models: readonly AgentModelInfo[];
+  readonly grouped: GroupedModels;
 };
 
 const cache = new Map<string, CacheEntry>();
-const inflight = new Map<string, Promise<readonly AgentModelInfo[]>>();
+const inflight = new Map<string, Promise<GroupedModels>>();
 
 function cacheKeyFor(
   provider: AgentProviderId,
@@ -189,25 +322,52 @@ function cacheKeyFor(
   return `${provider}|${bin}`;
 }
 
-async function probeModels(
+async function probeGroupedModels(
   provider: AgentProviderId,
   settings: Settings,
   binaries: ReadonlyMap<AgentProviderId, string>,
-): Promise<readonly AgentModelInfo[]> {
+): Promise<GroupedModels> {
   if (provider === "antigravity") {
     const bin = binaries.get("antigravity");
-    if (bin === undefined) return [];
-    return parseAntigravityModels(await runModelsCommand(bin));
+    if (bin === undefined) return { models: [], variants: new Map() };
+    return groupModelVariants(parseAntigravityRaw(await runModelsCommand(bin)));
   }
   if (provider === "opencode") {
     const bin = binaries.get("opencode");
-    if (bin === undefined) return [];
-    return parseOpencodeModels(await runModelsCommand(bin));
+    if (bin === undefined) return { models: [], variants: new Map() };
+    return groupModelVariants(parseOpencodeRaw(await runModelsCommand(bin)));
   }
   if (provider === "http") {
-    return fetchHttpModels(settings);
+    return groupModelVariants(await fetchHttpModelsRaw(settings));
   }
-  return curatedByProvider[provider] ?? [];
+  return { models: curatedByProvider[provider] ?? [], variants: new Map() };
+}
+
+async function getGroupedCached(options: {
+  readonly provider: AgentProviderId;
+  readonly settings: Settings;
+  readonly binaries: ReadonlyMap<AgentProviderId, string>;
+  readonly now?: () => Date;
+}): Promise<GroupedModels> {
+  const now = options.now ?? (() => new Date());
+  const key = cacheKeyFor(options.provider, options.settings, options.binaries);
+  const ts = now().getTime();
+  const cached = cache.get(key);
+  if (cached !== undefined && ts - cached.at < cacheTtlMs) {
+    return cached.grouped;
+  }
+  let pending = inflight.get(key);
+  if (pending === undefined) {
+    pending = probeGroupedModels(options.provider, options.settings, options.binaries).finally(
+      () => {
+        inflight.delete(key);
+      },
+    );
+    inflight.set(key, pending);
+  }
+  const grouped = await pending;
+  cache.set(key, { at: now().getTime(), grouped });
+  return grouped;
 }
 
 function mergeConfiguredModels(
@@ -231,32 +391,104 @@ function mergeConfiguredModels(
   return result;
 }
 
-/** Lists available models for a provider with 5-minute TTL caching and in-flight deduplication. */
+/** Lists available models for a provider (grouped by base model + efforts) with 5-min TTL caching & dedupe. */
 export async function listProviderModels(options: {
   readonly provider: AgentProviderId;
   readonly settings: Settings;
   readonly binaries: ReadonlyMap<AgentProviderId, string>;
   readonly now?: () => Date;
 }): Promise<readonly AgentModelInfo[]> {
-  const now = options.now ?? (() => new Date());
-  const key = cacheKeyFor(options.provider, options.settings, options.binaries);
-  const ts = now().getTime();
-  const cached = cache.get(key);
-  let base: readonly AgentModelInfo[];
-  if (cached !== undefined && ts - cached.at < cacheTtlMs) {
-    base = cached.models;
-  } else {
-    let pending = inflight.get(key);
-    if (pending === undefined) {
-      pending = probeModels(options.provider, options.settings, options.binaries).finally(() => {
-        inflight.delete(key);
-      });
-      inflight.set(key, pending);
-    }
-    base = await pending;
-    cache.set(key, { at: now().getTime(), models: base });
+  const grouped = await getGroupedCached(options);
+  return mergeConfiguredModels(options.provider, grouped.models, options.settings);
+}
+
+export type ResolvedModelEffort = {
+  /** Model ID sent to the CLI or HTTP provider (may be a resolved variant ID like `gemini-4-neon-high`). */
+  readonly cliModel?: string;
+  /** Separate CLI effort flag (`claude --effort`, `codex -c model_reasoning_effort=...`); omitted when encoded in `cliModel`. */
+  readonly cliEffort?: string;
+  /** Model ID stored on `AgentTurn`. */
+  readonly turnModel?: string;
+  /** Effort level stored on `AgentTurn` when applied. */
+  readonly turnEffort?: string;
+};
+
+/**
+ * Resolves a `(provider, model, effort)` choice to the exact CLI/HTTP model ID and optional CLI effort flag.
+ * Variant-mapped providers (like `antigravity`) resolve `(baseModel, effort)` to the real CLI variant ID,
+ * while already-suffixed IDs or non-effort models pass through untouched.
+ */
+export async function resolveModelAndEffort(options: {
+  readonly provider: AgentProviderId;
+  readonly model?: string | null;
+  readonly effort?: string | null;
+  readonly settings: Settings;
+  readonly binaries: ReadonlyMap<AgentProviderId, string>;
+  readonly now?: () => Date;
+  /** Optional pre-computed grouped models (used in unit tests). */
+  readonly groupedOverride?: GroupedModels;
+}): Promise<ResolvedModelEffort> {
+  const rawModel = options.model?.trim();
+  const model = rawModel !== undefined && rawModel !== "" ? rawModel : undefined;
+  const rawEffort = options.effort?.trim().toLowerCase();
+  const effort = rawEffort !== undefined && rawEffort !== "" ? rawEffort : undefined;
+
+  if (options.provider === "claude" || options.provider === "codex") {
+    const curated = curatedByProvider[options.provider] ?? [];
+    const matched = model !== undefined ? curated.find((m) => m.id === model) : undefined;
+    const unsupportedEffort =
+      matched !== undefined && (matched.efforts === undefined || matched.efforts.length === 0);
+    const effectiveEffort = unsupportedEffort ? undefined : effort;
+    return {
+      ...(model === undefined ? {} : { cliModel: model, turnModel: model }),
+      ...(effectiveEffort === undefined
+        ? {}
+        : { cliEffort: effectiveEffort, turnEffort: effectiveEffort }),
+    };
   }
-  return mergeConfiguredModels(options.provider, base, options.settings);
+
+  const effectiveModel =
+    options.provider === "http" ? (model ?? options.settings["agent.http.model"]) : model;
+  if (effectiveModel === undefined) return {};
+
+  const shouldLookupVariants =
+    options.groupedOverride !== undefined ||
+    options.provider === "antigravity" ||
+    options.provider === "opencode" ||
+    effort !== undefined;
+
+  if (shouldLookupVariants) {
+    const grouped =
+      options.groupedOverride ??
+      (await getGroupedCached({
+        provider: options.provider,
+        settings: options.settings,
+        binaries: options.binaries,
+        ...(options.now === undefined ? {} : { now: options.now }),
+      }));
+    const family = grouped.variants.get(effectiveModel);
+    if (family !== undefined) {
+      const chosenEffort =
+        effort !== undefined && family.byEffort.has(effort)
+          ? effort
+          : family.hasBare && effort === undefined
+            ? undefined
+            : family.defaultEffort;
+      if (chosenEffort !== undefined) {
+        const variantId = family.byEffort.get(chosenEffort);
+        if (variantId !== undefined) {
+          return {
+            cliModel: variantId,
+            turnModel: effectiveModel,
+            turnEffort: chosenEffort,
+          };
+        }
+      }
+      return { cliModel: effectiveModel, turnModel: effectiveModel };
+    }
+  }
+
+  return { cliModel: effectiveModel, turnModel: effectiveModel };
 }
 
 /** Clears the provider models cache (used in tests). */

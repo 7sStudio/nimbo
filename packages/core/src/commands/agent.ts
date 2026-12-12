@@ -53,6 +53,7 @@ export const agentPrompt = defineCommand({
     cell: CellId.optional(),
     provider: AgentProviderId.optional(),
     model: z.string().min(1).optional(),
+    effort: z.string().min(1).optional(),
     mentions: z.array(AgentMention).readonly().optional(),
     scope: AgentScope.optional(),
   }),

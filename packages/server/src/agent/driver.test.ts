@@ -14,10 +14,12 @@ import { detectProviders, resetProviderCache } from "./detect.js";
 import { detectProviderMcp, installProviderMcp } from "./mcpConfig.js";
 import { isSecretFilePath, readWorkspaceFileSafe } from "./mentions.js";
 import {
+  groupModelVariants,
   listProviderModels,
   parseAntigravityModels,
   parseOpencodeModels,
   resetModelsCache,
+  resolveModelAndEffort,
 } from "./models.js";
 import { agentStateFile, loadPersistedAgentStateSync, savePersistedAgentState } from "./persist.js";
 import { buildSystemPrompt, buildTurnPrompt } from "./prompt.js";
@@ -279,6 +281,40 @@ describe("buildCliArgs", () => {
     expect(mcpWorkspace).toContain("--dangerously-skip-permissions");
     expect(mcpWorkspace).not.toContain("--mode");
   });
+
+  it("forwards --effort to claude and -c model_reasoning_effort=... to codex", () => {
+    const claudeArgs = buildCliArgs(
+      {
+        provider: "claude",
+        systemPrompt: "SYS",
+        turnPrompt: "USER",
+        scope: "notebook",
+        model: "sonnet",
+        effort: "high",
+        sessionId: null,
+      },
+      "/tmp/mcp.json",
+      mcp,
+    );
+    expect(claudeArgs).toContain("--effort");
+    expect(claudeArgs).toContain("high");
+
+    const codexArgs = buildCliArgs(
+      {
+        provider: "codex",
+        systemPrompt: "SYS",
+        turnPrompt: "USER",
+        scope: "notebook",
+        model: "o3",
+        effort: "high",
+        sessionId: null,
+      },
+      "/tmp/mcp.json",
+      mcp,
+    );
+    expect(codexArgs).toContain("-c");
+    expect(codexArgs).toContain("model_reasoning_effort=high");
+  });
 });
 
 describe("resolveSessionAction", () => {
@@ -391,6 +427,8 @@ describe("agent settings & prompts", () => {
       cliCommand: "nimbo",
     });
     expect(sys).toContain("nimbo --agent antigravity cell add");
+    expect(sys).toContain("live inside the Nimbo notebook app");
+    expect(sys).toContain("do NOT paste the full code or repeat raw execution outputs");
 
     const turn = buildTurnPrompt({
       notebook,
@@ -448,7 +486,7 @@ describe("provider model parsing & discovery", () => {
     ]);
   });
 
-  it("returns curated claude aliases plus configured agent.model", async () => {
+  it("returns curated claude aliases with efforts plus configured agent.model", async () => {
     resetModelsCache();
     const models = await listProviderModels({
       provider: "claude",
@@ -456,6 +494,107 @@ describe("provider model parsing & discovery", () => {
       binaries: new Map(),
     });
     expect(models.map((m) => m.id)).toEqual(["claude-sonnet-4-6", "sonnet", "opus", "haiku"]);
+    expect(models.find((m) => m.id === "sonnet")?.efforts).toEqual([
+      "low",
+      "medium",
+      "high",
+      "max",
+    ]);
+    expect(models.find((m) => m.id === "sonnet")?.defaultEffort).toBe("medium");
+    expect(models.find((m) => m.id === "opus")?.defaultEffort).toBe("high");
+    expect(models.find((m) => m.id === "haiku")?.efforts).toBeUndefined();
+  });
+
+  it("groups variant-suffixed agy models into efforts and resolves exact CLI model IDs", async () => {
+    const stdout = [
+      "Fetching available models...",
+      "gemini-4-neon-high\tGemini 4 Neon (High)",
+      "gemini-4-neon-low\tGemini 4 Neon (Low)",
+      "claude-opus-4-6-thinking-max\tClaude Opus 4.6 Thinking (Max)",
+      "claude-opus-4-6-thinking-medium\tClaude Opus 4.6 Thinking (Medium)",
+      "claude-opus-4-6-thinking-low\tClaude Opus 4.6 Thinking (Low)",
+      "gemini-2.5-flash\tGemini 2.5 Flash",
+      "qwen-max\tQwen Max",
+    ].join("\n");
+
+    const parsed = parseAntigravityModels(stdout);
+    expect(parsed).toEqual([
+      {
+        id: "gemini-4-neon",
+        label: "Gemini 4 Neon",
+        efforts: ["low", "high"],
+        defaultEffort: "high",
+      },
+      {
+        id: "claude-opus-4-6-thinking",
+        label: "Claude Opus 4.6 Thinking",
+        efforts: ["low", "medium", "max"],
+        defaultEffort: "medium",
+      },
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+      { id: "qwen-max", label: "Qwen Max" },
+    ]);
+
+    const grouped = groupModelVariants([
+      { id: "gemini-4-neon-low", label: "Gemini 4 Neon (Low)" },
+      { id: "gemini-4-neon-high", label: "Gemini 4 Neon (High)" },
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+    ]);
+
+    expect(
+      await resolveModelAndEffort({
+        provider: "antigravity",
+        model: "gemini-4-neon",
+        effort: "low",
+        settings: settingsDefaults(),
+        binaries: new Map(),
+        groupedOverride: grouped,
+      }),
+    ).toEqual({ cliModel: "gemini-4-neon-low", turnModel: "gemini-4-neon", turnEffort: "low" });
+
+    expect(
+      await resolveModelAndEffort({
+        provider: "antigravity",
+        model: "gemini-4-neon",
+        effort: null,
+        settings: settingsDefaults(),
+        binaries: new Map(),
+        groupedOverride: grouped,
+      }),
+    ).toEqual({ cliModel: "gemini-4-neon-high", turnModel: "gemini-4-neon", turnEffort: "high" });
+
+    // Already-suffixed model from agent.model setting passes through untouched
+    expect(
+      await resolveModelAndEffort({
+        provider: "antigravity",
+        model: "gemini-4-neon-low",
+        effort: null,
+        settings: settingsDefaults(),
+        binaries: new Map(),
+        groupedOverride: grouped,
+      }),
+    ).toEqual({ cliModel: "gemini-4-neon-low", turnModel: "gemini-4-neon-low" });
+
+    // Claude ignores unsupported effort on haiku, passes effort on sonnet
+    expect(
+      await resolveModelAndEffort({
+        provider: "claude",
+        model: "haiku",
+        effort: "high",
+        settings: settingsDefaults(),
+        binaries: new Map(),
+      }),
+    ).toEqual({ cliModel: "haiku", turnModel: "haiku" });
+
+    expect(
+      await resolveModelAndEffort({
+        provider: "claude",
+        model: "sonnet",
+        effort: "high",
+        settings: settingsDefaults(),
+        binaries: new Map(),
+      }),
+    ).toEqual({ cliModel: "sonnet", cliEffort: "high", turnModel: "sonnet", turnEffort: "high" });
   });
 });
 
