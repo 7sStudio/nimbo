@@ -21,13 +21,15 @@ export const editorHighlight = HighlightStyle.define([
   { tag: tags.invalid, color: "var(--nimbo-err)" },
 ]);
 
-/** Brackets by depth, indent guides, the darker guide and the boxed pair of the scope holding the caret. */
+/** Brackets by depth, continuous full-line-height coloured indent guides, and the boxed pair of the caret's scope. */
 const bracketRules = {
   ".cm-bracket-1, .cm-bracket-1 span": { color: "var(--nimbo-bracket-1)" },
   ".cm-bracket-2, .cm-bracket-2 span": { color: "var(--nimbo-bracket-2)" },
   ".cm-bracket-3, .cm-bracket-3 span": { color: "var(--nimbo-bracket-3)" },
-  ".cm-guide": { boxShadow: "inset 1px 0 0 var(--nimbo-guide)" },
-  "&.cm-focused .cm-guide-on": { boxShadow: "inset 1px 0 0 var(--nimbo-guide-on)" },
+  ".cm-line.cm-guided": {
+    backgroundRepeat: "no-repeat",
+    backgroundSize: "1px 100%",
+  },
   "&.cm-focused .cm-scopeBracket": {
     backgroundColor: "var(--nimbo-well)",
     boxShadow: "0 0 0 1px var(--nimbo-guide-on)",
@@ -266,8 +268,19 @@ export const editorTheme = EditorView.theme({
     backgroundColor: "transparent",
     color: "var(--nimbo-fg)",
     fontSize: "var(--editor-size, var(--nimbo-text-code))",
+    "--nimbo-guide-1": "color-mix(in oklch, var(--nimbo-bracket-1) 24%, transparent)",
+    "--nimbo-guide-2": "color-mix(in oklch, var(--nimbo-bracket-2) 24%, transparent)",
+    "--nimbo-guide-3": "color-mix(in oklch, var(--nimbo-bracket-3) 24%, transparent)",
+    "--nimbo-guide-on-1": "var(--nimbo-guide-1)",
+    "--nimbo-guide-on-2": "var(--nimbo-guide-2)",
+    "--nimbo-guide-on-3": "var(--nimbo-guide-3)",
   },
-  "&.cm-focused": { outline: "none" },
+  "&.cm-focused": {
+    outline: "none",
+    "--nimbo-guide-on-1": "var(--nimbo-bracket-1)",
+    "--nimbo-guide-on-2": "var(--nimbo-bracket-2)",
+    "--nimbo-guide-on-3": "var(--nimbo-bracket-3)",
+  },
   ".cm-scroller": { fontFamily: "var(--nimbo-mono)", lineHeight: "1.3rem", overflow: "visible" },
   ".cm-content": { padding: "0", caretColor: "var(--nimbo-fill)" },
   ".cm-line": { padding: "0" },

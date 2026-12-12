@@ -67,7 +67,7 @@ describe("brackets and guides", () => {
 });
 
 describe("brackets and guides drawn", () => {
-  it("colours the brackets, boxes the caret's pair and darkens its block's guide", () => {
+  it("colours the brackets, boxes the caret's pair, and draws continuous depth-coloured guides", () => {
     const at = code.indexOf("id");
     const shown = open(
       parsed(code, { extensions: [bracketsAndGuides] }).update({
@@ -81,11 +81,34 @@ describe("brackets and guides drawn", () => {
       "}",
     ]);
     const lines = [...dom.querySelectorAll(".cm-line")];
-    expect(lines[1]?.querySelectorAll(".cm-guide").length).toBe(1);
-    expect(lines[2]?.querySelectorAll(".cm-guide").length).toBe(2);
-    expect(lines[2]?.querySelectorAll(".cm-guide-on").length).toBe(1);
+    // Line 1 (inside `{1`): 1 guide at 0ch with tone 2 (inactive)
+    expect(lines[1]?.getAttribute("data-guides")).toBe("1");
+    expect(lines[1]?.classList.contains("cm-guided-active")).toBe(false);
+    expect(lines[1]?.getAttribute("style")).toContain("var(--nimbo-guide-2)");
+    // Line 2 (inside `{1` and `{2`): 2 guides at 0ch (tone 2) and 2ch (active tone 3)
+    expect(lines[2]?.getAttribute("data-guides")).toBe("2");
+    expect(lines[2]?.classList.contains("cm-guided-active")).toBe(true);
+    expect(lines[2]?.getAttribute("style")).toContain("var(--nimbo-guide-2)");
+    expect(lines[2]?.getAttribute("style")).toContain("var(--nimbo-guide-on-3)");
+    expect(lines[2]?.getAttribute("style")).toMatch(/0ch 0(px)?,\s*2ch 0(px)?/u);
+    // Caret outside all blocks: no active guide remains
     shown.dispatch({ selection: EditorSelection.cursor(0) });
-    expect(dom.querySelectorAll(".cm-guide-on").length).toBe(0);
+    expect(dom.querySelectorAll(".cm-guided-active").length).toBe(0);
+  });
+
+  it("keeps vertical guides continuous across blank lines inside a block", () => {
+    const withBlank = "function demo() {\n  const a = 1;\n\n  return a;\n}";
+    const at = withBlank.indexOf("return");
+    const shown = open(
+      parsed(withBlank, { extensions: [bracketsAndGuides] }).update({
+        selection: EditorSelection.cursor(at),
+      }).state,
+    );
+    const lines = [...shown.contentDOM.querySelectorAll(".cm-line")];
+    // Blank line (index 2) still carries the active vertical guide of `demo()`
+    expect(lines[2]?.getAttribute("data-guides")).toBe("1");
+    expect(lines[2]?.classList.contains("cm-guided-active")).toBe(true);
+    expect(lines[2]?.getAttribute("style")).toContain("var(--nimbo-guide-on-1)");
   });
 });
 
