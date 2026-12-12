@@ -45,10 +45,12 @@ test("menus, Packages panel, reload, and dot-completion stay responsive with no 
 
   // 3. Packages side panel opens cleanly.
   await page
-    .locator('button[aria-label*="Environment" i], button[data-view="environment"]')
+    .locator('[data-rail="packages"] button, button[aria-label="Packages"]')
     .first()
     .click();
-  await expect(page.getByText("Packages", { exact: true }).first()).toBeVisible({ timeout: 2000 });
+  await expect(page.getByRole("heading", { level: 2, name: "Packages" })).toBeVisible({
+    timeout: 2000,
+  });
 
   // 4. Reload completes promptly and never freezes.
   await page.reload({ waitUntil: "domcontentloaded" });

@@ -173,7 +173,7 @@ const notebookView = (): AppMenuSpec => ({
     item("App Mode", "ui.appMode.open"),
     line,
     // VS Code's View > Explorer and Search show the view, as Cmd Shift E and F do
-    ...(["Explorer", "Search", "Environment", "Agent"] as const).map((view) =>
+    ...(["Explorer", "Search", "Packages", "Secrets", "Agent"] as const).map((view) =>
       item(view, "ui.panel.open", { which: view.toLowerCase() }),
     ),
     line,

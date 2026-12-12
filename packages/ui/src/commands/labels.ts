@@ -99,7 +99,8 @@ export const registryTitles: Readonly<Record<string, string>> = {
 const places: readonly (readonly [which: string, title: string])[] = [
   ["explorer", "View: Explorer"],
   ["search", "View: Search"],
-  ["environment", "View: Environment"],
+  ["packages", "View: Packages"],
+  ["secrets", "View: Secrets"],
   ["agent", "View: Agent"],
   ["pinned", "Inspector: Pinned"],
   ["variables", "Inspector: Variables"],

@@ -1,4 +1,4 @@
-<!-- SidePanel: the panel beside the icon bar, on a lighter surface than the window's ground: everything that exists before the notebook runs. It shows the view its icon chose (Explorer, Search, Source Control, Environment, Agent) as a region named by the view's title, with Hide (⌘B) in its first row. Each view's body is a chunk loaded the first time it opens. -->
+<!-- SidePanel: the panel beside the icon bar, on a lighter surface than the window's ground: everything that exists before the notebook runs. It shows the view its icon chose (Explorer, Search, Packages, Secrets, Agent) as a region named by the view's title, with Hide (⌘B) in its first row. Each view's body is a chunk loaded the first time it opens. -->
 <script setup lang="ts">
 import type { Component } from "vue";
 import { defineAsyncComponent } from "vue";
@@ -14,7 +14,8 @@ const lazy = (load: () => Promise<Component>) =>
 const bodies: Readonly<Record<SideView, Component>> = {
   explorer: lazy(() => import("./ExplorerView.vue")),
   search: lazy(() => import("./SearchView.vue")),
-  environment: lazy(() => import("./EnvironmentView.vue")),
+  packages: lazy(() => import("./PackagesView.vue")),
+  secrets: lazy(() => import("./SecretsView.vue")),
   agent: lazy(() => import("./AgentView.vue")),
 };
 const ui = useUiStore();

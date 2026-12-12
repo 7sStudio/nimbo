@@ -27,19 +27,30 @@ const throwing = {
 describe("the workbench layout", () => {
   it("reads what was stored, each size clamped to its region's bounds", () => {
     const stored = JSON.stringify({
-      side: { open: false, view: "environment", size: 80 },
+      side: { open: false, view: "secrets", size: 80 },
       inspector: { open: true, size: 2 },
       bottom: { open: true, tab: "kernelLog", size: 12 },
       folds: { outline: false, workspace: "yes" },
     });
     expect(readLayout(storage(stored))).toEqual({
-      side: { open: false, view: "environment", size: 28 },
+      side: { open: false, view: "secrets", size: 28 },
       inspector: { open: true, size: 14 },
       bottom: { open: true, tab: "kernelLog", size: 12 },
       folds: { outline: false },
     });
     expect(clampSize("bottom", 2)).toBe(6);
     expect(clampSize("side", Number.NaN)).toBeNull();
+  });
+
+  it("migrates legacy environment side view to packages", () => {
+    const stored = JSON.stringify({
+      side: { open: true, view: "environment", size: 20 },
+    });
+    expect(readLayout(storage(stored)).side).toEqual({
+      open: true,
+      view: "packages",
+      size: 20,
+    });
   });
 
   it("falls back to the default for missing, malformed or unreadable values", () => {
@@ -62,8 +73,9 @@ describe("the workbench layout", () => {
 
 describe("the workbench's places", () => {
   it("keeps setup on the left and runtime on the right, whatever name asks", () => {
-    expect(placeOf("secrets")).toEqual({ region: "side", view: "environment" });
-    expect(placeOf("packages")).toEqual({ region: "side", view: "environment" });
+    expect(placeOf("secrets")).toEqual({ region: "side", view: "secrets" });
+    expect(placeOf("packages")).toEqual({ region: "side", view: "packages" });
+    expect(placeOf("environment")).toEqual({ region: "side", view: "packages" });
     expect(placeOf("variables")).toEqual({ region: "inspector", section: "variables" });
     expect(placeOf("routes")).toEqual({ region: "inspector", section: "routes" });
     expect(placeOf("errors")).toEqual({ region: "bottom", tab: "problems" });

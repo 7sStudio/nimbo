@@ -2,7 +2,7 @@
 // the gap beside it. The side panel (left) holds what exists before the notebook runs (and Run and Debug, as VS Code), the inspector (right) what
 // exists once it runs, the bottom panel the logs; the two categories never mix. Kept in localStorage under
 // jsnb.ui.layout; a size is in rem and null until the user drags, when the CSS default applies.
-const sideViews = ["explorer", "search", "environment", "agent"] as const;
+const sideViews = ["explorer", "search", "packages", "secrets", "agent"] as const;
 export type SideView = (typeof sideViews)[number];
 const bottomTabs = ["console", "activity", "kernelLog", "problems"] as const;
 export type BottomTab = (typeof bottomTabs)[number];
@@ -45,9 +45,9 @@ export const defaultLayout: LayoutState = {
 const places: Readonly<Record<string, Place>> = {
   explorer: { region: "side", view: "explorer" },
   search: { region: "side", view: "search" },
-  environment: { region: "side", view: "environment" },
-  packages: { region: "side", view: "environment" },
-  secrets: { region: "side", view: "environment" },
+  packages: { region: "side", view: "packages" },
+  secrets: { region: "side", view: "secrets" },
+  environment: { region: "side", view: "packages" },
   agent: { region: "side", view: "agent" },
   inspector: { region: "inspector" },
   pinned: { region: "inspector", section: "pinned" },
@@ -124,8 +124,10 @@ export function readLayout(storage: Pick<Storage, "getItem"> | undefined): Layou
       open: flag(field(part(region), "open"), defaultLayout[region].open),
       size: clampSize(region, field(part(region), "size")),
     });
+    const storedSideView = field(part("side"), "view");
+    const migratedSideView = storedSideView === "environment" ? "packages" : storedSideView;
     return {
-      side: { ...base("side"), view: oneOf(sideViews, field(part("side"), "view"), "explorer") },
+      side: { ...base("side"), view: oneOf(sideViews, migratedSideView, "explorer") },
       inspector: base("inspector"),
       bottom: {
         ...base("bottom"),

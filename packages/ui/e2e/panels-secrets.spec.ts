@@ -1,4 +1,4 @@
-// Journey: the Environment view's Secrets, opened from the icon bar: a secret added through the form (the
+// Journey: the Secrets view, opened from the icon bar: a secret added through the form (the
 // value a password field, never shown again and never in the page once set), the cells that read it through env,
 // a name the dotenv rule refuses, Edit with the name fixed and the value empty, an agent's secret appearing on the
 // next open; the dark theme; axe clean in both themes.
@@ -46,7 +46,7 @@ test("the Secrets section adds secrets, says which cells read them and replaces 
   world,
 }) => {
   await world.open(page);
-  const secrets = section(await openView(page, "Environment"), "Secrets");
+  const secrets = section(await openView(page, "Secrets"), "Secrets");
   const count = secrets.locator('[data-part="count"]');
   await expect(count).toHaveText("0");
   const form = secrets.getByRole("form", { name: "Add a secret" });
@@ -62,8 +62,8 @@ test("the Secrets section adds secrets, says which cells read them and replaces 
   await expect(rows.first().locator('[data-part="uses"]')).toHaveText("cell 1");
   // a secret written beside the page (an agent, an editor): the view reads the names again when it opens
   await appendFile(world.path(".env"), "AGENT_TOKEN=t0k3n\n");
-  await viewButton(page, "Environment").click();
-  await viewButton(page, "Environment").click();
+  await viewButton(page, "Secrets").click();
+  await viewButton(page, "Secrets").click();
   await expect(rows).toHaveCount(2);
   await panelShot(page, "secrets-listed");
   await replace(page, secrets);

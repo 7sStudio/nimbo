@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import type { SecretInfo } from "@jsnb/core";
 import { isLiveKey, secretNamePattern, secretNoteMax } from "@jsnb/core";
-import { Copy, Plus, TriangleAlert } from "@lucide/vue";
+import { Copy, Info, Plus, TriangleAlert } from "@lucide/vue";
 import { computed, nextTick, ref, watch } from "vue";
 
 import { runsOff } from "../app/useShell";
@@ -12,13 +12,15 @@ import IconButton from "../primitives/icon-button/IconButton.vue";
 import Kbd from "../primitives/kbd/Kbd.vue";
 import TextInput from "../primitives/text-input/TextInput.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
+import Tooltip from "../primitives/tooltip/Tooltip.vue";
+import TooltipContent from "../primitives/tooltip/TooltipContent.vue";
+import TooltipTrigger from "../primitives/tooltip/TooltipTrigger.vue";
 import { copyText } from "../store/clipboard";
-import { useSettingsStore } from "../store/settings";
 import { useNotebookStore } from "../store/notebook";
+import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import type { SecretFlagChange } from "../store/workspace";
 import { useWorkspaceStore } from "../store/workspace";
-import Section from "./Section.vue";
 import { note, rowAction, rowEnd, wordButton } from "./rows";
 import { readersOf } from "./secretUses";
 import { envExpression, publicEnvName, usage } from "./usage";
@@ -40,6 +42,10 @@ const uses = (name: string) => {
   if (cells.length === 0) return "unused";
   return `${cells.length === 1 ? "cell" : "cells"} ${cells.join(", ")}`;
 };
+
+const usageAt = (line: string) => (line.includes("  //") ? line.indexOf("  //") : line.length);
+const codeOf = (line: string) => line.slice(0, usageAt(line));
+const commentOf = (line: string) => line.slice(usageAt(line));
 
 type Badge = { readonly text: string; readonly tone: string; readonly tip: string };
 const warnTone = "ui:text-warn-text ui:bg-warn-soft";
@@ -186,14 +192,44 @@ const checkLabel =
 </script>
 
 <template>
-  <Section
-    name="secrets"
-    title="Secrets"
-    :count="workspace.secrets.length"
-    :usage="usage.secrets"
-    :force-open="form || workspace.secretWarnings.length > 0"
+  <section
+    aria-label="Secrets"
+    data-section="secrets"
+    class="ui:flex ui:flex-col ui:gap-1.5 ui:pbe-2 ui:min-inline-0"
   >
-    <template #tools>
+    <div class="ui:flex ui:items-center ui:gap-1.5 ui:px-1 ui:block-6.5 ui:min-inline-0">
+      <span class="ui:text-tiny ui:font-medium ui:text-muted">In .env</span>
+      <span
+        data-part="count"
+        class="ui:shrink-0 ui:rounded-[1em] ui:bg-well ui:px-1.5 ui:text-center ui:font-mono ui:text-[0.6875rem] ui:font-medium ui:text-fg-2 ui:min-inline-[1.25rem]"
+        >{{ workspace.secrets.length }}</span
+      >
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <button
+            type="button"
+            data-part="info"
+            aria-label="Secrets Usage"
+            class="ui:inline-flex ui:shrink-0 ui:cursor-help ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:block-5 ui:inline-5 ui:hover:text-fg"
+          >
+            <Info class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent
+          side="bottom"
+          align="start"
+          data-testid="usage"
+          class="ui:flex ui:flex-col ui:gap-0.5 ui:max-inline-[min(36rem,90vw)]"
+        >
+          <code
+            v-for="line in usage.secrets"
+            :key="line"
+            class="ui:leading-snug ui:font-mono ui:whitespace-pre"
+            >{{ codeOf(line) }}<span class="ui:text-pop-muted">{{ commentOf(line) }}</span></code
+          >
+        </TooltipContent>
+      </Tooltip>
+      <span class="ui:flex-1" />
       <button
         type="button"
         aria-label="Add secret"
@@ -203,7 +239,8 @@ const checkLabel =
       >
         <Plus class="ui:block-3 ui:inline-3" aria-hidden="true" />Add
       </button>
-    </template>
+    </div>
+
     <p
       v-for="warning in workspace.secretWarnings"
       :key="warning"
@@ -293,7 +330,7 @@ const checkLabel =
     <form
       v-if="form"
       :aria-label="editing === null ? 'Add a secret' : `Edit ${editing.name}`"
-      class="ui:mbs-1.5 ui:flex ui:flex-col ui:gap-1.25 ui:bg-head ui:px-1.75 ui:pbs-1.75 ui:pbe-2"
+      class="ui:flex ui:flex-col ui:gap-1.25 ui:rounded-control ui:bg-head ui:px-1.75 ui:pbs-1.75 ui:pbe-2"
       @submit.prevent="submit"
       @keydown.esc.stop="close"
     >
@@ -401,5 +438,5 @@ const checkLabel =
         >
       </div>
     </form>
-  </Section>
+  </section>
 </template>

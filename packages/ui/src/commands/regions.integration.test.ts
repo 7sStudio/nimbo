@@ -25,7 +25,11 @@ describe("UI commands on the workbench's regions", () => {
       await dispatcher.dispatch("ui.panel.toggle", { which: "kernelLog" });
       expect(ui.layout.bottom).toMatchObject({ open: false, tab: "kernelLog" });
       await dispatcher.dispatch("ui.panel.toggle", { which: "secrets" });
-      expect(ui.layout.side).toMatchObject({ open: true, view: "environment" });
+      expect(ui.layout.side).toMatchObject({ open: true, view: "secrets" });
+      await dispatcher.dispatch("ui.panel.open", { which: "environment" });
+      expect(ui.layout.side).toMatchObject({ open: true, view: "packages" });
+      await dispatcher.dispatch("ui.panel.open", { which: "packages" });
+      expect(ui.layout.side).toMatchObject({ open: true, view: "packages" });
       await dispatcher.dispatch("ui.panel.close", { which: "routes" });
       expect(open()).toEqual([true, false, false]);
       await dispatcher.dispatch("ui.panel.open", { which: "routes" });

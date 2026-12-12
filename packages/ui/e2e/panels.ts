@@ -8,7 +8,7 @@ import type { World } from "./world.js";
 import { expect, regionsLoaded, rest, shot } from "./world.js";
 
 /** The side panel's views, by the title each is named by. */
-export type View = "Explorer" | "Environment" | "Agent";
+export type View = "Explorer" | "Search" | "Packages" | "Secrets" | "Agent";
 
 /** The icon bar's button for `title` ("Explorer", /^Agent/u). */
 export const railButton = (page: Page, title: string | RegExp): Locator =>

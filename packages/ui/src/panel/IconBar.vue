@@ -1,7 +1,7 @@
-<!-- IconBar: the activity bar, as VS Code's: bare icons on the left edge, each naming its view in a tooltip. Explorer (outline and files), Search, Source Control (with the count of changed files; outside a repository its view offers Initialize Repository), Environment (packages and secrets), Agent (with the count of edits to review); the Manage gear at the foot (palette, Settings, Keyboard Shortcuts, theme). Each opens its view in the side panel; the active one takes the panel's tone, and a click on it hides the panel. While the panel is hidden the numbers under Cells jump straight to a cell, the dark one being where you are. -->
+<!-- IconBar: the activity bar, as VS Code's: bare icons on the left edge, each naming its view in a tooltip. Explorer (outline and files), Search, Packages, Secrets, Agent (with the count of edits to review); the Manage gear at the foot (palette, Settings, Keyboard Shortcuts, theme). Each opens its view in the side panel; the active one takes the panel's tone, and a click on it hides the panel. While the panel is hidden the numbers under Cells jump straight to a cell, the dark one being where you are. -->
 <script setup lang="ts">
 import type { CellId } from "@jsnb/core";
-import { Bot, List, Package, Search } from "@lucide/vue";
+import { Bot, KeyRound, List, Package, Search } from "@lucide/vue";
 
 import GearMenu from "../app/GearMenu.vue";
 
@@ -28,7 +28,8 @@ const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>]
 const views = [
   { id: "explorer", title: "Explorer", icon: List },
   { id: "search", title: "Search", icon: Search },
-  { id: "environment", title: "Environment", hint: "Packages and Secrets", icon: Package },
+  { id: "packages", title: "Packages", icon: Package },
+  { id: "secrets", title: "Secrets", icon: KeyRound },
   { id: "agent", title: "Agent", hint: "Agent Edits", icon: Bot },
 ] as const;
 const icon = "ui:block-4.5 ui:inline-4.5";
