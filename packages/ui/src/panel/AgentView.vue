@@ -36,6 +36,7 @@ import { useWorkspaceStore } from "../store/workspace";
 import AgentMentionMenu from "./AgentMentionMenu.vue";
 import AgentSlashMenu from "./AgentSlashMenu.vue";
 import { loadAgentMarkdown, renderAgentFallback } from "./agentMarkdown";
+import ProviderIcon from "./ProviderIcon.vue";
 import ViewHead from "./ViewHead.vue";
 import { rowAction, rowButton, wordButton } from "./rows";
 
@@ -85,6 +86,7 @@ type SlashCommandCandidate = {
 };
 
 const MENTION_TRIGGER_RE = /(?:^|\s)@([^\s@]*)$/u;
+const LIVE_EXPANDED_MAX_STEPS = 3;
 
 const dispatcher = useDispatcher();
 const agent = useAgentStore();
@@ -114,6 +116,7 @@ const loadingVariables = ref(false);
 const pendingTurnAction = ref<string | null>(null);
 const acceptedTurns = ref<ReadonlySet<string>>(new Set());
 const expandedTurns = ref<ReadonlySet<string>>(new Set());
+const runningStepsOverride = ref<ReadonlyMap<string, boolean>>(new Map());
 
 void loadAgentMarkdown().then((loaded) => {
   renderMarkdown.value = loaded;
@@ -492,14 +495,29 @@ function retryWithProvider(turn: AgentTurn, provider: AgentProviderId): void {
 }
 
 function isStepsExpanded(turn: AgentTurn): boolean {
-  return turn.status === "running" || expandedTurns.value.has(turn.id);
+  if (turn.status === "running") {
+    const manual = runningStepsOverride.value.get(turn.id);
+    if (manual !== undefined) return manual;
+    return turn.steps.length <= LIVE_EXPANDED_MAX_STEPS;
+  }
+  return expandedTurns.value.has(turn.id);
 }
 
-function toggleTurnSteps(turnId: string): void {
+function toggleTurnSteps(turn: AgentTurn): void {
+  if (turn.status === "running") {
+    const next = new Map(runningStepsOverride.value);
+    next.set(turn.id, !isStepsExpanded(turn));
+    runningStepsOverride.value = next;
+    return;
+  }
   const next = new Set(expandedTurns.value);
-  if (next.has(turnId)) next.delete(turnId);
-  else next.add(turnId);
+  if (next.has(turn.id)) next.delete(turn.id);
+  else next.add(turn.id);
   expandedTurns.value = next;
+}
+
+function lastStepSummary(turn: AgentTurn): string {
+  return turn.steps.at(-1)?.summary ?? "";
 }
 
 function turnHasStepError(turn: AgentTurn): boolean {
@@ -984,9 +1002,15 @@ function openSecrets(): void {
             </p>
             <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:min-inline-0">
               <span
-                class="ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-                >{{ turn.provider }}</span
+                data-part="agent-turn-provider"
+                class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
               >
+                <ProviderIcon
+                  :provider="turn.provider"
+                  class="ui:shrink-0 ui:text-muted ui:block-3 ui:inline-3"
+                />
+                <span>{{ turn.provider }}</span>
+              </span>
               <span
                 v-if="turn.model !== undefined && turn.model !== ''"
                 class="ui:max-w-36 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
@@ -1001,25 +1025,13 @@ function openSecrets(): void {
             </div>
           </div>
 
-          <div
-            v-if="turn.status === 'running' && turn.steps.length === 0 && turn.text === ''"
-            class="ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-muted"
-          >
-            <LoaderCircle
-              class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
-              aria-hidden="true"
-            />
-            <span>Thinking…</span>
-          </div>
-
           <div v-if="turn.steps.length > 0" class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0">
             <button
-              v-if="turn.status !== 'running'"
               type="button"
               data-part="agent-steps-toggle"
               :aria-expanded="isStepsExpanded(turn)"
-              class="ui:inline-flex ui:w-fit ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:text-tiny ui:text-muted ui:hover:bg-well ui:hover:text-fg"
-              @click="toggleTurnSteps(turn.id)"
+              class="ui:inline-flex ui:w-fit ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:text-tiny ui:text-muted ui:max-inline-full ui:min-inline-0 ui:hover:bg-well ui:hover:text-fg"
+              @click="toggleTurnSteps(turn)"
             >
               <ChevronDown
                 v-if="isStepsExpanded(turn)"
@@ -1027,8 +1039,13 @@ function openSecrets(): void {
                 aria-hidden="true"
               />
               <ChevronRight v-else class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
+              <LoaderCircle
+                v-if="turn.status === 'running'"
+                class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+                aria-hidden="true"
+              />
               <X
-                v-if="turnHasStepError(turn)"
+                v-else-if="turnHasStepError(turn)"
                 class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
                 aria-hidden="true"
               />
@@ -1037,44 +1054,70 @@ function openSecrets(): void {
                 class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3"
                 aria-hidden="true"
               />
-              <span>{{ plural(turn.steps.length, "step") }}</span>
+              <span class="ui:shrink-0">{{ plural(turn.steps.length, "step") }}</span>
+              <span
+                v-if="
+                  turn.status === 'running' &&
+                  !isStepsExpanded(turn) &&
+                  lastStepSummary(turn) !== ''
+                "
+                data-part="agent-steps-latest"
+                class="ui:truncate ui:text-muted ui:min-inline-0"
+              >
+                · {{ lastStepSummary(turn) }}
+              </span>
             </button>
 
             <ul
               v-if="isStepsExpanded(turn)"
               data-part="agent-steps-list"
-              class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:gap-0.5 ui:p-0 ui:min-inline-0"
+              class="ui:m-0 ui:ms-1 ui:flex ui:list-none ui:flex-col ui:gap-0.5 ui:border-s ui:border-border ui:p-0 ui:ps-2 ui:min-inline-0"
             >
               <li
                 v-for="step in turn.steps"
                 :key="step.id"
                 data-part="agent-step"
-                class="ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-fg-2 ui:min-inline-0"
+                class="ui:flex ui:items-center ui:text-tiny ui:text-fg-2 ui:min-inline-0"
               >
-                <LoaderCircle
-                  v-if="step.status === 'running'"
-                  class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
-                  aria-hidden="true"
-                />
-                <Check
-                  v-else-if="step.status === 'ok'"
-                  class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3"
-                  aria-hidden="true"
-                />
-                <X
-                  v-else
-                  class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
-                  aria-hidden="true"
-                />
-                <button
-                  v-if="step.cell !== undefined"
-                  type="button"
-                  class="ui:cursor-pointer ui:truncate ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:text-tiny ui:text-fg-2 ui:hover:text-fg ui:hover:underline"
-                  @click="jumpCell(step.cell)"
+                <Tip
+                  :label="step.detail ?? ''"
+                  :disabled="step.detail === undefined || step.detail === ''"
+                  side="top"
                 >
-                  {{ step.summary }}
-                </button>
-                <span v-else class="ui:truncate">{{ step.summary }}</span>
+                  <span
+                    :tabindex="
+                      step.detail !== undefined && step.detail !== '' && step.cell === undefined
+                        ? 0
+                        : undefined
+                    "
+                    class="ui:inline-flex ui:items-center ui:gap-1.5 ui:max-inline-full ui:min-inline-0"
+                  >
+                    <LoaderCircle
+                      v-if="step.status === 'running'"
+                      class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+                      aria-hidden="true"
+                    />
+                    <Check
+                      v-else-if="step.status === 'ok'"
+                      class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3"
+                      aria-hidden="true"
+                    />
+                    <X
+                      v-else
+                      class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
+                      aria-hidden="true"
+                    />
+                    <button
+                      v-if="step.cell !== undefined"
+                      type="button"
+                      class="ui:cursor-pointer ui:truncate ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:text-tiny ui:text-fg-2 ui:hover:text-fg ui:hover:underline"
+                      @click="jumpCell(step.cell)"
+                    >
+                      {{ step.summary }}
+                    </button>
+                    <span v-else class="ui:truncate">{{ step.summary }}</span>
+                  </span>
+                </Tip>
               </li>
             </ul>
           </div>
@@ -1168,6 +1211,30 @@ function openSecrets(): void {
               <Undo2 class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
               Undo turn
             </button>
+          </div>
+
+          <div
+            v-if="turn.status === 'running'"
+            data-part="agent-working"
+            role="status"
+            aria-live="polite"
+            class="ui:flex ui:items-center ui:gap-1.5 ui:pt-0.5 ui:text-tiny ui:text-muted"
+          >
+            <span class="ui:inline-flex ui:items-center ui:gap-0.5" aria-hidden="true">
+              <span
+                data-part="agent-working-dot"
+                class="agent-dot agent-dot-1 ui:shrink-0 ui:rounded-pill ui:bg-agent ui:block-1 ui:inline-1"
+              />
+              <span
+                data-part="agent-working-dot"
+                class="agent-dot agent-dot-2 ui:shrink-0 ui:rounded-pill ui:bg-agent ui:block-1 ui:inline-1"
+              />
+              <span
+                data-part="agent-working-dot"
+                class="agent-dot agent-dot-3 ui:shrink-0 ui:rounded-pill ui:bg-agent ui:block-1 ui:inline-1"
+              />
+            </span>
+            <span>{{ turn.steps.length === 0 && turn.text === "" ? "Thinking" : "Working" }}</span>
           </div>
         </article>
       </div>
@@ -1361,13 +1428,20 @@ function openSecrets(): void {
 
       <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:text-tiny ui:text-muted">
         <template v-if="hasProvider">
-          <label class="ui:inline-flex ui:items-center">
+          <label
+            class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:py-0.5 ui:ps-1.5 ui:pe-1 ui:focus-within:border-agent/60"
+          >
             <span class="ui:visually-hidden">Agent provider</span>
+            <ProviderIcon
+              v-if="agent.selectedProvider !== null"
+              :provider="agent.selectedProvider"
+              class="ui:shrink-0 ui:text-muted ui:block-3 ui:inline-3"
+            />
             <select
               data-part="agent-provider-select"
               :value="agent.selectedProvider ?? ''"
               :disabled="running"
-              class="ui:max-w-28 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1 ui:py-0.5 ui:text-tiny ui:text-fg"
+              class="ui:max-w-28 ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:text-tiny ui:text-fg"
               @change="onProviderChange"
             >
               <option v-for="p in agent.availableProviders" :key="p.id" :value="p.id">
@@ -1461,3 +1535,43 @@ function openSecrets(): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+.agent-dot {
+  opacity: 0.28;
+  animation: nimbo-agent-dot 1.4s ease-in-out infinite;
+}
+
+.agent-dot-1 {
+  animation-delay: 0s;
+}
+
+.agent-dot-2 {
+  animation-delay: 0.2s;
+}
+
+.agent-dot-3 {
+  animation-delay: 0.4s;
+}
+
+@keyframes nimbo-agent-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.85);
+  }
+
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-dot {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+</style>

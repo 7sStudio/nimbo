@@ -1,5 +1,5 @@
 // Component tests for AgentView: single-row ViewHead controls, dynamic per-model Effort picker,
-// / slash-command popup (/effort, /model, /fix, /explain, /new, /run), and collapsible finished steps.
+// / slash-command popup (/effort, /model, /fix, /explain, /new, /run), unified collapsible steps, and working footer.
 import type { AgentModelInfo, AgentProviderInfo, AgentTurn, Execution } from "@jsnb/core";
 import { emptyAgentState } from "@jsnb/core";
 import { flushPromises } from "@vue/test-utils";
@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 import { cellOf, mountPanel, showNotebook } from "../fixtures/panels.js";
+import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent.js";
 import { useUiStore } from "../store/ui.js";
 import AgentView from "./AgentView.vue";
@@ -306,7 +307,7 @@ describe("AgentView slash command menu", () => {
 });
 
 describe("AgentView collapsible tool-call steps", () => {
-  it("renders running turn steps expanded and collapses finished turn steps behind a toggle", async () => {
+  it("shows unified steps toggle expanded for <= 3 running steps (collapsible) and collapsed for finished turns", async () => {
     const runningTurn = makeTurn({
       id: "turn_running",
       status: "running",
@@ -336,14 +337,28 @@ describe("AgentView collapsible tool-call steps", () => {
     expect(runningArticle).toBeDefined();
     if (doneArticle === undefined || runningArticle === undefined) return;
 
-    // Running turn: no toggle button, steps expanded live.
-    expect(runningArticle.find('[data-part="agent-steps-toggle"]').exists()).toBe(false);
+    // Running turn with <= 3 steps: unified toggle shown and expanded by default.
+    const runningToggle = runningArticle.get('[data-part="agent-steps-toggle"]');
+    expect(runningToggle.attributes("aria-expanded")).toBe("true");
+    expect(runningToggle.text()).toContain("2 steps");
+    expect(runningArticle.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
     expect(runningArticle.findAll('[data-part="agent-step"]')).toHaveLength(2);
 
-    // Finished turn: collapsed by default with toggle showing "3 steps".
+    // Clicking the running toggle collapses it and previews the latest step summary inline.
+    await runningToggle.trigger("click");
+    await nextTick();
+    expect(runningToggle.attributes("aria-expanded")).toBe("false");
+    expect(runningArticle.findAll('[data-part="agent-step"]')).toHaveLength(0);
+    expect(runningArticle.get('[data-part="agent-steps-latest"]').text()).toContain(
+      "Running cell 2",
+    );
+
+    // Finished turn: collapsed by default with toggle showing "3 steps" and no working footer.
+    expect(doneArticle.find('[data-part="agent-working"]').exists()).toBe(false);
     const toggle = doneArticle.get('[data-part="agent-steps-toggle"]');
     expect(toggle.attributes("aria-expanded")).toBe("false");
     expect(toggle.text()).toContain("3 steps");
+    expect(doneArticle.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
     expect(doneArticle.findAll('[data-part="agent-step"]')).toHaveLength(0);
 
     // Clicking toggle expands all 3 steps and lets user jump to a step's cell.
@@ -361,5 +376,162 @@ describe("AgentView collapsible tool-call steps", () => {
     await nextTick();
     expect(toggle.attributes("aria-expanded")).toBe("false");
     expect(doneArticle.findAll('[data-part="agent-step"]')).toHaveLength(0);
+  });
+
+  it("shows Thinking with 3 animated dots at the bottom of a running turn before steps or output arrive", async () => {
+    const runningTurn = makeTurn({
+      id: "turn_thinking",
+      status: "running",
+      text: "",
+      steps: [],
+    });
+    const { wrapper } = setupAgentPanel({
+      turns: [runningTurn],
+      running: true,
+    });
+    await flushPromises();
+
+    const article = wrapper.get('[data-part="agent-turn"]');
+    const working = article.get('[data-part="agent-working"]');
+    expect(working.attributes("role")).toBe("status");
+    expect(working.text()).toContain("Thinking");
+    expect(working.findAll('[data-part="agent-working-dot"]')).toHaveLength(3);
+    expect(article.find('[data-part="agent-steps-toggle"]').exists()).toBe(false);
+    expect(article.find('[data-part="agent-steps-list"]').exists()).toBe(false);
+  });
+
+  it("auto-collapses running turns with > 3 steps behind the unified toggle with latest summary and collapses cleanly on finish", async () => {
+    const fiveSteps = [
+      { id: "s1", tool: "cell.read", summary: "Read cell 1", cell: "c_1", status: "ok" as const },
+      { id: "s2", tool: "cell.read", summary: "Read cell 2", cell: "c_2", status: "ok" as const },
+      { id: "s3", tool: "cell.edit", summary: "Edit cell 1", cell: "c_1", status: "ok" as const },
+      { id: "s4", tool: "cell.run", summary: "Run cell 1", cell: "c_1", status: "ok" as const },
+      {
+        id: "s5",
+        tool: "cell.run",
+        summary: "Running cell 2",
+        cell: "c_2",
+        status: "running" as const,
+      },
+    ];
+    const runningTurn = makeTurn({
+      id: "turn_long",
+      status: "running",
+      text: "",
+      steps: fiveSteps,
+    });
+
+    const { wrapper, notebook } = setupAgentPanel({
+      turns: [runningTurn],
+      running: true,
+    });
+    await flushPromises();
+
+    const article = wrapper.get('[data-part="agent-turn"]');
+
+    // > 3 steps while running: auto-collapsed behind unified toggle showing count + latest summary.
+    const toggle = article.get('[data-part="agent-steps-toggle"]');
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    expect(toggle.text()).toContain("5 steps");
+    expect(article.get('[data-part="agent-steps-latest"]').text()).toContain("Running cell 2");
+    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(0);
+
+    // Working indicator sits at the bottom of the turn card with 3 dot spans.
+    const working = article.get('[data-part="agent-working"]');
+    expect(working.attributes("role")).toBe("status");
+    expect(working.text()).toContain("Working");
+    expect(working.findAll('[data-part="agent-working-dot"]')).toHaveLength(3);
+    expect(article.element.lastElementChild).toBe(working.element);
+
+    // Clicking the unified toggle expands all 5 steps while still running and preserves user choice across new steps.
+    await toggle.trigger("click");
+    await nextTick();
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+    expect(article.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
+    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(5);
+
+    const sixSteps = [
+      ...fiveSteps.map((step) => ({ ...step, status: "ok" as const })),
+      {
+        id: "s6",
+        tool: "cell.read",
+        summary: "Verify output",
+        cell: "c_2",
+        status: "running" as const,
+      },
+    ];
+    notebook.setAgentState({
+      ...emptyAgentState,
+      running: true,
+      turns: [makeTurn({ id: "turn_long", status: "running", text: "", steps: sixSteps })],
+    });
+    await nextTick();
+    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(6);
+
+    // Finishing the turn hides Working and collapses cleanly behind "6 steps" despite manual expansion while running.
+    notebook.setAgentState({
+      ...emptyAgentState,
+      running: false,
+      turns: [
+        makeTurn({
+          id: "turn_long",
+          status: "ok",
+          text: "All cells updated.",
+          steps: sixSteps.map((step) => ({ ...step, status: "ok" as const })),
+        }),
+      ],
+    });
+    await nextTick();
+
+    expect(article.find('[data-part="agent-working"]').exists()).toBe(false);
+    expect(article.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
+    const finishedToggle = article.get('[data-part="agent-steps-toggle"]');
+    expect(finishedToggle.attributes("aria-expanded")).toBe("false");
+    expect(finishedToggle.text()).toContain("6 steps");
+    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(0);
+  });
+
+  it("attaches a Tip tooltip with step.detail on steps that carry failure details", async () => {
+    const detail = "TS2875: This JSX tag requires the module path 'react/jsx-runtime' to exist.";
+    const turn = makeTurn({
+      id: "turn_error_detail",
+      status: "ok",
+      steps: [
+        { id: "s1", tool: "cell.edit", summary: "Edit cell 1", cell: "c_1", status: "ok" },
+        {
+          id: "s2",
+          tool: "notebook.check",
+          summary: "Check TypeScript diagnostics",
+          status: "error",
+          detail,
+        },
+      ],
+    });
+    const { wrapper } = setupAgentPanel({ turns: [turn] });
+    await flushPromises();
+
+    await wrapper.get('[data-part="agent-steps-toggle"]').trigger("click");
+    await nextTick();
+
+    const stepItems = wrapper.findAll('[data-part="agent-step"]');
+    expect(stepItems).toHaveLength(2);
+
+    const okTip = stepItems[0]?.findComponent(Tip);
+    const errTip = stepItems[1]?.findComponent(Tip);
+    expect(okTip?.props()).toMatchObject({ disabled: true });
+    expect(errTip?.props()).toMatchObject({ disabled: false, label: detail, side: "top" });
+  });
+
+  it("renders monochrome provider icons in both the composer selector and turn provider badges", async () => {
+    const { wrapper } = setupAgentPanel({
+      turns: [makeTurn({ id: "turn_ag", provider: "antigravity" })],
+    });
+    await flushPromises();
+
+    const composerIcon = wrapper.get('[data-part="agent-composer"] [data-part="provider-icon"]');
+    expect(composerIcon.attributes("data-provider")).toBe("claude");
+
+    const badgeIcon = wrapper.get('[data-part="agent-turn-provider"] [data-part="provider-icon"]');
+    expect(badgeIcon.attributes("data-provider")).toBe("antigravity");
   });
 });
