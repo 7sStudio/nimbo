@@ -18,6 +18,7 @@ import type { Overlay } from "../store/overlay";
 import { headingsOf } from "../store/sections";
 import {
   fuzzyScore,
+  matchesExistingNotebook,
   normalizeNewNotebookName,
   tabFolder,
   tabLabel,
@@ -198,22 +199,31 @@ const createOption = computed<CreateOption | null>(() => {
   if (trimmed === "") return null;
   const normalized = normalizeNewNotebookName(trimmed);
   if (normalized === null) return null;
-  const lower = normalized.toLowerCase();
-  const exists = allNotebooks.value.some((entry) => entry.path.toLowerCase() === lower);
-  if (exists) return null;
+  if (matchesExistingNotebook(allNotebooks.value, trimmed)) return null;
   return {
     kind: "create",
     key: `create:${normalized}`,
     path: normalized,
-    label: `Create ${normalized}`,
+    label: `Create "${normalized}"`,
   };
 });
 
-const flatOptions = computed<readonly SwitcherOption[]>(() => [
-  ...notebookOptions.value,
-  ...cellOptions.value,
-  ...(createOption.value === null ? [] : [createOption.value]),
-]);
+const createFirst = computed(
+  () => createOption.value !== null && notebookOptions.value.length === 0,
+);
+
+const sectionOrder = computed(() =>
+  createFirst.value
+    ? (["create", "notebooks", "cells"] as const)
+    : (["notebooks", "cells", "create"] as const),
+);
+
+const flatOptions = computed<readonly SwitcherOption[]>(() => {
+  const create = createOption.value === null ? [] : [createOption.value];
+  return createFirst.value
+    ? [...create, ...cellOptions.value]
+    : [...notebookOptions.value, ...cellOptions.value, ...create];
+});
 
 const indexByKey = computed(
   () => new Map(flatOptions.value.map((option, index) => [option.key, index])),
@@ -324,7 +334,7 @@ function returnFocus(event: Event): void {
     >
       <DialogTitle class="ui:visually-hidden">Quick Switcher</DialogTitle>
       <DialogDescription class="ui:visually-hidden">
-        Switch between workspace notebooks, jump to a heading or cell, or create a new notebook.
+        Search workspace notebooks or cells, or type a name to create a new notebook.
       </DialogDescription>
 
       <div class="ui:flex ui:flex-col ui:bg-surface ui:min-inline-0">
@@ -339,8 +349,8 @@ function returnFocus(event: Event): void {
             aria-expanded="true"
             aria-controls="quick-switcher-list"
             :aria-activedescendant="activeOption === undefined ? undefined : optionId(activeIndex)"
-            aria-label="Switch notebook or jump to cell"
-            placeholder="Switch notebook or jump to cell…"
+            aria-label="Search notebooks or cells, or type a name to create"
+            placeholder="Search notebooks or cells, or type a name to create…"
             data-slot="command-input"
             data-part="switcher-input"
             class="ui:flex ui:border-0 ui:bg-transparent ui:py-2 ui:font-inherit ui:text-ui ui:text-fg ui:block-9 ui:inline-full ui:placeholder:text-muted ui:focus-visible:outline-transparent"
@@ -363,146 +373,163 @@ function returnFocus(event: Event): void {
             No matching notebook or cell.
           </p>
 
-          <div v-if="notebookOptions.length > 0" data-part="switcher-notebooks" class="ui:mbe-1.5">
+          <template v-for="section in sectionOrder" :key="section">
             <div
-              class="ui:px-2 ui:py-1 ui:text-meta ui:font-medium ui:text-muted"
-              aria-hidden="true"
+              v-if="section === 'notebooks' && notebookOptions.length > 0"
+              data-part="switcher-notebooks"
+              class="ui:mbe-1.5"
             >
-              Notebooks
-            </div>
-            <button
-              v-for="item in notebookOptions"
-              :id="optionId(indexByKey.get(item.key) ?? 0)"
-              :key="item.key"
-              type="button"
-              role="option"
-              data-part="switcher-option"
-              :data-notebook="item.path"
-              :data-highlighted="indexByKey.get(item.key) === activeIndex ? 'true' : undefined"
-              :aria-selected="indexByKey.get(item.key) === activeIndex"
-              :class="[
-                'ui:flex ui:cursor-default ui:items-center ui:gap-2 ui:rounded-small ui:border-0 ui:px-2 ui:py-1.5 ui:text-start ui:font-inherit ui:text-ui ui:text-fg ui:inline-full',
-                indexByKey.get(item.key) === activeIndex
-                  ? 'ui:bg-accent-soft'
-                  : 'ui:bg-transparent',
-              ]"
-              @mouseenter="activeIndex = indexByKey.get(item.key) ?? 0"
-              @click="activate(item)"
-            >
-              <FileCode2
-                class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5"
+              <div
+                class="ui:px-2 ui:py-1 ui:text-meta ui:font-medium ui:text-muted"
                 aria-hidden="true"
-              />
-              <span class="ui:ellipsis ui:font-medium ui:min-inline-0">{{ item.label }}</span>
-              <span
-                v-if="item.folder !== ''"
-                class="ui:ellipsis ui:text-tiny ui:text-muted ui:min-inline-0"
-                >{{ item.folder }}</span
               >
-              <span
-                v-if="item.open"
-                data-part="switcher-open-badge"
-                class="ui:ms-auto ui:shrink-0 ui:rounded-pill ui:bg-ok-soft ui:px-1.5 ui:py-0.5 ui:text-meta ui:font-medium ui:text-ok-text"
-              >
-                Open
-              </span>
-            </button>
-          </div>
-
-          <div v-if="cellOptions.length > 0" data-part="switcher-cells" class="ui:mbe-1.5">
-            <div
-              class="ui:px-2 ui:py-1 ui:text-meta ui:font-medium ui:text-muted"
-              aria-hidden="true"
-            >
-              Cells &amp; Headings
-            </div>
-            <button
-              v-for="item in cellOptions"
-              :id="optionId(indexByKey.get(item.key) ?? 0)"
-              :key="item.key"
-              type="button"
-              role="option"
-              data-part="switcher-option"
-              :data-cell-target="item.cellId"
-              :data-highlighted="indexByKey.get(item.key) === activeIndex ? 'true' : undefined"
-              :aria-selected="indexByKey.get(item.key) === activeIndex"
-              :class="[
-                'ui:flex ui:cursor-default ui:items-center ui:gap-2 ui:rounded-small ui:border-0 ui:px-2 ui:py-1.5 ui:text-start ui:font-inherit ui:text-ui ui:text-fg ui:inline-full',
-                indexByKey.get(item.key) === activeIndex
-                  ? 'ui:bg-accent-soft'
-                  : 'ui:bg-transparent',
-              ]"
-              @mouseenter="activeIndex = indexByKey.get(item.key) ?? 0"
-              @click="activate(item)"
-            >
-              <span
-                v-if="item.isHeading"
-                class="ui:inline-flex ui:shrink-0 ui:items-center ui:justify-center ui:rounded-control ui:bg-md-soft ui:text-md ui:block-5 ui:inline-5"
-              >
-                <Hash class="ui:block-3 ui:inline-3" aria-hidden="true" />
-              </span>
-              <span
-                v-else
+                Notebooks
+              </div>
+              <button
+                v-for="item in notebookOptions"
+                :id="optionId(indexByKey.get(item.key) ?? 0)"
+                :key="item.key"
+                type="button"
+                role="option"
+                data-part="switcher-option"
+                :data-notebook="item.path"
+                :data-highlighted="indexByKey.get(item.key) === activeIndex ? 'true' : undefined"
+                :aria-selected="indexByKey.get(item.key) === activeIndex"
                 :class="[
-                  'ui:inline-flex ui:shrink-0 ui:items-center ui:justify-center ui:rounded-control ui:block-5 ui:inline-5',
-                  chip[item.cellType],
+                  'ui:flex ui:cursor-default ui:items-center ui:gap-2 ui:rounded-small ui:border-0 ui:px-2 ui:py-1.5 ui:text-start ui:font-inherit ui:text-ui ui:text-fg ui:inline-full',
+                  indexByKey.get(item.key) === activeIndex
+                    ? 'ui:bg-accent-soft'
+                    : 'ui:bg-transparent',
                 ]"
+                @mouseenter="activeIndex = indexByKey.get(item.key) ?? 0"
+                @click="activate(item)"
               >
-                <TypeIcon :type="item.cellType" class="ui:block-3 ui:inline-3" />
-              </span>
-
-              <span
-                v-if="item.isHeading"
-                class="ui:shrink-0 ui:font-mono ui:text-tiny ui:text-muted"
-                >{{ item.headingPrefix }}</span
-              >
-              <span
-                :class="[
-                  'ui:ellipsis ui:min-inline-0',
-                  item.isHeading ? 'ui:font-medium' : 'ui:font-mono ui:text-code',
-                ]"
-                >{{ item.text }}</span
-              >
-              <span
-                class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:gap-1.5 ui:text-meta ui:text-muted"
-              >
-                <span>{{ item.typeLabel }}</span>
-                <span class="ui:font-mono ui:tabular-nums">#{{ item.number }}</span>
-              </span>
-            </button>
-          </div>
-
-          <div v-if="createOption !== null" data-part="switcher-create">
-            <div
-              class="ui:px-2 ui:py-1 ui:text-meta ui:font-medium ui:text-muted"
-              aria-hidden="true"
-            >
-              Create
+                <FileCode2
+                  class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5"
+                  aria-hidden="true"
+                />
+                <span class="ui:ellipsis ui:font-medium ui:min-inline-0">{{ item.label }}</span>
+                <span
+                  v-if="item.folder !== ''"
+                  class="ui:ellipsis ui:text-tiny ui:text-muted ui:min-inline-0"
+                  >{{ item.folder }}</span
+                >
+                <span
+                  v-if="item.open"
+                  data-part="switcher-open-badge"
+                  class="ui:ms-auto ui:shrink-0 ui:rounded-pill ui:bg-ok-soft ui:px-1.5 ui:py-0.5 ui:text-meta ui:font-medium ui:text-ok-text"
+                >
+                  Open
+                </span>
+              </button>
             </div>
-            <button
-              :id="optionId(indexByKey.get(createOption.key) ?? 0)"
-              type="button"
-              role="option"
-              data-part="switcher-option"
-              :data-highlighted="
-                indexByKey.get(createOption.key) === activeIndex ? 'true' : undefined
-              "
-              :aria-selected="indexByKey.get(createOption.key) === activeIndex"
-              :class="[
-                'ui:flex ui:cursor-default ui:items-center ui:gap-2 ui:rounded-small ui:border-0 ui:px-2 ui:py-1.5 ui:text-start ui:font-inherit ui:text-ui ui:text-fg ui:inline-full',
-                indexByKey.get(createOption.key) === activeIndex
-                  ? 'ui:bg-accent-soft'
-                  : 'ui:bg-transparent',
-              ]"
-              @mouseenter="activeIndex = indexByKey.get(createOption.key) ?? 0"
-              @click="activate(createOption)"
+
+            <div
+              v-else-if="section === 'cells' && cellOptions.length > 0"
+              data-part="switcher-cells"
+              class="ui:mbe-1.5"
             >
-              <Plus class="ui:shrink-0 ui:text-ok ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-              <span class="ui:ellipsis ui:font-medium ui:min-inline-0">{{
-                createOption.label
-              }}</span>
-            </button>
-          </div>
+              <div
+                class="ui:px-2 ui:py-1 ui:text-meta ui:font-medium ui:text-muted"
+                aria-hidden="true"
+              >
+                Cells &amp; Headings
+              </div>
+              <button
+                v-for="item in cellOptions"
+                :id="optionId(indexByKey.get(item.key) ?? 0)"
+                :key="item.key"
+                type="button"
+                role="option"
+                data-part="switcher-option"
+                :data-cell-target="item.cellId"
+                :data-highlighted="indexByKey.get(item.key) === activeIndex ? 'true' : undefined"
+                :aria-selected="indexByKey.get(item.key) === activeIndex"
+                :class="[
+                  'ui:flex ui:cursor-default ui:items-center ui:gap-2 ui:rounded-small ui:border-0 ui:px-2 ui:py-1.5 ui:text-start ui:font-inherit ui:text-ui ui:text-fg ui:inline-full',
+                  indexByKey.get(item.key) === activeIndex
+                    ? 'ui:bg-accent-soft'
+                    : 'ui:bg-transparent',
+                ]"
+                @mouseenter="activeIndex = indexByKey.get(item.key) ?? 0"
+                @click="activate(item)"
+              >
+                <span
+                  v-if="item.isHeading"
+                  class="ui:inline-flex ui:shrink-0 ui:items-center ui:justify-center ui:rounded-control ui:bg-md-soft ui:text-md ui:block-5 ui:inline-5"
+                >
+                  <Hash class="ui:block-3 ui:inline-3" aria-hidden="true" />
+                </span>
+                <span
+                  v-else
+                  :class="[
+                    'ui:inline-flex ui:shrink-0 ui:items-center ui:justify-center ui:rounded-control ui:block-5 ui:inline-5',
+                    chip[item.cellType],
+                  ]"
+                >
+                  <TypeIcon :type="item.cellType" class="ui:block-3 ui:inline-3" />
+                </span>
+
+                <span
+                  v-if="item.isHeading"
+                  class="ui:shrink-0 ui:font-mono ui:text-tiny ui:text-muted"
+                  >{{ item.headingPrefix }}</span
+                >
+                <span
+                  :class="[
+                    'ui:ellipsis ui:min-inline-0',
+                    item.isHeading ? 'ui:font-medium' : 'ui:font-mono ui:text-code',
+                  ]"
+                  >{{ item.text }}</span
+                >
+                <span
+                  class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:gap-1.5 ui:text-meta ui:text-muted"
+                >
+                  <span>{{ item.typeLabel }}</span>
+                  <span class="ui:font-mono ui:tabular-nums">#{{ item.number }}</span>
+                </span>
+              </button>
+            </div>
+
+            <div
+              v-else-if="section === 'create' && createOption !== null"
+              :class="createFirst && cellOptions.length > 0 ? 'ui:mbe-1.5' : undefined"
+            >
+              <div
+                class="ui:px-2 ui:py-1 ui:text-meta ui:font-medium ui:text-muted"
+                aria-hidden="true"
+              >
+                Create
+              </div>
+              <button
+                :id="optionId(indexByKey.get(createOption.key) ?? 0)"
+                type="button"
+                role="option"
+                data-part="switcher-create"
+                :data-notebook="createOption.path"
+                :data-highlighted="
+                  indexByKey.get(createOption.key) === activeIndex ? 'true' : undefined
+                "
+                :aria-selected="indexByKey.get(createOption.key) === activeIndex"
+                :class="[
+                  'ui:flex ui:cursor-default ui:items-center ui:gap-2 ui:rounded-small ui:border-0 ui:px-2 ui:py-1.5 ui:text-start ui:font-inherit ui:text-ui ui:text-fg ui:inline-full',
+                  indexByKey.get(createOption.key) === activeIndex
+                    ? 'ui:bg-accent-soft'
+                    : 'ui:bg-transparent',
+                ]"
+                @mouseenter="activeIndex = indexByKey.get(createOption.key) ?? 0"
+                @click="activate(createOption)"
+              >
+                <Plus
+                  class="ui:shrink-0 ui:text-ok ui:block-3.5 ui:inline-3.5"
+                  aria-hidden="true"
+                />
+                <span class="ui:ellipsis ui:font-medium ui:min-inline-0">{{
+                  createOption.label
+                }}</span>
+              </button>
+            </div>
+          </template>
         </div>
       </div>
     </DialogContent>

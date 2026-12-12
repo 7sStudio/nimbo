@@ -1,4 +1,4 @@
-<!-- Workbench: the notebook page's frame. Top bar, banners, then one row of regions on the window's ground: the icon bar and the side panel (what exists before the notebook runs), the notebook under its toolbar with the bottom panel below it, and the inspector (what exists once it runs); the status bar last. Regions are separated by tone and by the gaps between them, which are their resize grips; each hides (⌘B, ⌘I, ⌘J). The page is the only vertical scroller. Sizes are rem, kept by the ui store. -->
+<!-- Workbench: the notebook page's frame. Top bar, banners, then one row of regions on the window's ground: the icon bar and the side panel (what exists before the notebook runs), the notebook under its tabs and toolbar with the bottom panel below it, and the inspector (what exists once it runs); the status bar last. Regions are separated by tone and by the gaps between them, which are their resize grips; each hides (⌘B, ⌘I, ⌘J). The page is the only vertical scroller. Sizes are rem, kept by the ui store. -->
 <script setup lang="ts">
 import { computed, nextTick, watch } from "vue";
 
@@ -74,11 +74,10 @@ for (const region of ["side", "inspector", "bottom"] as const)
 <template>
   <div
     data-slot="shell"
-    class="ui:grid ui:grid-cols-[minmax(0,1fr)] ui:grid-rows-[var(--nimbo-bar)_auto_auto_minmax(0,1fr)_var(--nimbo-footer)] ui:overflow-clip ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:tabular-nums ui:block-dvh ui:min-inline-0"
+    class="ui:grid ui:grid-cols-[minmax(0,1fr)] ui:grid-rows-[var(--nimbo-bar)_auto_minmax(0,1fr)_var(--nimbo-footer)] ui:overflow-clip ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:tabular-nums ui:block-dvh ui:min-inline-0"
   >
     <div class="ui:min-inline-0"><slot name="top" /></div>
     <div class="ui:min-inline-0"><slot name="banners" /></div>
-    <div class="ui:min-inline-0"><slot name="tabs" /></div>
     <div data-slot="body" class="ui:flex ui:px-1.5 ui:min-block-0 ui:min-inline-0">
       <div
         data-slot="rail"
@@ -105,6 +104,7 @@ for (const region of ["side", "inspector", "bottom"] as const)
       </template>
       <div v-else aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
       <div class="ui:flex ui:flex-1 ui:flex-col ui:min-block-0 ui:min-inline-0">
+        <slot name="tabs" />
         <slot name="toolbar" />
         <main
           id="page"

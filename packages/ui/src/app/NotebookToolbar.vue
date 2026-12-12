@@ -273,7 +273,9 @@ const kernelDetail = computed(() => {
 const port = computed(() => inspectorPort(props.cluster.inspectorUrl));
 const inspectorLabel = computed(() => (port.value === null ? "Inspect" : `Inspect :${port.value}`));
 const inspectorAriaLabel = computed(() =>
-  port.value === null ? "Copy Node inspector URL" : `Copy Node inspector URL (port ${port.value})`,
+  port.value === null
+    ? "Inspect — Copy Node inspector URL"
+    : `Inspect :${port.value} — Copy Node inspector URL`,
 );
 const inspectorCopied = ref(false);
 let inspectorCopiedTimer: ReturnType<typeof setTimeout> | null = null;

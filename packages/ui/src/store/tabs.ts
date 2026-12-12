@@ -117,13 +117,51 @@ export function adjacentTab(paths: readonly string[], closingPath: string): stri
   return paths[at + 1] ?? paths[at - 1] ?? null;
 }
 
+/** Strips `.nimbo.ts` or `.jsnb` from a notebook path while keeping any folder prefix. */
+function stripNotebookExt(path: string): string {
+  for (const suffix of [".nimbo.ts", ".jsnb"] as const) {
+    if (path.endsWith(suffix) && path.length > suffix.length) return path.slice(0, -suffix.length);
+  }
+  return path;
+}
+
 /** Normalises user input into a new `.nimbo.ts` (or `.jsnb`) notebook path, or null when empty/invalid. */
 export function normalizeNewNotebookName(input: string): string | null {
   const trimmed = input.trim().replace(/^\/+|\/+$/gu, "");
-  if (trimmed === "" || trimmed === ".nimbo.ts" || trimmed === ".jsnb") return null;
-  if (trimmed.split("/").some((segment) => segment === "" || segment === "." || segment === ".."))
+  if (trimmed === "" || trimmed.includes("\\")) return null;
+  const segments = trimmed.split("/");
+  if (
+    segments.some((segment) => {
+      const part = segment.trim();
+      return part === "" || part === "." || part === "..";
+    })
+  )
     return null;
+  const last = segments.at(-1) ?? "";
+  if (last === ".nimbo.ts" || last === ".jsnb") return null;
   return newPath(trimmed, "");
+}
+
+/** True when `query` already names an existing notebook by exact path or stem (with or without extension). */
+export function matchesExistingNotebook(
+  notebooks: readonly Pick<NotebookEntry, "path">[],
+  query: string,
+): boolean {
+  const normalized = normalizeNewNotebookName(query);
+  if (normalized === null) return false;
+  const normalizedLower = normalized.toLowerCase();
+  const trimmed = query.trim().replace(/^\/+|\/+$/gu, "");
+  const trimmedLower = trimmed.toLowerCase();
+  const explicitExt = trimmedLower.endsWith(".nimbo.ts") || trimmedLower.endsWith(".jsnb");
+  return notebooks.some((entry) => {
+    const entryLower = entry.path.toLowerCase();
+    if (entryLower === normalizedLower) return true;
+    if (explicitExt) return false;
+    return (
+      stripNotebookExt(entryLower) === trimmedLower ||
+      tabLabel(entry.path).toLowerCase() === trimmedLower
+    );
+  });
 }
 
 /** Case-insensitive fuzzy match score (0 = no match, higher = better match: exact > prefix > substring > subsequence). */

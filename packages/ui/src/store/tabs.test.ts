@@ -1,11 +1,12 @@
-// Unit and component tests for multi-notebook tabs, Quick Switcher fuzzy matching, keyboard bindings, and UI flows.
+// Unit and component tests for multi-notebook tabs, center-column workbench layout, Quick Switcher search-or-create flows, and keyboard bindings.
 import type { NotebookEntry } from "@jsnb/core";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 import NotebookTabs from "../app/NotebookTabs.vue";
+import Workbench from "../app/Workbench.vue";
 import { createDispatcher, dispatcherKey } from "../commands/dispatch.js";
 import { cellOf, showNotebook } from "../fixtures/panels.js";
 import { keysFor } from "../keyboard/keymap.js";
@@ -18,6 +19,7 @@ import {
   adjacentTab,
   buildTabs,
   fuzzyScore,
+  matchesExistingNotebook,
   normalizeNewNotebookName,
   preserveOrder,
   readTabOrder,
@@ -56,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   uiRoot?.remove();
   uiRoot = null;
 });
@@ -111,13 +114,38 @@ describe("tab helpers", () => {
     expect(adjacentTab(["only.nimbo.ts"], "only.nimbo.ts")).toBeNull();
   });
 
-  it("normalizes new notebook names and rejects invalid segments", () => {
+  it("normalizes new notebook names and rejects invalid segments or empty stems", () => {
     expect(normalizeNewNotebookName("scratch")).toBe("scratch.nimbo.ts");
     expect(normalizeNewNotebookName("  reports/q4  ")).toBe("reports/q4.nimbo.ts");
     expect(normalizeNewNotebookName("demo.nimbo.ts")).toBe("demo.nimbo.ts");
     expect(normalizeNewNotebookName("old.jsnb")).toBe("old.jsnb");
     expect(normalizeNewNotebookName("   ")).toBeNull();
+    expect(normalizeNewNotebookName(".nimbo.ts")).toBeNull();
+    expect(normalizeNewNotebookName("sub/.nimbo.ts")).toBeNull();
+    expect(normalizeNewNotebookName("sub/.jsnb")).toBeNull();
+    expect(normalizeNewNotebookName("a/ /b")).toBeNull();
     expect(normalizeNewNotebookName("../escape")).toBeNull();
+    expect(normalizeNewNotebookName("a/../b")).toBeNull();
+    expect(normalizeNewNotebookName("a\\b")).toBeNull();
+  });
+
+  it("detects exact matches against existing notebook paths and stems", () => {
+    const existing = [
+      entry("alpha.nimbo.ts", true),
+      entry("sub/metrics.nimbo.ts", false),
+      entry("legacy.jsnb", false),
+    ];
+    expect(matchesExistingNotebook(existing, "alpha")).toBe(true);
+    expect(matchesExistingNotebook(existing, "alpha.nimbo.ts")).toBe(true);
+    expect(matchesExistingNotebook(existing, "ALPHA")).toBe(true);
+    expect(matchesExistingNotebook(existing, "sub/metrics")).toBe(true);
+    expect(matchesExistingNotebook(existing, "sub/metrics.nimbo.ts")).toBe(true);
+    expect(matchesExistingNotebook(existing, "metrics")).toBe(true);
+    expect(matchesExistingNotebook(existing, "metrics.nimbo.ts")).toBe(false);
+    expect(matchesExistingNotebook(existing, "legacy")).toBe(true);
+    expect(matchesExistingNotebook(existing, "legacy.jsnb")).toBe(true);
+    expect(matchesExistingNotebook(existing, "alp")).toBe(false);
+    expect(matchesExistingNotebook(existing, "scratch")).toBe(false);
   });
 
   it("ranks exact > prefix > substring > subsequence and rejects non-matches", () => {
@@ -178,8 +206,48 @@ describe("Quick Switcher keybinding", () => {
   });
 });
 
+describe("Workbench center-column tabs layout", () => {
+  it("renders #tabs inside the center column right above #toolbar without adding a full-width shell row", () => {
+    const wrapper = mount({
+      components: { TooltipProvider, Workbench },
+      template: `<TooltipProvider>
+        <Workbench>
+          <template #top><div data-marker="top" /></template>
+          <template #banners><div data-marker="banners" /></template>
+          <template #rail><div data-marker="rail" /></template>
+          <template #side><div data-marker="side" /></template>
+          <template #tabs><div data-marker="tabs" /></template>
+          <template #toolbar><div data-marker="toolbar" /></template>
+          <template #page><div data-marker="page" /></template>
+          <template #bottom><div data-marker="bottom" /></template>
+          <template #inspector><div data-marker="inspector" /></template>
+          <template #inspector-rail><div data-marker="inspector-rail" /></template>
+          <template #footer><div data-marker="footer" /></template>
+        </Workbench>
+      </TooltipProvider>`,
+    });
+
+    const shell = wrapper.find('[data-slot="shell"]');
+    expect(shell.classes()).toContain(
+      "ui:grid-rows-[var(--nimbo-bar)_auto_minmax(0,1fr)_var(--nimbo-footer)]",
+    );
+    expect(shell.element.children).toHaveLength(4);
+
+    const body = wrapper.find('[data-slot="body"]');
+    const tabsEl = wrapper.find('[data-marker="tabs"]').element;
+    const toolbarEl = wrapper.find('[data-marker="toolbar"]').element;
+    const pageEl = wrapper.find("#page").element;
+
+    expect(body.element.contains(tabsEl)).toBe(true);
+    expect(tabsEl.parentElement).toBe(toolbarEl.parentElement);
+    expect(tabsEl.parentElement).toBe(pageEl.parentElement);
+    expect(tabsEl.nextElementSibling).toBe(toolbarEl);
+    wrapper.unmount();
+  });
+});
+
 describe("NotebookTabs and QuickSwitcher components", () => {
-  it("renders open notebook tabs, active state, dirty indicator, inline new input and switcher button", async () => {
+  it("renders open notebook tabs, active state, dirty indicator, and dispatches ui.switcher.open from +", async () => {
     const workspace = useWorkspaceStore();
     workspace.info = workspaceInfo([
       entry("alpha.nimbo.ts", true),
@@ -219,19 +287,15 @@ describe("NotebookTabs and QuickSwitcher components", () => {
     expect(tabs[1]?.find('[data-part="tab-dirty"]').exists()).toBe(true);
     expect(tabs[0]?.find('[data-part="tab-dirty"]').exists()).toBe(false);
 
-    await tabsWrapper.find('[data-part="tab-new"]').trigger("click");
-    await nextTick();
-    expect(tabsWrapper.find('[data-part="tab-new-input"]').exists()).toBe(true);
-    await tabsWrapper.find('[data-part="tab-new-input"]').trigger("keydown", { key: "Escape" });
-    await nextTick();
     expect(tabsWrapper.find('[data-part="tab-new-input"]').exists()).toBe(false);
+    expect(tabsWrapper.find('[data-part="tab-switcher"]').exists()).toBe(false);
 
-    await tabsWrapper.find('[data-part="tab-switcher"]').trigger("click");
+    await tabsWrapper.find('[data-part="tab-new"]').trigger("click");
     expect(commands).toEqual(["ui.switcher.open"]);
     tabsWrapper.unmount();
   });
 
-  it("filters notebooks, headings/cells, and offers create notebook in QuickSwitcher", async () => {
+  it("supports unified search-or-create in QuickSwitcher: primary Create on 0 notebook matches, trailing Create when notebooks match, hidden on exact/invalid", async () => {
     const workspace = useWorkspaceStore();
     workspace.info = workspaceInfo([
       entry("zeta.nimbo.ts", false),
@@ -250,6 +314,8 @@ describe("NotebookTabs and QuickSwitcher components", () => {
     }
 
     const ui = useUiStore();
+    const tabsStore = useTabsStore();
+    const createSpy = vi.spyOn(tabsStore, "createNotebook").mockResolvedValue(true);
     const dispatcher = createDispatcher();
     const overlay = { kind: "quickSwitcher" } as const;
     ui.overlay = overlay;
@@ -263,6 +329,15 @@ describe("NotebookTabs and QuickSwitcher components", () => {
 
     const input = document.body.querySelector<HTMLInputElement>('[data-part="switcher-input"]');
     expect(input).not.toBeNull();
+    expect(input?.placeholder).toContain("create");
+
+    const setQuery = async (value: string) => {
+      if (input !== null) {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      await nextTick();
+    };
 
     // Open notebook sorted first and badged Open
     const nbRows = [
@@ -287,27 +362,138 @@ describe("NotebookTabs and QuickSwitcher components", () => {
     await nextTick();
     expect(nbRows[0]?.dataset.highlighted).toBe("true");
 
-    // Filter to a heading and select via Enter
+    // Partial match against an existing notebook: matching notebook is first/highlighted, Create sits at the end
+    await setQuery("alp");
+    const partialOptions = [
+      ...document.body.querySelectorAll<HTMLElement>('#quick-switcher-list [role="option"]'),
+    ];
+    expect(partialOptions[0]?.dataset.notebook).toBe("alpha.nimbo.ts");
+    expect(partialOptions[0]?.dataset.highlighted).toBe("true");
+    const trailingCreate = partialOptions.at(-1);
+    expect(trailingCreate?.dataset.part).toBe("switcher-create");
+    expect(trailingCreate?.textContent).toContain('Create "alp.nimbo.ts"');
+
+    // Exact match against existing notebook path or stem hides Create
+    await setQuery("alpha");
+    expect(document.body.querySelector('[data-part="switcher-create"]')).toBeNull();
+    await setQuery("alpha.nimbo.ts");
+    expect(document.body.querySelector('[data-part="switcher-create"]')).toBeNull();
+    await setQuery("metrics");
+    expect(document.body.querySelector('[data-part="switcher-create"]')).toBeNull();
+
+    // Traversal or empty stem hides Create
+    await setQuery("../escape");
+    expect(document.body.querySelector('[data-part="switcher-create"]')).toBeNull();
+    await setQuery(".nimbo.ts");
+    expect(document.body.querySelector('[data-part="switcher-create"]')).toBeNull();
+
+    // 0 matching notebooks + 1 matching heading: Create is primary/first, ArrowDown reaches heading
+    await setQuery("Quarterly");
+    const headingQueryOptions = [
+      ...document.body.querySelectorAll<HTMLElement>('#quick-switcher-list [role="option"]'),
+    ];
+    expect(headingQueryOptions).toHaveLength(2);
+    expect(headingQueryOptions[0]?.dataset.part).toBe("switcher-create");
+    expect(headingQueryOptions[0]?.dataset.highlighted).toBe("true");
+    expect(headingQueryOptions[0]?.textContent).toContain('Create "Quarterly.nimbo.ts"');
+    expect(headingQueryOptions[1]?.dataset.cellTarget).toBe("c_md");
+
+    // 0 matches total: Create is highlighted first and Enter creates & closes immediately
+    await setQuery("scratch");
+    const createOnly = document.body.querySelector<HTMLElement>('[data-part="switcher-create"]');
+    expect(createOnly).not.toBeNull();
+    expect(createOnly?.dataset.highlighted).toBe("true");
+    expect(createOnly?.textContent).toContain('Create "scratch.nimbo.ts"');
+
+    input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await nextTick();
+    expect(createSpy).toHaveBeenCalledWith("scratch.nimbo.ts");
+    expect(ui.overlay).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it("navigates to a matching heading via ArrowDown + Enter when 0 notebooks match", async () => {
+    const workspace = useWorkspaceStore();
+    workspace.info = workspaceInfo([entry("alpha.nimbo.ts", true)]);
+    const notebook = showNotebook([cellOf("c_md", "# Quarterly Revenue", { type: "markdown" })]);
+    if (notebook.mirror.notebook !== null) {
+      notebook.mirror = {
+        ...notebook.mirror,
+        notebook: { ...notebook.mirror.notebook, path: "alpha.nimbo.ts" },
+      };
+    }
+
+    const ui = useUiStore();
+    const dispatcher = createDispatcher();
+    const overlay = { kind: "quickSwitcher" } as const;
+    ui.overlay = overlay;
+
+    const wrapper = mount(QuickSwitcher, {
+      props: { overlay },
+      global: { provide: { [dispatcherKey]: dispatcher } },
+      attachTo: document.body,
+    });
+    await nextTick();
+
+    const input = document.body.querySelector<HTMLInputElement>('[data-part="switcher-input"]');
     if (input !== null) {
       input.value = "Quarterly";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }
     await nextTick();
-    expect(document.body.querySelector('[data-part="switcher-create"]')?.textContent).toContain(
-      "Create Quarterly.nimbo.ts",
-    );
 
-    const cellRows = [
-      ...document.body.querySelectorAll<HTMLElement>(
-        '[data-part="switcher-cells"] [data-part="switcher-option"]',
-      ),
-    ];
-    expect(cellRows).toHaveLength(1);
-    expect(cellRows[0]?.dataset.cellTarget).toBe("c_md");
-
+    input?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await nextTick();
     input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await nextTick();
     expect(ui.selected).toBe("c_md");
+    expect(ui.overlay).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it("creates a new notebook when clicking the trailing Create option below matching notebooks", async () => {
+    const workspace = useWorkspaceStore();
+    workspace.info = workspaceInfo([entry("alpha.nimbo.ts", true)]);
+    const notebook = showNotebook([cellOf("c_1", "const x = 1;")]);
+    if (notebook.mirror.notebook !== null) {
+      notebook.mirror = {
+        ...notebook.mirror,
+        notebook: { ...notebook.mirror.notebook, path: "alpha.nimbo.ts" },
+      };
+    }
+
+    const ui = useUiStore();
+    const tabsStore = useTabsStore();
+    const createSpy = vi.spyOn(tabsStore, "createNotebook").mockResolvedValue(true);
+    const dispatcher = createDispatcher();
+    const overlay = { kind: "quickSwitcher" } as const;
+    ui.overlay = overlay;
+
+    const wrapper = mount(QuickSwitcher, {
+      props: { overlay },
+      global: { provide: { [dispatcherKey]: dispatcher } },
+      attachTo: document.body,
+    });
+    await nextTick();
+
+    const input = document.body.querySelector<HTMLInputElement>('[data-part="switcher-input"]');
+    if (input !== null) {
+      input.value = "alp";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    await nextTick();
+
+    const createBtn = document.body.querySelector<HTMLButtonElement>(
+      '[data-part="switcher-create"]',
+    );
+    expect(createBtn).not.toBeNull();
+    expect(createBtn?.dataset.highlighted).toBeUndefined();
+    createBtn?.click();
+    await nextTick();
+
+    expect(createSpy).toHaveBeenCalledWith("alp.nimbo.ts");
     expect(ui.overlay).toBeNull();
 
     wrapper.unmount();

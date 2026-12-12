@@ -105,7 +105,6 @@ const pinnedFrom = computed(() => {
           ><TopBar :model="topBar" :menus="menus" :mac="mac" @command="run"
         /></template>
         <template #banners><Banners :banners="banners" @command="run" /></template>
-        <template #tabs><NotebookTabs :mac="mac" @command="run" /></template>
         <template #rail>
           <IconBar
             :open="ui.layout.side.open ? ui.layout.side.view : null"
@@ -118,6 +117,9 @@ const pinnedFrom = computed(() => {
           />
         </template>
         <template #side><SidePanel /></template>
+        <template v-if="ui.page === null && notebook.mirror.notebook !== null" #tabs>
+          <NotebookTabs :mac="mac" @command="run" />
+        </template>
         <template v-if="ui.page === null && notebook.mirror.notebook !== null" #toolbar>
           <NotebookToolbar
             :model="topBar"

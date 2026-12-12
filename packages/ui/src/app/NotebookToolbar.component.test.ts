@@ -119,7 +119,7 @@ describe("NotebookToolbar inspector button", () => {
     expect(button.exists()).toBe(true);
     expect(button.attributes("data-part")).toBe("copy-inspector");
     expect(button.text()).toContain("Inspect :9229");
-    expect(button.attributes("aria-label")).toBe("Copy Node inspector URL (port 9229)");
+    expect(button.attributes("aria-label")).toBe("Inspect :9229 — Copy Node inspector URL");
     wrapper.unmount();
 
     const portlessUrl = "ws://127.0.0.1/no-port";
@@ -128,7 +128,7 @@ describe("NotebookToolbar inspector button", () => {
     const fallback = portless.wrapper.get('[data-testid="toolbar-inspector"]');
     expect(fallback.text()).toContain("Inspect");
     expect(fallback.text()).not.toContain(":");
-    expect(fallback.attributes("aria-label")).toBe("Copy Node inspector URL");
+    expect(fallback.attributes("aria-label")).toBe("Inspect — Copy Node inspector URL");
     portless.wrapper.unmount();
   });
 
