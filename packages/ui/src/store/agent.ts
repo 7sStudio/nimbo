@@ -30,6 +30,7 @@ import { useUiStore } from "./ui.js";
 export type AgentSendOptions = {
   readonly cell?: CellId;
   readonly model?: string | null;
+  readonly effort?: string | null;
   readonly mentions?: readonly AgentMention[];
   readonly provider?: AgentProviderId;
 };
@@ -45,6 +46,8 @@ export const useAgentStore = defineStore("agent", () => {
   const selectedScope = ref<AgentScope>("notebook");
   const modelsByProvider = ref<Partial<Record<AgentProviderId, readonly AgentModelInfo[]>>>({});
   const selectedModel = ref<string | null>(null);
+  const selectedEffort = ref<string | null>(null);
+  const effortByModel = new Map<string, string>();
   const loadingProviders = ref(false);
   const loadingModels = ref(false);
   const installingMcp = ref(false);
@@ -55,6 +58,69 @@ export const useAgentStore = defineStore("agent", () => {
 
   const state = computed(() => notebook.mirror.agent);
   const availableProviders = computed(() => providers.value.filter((p) => p.available));
+
+  const activeModelInfo = computed<AgentModelInfo | null>(() => {
+    const provider = selectedProvider.value;
+    if (provider === null) return null;
+    const models = modelsByProvider.value[provider] ?? [];
+    if (models.length === 0) return null;
+    if (selectedModel.value !== null) {
+      return models.find((m) => m.id === selectedModel.value) ?? null;
+    }
+    const configured = settings.valueOf("agent.model");
+    if (typeof configured === "string" && configured.trim() !== "") {
+      const match = models.find((m) => m.id === configured.trim());
+      if (match !== undefined) return match;
+    }
+    if (models.length === 1) return models[0] ?? null;
+    const withDefault = models.filter(
+      (m) => m.efforts !== undefined && m.efforts.length > 0 && m.defaultEffort !== undefined,
+    );
+    if (withDefault.length === 1) return withDefault[0] ?? null;
+    return null;
+  });
+
+  const availableEfforts = computed<readonly string[]>(() => activeModelInfo.value?.efforts ?? []);
+
+  function effortCacheKey(provider: AgentProviderId, modelId: string): string {
+    return `${provider}:${modelId}`;
+  }
+
+  function syncEffortForModel(model: AgentModelInfo | null): void {
+    const efforts = model?.efforts;
+    if (model === null || efforts === undefined || efforts.length === 0) {
+      selectedEffort.value = null;
+      return;
+    }
+    const provider = selectedProvider.value;
+    const saved =
+      provider !== null ? effortByModel.get(effortCacheKey(provider, model.id)) : undefined;
+    if (saved !== undefined && efforts.includes(saved)) {
+      selectedEffort.value = saved;
+      return;
+    }
+    if (selectedEffort.value !== null && efforts.includes(selectedEffort.value)) {
+      return;
+    }
+    selectedEffort.value =
+      model.defaultEffort !== undefined && efforts.includes(model.defaultEffort)
+        ? model.defaultEffort
+        : (efforts[0] ?? null);
+  }
+
+  function setEffort(effort: string | null): void {
+    const efforts = availableEfforts.value;
+    if (effort === null || effort === "" || !efforts.includes(effort)) {
+      selectedEffort.value = null;
+      return;
+    }
+    selectedEffort.value = effort;
+    const provider = selectedProvider.value;
+    const model = activeModelInfo.value;
+    if (provider !== null && model !== null) {
+      effortByModel.set(effortCacheKey(provider, model.id), effort);
+    }
+  }
 
   const inFlightModels = new Map<AgentProviderId, Promise<readonly AgentModelInfo[]>>();
 
@@ -146,6 +212,8 @@ export const useAgentStore = defineStore("agent", () => {
     if (prev !== null && next !== prev) selectedModel.value = null;
   });
 
+  watch(activeModelInfo, syncEffortForModel, { immediate: true });
+
   // React to live settings.changed updates without re-firing on initial settings hydration.
   watch(
     () =>
@@ -221,6 +289,7 @@ export const useAgentStore = defineStore("agent", () => {
       typeof cellOrOptions === "string" ? { cell: cellOrOptions } : (cellOrOptions ?? {});
     const provider = opts.provider ?? selectedProvider.value;
     const model = opts.model !== undefined ? opts.model : selectedModel.value;
+    const effort = opts.effort !== undefined ? opts.effort : selectedEffort.value;
 
     sending.value = true;
     try {
@@ -231,6 +300,7 @@ export const useAgentStore = defineStore("agent", () => {
         ...(provider === null ? {} : { provider }),
         scope: selectedScope.value,
         ...(model === null || model === "" ? {} : { model }),
+        ...(effort === null || effort === "" ? {} : { effort }),
         ...(opts.mentions !== undefined && opts.mentions.length > 0
           ? { mentions: [...opts.mentions] }
           : {}),
@@ -344,6 +414,9 @@ export const useAgentStore = defineStore("agent", () => {
     selectedScope,
     modelsByProvider,
     selectedModel,
+    selectedEffort,
+    availableEfforts,
+    setEffort,
     loadingProviders,
     loadingModels,
     installingMcp,

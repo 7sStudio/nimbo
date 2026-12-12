@@ -2,23 +2,25 @@
      showing rich markdown responses with clickable cell pills, live per-provider models, tool-call steps,
      error callouts with 1-click provider retry, turn checkpoints, inline @ mentions, and pending agent edits. -->
 <script setup lang="ts">
-import type { AgentMention, AgentProviderId, AgentTurn, Binding } from "@jsnb/core";
+import type { AgentMention, AgentProviderId, AgentTurn, Binding, Cell } from "@jsnb/core";
 import {
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronRight,
   KeyRound,
   LoaderCircle,
   Plug,
   RotateCcw,
   Settings,
   ShieldCheck,
-  Sparkles,
   Square,
+  SquarePen,
   Terminal,
   Undo2,
   X,
 } from "@lucide/vue";
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 
 import { plural } from "../app/models";
 import { runsOff } from "../app/useShell";
@@ -32,6 +34,7 @@ import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import { useWorkspaceStore } from "../store/workspace";
 import AgentMentionMenu from "./AgentMentionMenu.vue";
+import AgentSlashMenu from "./AgentSlashMenu.vue";
 import { loadAgentMarkdown, renderAgentFallback } from "./agentMarkdown";
 import ViewHead from "./ViewHead.vue";
 import { rowAction, rowButton, wordButton } from "./rows";
@@ -59,6 +62,28 @@ type MentionToken = {
   readonly query: string;
 };
 
+type SlashCommandIcon = "effort" | "model" | "fix" | "explain" | "run" | "new";
+
+type SlashCommandAction =
+  | { readonly kind: "effort"; readonly level: string }
+  | { readonly kind: "model-focus" }
+  | { readonly kind: "model"; readonly modelId: string | null; readonly label: string }
+  | { readonly kind: "fix" }
+  | { readonly kind: "explain" }
+  | { readonly kind: "run" }
+  | { readonly kind: "new" };
+
+type SlashCommandCandidate = {
+  readonly key: string;
+  readonly command: string;
+  readonly description: string;
+  readonly icon: SlashCommandIcon;
+  readonly badge?: string;
+  readonly active?: boolean;
+  readonly searchText: string;
+  readonly action: SlashCommandAction;
+};
+
 const MENTION_TRIGGER_RE = /(?:^|\s)@([^\s@]*)$/u;
 
 const dispatcher = useDispatcher();
@@ -71,6 +96,7 @@ const names = useCellNames();
 
 const draft = ref("");
 const input = ref<HTMLTextAreaElement | null>(null);
+const modelSelect = ref<HTMLSelectElement | null>(null);
 const timeline = ref<HTMLElement | null>(null);
 const renderMarkdown = shallowRef<((source: string) => string) | null>(null);
 
@@ -78,11 +104,16 @@ const selectedMentions = ref<readonly SelectedMention[]>([]);
 const mentionToken = ref<MentionToken | null>(null);
 const mentionDismissedAt = ref<number | null>(null);
 const activeMentionIndex = ref(0);
+const slashDismissedFor = ref<string | null>(null);
+const activeSlashIndex = ref(0);
+const slashNotice = ref<string | null>(null);
+let slashNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 const liveBindings = shallowRef<readonly Binding[]>([]);
 const loadingVariables = ref(false);
 
 const pendingTurnAction = ref<string | null>(null);
 const acceptedTurns = ref<ReadonlySet<string>>(new Set());
+const expandedTurns = ref<ReadonlySet<string>>(new Set());
 
 void loadAgentMarkdown().then((loaded) => {
   renderMarkdown.value = loaded;
@@ -135,12 +166,155 @@ const scopeTip = computed(() => {
     : "Notebook-scoped: focus on this notebook and its dependencies";
 });
 
+const slashQuery = computed<string | null>(() => {
+  if (running.value) return null;
+  const value = draft.value;
+  if (!value.startsWith("/") || value.includes("\n")) return null;
+  const body = value.slice(1);
+  const spaceAt = body.indexOf(" ");
+  if (spaceAt !== -1) {
+    const head = body.slice(0, spaceAt).toLowerCase();
+    if (head !== "effort" && head !== "model") return null;
+  }
+  return body;
+});
+
+const slashOpen = computed(
+  () => slashQuery.value !== null && slashDismissedFor.value !== draft.value,
+);
+
 const mentionOpen = computed(
   () =>
+    !slashOpen.value &&
     mentionToken.value !== null &&
     !running.value &&
     mentionDismissedAt.value !== mentionToken.value.start,
 );
+
+function formatEffortLabel(level: string): string {
+  if (level === "") return "";
+  if (level.toLowerCase() === "xhigh") return "XHigh";
+  return `${level[0]?.toUpperCase() ?? ""}${level.slice(1)}`;
+}
+
+const currentModelBadge = computed(() => {
+  if (agent.selectedModel === null) return "Default";
+  return (
+    providerModels.value.find((m) => m.id === agent.selectedModel)?.label ?? agent.selectedModel
+  );
+});
+
+const filteredSlashCommands = computed<readonly SlashCommandCandidate[]>(() => {
+  const query = slashQuery.value;
+  if (query === null) return [];
+
+  const spaceAt = query.indexOf(" ");
+  if (spaceAt !== -1 && query.slice(0, spaceAt).toLowerCase() === "model") {
+    const needle = query
+      .slice(spaceAt + 1)
+      .trim()
+      .toLowerCase();
+    const modelItems: SlashCommandCandidate[] = [
+      {
+        key: "model:default",
+        command: "/model default",
+        description: defaultModelLabel.value,
+        icon: "model",
+        badge: agent.selectedModel === null ? "active" : undefined,
+        active: agent.selectedModel === null,
+        searchText: `default ${defaultModelLabel.value}`.toLowerCase(),
+        action: { kind: "model", modelId: null, label: defaultModelLabel.value },
+      },
+      ...providerModels.value.map((m) => ({
+        key: `model:${m.id}`,
+        command: `/model ${m.id}`,
+        description: m.label,
+        icon: "model" as const,
+        badge: agent.selectedModel === m.id ? "active" : undefined,
+        active: agent.selectedModel === m.id,
+        searchText: `${m.id} ${m.label}`.toLowerCase(),
+        action: { kind: "model" as const, modelId: m.id, label: m.label },
+      })),
+    ];
+    return needle === ""
+      ? modelItems
+      : modelItems.filter((item) => item.searchText.includes(needle));
+  }
+
+  const baseItems: SlashCommandCandidate[] = [];
+  for (const level of agent.availableEfforts) {
+    const label = formatEffortLabel(level);
+    const active = agent.selectedEffort === level;
+    baseItems.push({
+      key: `effort:${level}`,
+      command: `/effort ${level}`,
+      description: `Set reasoning effort to ${label}`,
+      icon: "effort",
+      badge: active ? "active" : undefined,
+      active,
+      searchText: `effort ${level} ${label}`.toLowerCase(),
+      action: { kind: "effort", level },
+    });
+  }
+  baseItems.push(
+    {
+      key: "model",
+      command: "/model",
+      description: "Switch agent model",
+      icon: "model",
+      badge: currentModelBadge.value,
+      searchText: "model switch provider",
+      action: { kind: "model-focus" },
+    },
+    {
+      key: "fix",
+      command: "/fix",
+      description: "Fix the last failing cell",
+      icon: "fix",
+      searchText: "fix error debug failing cell",
+      action: { kind: "fix" },
+    },
+    {
+      key: "explain",
+      command: "/explain",
+      description: "Explain the selected cell",
+      icon: "explain",
+      searchText: "explain selected cell",
+      action: { kind: "explain" },
+    },
+    {
+      key: "run",
+      command: "/run",
+      description: "Run and verify all cells",
+      icon: "run",
+      searchText: "run verify notebook cells",
+      action: { kind: "run" },
+    },
+    {
+      key: "new",
+      command: "/new",
+      description: "Start a new conversation",
+      icon: "new",
+      searchText: "new reset clear conversation",
+      action: { kind: "new" },
+    },
+  );
+
+  const needle = query.trim().replace(/\s+/gu, " ").toLowerCase();
+  if (needle === "") return baseItems;
+  return baseItems.filter(
+    (item) =>
+      item.command.slice(1).toLowerCase().includes(needle) || item.searchText.includes(needle),
+  );
+});
+
+const slashEmptyText = computed(() => {
+  const q = slashQuery.value?.trim().toLowerCase() ?? "";
+  if ((q === "effort" || q.startsWith("effort ")) && agent.availableEfforts.length === 0) {
+    return "Current model does not support effort levels.";
+  }
+  return "No matching commands.";
+});
 
 function firstLineOf(source: string): string {
   for (const line of source.split("\n")) {
@@ -313,7 +487,156 @@ function retryWithProvider(turn: AgentTurn, provider: AgentProviderId): void {
     ...(turn.cell === undefined ? {} : { cell: turn.cell }),
     provider,
     model: null,
+    effort: null,
   });
+}
+
+function isStepsExpanded(turn: AgentTurn): boolean {
+  return turn.status === "running" || expandedTurns.value.has(turn.id);
+}
+
+function toggleTurnSteps(turnId: string): void {
+  const next = new Set(expandedTurns.value);
+  if (next.has(turnId)) next.delete(turnId);
+  else next.add(turnId);
+  expandedTurns.value = next;
+}
+
+function turnHasStepError(turn: AgentTurn): boolean {
+  return turn.steps.some((step) => step.status === "error");
+}
+
+function showSlashNotice(message: string): void {
+  slashNotice.value = message;
+  if (slashNoticeTimer !== null) clearTimeout(slashNoticeTimer);
+  slashNoticeTimer = setTimeout(() => {
+    slashNotice.value = null;
+    slashNoticeTimer = null;
+  }, 3000);
+}
+
+function focusComposerAtEnd(): void {
+  void nextTick(() => {
+    const el = input.value;
+    if (el !== null) {
+      el.focus();
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    }
+  });
+}
+
+function attachCellMention(cell: Cell, index: number): string {
+  const chipLabel = `cell-${String(index + 1)}`;
+  const key = `cell:${cell.id}`;
+  const cellName = names.value.get(cell.id) ?? "";
+  const detail = cellName !== "" ? cellName : firstLineOf(cell.source) || cell.type;
+  if (!selectedMentions.value.some((m) => m.key === key)) {
+    selectedMentions.value = [
+      ...selectedMentions.value,
+      {
+        key,
+        chipLabel,
+        detail,
+        mention: { kind: "cell", cell: cell.id },
+      },
+    ];
+  }
+  return chipLabel;
+}
+
+function executeSlashCommand(item: SlashCommandCandidate): void {
+  slashDismissedFor.value = null;
+  activeSlashIndex.value = 0;
+
+  const { action: cmd } = item;
+  if (cmd.kind === "effort") {
+    agent.setEffort(cmd.level);
+    draft.value = "";
+    showSlashNotice(`Effort set to ${formatEffortLabel(cmd.level)}`);
+    focusComposerAtEnd();
+    return;
+  }
+  if (cmd.kind === "model-focus") {
+    draft.value = "";
+    void nextTick(() => {
+      modelSelect.value?.focus();
+    });
+    return;
+  }
+  if (cmd.kind === "model") {
+    agent.selectedModel = cmd.modelId;
+    draft.value = "";
+    showSlashNotice(`Model set to ${cmd.label}`);
+    focusComposerAtEnd();
+    return;
+  }
+  if (cmd.kind === "new") {
+    draft.value = "";
+    selectedMentions.value = [];
+    mentionToken.value = null;
+    mentionDismissedAt.value = null;
+    void agent.reset();
+    focusComposerAtEnd();
+    return;
+  }
+  if (cmd.kind === "fix") {
+    let failingIndex = -1;
+    for (let i = store.cellsInOrder.length - 1; i >= 0; i -= 1) {
+      const cell = store.cellsInOrder[i];
+      if (cell === undefined) continue;
+      if (cell.status === "error" || store.lastExecutionOf(cell.id)?.error !== undefined) {
+        failingIndex = i;
+        break;
+      }
+    }
+    if (failingIndex === -1) {
+      draft.value = "";
+      showSlashNotice("No failing cells in this notebook.");
+      focusComposerAtEnd();
+      return;
+    }
+    const failingCell = store.cellsInOrder[failingIndex];
+    if (failingCell === undefined) return;
+    const chipLabel = attachCellMention(failingCell, failingIndex);
+    const error = store.lastExecutionOf(failingCell.id)?.error;
+    const errorText =
+      error === undefined
+        ? ""
+        : error.message !== ""
+          ? `${error.name}: ${error.message}`
+          : error.name;
+    draft.value =
+      errorText !== ""
+        ? `Fix the error in @${chipLabel}: ${errorText}`
+        : `Fix the error in @${chipLabel}.`;
+    focusComposerAtEnd();
+    return;
+  }
+  if (cmd.kind === "explain") {
+    const selectedId = ui.selected;
+    const selectedIndex =
+      selectedId === null ? -1 : store.cellsInOrder.findIndex((cell) => cell.id === selectedId);
+    const selectedCell = selectedIndex >= 0 ? store.cellsInOrder[selectedIndex] : undefined;
+    if (selectedCell === undefined) {
+      draft.value = "";
+      showSlashNotice("Select a cell first to explain it.");
+      focusComposerAtEnd();
+      return;
+    }
+    const chipLabel = attachCellMention(selectedCell, selectedIndex);
+    draft.value = `Explain what @${chipLabel} does and how it fits into this notebook.`;
+    focusComposerAtEnd();
+    return;
+  }
+  draft.value =
+    "Run all cells in this notebook and verify that everything succeeds without errors.";
+  focusComposerAtEnd();
+}
+
+function selectSlashCommandByKey(key: string): void {
+  const item = filteredSlashCommands.value.find((candidate) => candidate.key === key);
+  if (item !== undefined) executeSlashCommand(item);
 }
 
 async function onAcceptTurn(runId: string): Promise<void> {
@@ -411,6 +734,26 @@ onMounted(() => {
   scrollToBottom();
 });
 
+onBeforeUnmount(() => {
+  if (slashNoticeTimer !== null) {
+    clearTimeout(slashNoticeTimer);
+    slashNoticeTimer = null;
+  }
+});
+
+watch(draft, (value) => {
+  if (slashDismissedFor.value !== null && slashDismissedFor.value !== value) {
+    slashDismissedFor.value = null;
+  }
+  if (value !== "" && slashNotice.value !== null) {
+    slashNotice.value = null;
+  }
+});
+
+watch(filteredSlashCommands, (items) => {
+  if (activeSlashIndex.value >= items.length) activeSlashIndex.value = 0;
+});
+
 watch(
   () => agent.selectedProvider,
   (provider) => {
@@ -464,6 +807,33 @@ async function submit(): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (slashOpen.value) {
+    const count = filteredSlashCommands.value.length;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (count > 0) activeSlashIndex.value = (activeSlashIndex.value + 1) % count;
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (count > 0) activeSlashIndex.value = (activeSlashIndex.value - 1 + count) % count;
+      return;
+    }
+    if ((event.key === "Enter" || event.key === "Tab") && !event.isComposing) {
+      const picked = filteredSlashCommands.value[activeSlashIndex.value];
+      if (picked !== undefined) {
+        event.preventDefault();
+        executeSlashCommand(picked);
+        return;
+      }
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      slashDismissedFor.value = draft.value;
+      return;
+    }
+  }
+
   if (mentionOpen.value) {
     const count = filteredMentions.value.length;
     if (event.key === "ArrowDown") {
@@ -527,6 +897,13 @@ function onModelChange(event: Event): void {
   agent.selectedModel = value === "" ? null : value;
 }
 
+function onEffortChange(event: Event): void {
+  const target = event.target;
+  if (!(target instanceof HTMLSelectElement)) return;
+  const value = target.value.trim();
+  agent.setEffort(value === "" ? null : value);
+}
+
 function toggleScope(): void {
   agent.selectedScope = agent.selectedScope === "notebook" ? "workspace" : "notebook";
 }
@@ -556,53 +933,34 @@ function openSecrets(): void {
 
 <template>
   <!-- eslint-disable vue/no-v-html -- agent replies are sanitized by DOMPurify (editor/render.ts) via agentMarkdown.ts -->
-  <ViewHead id="side-title" title="Agent" region="side" />
+  <ViewHead id="side-title" title="Agent" region="side">
+    <span class="ui:ms-auto ui:flex ui:items-center ui:gap-0.5">
+      <Tip v-if="turns.length > 0 && !running" label="New conversation" side="bottom">
+        <button
+          type="button"
+          data-part="agent-reset"
+          aria-label="New conversation"
+          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg"
+          @click="agent.reset()"
+        >
+          <SquarePen class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </button>
+      </Tip>
+      <Tip label="Agent settings" side="bottom">
+        <button
+          type="button"
+          data-part="agent-settings"
+          aria-label="Agent settings"
+          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg"
+          @click="openSettings"
+        >
+          <Settings class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </button>
+      </Tip>
+    </span>
+  </ViewHead>
 
   <div class="ui:flex ui:flex-1 ui:flex-col ui:overflow-hidden ui:min-block-0 ui:min-inline-0">
-    <!-- Top action strip -->
-    <div
-      class="ui:flex ui:shrink-0 ui:items-center ui:gap-1.5 ui:border-b ui:border-border ui:px-2.5 ui:py-1.5"
-    >
-      <Sparkles class="ui:text-agent ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-      <span class="ui:text-tiny ui:font-semibold ui:text-fg">Chat</span>
-      <Tip
-        v-if="configuredModel !== null"
-        :label="`Default model: ${configuredModel}`"
-        side="bottom"
-      >
-        <span
-          class="ui:max-w-32 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-        >
-          {{ configuredModel }}
-        </span>
-      </Tip>
-      <div class="ui:ms-auto ui:flex ui:items-center ui:gap-1">
-        <Tip v-if="turns.length > 0 && !running" label="New conversation" side="bottom">
-          <button
-            type="button"
-            data-part="agent-reset"
-            aria-label="New conversation"
-            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-muted ui:hover:text-fg"
-            @click="agent.reset()"
-          >
-            <RotateCcw class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-            New
-          </button>
-        </Tip>
-        <Tip label="Agent settings" side="bottom">
-          <button
-            type="button"
-            data-part="agent-settings"
-            aria-label="Agent settings"
-            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-1 ui:text-muted ui:hover:bg-well ui:hover:text-fg"
-            @click="openSettings"
-          >
-            <Settings class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-          </button>
-        </Tip>
-      </div>
-    </div>
-
     <!-- Scrollable chat timeline + pending edits -->
     <div
       ref="timeline"
@@ -617,21 +975,28 @@ function openSecrets(): void {
           :data-status="turn.status"
           class="ui:flex ui:flex-col ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-2 ui:min-inline-0"
         >
-          <div class="ui:flex ui:items-baseline ui:justify-between ui:gap-2 ui:min-inline-0">
+          <div class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0">
             <p
+              data-part="agent-turn-prompt"
               class="ui:m-0 ui:text-tiny ui:font-medium ui:wrap-anywhere ui:whitespace-pre-wrap ui:text-fg ui:min-inline-0"
             >
               {{ turn.prompt }}
             </p>
-            <div class="ui:flex ui:shrink-0 ui:items-center ui:gap-1">
+            <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:min-inline-0">
               <span
                 class="ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
                 >{{ turn.provider }}</span
               >
               <span
                 v-if="turn.model !== undefined && turn.model !== ''"
-                class="ui:max-w-28 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
+                class="ui:max-w-36 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
                 >{{ turn.model }}</span
+              >
+              <span
+                v-if="turn.effort !== undefined && turn.effort !== ''"
+                data-part="agent-turn-effort"
+                class="ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
+                >{{ formatEffortLabel(turn.effort) }}</span
               >
             </div>
           </div>
@@ -647,38 +1012,72 @@ function openSecrets(): void {
             <span>Thinking…</span>
           </div>
 
-          <ul
-            v-if="turn.steps.length > 0"
-            class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:gap-0.5 ui:p-0 ui:min-inline-0"
-          >
-            <li
-              v-for="step in turn.steps"
-              :key="step.id"
-              data-part="agent-step"
-              class="ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-fg-2 ui:min-inline-0"
+          <div v-if="turn.steps.length > 0" class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0">
+            <button
+              v-if="turn.status !== 'running'"
+              type="button"
+              data-part="agent-steps-toggle"
+              :aria-expanded="isStepsExpanded(turn)"
+              class="ui:inline-flex ui:w-fit ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:text-tiny ui:text-muted ui:hover:bg-well ui:hover:text-fg"
+              @click="toggleTurnSteps(turn.id)"
             >
-              <LoaderCircle
-                v-if="step.status === 'running'"
-                class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+              <ChevronDown
+                v-if="isStepsExpanded(turn)"
+                class="ui:shrink-0 ui:block-3 ui:inline-3"
+                aria-hidden="true"
+              />
+              <ChevronRight v-else class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
+              <X
+                v-if="turnHasStepError(turn)"
+                class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
                 aria-hidden="true"
               />
               <Check
-                v-else-if="step.status === 'ok'"
+                v-else
                 class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3"
                 aria-hidden="true"
               />
-              <X v-else class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3" aria-hidden="true" />
-              <button
-                v-if="step.cell !== undefined"
-                type="button"
-                class="ui:cursor-pointer ui:truncate ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:text-tiny ui:text-fg-2 ui:hover:text-fg ui:hover:underline"
-                @click="jumpCell(step.cell)"
+              <span>{{ plural(turn.steps.length, "step") }}</span>
+            </button>
+
+            <ul
+              v-if="isStepsExpanded(turn)"
+              data-part="agent-steps-list"
+              class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:gap-0.5 ui:p-0 ui:min-inline-0"
+            >
+              <li
+                v-for="step in turn.steps"
+                :key="step.id"
+                data-part="agent-step"
+                class="ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-fg-2 ui:min-inline-0"
               >
-                {{ step.summary }}
-              </button>
-              <span v-else class="ui:truncate">{{ step.summary }}</span>
-            </li>
-          </ul>
+                <LoaderCircle
+                  v-if="step.status === 'running'"
+                  class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+                  aria-hidden="true"
+                />
+                <Check
+                  v-else-if="step.status === 'ok'"
+                  class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3"
+                  aria-hidden="true"
+                />
+                <X
+                  v-else
+                  class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
+                  aria-hidden="true"
+                />
+                <button
+                  v-if="step.cell !== undefined"
+                  type="button"
+                  class="ui:cursor-pointer ui:truncate ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:text-tiny ui:text-fg-2 ui:hover:text-fg ui:hover:underline"
+                  @click="jumpCell(step.cell)"
+                >
+                  {{ step.summary }}
+                </button>
+                <span v-else class="ui:truncate">{{ step.summary }}</span>
+              </li>
+            </ul>
+          </div>
 
           <div
             v-if="turn.text !== ''"
@@ -780,8 +1179,8 @@ function openSecrets(): void {
         <p class="ui:m-0 ui:font-medium ui:text-fg-2">Ask Nimbo Agent to build, run, or debug.</p>
         <p class="ui:m-0">
           Creates and edits cells, installs npm packages, runs code, and fixes errors live in this
-          notebook. Type <span class="ui:font-mono ui:text-fg-2">@</span> to attach cells,
-          variables, or files.
+          notebook. Type <span class="ui:font-mono ui:text-fg-2">/</span> for commands or
+          <span class="ui:font-mono ui:text-fg-2">@</span> to attach cells, variables, or files.
         </p>
       </div>
 
@@ -890,7 +1289,25 @@ function openSecrets(): void {
         </span>
       </div>
 
+      <p
+        v-if="slashNotice !== null"
+        role="status"
+        aria-live="polite"
+        data-part="agent-slash-notice"
+        class="ui:m-0 ui:px-1 ui:text-tiny ui:text-muted"
+      >
+        {{ slashNotice }}
+      </p>
+
       <div class="ui:relative">
+        <AgentSlashMenu
+          :open="slashOpen"
+          :items="filteredSlashCommands"
+          :active-index="activeSlashIndex"
+          :empty-text="slashEmptyText"
+          @select="selectSlashCommandByKey"
+          @hover="(index) => (activeSlashIndex = index)"
+        />
         <AgentMentionMenu
           :open="mentionOpen"
           :items="filteredMentions"
@@ -909,7 +1326,7 @@ function openSecrets(): void {
             data-part="agent-prompt-input"
             aria-label="Ask Nimbo agent"
             :disabled="running"
-            placeholder="Ask Nimbo Agent… (@ to mention, Enter to send)"
+            placeholder="Ask Nimbo Agent… (/ commands, @ mentions)"
             class="ui:max-h-32 ui:flex-1 ui:resize-none ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:font-sans ui:text-ui ui:text-fg ui:outline-none ui:placeholder:text-muted"
             @input="syncMentionToken"
             @click="syncMentionToken"
@@ -942,15 +1359,15 @@ function openSecrets(): void {
         </div>
       </div>
 
-      <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1.5 ui:text-tiny ui:text-muted">
+      <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:text-tiny ui:text-muted">
         <template v-if="hasProvider">
-          <label class="ui:inline-flex ui:items-center ui:gap-1">
+          <label class="ui:inline-flex ui:items-center">
             <span class="ui:visually-hidden">Agent provider</span>
             <select
               data-part="agent-provider-select"
               :value="agent.selectedProvider ?? ''"
               :disabled="running"
-              class="ui:max-w-36 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg"
+              class="ui:max-w-28 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1 ui:py-0.5 ui:text-tiny ui:text-fg"
               @change="onProviderChange"
             >
               <option v-for="p in agent.availableProviders" :key="p.id" :value="p.id">
@@ -958,18 +1375,33 @@ function openSecrets(): void {
               </option>
             </select>
           </label>
-          <label class="ui:inline-flex ui:items-center ui:gap-1">
+          <label class="ui:inline-flex ui:items-center">
             <span class="ui:visually-hidden">Agent model</span>
             <select
+              ref="modelSelect"
               data-part="agent-model-select"
               :value="agent.selectedModel ?? ''"
               :disabled="running"
-              class="ui:max-w-40 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg"
+              class="ui:max-w-36 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1 ui:py-0.5 ui:text-tiny ui:text-fg"
               @change="onModelChange"
             >
               <option value="">{{ defaultModelLabel }}</option>
               <option v-for="m in providerModels" :key="m.id" :value="m.id">
                 {{ m.label }}
+              </option>
+            </select>
+          </label>
+          <label v-if="agent.availableEfforts.length > 0" class="ui:inline-flex ui:items-center">
+            <span class="ui:visually-hidden">Reasoning effort</span>
+            <select
+              data-part="agent-effort-select"
+              :value="agent.selectedEffort ?? ''"
+              :disabled="running"
+              class="ui:max-w-24 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1 ui:py-0.5 ui:text-tiny ui:text-fg"
+              @change="onEffortChange"
+            >
+              <option v-for="level in agent.availableEfforts" :key="level" :value="level">
+                {{ formatEffortLabel(level) }}
               </option>
             </select>
           </label>

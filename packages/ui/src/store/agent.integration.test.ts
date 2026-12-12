@@ -93,6 +93,19 @@ describe("the agent store", () => {
       expect(second).toEqual(first);
       expect(countMethod(sent, "agent.models")).toBe(1);
 
+      // Selecting a model with curated efforts populates availableEfforts and selectedEffort.
+      agent.selectedProvider = "claude";
+      agent.selectedModel = "sonnet";
+      await whenTrue(() => agent.availableEfforts.length > 0);
+      expect(agent.selectedEffort).not.toBeNull();
+      agent.setEffort("high");
+      expect(agent.selectedEffort).toBe("high");
+
+      // Switching to a model without efforts clears selectedEffort cleanly.
+      agent.selectedModel = "haiku";
+      await whenTrue(() => agent.availableEfforts.length === 0);
+      expect(agent.selectedEffort).toBeNull();
+
       expect(agent.selectedScope).toBe("notebook");
       settings.onEvent({
         type: "settings.changed",
