@@ -28,13 +28,14 @@ import { resolveSessionAction } from "./service.js";
 function makeHarness() {
   const sessionIds: string[] = [];
   const steps: AgentStep[] = [];
-  const stepDone: { id: string; status: "ok" | "error" }[] = [];
+  const stepDone: { id: string; status: "ok" | "error"; detail?: string }[] = [];
   let text = "";
   const activeCells: (string | null)[] = [];
   const callbacks: DriverCallbacks = {
     onSessionId: (id) => sessionIds.push(id),
     onStepStart: (step) => steps.push(step),
-    onStepDone: (id, status) => stepDone.push({ id, status }),
+    onStepDone: (id, status, detail) =>
+      stepDone.push({ id, status, ...(detail === undefined ? {} : { detail }) }),
     onText: (chunk, append) => {
       text = append ? `${text}${chunk}` : chunk;
     },
@@ -164,6 +165,55 @@ describe("handleAntigravityLine", () => {
     );
     expect(h.outcome.error).toBe("model quota exceeded");
   });
+
+  it("extracts concise error detail when an agy tool step fails", () => {
+    const h = makeHarness();
+    handleAntigravityLine(
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          step_index: 4,
+          state: "ACTIVE",
+          step_type: "tool",
+          tool_name: "run_command",
+          tool_info: {
+            name: "run_command",
+            parameters: { CommandLine: "nimbo check -n demo.nimbo.ts" },
+          },
+        },
+      }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    handleAntigravityLine(
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          step_index: 4,
+          state: "DONE",
+          step_type: "tool",
+          tool_name: "run_command",
+          tool_info: {
+            name: "run_command",
+            parameters: { CommandLine: "nimbo check -n demo.nimbo.ts" },
+            output:
+              "Command exited with code 1.\nCommand output:\nc_a1b2c3:2:1 Cannot find module 'react/jsx-runtime'.\n",
+          },
+        },
+      }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    expect(h.stepDone).toEqual([
+      {
+        id: "agy_4",
+        status: "error",
+        detail: "c_a1b2c3:2:1 Cannot find module 'react/jsx-runtime'.",
+      },
+    ]);
+  });
 });
 
 describe("handleClaudeLine", () => {
@@ -203,6 +253,44 @@ describe("handleClaudeLine", () => {
       h.outcome,
     );
     expect(h.outcome.error).toBe("Rate limit exceeded");
+  });
+
+  it("extracts concise clipped error detail from failed Claude tool_result blocks", () => {
+    const h = makeHarness();
+    handleClaudeLine(
+      JSON.stringify({
+        type: "user",
+        message: {
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "toolu_1",
+              is_error: true,
+              content:
+                "Exit code 1\nc_abc123:4:10 Type 'string' is not assignable to type 'number'.\nmore details",
+            },
+            {
+              type: "tool_result",
+              tool_use_id: "toolu_2",
+              is_error: true,
+              content: [{ type: "text", text: `Error: ${"x".repeat(200)}` }],
+            },
+          ],
+        },
+      }),
+      h.callbacks,
+      h.stepSeq,
+      h.outcome,
+    );
+    expect(h.stepDone[0]).toEqual({
+      id: "toolu_1",
+      status: "error",
+      detail: "c_abc123:4:10 Type 'string' is not assignable to type 'number'.",
+    });
+    expect(h.stepDone[1]?.id).toBe("toolu_2");
+    expect(h.stepDone[1]?.status).toBe("error");
+    expect(h.stepDone[1]?.detail?.length).toBeLessThanOrEqual(140);
+    expect(h.stepDone[1]?.detail?.endsWith("...")).toBe(true);
   });
 });
 
@@ -429,6 +517,7 @@ describe("agent settings & prompts", () => {
     expect(sys).toContain("nimbo --agent antigravity cell add");
     expect(sys).toContain("live inside the Nimbo notebook app");
     expect(sys).toContain("do NOT paste the full code or repeat raw execution outputs");
+    expect(sys).toContain("@types/react");
 
     const turn = buildTurnPrompt({
       notebook,

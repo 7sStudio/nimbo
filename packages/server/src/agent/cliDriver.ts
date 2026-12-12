@@ -65,6 +65,36 @@ function asStr(obj: object | null, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
+const STEP_ERROR_MAX = 140;
+const BOILERPLATE_LINE = /^(?:Command exited with code \d+\.?|Command output:|Exit code \d+)$/iu;
+
+function extractRawText(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item) => extractRawText(item))
+      .filter((s) => s !== "")
+      .join("\n");
+  }
+  const obj = asObj(raw);
+  if (obj === null) return "";
+  return asStr(obj, "text") ?? asStr(obj, "message") ?? asStr(obj, "error") ?? "";
+}
+
+/** Extracts a concise single-line failure detail (clipped to 140 chars) from tool error output. */
+function extractStepErrorDetail(raw: unknown): string | undefined {
+  const text = extractRawText(raw);
+  if (text.trim() === "") return undefined;
+  const lines = text
+    .split(/\r?\n/u)
+    .map((line) => line.replace(/\s+/gu, " ").trim())
+    .filter((line) => line !== "");
+  if (lines.length === 0) return undefined;
+  const picked = lines.find((line) => !BOILERPLATE_LINE.test(line)) ?? lines[0];
+  if (picked === undefined) return undefined;
+  return picked.length > STEP_ERROR_MAX ? `${picked.slice(0, STEP_ERROR_MAX - 3)}...` : picked;
+}
+
 export type StreamOutcome = {
   error: string | null;
   hasOutput: boolean;
@@ -151,7 +181,8 @@ export function handleClaudeLine(
       if (block === null || asStr(block, "type") !== "tool_result") continue;
       const id = asStr(block, "tool_use_id");
       const isError = prop(block, "is_error") === true;
-      if (id !== undefined) callbacks.onStepDone(id, isError ? "error" : "ok");
+      const detail = isError ? extractStepErrorDetail(prop(block, "content")) : undefined;
+      if (id !== undefined) callbacks.onStepDone(id, isError ? "error" : "ok", detail);
     }
     callbacks.onActiveCell(null);
     return;
@@ -255,13 +286,17 @@ export function handleAntigravityLine(
         });
       } else if (state === "DONE" || state === "ERROR") {
         const output = asStr(toolInfo, "output") ?? "";
+        const toolError = asStr(toolInfo, "error");
         const failed =
           state === "ERROR" ||
           /Command exited with code [1-9]/u.test(output) ||
-          asStr(toolInfo, "error") !== undefined;
+          toolError !== undefined;
+        const detail = failed
+          ? (extractStepErrorDetail(toolError) ?? extractStepErrorDetail(output))
+          : undefined;
         outcome.hasSteps = true;
         if (started.has(stepId)) {
-          callbacks.onStepDone(stepId, failed ? "error" : "ok");
+          callbacks.onStepDone(stepId, failed ? "error" : "ok", detail);
         } else {
           started.add(stepId);
           callbacks.onStepStart({
@@ -270,6 +305,7 @@ export function handleAntigravityLine(
             summary: summarizeAgyTool(rawName, params),
             ...(cell === undefined ? {} : { cell }),
             status: failed ? "error" : "ok",
+            ...(detail === undefined ? {} : { detail }),
           });
         }
         callbacks.onActiveCell(null);

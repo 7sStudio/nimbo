@@ -35,6 +35,52 @@ describe("autosave", () => {
       expect(state.notebook).toMatchObject({ dirty: false, savedAt: first.data.savedAt });
     });
   });
+
+  it("emits notebook.saved when a mutation leaves disk text unchanged (e.g. markReviewed or revert to saved)", async () => {
+    await withDaemon(async (daemon) => {
+      await daemon.client.notebook.create({ path: "a.nimbo.ts" });
+      const agent = daemon.socket({ client: "mcp", agent: "claude-code" });
+      const added = await agent.cell.add({
+        notebook: "a.nimbo.ts",
+        type: "server",
+        source: "const x = 1;",
+      });
+      const initialSaved = await daemon.events.until("notebook.saved");
+
+      // markReviewed mutates review metadata (not serialized in .nimbo.ts) -> disk text is unchanged,
+      // but autosave must still emit notebook.saved so UI mirrors clear dirty.
+      await daemon.client.cell.markReviewed({ notebook: "a.nimbo.ts", cell: added.cell.id });
+      const afterReview = await daemon.events.until(
+        "notebook.saved",
+        (e) => e.seq > initialSaved.seq,
+      );
+      expect(afterReview.data.savedAt).toBe(initialSaved.data.savedAt);
+      const cleanAfterReview = await daemon.client.notebook.get({ notebook: "a.nimbo.ts" });
+      expect(cleanAfterReview.notebook.dirty).toBe(false);
+
+      // With autosave off, editing and reverting text back to saved + explicit Ctrl+S (notebook.save)
+      // must also emit notebook.saved so UI mirrors clear dirty.
+      await daemon.client.settings.set({ key: "files.autoSave", value: "off" });
+      await daemon.client.cell.update({
+        notebook: "a.nimbo.ts",
+        cell: added.cell.id,
+        source: "const x = 2;",
+      });
+      await daemon.client.cell.update({
+        notebook: "a.nimbo.ts",
+        cell: added.cell.id,
+        source: "const x = 1;",
+      });
+      await daemon.client.notebook.save({ notebook: "a.nimbo.ts" });
+      const afterExplicit = await daemon.events.until(
+        "notebook.saved",
+        (e) => e.seq > afterReview.seq,
+      );
+      expect(afterExplicit.data.savedAt).toBe(initialSaved.data.savedAt);
+      const cleanAfterSave = await daemon.client.notebook.get({ notebook: "a.nimbo.ts" });
+      expect(cleanAfterSave.notebook.dirty).toBe(false);
+    });
+  });
 });
 
 // With files.mergeExternalChanges off, an external edit is found by the next save (external.integration.test.ts

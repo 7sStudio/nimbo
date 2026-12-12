@@ -65,6 +65,23 @@ export function readShortcut(
 export const stringOf = (value: Raw): string | undefined =>
   typeof value === "string" ? value : undefined;
 
+/** Accepts an optional positional notebook path when `-n`/`--notebook` was not passed. */
+export function positionalNotebook(args: ShortcutArgs): ShortcutArgs {
+  const [first, ...rest] = args.positionals;
+  if (first === undefined) return args;
+  if (args.values.notebook !== undefined) {
+    throw new InvalidArguments(
+      { argument: first, command: args.name },
+      "Give the notebook either as an argument or with -n/--notebook, not both.",
+    );
+  }
+  return {
+    ...args,
+    values: { ...args.values, notebook: first },
+    positionals: rest,
+  };
+}
+
 /** Runs `work` with a session to the daemon, closed afterwards. */
 export async function withSession<T>(
   io: Io,

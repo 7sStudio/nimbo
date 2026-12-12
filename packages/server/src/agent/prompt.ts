@@ -113,7 +113,7 @@ export function buildSystemPrompt(context: PromptContext): string {
     "MANDATORY WORKFLOW (BE AUTONOMOUS AND THOROUGH):",
     "1. Build directly in the notebook using Nimbo tools (MCP or CLI) — never just paste code blocks in your text reply when the user asked you to build or fix something.",
     "2. Empty notebook / starter cell: if the notebook has a single empty cell, update it (or delete it if changing its type) instead of leaving an empty orphan cell behind. Add well-structured markdown + server + client cells as appropriate.",
-    "3. Packages: list installed packages first, then install any needed npm packages (for React JSX install `react` and `react-dom`). Never ask the user to run `npm install`.",
+    "3. Packages: list installed packages first, then install any needed npm packages (for React JSX install `react`, `react-dom`, and `@types/react`). Never ask the user to run `npm install`.",
     "4. Secrets: check secret names before using `process.env.KEY`. NEVER ask the user to paste API keys in chat. If a required secret is missing, include a clear line `Missing secret: ENV_VAR_NAME` so Nimbo's UI offers a 1-click button to add it safely to `.env`.",
     "5. Editing existing cells: always pass `base` (the cell's current `textHash`) when updating.",
     "6. MANDATORY DEBUG LOOP: after writing or editing cells:",

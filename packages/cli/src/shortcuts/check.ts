@@ -7,9 +7,15 @@ import { writeHelp } from "../io/helpPage.js";
 import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
-import { notebookFlagHelp, notebookOption, readShortcut, withNotebook } from "./shortcut.js";
+import {
+  notebookFlagHelp,
+  notebookOption,
+  positionalNotebook,
+  readShortcut,
+  withNotebook,
+} from "./shortcut.js";
 
-const help = `nimbo check [-n <notebook>]: type-check the notebook without running it
+const help = `nimbo check [notebook] [-n <notebook>]: type-check the notebook without running it
 
 Finds type errors and unknown names in the code cells. Prints one cell:line:col line per problem (1-based), or
 "No problems."; exits 1 when there is an error (a warning alone is exit 0), with --json too.
@@ -22,11 +28,12 @@ API: notebook.diagnostics
 `;
 
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
-  const args = readShortcut("check", argv, notebookOption, { min: 0, max: 0 });
-  if (args.help) {
+  const rawArgs = readShortcut("check", argv, notebookOption, { min: 0, max: 1 });
+  if (rawArgs.help) {
     await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
+  const args = positionalNotebook(rawArgs);
   const output = await withNotebook(
     io,
     args,

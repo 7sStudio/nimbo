@@ -100,6 +100,22 @@ function isTransientOnlyUpdate(input: UpdateCell, code: boolean): boolean {
   return keys.length > 0 && keys.every(isTransientMetaKey);
 }
 
+/** Persists UI/review metadata to the `.nimbo.ts` sidecar and clears UI dirty state when the notebook itself is clean. */
+function persistSidecar(context: SessionContext): void {
+  void writeSidecarState(context.root, context.ref, context.cells.list())
+    .then(() => {
+      const state = context.autosave.state();
+      if (!state.dirty && !state.conflict) {
+        context.emit("notebook.saved", {
+          savedAt: state.savedAt ?? context.now().toISOString(),
+        });
+      }
+    })
+    .catch((error: unknown) => {
+      context.log.warn({ err: error }, "could not persist notebook UI state");
+    });
+}
+
 export function updateCell(context: SessionContext, input: UpdateCell, editor: Editor): CellRecord {
   const record = context.cells.require(input.cell);
   const before = context.cells.graph();
@@ -125,11 +141,7 @@ export function updateCell(context: SessionContext, input: UpdateCell, editor: E
     context.hooks.edited(record.id, before);
   }
   if (isPlainTextNotebook(context.ref) && isTransientOnlyUpdate(input, code)) {
-    void writeSidecarState(context.root, context.ref, context.cells.list()).catch(
-      (error: unknown) => {
-        context.log.warn({ err: error }, "could not persist notebook UI state");
-      },
-    );
+    persistSidecar(context);
   } else {
     context.autosave.touched();
   }
@@ -154,11 +166,7 @@ export function markReviewed(context: SessionContext, cell: CellId): CellRecord 
   record.meta = { ...record.meta, lastEdit: reviewed(edit) };
   context.emit("cell.updated", { cell: context.cells.api(record) });
   if (isPlainTextNotebook(context.ref)) {
-    void writeSidecarState(context.root, context.ref, context.cells.list()).catch(
-      (error: unknown) => {
-        context.log.warn({ err: error }, "could not persist notebook UI state");
-      },
-    );
+    persistSidecar(context);
   } else {
     context.autosave.touched();
   }

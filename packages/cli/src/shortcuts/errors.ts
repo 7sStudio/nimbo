@@ -8,9 +8,15 @@ import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import { errorLines } from "../render/outputs.js";
 import type { Shortcut } from "./shortcut.js";
-import { notebookFlagHelp, notebookOption, readShortcut, withNotebook } from "./shortcut.js";
+import {
+  notebookFlagHelp,
+  notebookOption,
+  positionalNotebook,
+  readShortcut,
+  withNotebook,
+} from "./shortcut.js";
 
-const help = `nimbo errors [-n <notebook>]: list the cells whose last run failed
+const help = `nimbo errors [notebook] [-n <notebook>]: list the cells whose last run failed
 
 Prints each such cell with its run and the error's name, message and stack.
 
@@ -22,11 +28,12 @@ API: notebook.errors
 `;
 
 async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
-  const args = readShortcut("errors", argv, notebookOption, { min: 0, max: 0 });
-  if (args.help) {
+  const rawArgs = readShortcut("errors", argv, notebookOption, { min: 0, max: 1 });
+  if (rawArgs.help) {
     await writeHelp(io, "stdout", help);
     return exitCodes.ok;
   }
+  const args = positionalNotebook(rawArgs);
   const output = await withNotebook(
     io,
     args,

@@ -228,7 +228,13 @@ async function round(saver: Saver, force: boolean, explicit: boolean): Promise<O
   if (!force && disk !== undefined && disk !== saver.hash)
     return (await changedOnDisk(saver)) ?? "again";
   if (!force && holds(saver, { text, disk }, explicit)) {
+    const wasDirty = saver.dirty;
     caughtUp(saver, version);
+    if (!saver.dirty && (wasDirty || explicit)) {
+      saver.savedAt ??= saver.options.now().toISOString();
+      saver.options.events.saved(saver.savedAt);
+      void saver.options.recovery?.(false);
+    }
     return "unchanged";
   }
   if (!(await writeFile(saver, text, force))) return "again";
