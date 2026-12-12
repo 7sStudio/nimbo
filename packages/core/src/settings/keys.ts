@@ -70,5 +70,6 @@ export const settingsKeys = [
   "agent.http.model",
   "agent.http.format",
   "agent.http.apiKeyEnv",
+  "updates.mode",
 ] as const;
 export type SettingsKey = (typeof settingsKeys)[number];

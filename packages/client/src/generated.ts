@@ -2,6 +2,7 @@
 
 import {
   appAbout,
+  appUpdateCheck,
   bridgeEvents,
   cacheClear,
   cellAdd,
@@ -21,6 +22,8 @@ import {
   cellUpdate,
   examplesCopy,
   examplesList,
+  gitDiff,
+  gitInfo,
   kernelInterrupt,
   kernelLog,
   kernelRestart,
@@ -255,6 +258,16 @@ const app = (call: Caller) =>
   ({
     /** Show which nimbo runs and on what. Reports version, commit, API version, Node versions of the daemon and kernels, platform and OS. Read-only. */
     about: bindOptional(call, appAbout, {}),
+    /** Check whether a newer release of nimbo is available. Queries GitHub Releases with a 6-hour cache unless force is true, and respects updates.mode for background checks. Read-only. */
+    updateCheck: bindOptional(call, appUpdateCheck, {}),
+  }) as const;
+
+const git = (call: Caller) =>
+  ({
+    /** Show read-only git branch, dirty count, and local branches for the workspace. Also reports the active notebook's working-tree status when given. Read-only. */
+    info: bindOptional(call, gitInfo, {}),
+    /** Compare a notebook against a git revision without modifying the repository. Reads the baseline from the requested ref (default HEAD) and the live session or file on disk. Read-only. */
+    diff: bind(call, gitDiff),
   }) as const;
 
 const language = (call: Caller) =>
@@ -279,6 +292,7 @@ export const bindCommands = (call: Caller) =>
     examples: examples(call),
     cache: cache(call),
     app: app(call),
+    git: git(call),
     language: language(call),
   }) as const;
 

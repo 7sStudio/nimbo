@@ -6,6 +6,7 @@ import { cellHandlers } from "./handlers/cell.js";
 import { eventsHandlers } from "./handlers/events.js";
 import { examplesHandlers } from "./handlers/examples.js";
 import { cacheHandlers } from "./handlers/cache.js";
+import { gitHandlers } from "./handlers/git.js";
 import { kernelHandlers } from "./handlers/kernel.js";
 import { languageHandlers } from "./handlers/language.js";
 import { notebookHandlers } from "./handlers/notebook.js";
@@ -38,6 +39,7 @@ export function createCommandTable(services: Services): ReadonlyMap<string, Boun
     ...examplesHandlers(services),
     ...cacheHandlers(services),
     ...updateHandlers(services),
+    ...gitHandlers(services),
     ...languageHandlers(services),
     ...agentHandlers(services),
   ];

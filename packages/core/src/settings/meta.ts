@@ -251,4 +251,8 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Agent HTTP API key env var",
     "Environment variable name holding the bearer/API key for the HTTP endpoint (never stored in settings).",
   ),
+  "updates.mode": userOnly(
+    "Update checks",
+    "Check GitHub Releases for newer versions of nimbo: 'auto' checks in the background at most once every 6 hours and shows a subtle notice when an update is available, 'manual' checks only when you click Check for Updates, and 'off' disables checks.",
+  ),
 };

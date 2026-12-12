@@ -32,7 +32,8 @@ import type { AnyCommand } from "./define.js";
 import { eventsSubscribe } from "./events.js";
 import { examplesCopy, examplesList } from "./examples.js";
 import { cacheClear } from "./cache.js";
-import { appAbout } from "./update.js";
+import { appAbout, appUpdateCheck } from "./update.js";
+import { gitDiff, gitInfo } from "./git.js";
 import {
   kernelInterrupt,
   kernelLog,
@@ -170,6 +171,9 @@ export const commands: readonly AnyCommand[] = [
   examplesCopy,
   cacheClear,
   appAbout,
+  appUpdateCheck,
+  gitInfo,
+  gitDiff,
   languageLsp,
   languageRename,
   agentProviders,

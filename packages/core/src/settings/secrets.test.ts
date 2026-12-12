@@ -203,10 +203,13 @@ describe("noteProblem", () => {
 describe("the secrets settings", () => {
   const secretKeys = settingsKeys.filter((name) => name.startsWith("secrets."));
 
-  it("are every one user-only (alongside agent.scope and agent.http.*)", () => {
+  it("are every one user-only (alongside agent.scope, agent.http.* and updates.mode)", () => {
     const userOnlyKeys = settingsKeys.filter(
       (name) =>
-        name.startsWith("secrets.") || name === "agent.scope" || name.startsWith("agent.http."),
+        name.startsWith("secrets.") ||
+        name === "agent.scope" ||
+        name.startsWith("agent.http.") ||
+        name === "updates.mode",
     );
     expect(settingsKeys.filter(isUserOnly)).toEqual(userOnlyKeys);
     const { properties } = settingsJsonSchema();

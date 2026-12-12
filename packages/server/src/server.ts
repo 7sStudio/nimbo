@@ -29,6 +29,7 @@ import { serverVersion } from "./files/version.js";
 import { watchRoot } from "./rootWatch.js";
 import { createStopper } from "./stopper.js";
 import { aboutOf } from "./notebook/workspace/about.js";
+import { createUpdateChecker } from "./notebook/workspace/updates.js";
 
 export type RunningServer = {
   readonly port: number;
@@ -102,7 +103,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       moveCheckMs: resolved.rootCheckMs,
     });
     const requestStop = (): void => void stopper.stop();
-    const about = () => aboutOf(async () => (await workspace.info()).nodeVersion);
+    const about = () =>
+      aboutOf(async () => (await workspace.info()).nodeVersion, resolved.cliEntry);
+    const updates = createUpdateChecker({
+      readSettings: workspace.settings.current,
+      now: resolved.now,
+      ...(resolved.cliEntry === undefined ? {} : { modulePath: resolved.cliEntry }),
+    });
     // Open folder's service: this daemon's folder and how it starts another folder's daemon (its own entry and options)
     const folders = createFolders({
       root,
@@ -136,7 +143,17 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         return dispatchRef;
       },
     });
-    const services = { workspace, bus, folders, tutorial, requestStop, agentView, about, agent };
+    const services = {
+      workspace,
+      bus,
+      folders,
+      tutorial,
+      requestStop,
+      agentView,
+      about,
+      updateCheck: updates.check,
+      agent,
+    };
     const table = createCommandTable(services);
     const dispatch = createDispatch(table, log, agentView.filter);
     dispatchRef = dispatch;

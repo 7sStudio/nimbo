@@ -1,5 +1,8 @@
-// What app.about says of the running nimbo.
+// What app.about and app.updateCheck say of the running nimbo.
 import { z } from "zod";
+
+export const InstallMethod = z.enum(["homebrew", "pnpm", "yarn", "bun", "npm", "source"]);
+export type InstallMethod = z.infer<typeof InstallMethod>;
 
 export const About = z.object({
   product: z.string(),
@@ -14,5 +17,22 @@ export const About = z.object({
   /** `<os>-<arch>`, and the system's release. */
   platform: z.string(),
   os: z.string(),
+  /** How this nimbo binary was installed, when known. */
+  installMethod: InstallMethod.optional(),
 });
 export type About = z.infer<typeof About>;
+
+export const UpdateCheckStatus = z.enum(["upToDate", "available", "disabled", "error"]);
+export type UpdateCheckStatus = z.infer<typeof UpdateCheckStatus>;
+
+export const UpdateCheck = z.object({
+  current: z.string(),
+  latest: z.string().nullable(),
+  status: UpdateCheckStatus,
+  releaseUrl: z.string().nullable(),
+  installMethod: InstallMethod,
+  upgradeCommand: z.string(),
+  checkedAt: z.string().nullable(),
+  error: z.string().optional(),
+});
+export type UpdateCheck = z.infer<typeof UpdateCheck>;

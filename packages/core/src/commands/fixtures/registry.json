@@ -276,8 +276,55 @@
     }
   },
   {
+    "name": "workspace.uploadFile",
+    "description": "Save an uploaded data file into the workspace without overwriting. Writes a base64-encoded CSV, TSV, JSON, NDJSON, or SQLite file into data/ (or folder) with a numbered suffix if the name is already taken.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "contentBase64": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": ["name", "contentBase64"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["path", "bytes"],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "notebook.create",
-    "description": "Create an empty .jsnb file and open it. Fails if the file exists.",
+    "description": "Create an empty notebook file and open it. Fails if the file exists.",
     "tags": {
       "mutating": true,
       "destructive": false,
@@ -2965,6 +3012,16 @@
         "stopOnError": {
           "default": true,
           "type": "boolean"
+        },
+        "params": {
+          "readOnly": true,
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
         }
       },
       "required": ["notebook", "select"]
@@ -3523,7 +3580,7 @@
   },
   {
     "name": "notebook.export",
-    "description": "Export the notebook as one self-contained HTML page. Markdown rendered, code, and each cell's last outputs, redacted unless the user's secrets.redactFiles is off; no script runs in it. With path, also written there (inside the workspace).",
+    "description": "Export the notebook as HTML, Markdown, or a standalone .ts script. With app: true or format htmlApp, HTML omits code cells and chrome; format htmlCode omits outputs. Markdown and Mermaid render as static SVG in HTML with no scripts; secrets are redacted unless secrets.redactFiles is off.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -3542,10 +3599,14 @@
         "format": {
           "default": "html",
           "type": "string",
-          "const": "html"
+          "enum": ["html", "htmlApp", "htmlCode", "ts", "markdown"]
         },
         "outputs": {
           "default": true,
+          "type": "boolean"
+        },
+        "app": {
+          "default": false,
           "type": "boolean"
         },
         "theme": {
@@ -3563,6 +3624,12 @@
       "type": "object",
       "properties": {
         "html": {
+          "type": "string"
+        },
+        "ts": {
+          "type": "string"
+        },
+        "markdown": {
           "type": "string"
         },
         "path": {
@@ -5769,6 +5836,16 @@
         "waitAutoRun": {
           "default": true,
           "type": "boolean"
+        },
+        "params": {
+          "readOnly": true,
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
         }
       },
       "required": ["notebook", "cell"]
@@ -7991,6 +8068,47 @@
     }
   },
   {
+    "name": "cell.format",
+    "description": "Format one code cell or all code cells in the notebook.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": true
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell": {
+          "type": "string",
+          "pattern": "^c_[0-9a-z]{6}$"
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "formatted": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^c_[0-9a-z]{6}$"
+          }
+        }
+      },
+      "required": ["formatted"],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "kernel.status",
     "description": "Show the kernel's state, pid, start time and running cell. Also its inspector URL.",
     "tags": {
@@ -9463,6 +9581,7 @@
             "editor.suggestOnTriggerCharacters",
             "editor.diagnostics",
             "editor.lineValues",
+            "editor.formatOnRun",
             "editor.syntaxTheme",
             "ui.theme",
             "tutorial.showOnHome",
@@ -9480,7 +9599,16 @@
             "secrets.matchKeyPrefixes",
             "secrets.minLength",
             "secrets.publicNames",
-            "secrets.patterns"
+            "secrets.patterns",
+            "agent.provider",
+            "agent.model",
+            "agent.onProviderSwitch",
+            "agent.scope",
+            "agent.http.baseUrl",
+            "agent.http.model",
+            "agent.http.format",
+            "agent.http.apiKeyEnv",
+            "updates.mode"
           ]
         }
       }
@@ -9574,6 +9702,7 @@
             "editor.suggestOnTriggerCharacters",
             "editor.diagnostics",
             "editor.lineValues",
+            "editor.formatOnRun",
             "editor.syntaxTheme",
             "ui.theme",
             "tutorial.showOnHome",
@@ -9591,7 +9720,16 @@
             "secrets.matchKeyPrefixes",
             "secrets.minLength",
             "secrets.publicNames",
-            "secrets.patterns"
+            "secrets.patterns",
+            "agent.provider",
+            "agent.model",
+            "agent.onProviderSwitch",
+            "agent.scope",
+            "agent.http.baseUrl",
+            "agent.http.model",
+            "agent.http.format",
+            "agent.http.apiKeyEnv",
+            "updates.mode"
           ]
         },
         "value": {},
@@ -10184,7 +10322,7 @@
   },
   {
     "name": "examples.list",
-    "description": "List the tutorial lessons and example notebooks shipped with the app. The tutorial's lessons first (kind \"tutorial\", named tutorial/<lesson>), then the examples (kind \"example\"): each one's name, kind, title, what it is for in one line, how many cells it has and the minutes its introduction says it takes. A lesson also says how far this workspace went in it (progress: new, started once its copy at tutorial/<lesson>.jsnb is opened or run in, done once every code cell of the lesson ran there). Read-only; examples.copy puts one, or the whole tutorial, in the workspace.",
+    "description": "List the tutorial lessons and example notebooks shipped with the app. The tutorial's lessons first (kind \"tutorial\", named tutorial/<lesson>), then the examples (kind \"example\"): each one's name, kind, title, what it is for in one line, how many cells it has and the minutes its introduction says it takes. A lesson also says how far this workspace went in it (progress: new, started once its copy at tutorial/<lesson>.nimbo.ts is opened or run in, done once every code cell of the lesson ran there). Read-only; examples.copy puts one, or the whole tutorial, in the workspace.",
     "tags": {
       "mutating": false,
       "destructive": false,
@@ -10275,7 +10413,7 @@
   },
   {
     "name": "examples.copy",
-    "description": "Copy a shipped example or lesson into the workspace. At its name: an example as <name>.jsnb, a lesson as tutorial/<lesson>.jsnb, or every lesson with the name \"tutorial\". A name already taken gets the next free number (<name>-2.jsnb and so on), so no file is ever written over; the shipped files are left as they are. Answers the first copy's path, which notebook.open opens, and every copy's path.",
+    "description": "Copy a shipped example or lesson into the workspace. At its name: an example as <name>.nimbo.ts, a lesson as tutorial/<lesson>.nimbo.ts, or every lesson with the name \"tutorial\". A name already taken gets the next free number (<name>-2.nimbo.ts and so on), so no file is ever written over; the shipped files are left as they are. Answers the first copy's path, which notebook.open opens, and every copy's path.",
     "tags": {
       "mutating": true,
       "destructive": false,
@@ -10402,9 +10540,197 @@
         },
         "os": {
           "type": "string"
+        },
+        "installMethod": {
+          "type": "string",
+          "enum": ["homebrew", "pnpm", "yarn", "bun", "npm", "source"]
         }
       },
       "required": ["product", "version", "commit", "date", "apiVersion", "node", "platform", "os"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "app.updateCheck",
+    "description": "Check whether a newer release of nimbo is available. Queries GitHub Releases with a 6-hour cache unless force is true, and respects updates.mode for background checks. Read-only.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "force": {
+          "type": "boolean"
+        }
+      }
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "current": {
+          "type": "string"
+        },
+        "latest": {
+          "type": ["string", "null"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["upToDate", "available", "disabled", "error"]
+        },
+        "releaseUrl": {
+          "type": ["string", "null"]
+        },
+        "installMethod": {
+          "type": "string",
+          "enum": ["homebrew", "pnpm", "yarn", "bun", "npm", "source"]
+        },
+        "upgradeCommand": {
+          "type": "string"
+        },
+        "checkedAt": {
+          "type": ["string", "null"]
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current",
+        "latest",
+        "status",
+        "releaseUrl",
+        "installMethod",
+        "upgradeCommand",
+        "checkedAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.info",
+    "description": "Show read-only git branch, dirty count, and local branches for the workspace. Also reports the active notebook's working-tree status when given. Read-only.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "inRepo": {
+          "type": "boolean"
+        },
+        "branch": {
+          "type": ["string", "null"]
+        },
+        "detached": {
+          "type": "boolean"
+        },
+        "dirty": {
+          "type": "boolean"
+        },
+        "changedCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "notebookStatus": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["clean", "modified", "untracked", "outside"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branches": {
+          "readOnly": true,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "inRepo",
+        "branch",
+        "detached",
+        "dirty",
+        "changedCount",
+        "notebookStatus",
+        "branches"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git.diff",
+    "description": "Compare a notebook against a git revision without modifying the repository. Reads the baseline from the requested ref (default HEAD) and the live session or file on disk. Read-only.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "existsInRef": {
+          "type": "boolean"
+        }
+      },
+      "required": ["ref", "label", "before", "after", "existsInRef"],
       "additionalProperties": false
     }
   },
@@ -10508,6 +10834,650 @@
         }
       },
       "required": ["cells"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.providers",
+    "description": "List detected local agent CLIs and configured HTTP endpoints.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "providers": {
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "claude",
+                  "antigravity",
+                  "cursor",
+                  "codex",
+                  "gemini",
+                  "opencode",
+                  "grok",
+                  "http"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["cli", "http"]
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "transport": {
+                "type": "string",
+                "enum": ["mcp", "cli"]
+              },
+              "mcpConfigured": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "kind", "available"],
+            "additionalProperties": false
+          }
+        },
+        "defaultProvider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "claude",
+                "antigravity",
+                "cursor",
+                "codex",
+                "gemini",
+                "opencode",
+                "grok",
+                "http"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defaultScope": {
+          "type": "string",
+          "enum": ["notebook", "workspace"]
+        }
+      },
+      "required": ["providers", "defaultProvider", "defaultScope"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.models",
+    "description": "List available models for an agent provider.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["claude", "antigravity", "cursor", "codex", "gemini", "opencode", "grok", "http"]
+        }
+      },
+      "required": ["provider"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "models": {
+          "readOnly": true,
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "efforts": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "defaultEffort": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["id", "label"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["models"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.state",
+    "description": "Read the live agent status and conversation turns for a notebook.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "running": {
+          "type": "boolean"
+        },
+        "activeRunId": {
+          "type": ["string", "null"]
+        },
+        "activeCell": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^c_[0-9a-z]{6}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sessionId": {
+          "type": ["string", "null"]
+        },
+        "sessionProvider": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "claude",
+                "antigravity",
+                "cursor",
+                "codex",
+                "gemini",
+                "opencode",
+                "grok",
+                "http"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turns": {
+          "readOnly": true,
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "cell": {
+                "type": "string",
+                "pattern": "^c_[0-9a-z]{6}$"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude",
+                  "antigravity",
+                  "cursor",
+                  "codex",
+                  "gemini",
+                  "opencode",
+                  "grok",
+                  "http"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "effort": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string",
+                "enum": ["notebook", "workspace"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["running", "ok", "cancelled", "error"]
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "endedAt": {
+                "type": "string"
+              },
+              "steps": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "cell": {
+                      "type": "string",
+                      "pattern": "^c_[0-9a-z]{6}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["running", "ok", "error"]
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "tool", "summary", "status"],
+                  "additionalProperties": false
+                }
+              },
+              "text": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              },
+              "missingSecrets": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "changedCells": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^c_[0-9a-z]{6}$"
+                }
+              },
+              "reverted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "prompt",
+              "provider",
+              "scope",
+              "status",
+              "startedAt",
+              "steps",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["running", "activeRunId", "activeCell", "sessionId", "sessionProvider", "turns"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.prompt",
+    "description": "Send a prompt to the notebook agent and run it live against this notebook.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell": {
+          "type": "string",
+          "pattern": "^c_[0-9a-z]{6}$"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["claude", "antigravity", "cursor", "codex", "gemini", "opencode", "grok", "http"]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mentions": {
+          "readOnly": true,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "cell"
+                  },
+                  "cell": {
+                    "type": "string",
+                    "pattern": "^c_[0-9a-z]{6}$"
+                  }
+                },
+                "required": ["kind", "cell"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "variable"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["kind", "name"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["kind", "path"]
+              }
+            ]
+          }
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["notebook", "workspace"]
+        }
+      },
+      "required": ["notebook", "prompt"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["claude", "antigravity", "cursor", "codex", "gemini", "opencode", "grok", "http"]
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["notebook", "workspace"]
+        }
+      },
+      "required": ["runId", "provider", "scope"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.cancel",
+    "description": "Stop the running agent turn for a notebook.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cancelled": {
+          "type": "boolean"
+        }
+      },
+      "required": ["cancelled"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.reset",
+    "description": "Clear the agent session and conversation history for a notebook.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": true
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": ["ok"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.revertTurn",
+    "description": "Revert every notebook cell change made during an agent turn.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook", "runId"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "reverted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["reverted"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.acceptTurn",
+    "description": "Mark every agent cell edit from a turn as reviewed.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook", "runId"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["accepted"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "agent.installMcp",
+    "description": "Configure the Nimbo MCP server entry for a local agent CLI.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["claude", "antigravity", "cursor", "codex", "gemini", "opencode", "grok", "http"]
+        }
+      },
+      "required": ["provider"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": ["ok", "detail"],
       "additionalProperties": false
     }
   },

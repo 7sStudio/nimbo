@@ -160,6 +160,7 @@ export const settingsShape = {
     z.enum(["openai", "anthropic"]).default("openai"),
   ),
   "agent.http.apiKeyEnv": describe("agent.http.apiKeyEnv", z.string().default("OPENAI_API_KEY")),
+  "updates.mode": describe("updates.mode", z.enum(["auto", "manual", "off"]).default("auto")),
 };
 
 /** One Zod object with every key; parsing `{}` gives the defaults. */

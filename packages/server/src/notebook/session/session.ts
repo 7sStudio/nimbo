@@ -67,6 +67,8 @@ export type Session = SessionRuns & {
   readonly save: (force: boolean) => Promise<string>;
   /** notebook.compareDisk: the file on disk against the text a save would write now. */
   readonly compareDisk: (content: boolean) => Promise<ReturnType<typeof diffDisk>>;
+  /** The serialized file text a save would write now. */
+  readonly serializedText: () => string;
   readonly reload: () => Promise<NotebookState>;
   /** A git operation of the app rewrote the file: merged now, as the watch would, with merging on or off. */
   readonly mergeDisk: () => Promise<ExternalOutcome>;
@@ -347,6 +349,7 @@ export function createSession(options: SessionOptions): Session {
     },
     save: (force) => saved(context, state, force),
     compareDisk: (content) => compareDisk(options, context, content),
+    serializedText: () => sessionText(options, context),
     reload: async () => {
       await reloaded(context, state);
       hotReload.refresh();
