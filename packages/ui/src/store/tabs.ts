@@ -10,6 +10,7 @@ import { attempter, usePageReport } from "./attempt.js";
 import { newPath, splitPath } from "./homeRows.js";
 import { useNotebookStore } from "./notebook.js";
 import { useSessionStore } from "./socket.js";
+import { useUiStore } from "./ui.js";
 import { useWorkspaceStore } from "./workspace.js";
 
 export type NotebookTab = {
@@ -117,6 +118,68 @@ export function adjacentTab(paths: readonly string[], closingPath: string): stri
   return paths[at + 1] ?? paths[at - 1] ?? null;
 }
 
+export type RenameResolution =
+  { readonly ok: true; readonly path: string } | { readonly ok: false; readonly reason: string };
+
+const notebookExtensions = [".nimbo.ts", ".jsnb"] as const;
+const illegalFilenamePunctuation = /[<>:"|?*]/u;
+
+function hasIllegalNameChar(name: string): boolean {
+  if (illegalFilenamePunctuation.test(name)) return true;
+  for (const ch of name) {
+    const code = ch.charCodeAt(0);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
+function notebookExtensionOf(path: string): ".nimbo.ts" | ".jsnb" {
+  const { name } = splitPath(path);
+  return name.endsWith(".jsnb") && name.length > ".jsnb".length ? ".jsnb" : ".nimbo.ts";
+}
+
+/** Validates an inline tab rename and builds the target path inside `oldPath`'s folder, preserving `.nimbo.ts`/`.jsnb`. */
+export function resolveRenamedTabPath(oldPath: string, rawName: string): RenameResolution {
+  const trimmed = rawName.trim();
+  if (trimmed === "") return { ok: false, reason: "Notebook name cannot be empty." };
+  if (trimmed.includes("/") || trimmed.includes("\\")) {
+    return { ok: false, reason: "Notebook name cannot contain slashes." };
+  }
+  if (trimmed === "." || trimmed === ".." || trimmed.includes("..")) {
+    return { ok: false, reason: 'Notebook name cannot contain "..".' };
+  }
+  if (hasIllegalNameChar(trimmed)) {
+    return { ok: false, reason: "Notebook name contains invalid characters." };
+  }
+  const explicitExt = notebookExtensions.find((ext) => trimmed.endsWith(ext));
+  const stem = explicitExt !== undefined ? trimmed.slice(0, -explicitExt.length).trim() : trimmed;
+  if (stem === "" || stem === ".") {
+    return { ok: false, reason: "Notebook name cannot be empty." };
+  }
+  const fileName =
+    explicitExt !== undefined ? trimmed : `${trimmed}${notebookExtensionOf(oldPath)}`;
+  const { folder } = splitPath(oldPath);
+  return { ok: true, path: folder === "" ? fileName : `${folder}/${fileName}` };
+}
+
+/** Replaces `oldPath` with `newPath` in place inside `order`, keeping slot position and dropping duplicates. */
+export function replaceTabOrder(
+  order: readonly string[],
+  oldPath: string,
+  newPath: string,
+): readonly string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const path of order) {
+    const next = path === oldPath ? newPath : path;
+    if (!seen.has(next)) {
+      seen.add(next);
+      result.push(next);
+    }
+  }
+  return result;
+}
+
 /** Strips `.nimbo.ts` or `.jsnb` from a notebook path while keeping any folder prefix. */
 function stripNotebookExt(path: string): string {
   for (const suffix of [".nimbo.ts", ".jsnb"] as const) {
@@ -200,16 +263,23 @@ const defaultNavigate: Navigate = (url) => {
   location.assign(url);
 };
 
+const defaultReplace: Navigate = (url) => {
+  location.replace(url);
+};
+
 export const useTabsStore = defineStore("tabs", () => {
   const workspace = useWorkspaceStore();
   const notebook = useNotebookStore();
   const session = useSessionStore();
+  const ui = useUiStore();
   const attempt = attempter(usePageReport());
 
   const root = computed(() => workspace.info?.root ?? "");
   const order = ref<readonly string[]>(readTabOrder(sessionStore(), root.value));
   const closing = ref<string | null>(null);
+  const renaming = ref<string | null>(null);
   const creating = ref(false);
+  const pendingRename = ref<{ readonly from: string; readonly to: string } | null>(null);
 
   const currentPath = computed(
     () =>
@@ -224,14 +294,36 @@ export const useTabsStore = defineStore("tabs", () => {
     if (stored.length > 0) order.value = stored;
   });
 
-  const tabs = computed<readonly NotebookTab[]>(() =>
-    buildTabs(
-      workspace.info?.notebooks ?? [],
+  // Preserve tab position even when a notebook is renamed outside this tab bar (e.g. Home, CLI, or another tab).
+  watch(
+    () => session.current,
+    (current, _prev, onCleanup) => {
+      if (current === null) return;
+      const stop = current.onWorkspaceEvent((event) => {
+        if (event.type !== "notebook.moved") return;
+        pendingRename.value = { from: event.data.path, to: event.data.to };
+        const nextOrder = replaceTabOrder(order.value, event.data.path, event.data.to);
+        writeTabOrder(sessionStore(), nextOrder, root.value);
+      });
+      onCleanup(stop);
+    },
+    { immediate: true },
+  );
+
+  const tabs = computed<readonly NotebookTab[]>(() => {
+    const notebooks = workspace.info?.notebooks ?? [];
+    const pending = pendingRename.value;
+    const baseOrder =
+      pending !== null && notebooks.some((entry) => entry.path === pending.to && entry.open)
+        ? replaceTabOrder(order.value, pending.from, pending.to)
+        : order.value;
+    return buildTabs(
+      notebooks,
       currentPath.value,
       notebook.mirror.notebook?.dirty === true,
-      order.value,
-    ),
-  );
+      baseOrder,
+    );
+  });
 
   watch(
     tabs,
@@ -241,7 +333,13 @@ export const useTabsStore = defineStore("tabs", () => {
         nextPaths.length === order.value.length &&
         nextPaths.every((path, index) => path === order.value[index]);
       if (!same) order.value = nextPaths;
-      if (nextPaths.length > 0) writeTabOrder(sessionStore(), nextPaths, root.value);
+      const pending = pendingRename.value;
+      if (pending !== null && nextPaths.includes(pending.to)) {
+        pendingRename.value = null;
+      }
+      if (nextPaths.length > 0 && pendingRename.value === null) {
+        writeTabOrder(sessionStore(), nextPaths, root.value);
+      }
     },
     { immediate: true },
   );
@@ -331,14 +429,67 @@ export const useTabsStore = defineStore("tabs", () => {
     }
   }
 
+  const clearPendingRename = (from: string): void => {
+    if (pendingRename.value?.from === from) pendingRename.value = null;
+  };
+
+  /** Renames `oldPath` within its folder, updating tab order in place and syncing the active notebook's URL. */
+  async function renameTab(
+    oldPath: string,
+    rawName: string,
+    where: Where = location,
+    navigate: Navigate = defaultReplace,
+  ): Promise<boolean> {
+    if (oldPath === "" || renaming.value !== null) return false;
+    const resolved = resolveRenamedTabPath(oldPath, rawName);
+    if (!resolved.ok) {
+      ui.toast({ kind: "error", title: "Invalid notebook name", text: resolved.reason });
+      return false;
+    }
+    const nextPath = resolved.path;
+    if (nextPath === oldPath) return true;
+
+    const isActive = oldPath === currentPath.value;
+    const previousOrder = order.value;
+    const nextOrder = replaceTabOrder(previousOrder, oldPath, nextPath);
+    renaming.value = oldPath;
+    pendingRename.value = { from: oldPath, to: nextPath };
+    // Persist the renamed slot before the RPC so an immediate `notebook.moved` reload preserves tab position.
+    writeTabOrder(sessionStore(), nextOrder, root.value);
+    try {
+      const renamed = await attempt(() =>
+        session.session().client.notebook.rename({ path: oldPath, to: nextPath }),
+      );
+      if (renamed === undefined) {
+        clearPendingRename(oldPath);
+        writeTabOrder(sessionStore(), previousOrder, root.value);
+        return false;
+      }
+      writeTabOrder(sessionStore(), nextOrder, root.value);
+      if (isActive) {
+        navigate(notebookPageUrl(nextPath, where));
+      } else {
+        await workspace.refreshInfo();
+        order.value = nextOrder;
+        clearPendingRename(oldPath);
+        writeTabOrder(sessionStore(), nextOrder, root.value);
+      }
+      return true;
+    } finally {
+      if (renaming.value === oldPath) renaming.value = null;
+    }
+  }
+
   return {
     tabs,
     currentPath,
     closing,
+    renaming,
     creating,
     switchTo,
     openNotebook,
     closeTab,
     createNotebook,
+    renameTab,
   };
 });

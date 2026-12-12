@@ -1,4 +1,6 @@
 // Unit and component tests for multi-notebook tabs, center-column workbench layout, Quick Switcher search-or-create flows, and keyboard bindings.
+import { connectSocket } from "@jsnb/client";
+import type { OpenSocket } from "@jsnb/client";
 import type { NotebookEntry } from "@jsnb/core";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -13,6 +15,7 @@ import { keysFor } from "../keyboard/keymap.js";
 import { createShortcuts } from "../keyboard/useShortcuts.js";
 import QuickSwitcher from "../overlays/QuickSwitcher.vue";
 import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
+import { useSessionStore } from "./socket.js";
 import { useUiStore } from "./ui.js";
 import { useWorkspaceStore } from "./workspace.js";
 import {
@@ -23,6 +26,8 @@ import {
   normalizeNewNotebookName,
   preserveOrder,
   readTabOrder,
+  replaceTabOrder,
+  resolveRenamedTabPath,
   tabFolder,
   tabLabel,
   useTabsStore,
@@ -58,10 +63,66 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  useSessionStore().stop();
   vi.restoreAllMocks();
   uiRoot?.remove();
   uiRoot = null;
 });
+
+type RpcRequest = {
+  readonly id?: unknown;
+  readonly method?: unknown;
+  readonly params?: unknown;
+};
+
+type RpcReply =
+  | { readonly result: unknown }
+  | {
+      readonly error: { readonly code: number; readonly message: string; readonly data?: unknown };
+    };
+
+function parseRpcRequest(raw: string): RpcRequest {
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null) return {};
+  return {
+    id: Reflect.get(parsed, "id"),
+    method: Reflect.get(parsed, "method"),
+    params: Reflect.get(parsed, "params"),
+  };
+}
+
+/** Starts a real SocketClient session backed by an in-memory JSON-RPC handler. */
+async function startMockSession(
+  notebookPath: string,
+  handler: (method: string, params: unknown) => Promise<RpcReply> | RpcReply,
+): Promise<void> {
+  const open: OpenSocket = (_url, events) => {
+    queueMicrotask(() => {
+      events.open();
+    });
+    return {
+      send: (text) => {
+        const { id, method, params } = parseRpcRequest(text);
+        if (typeof method !== "string" || id === undefined) return;
+        const replyPromise =
+          method === "events.subscribe"
+            ? Promise.resolve<RpcReply>({ result: { seq: 0 } })
+            : Promise.resolve(handler(method, params));
+        void replyPromise.then((reply) => {
+          events.message(JSON.stringify({ jsonrpc: "2.0", id, ...reply }));
+        });
+      },
+      close: () => undefined,
+    };
+  };
+  const client = connectSocket({
+    url: "http://127.0.0.1:0",
+    token: "test-token",
+    client: "ui",
+    openSocket: open,
+  });
+  await useSessionStore().start(client, notebookPath, () => undefined);
+}
 
 describe("tab helpers", () => {
   it("strips .nimbo.ts and .jsnb extensions for labels and extracts folders", () => {
@@ -165,6 +226,56 @@ describe("tab helpers", () => {
     writeTabOrder(sessionStorage, ["b.nimbo.ts", "a.nimbo.ts"], "/ws/one");
     expect(readTabOrder(sessionStorage, "/ws/one")).toEqual(["b.nimbo.ts", "a.nimbo.ts"]);
     expect(readTabOrder(sessionStorage, "/ws/two")).toEqual([]);
+  });
+
+  it("resolves renamed tab paths while preserving folder prefix and extension, and rejects invalid names", () => {
+    expect(resolveRenamedTabPath("sub/alpha.nimbo.ts", "beta")).toEqual({
+      ok: true,
+      path: "sub/beta.nimbo.ts",
+    });
+    expect(resolveRenamedTabPath("sub/alpha.nimbo.ts", "  beta.nimbo.ts  ")).toEqual({
+      ok: true,
+      path: "sub/beta.nimbo.ts",
+    });
+    expect(resolveRenamedTabPath("sub/legacy.jsnb", "modern")).toEqual({
+      ok: true,
+      path: "sub/modern.jsnb",
+    });
+    expect(resolveRenamedTabPath("sub/legacy.jsnb", "modern.nimbo.ts")).toEqual({
+      ok: true,
+      path: "sub/modern.nimbo.ts",
+    });
+    expect(resolveRenamedTabPath("alpha.nimbo.ts", "v1.2-report")).toEqual({
+      ok: true,
+      path: "v1.2-report.nimbo.ts",
+    });
+
+    for (const bad of [
+      "",
+      "   ",
+      "../evil",
+      "..",
+      ".",
+      "a/b",
+      "a\\b",
+      ".nimbo.ts",
+      ".jsnb",
+      "bad:name",
+      "bad*name",
+      "bad\0name",
+    ]) {
+      expect(resolveRenamedTabPath("sub/alpha.nimbo.ts", bad).ok).toBe(false);
+    }
+  });
+
+  it("replaces a renamed path in place inside tab order without duplicates", () => {
+    expect(
+      replaceTabOrder(
+        ["a.nimbo.ts", "sub/alpha.nimbo.ts", "c.nimbo.ts"],
+        "sub/alpha.nimbo.ts",
+        "sub/beta.nimbo.ts",
+      ),
+    ).toEqual(["a.nimbo.ts", "sub/beta.nimbo.ts", "c.nimbo.ts"]);
   });
 });
 
@@ -284,7 +395,10 @@ describe("NotebookTabs and QuickSwitcher components", () => {
       "sub/beta.nimbo.ts",
     ]);
     expect(tabs[1]?.attributes("data-active")).toBe("true");
-    expect(tabs[1]?.find('[data-part="tab-dirty"]').exists()).toBe(true);
+    const dirtyDot = tabs[1]?.find('[data-part="tab-dirty"]');
+    expect(dirtyDot?.exists()).toBe(true);
+    expect(dirtyDot?.classes()).toContain("ui:text-muted");
+    expect(dirtyDot?.attributes("title")).toBe("Unsaved changes");
     expect(tabs[0]?.find('[data-part="tab-dirty"]').exists()).toBe(false);
 
     expect(tabsWrapper.find('[data-part="tab-new-input"]').exists()).toBe(false);
@@ -513,5 +627,282 @@ describe("NotebookTabs and QuickSwitcher components", () => {
       visited.push(url);
     });
     expect(visited).toEqual(["/ui/b.nimbo.ts?token=abc"]);
+  });
+});
+
+describe("inline tab renaming", () => {
+  it("opens [data-part=tab-rename-input] with data-keys=capture, focused and selected on double-click, and blocks global shortcuts", async () => {
+    const workspace = useWorkspaceStore();
+    workspace.info = workspaceInfo([
+      entry("alpha.nimbo.ts", true),
+      entry("sub/beta.nimbo.ts", true),
+    ]);
+    const notebook = showNotebook([cellOf("c_1", "const x = 1;")]);
+    if (notebook.mirror.notebook !== null) {
+      notebook.mirror = {
+        ...notebook.mirror,
+        notebook: { ...notebook.mirror.notebook, path: "sub/beta.nimbo.ts" },
+      };
+    }
+
+    const wrapper = mount(
+      {
+        components: { TooltipProvider, NotebookTabs },
+        template: '<TooltipProvider><NotebookTabs :mac="true" /></TooltipProvider>',
+      },
+      { attachTo: document.body },
+    );
+
+    const betaTab = wrapper.find('[data-notebook="sub/beta.nimbo.ts"]');
+    await betaTab.find('[data-part="tab-label"]').trigger("dblclick");
+    await nextTick();
+
+    const inputWrapper = betaTab.find('[data-part="tab-rename-input"]');
+    expect(inputWrapper.exists()).toBe(true);
+    expect(inputWrapper.attributes("data-keys")).toBe("capture");
+    const inputEl = inputWrapper.element;
+    expect(inputEl).toBeInstanceOf(HTMLInputElement);
+    if (inputEl instanceof HTMLInputElement) {
+      expect(inputEl.value).toBe("beta");
+      expect(document.activeElement).toBe(inputEl);
+      expect(inputEl.selectionStart).toBe(0);
+      expect(inputEl.selectionEnd).toBe("beta".length);
+    }
+
+    // Global shortcuts must not fire while typing inside the inline rename input.
+    const dispatcher = createDispatcher();
+    const ui = useUiStore();
+    const handle = createShortcuts(dispatcher, { mac: true });
+    const cmdP = new KeyboardEvent("keydown", { code: "KeyP", key: "p", metaKey: true });
+    Object.defineProperty(cmdP, "target", { value: inputEl });
+    expect(handle(cmdP)).toBe(false);
+    expect(ui.overlay).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it("commits rename on Enter, preserves folder prefix and extension, updates tab order in place, and closes input", async () => {
+    let notebooks: readonly NotebookEntry[] = [
+      entry("first.nimbo.ts", true),
+      entry("sub/alpha.nimbo.ts", true),
+      entry("last.nimbo.ts", true),
+    ];
+    const renameCalls: unknown[] = [];
+    await startMockSession("first.nimbo.ts", (method, params) => {
+      if (method === "notebook.rename") {
+        renameCalls.push(params);
+        notebooks = [
+          entry("first.nimbo.ts", true),
+          entry("sub/beta.nimbo.ts", true),
+          entry("last.nimbo.ts", true),
+        ];
+        return { result: {} };
+      }
+      if (method === "workspace.info") {
+        return { result: workspaceInfo(notebooks) };
+      }
+      return { result: {} };
+    });
+
+    const workspace = useWorkspaceStore();
+    workspace.info = workspaceInfo(notebooks);
+    const notebook = showNotebook([cellOf("c_1", "1")]);
+    if (notebook.mirror.notebook !== null) {
+      notebook.mirror = {
+        ...notebook.mirror,
+        notebook: { ...notebook.mirror.notebook, path: "first.nimbo.ts" },
+      };
+    }
+
+    const wrapper = mount(
+      {
+        components: { TooltipProvider, NotebookTabs },
+        template: '<TooltipProvider><NotebookTabs :mac="true" /></TooltipProvider>',
+      },
+      { attachTo: document.body },
+    );
+
+    const alphaTab = wrapper.find('[data-notebook="sub/alpha.nimbo.ts"]');
+    await alphaTab.find('[data-part="tab-label"]').trigger("dblclick");
+    await nextTick();
+
+    const input = alphaTab.find('[data-part="tab-rename-input"]');
+    await input.setValue("beta");
+    await input.trigger("keydown", { key: "Enter" });
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-part="tab-rename-input"]').exists()).toBe(false);
+    });
+
+    expect(renameCalls).toEqual([{ path: "sub/alpha.nimbo.ts", to: "sub/beta.nimbo.ts" }]);
+    expect(readTabOrder(sessionStorage, "/tmp/ws")).toEqual([
+      "first.nimbo.ts",
+      "sub/beta.nimbo.ts",
+      "last.nimbo.ts",
+    ]);
+    expect(
+      wrapper.findAll('[data-part="notebook-tab"]').map((el) => el.attributes("data-notebook")),
+    ).toEqual(["first.nimbo.ts", "sub/beta.nimbo.ts", "last.nimbo.ts"]);
+
+    wrapper.unmount();
+  });
+
+  it("cancels on Escape without renaming, treats unchanged name as a no-op, and rejects invalid names with a toast", async () => {
+    const renameCalls: unknown[] = [];
+    await startMockSession("sub/alpha.nimbo.ts", (method, params) => {
+      if (method === "notebook.rename") renameCalls.push(params);
+      return { result: {} };
+    });
+
+    const workspace = useWorkspaceStore();
+    workspace.info = workspaceInfo([entry("sub/alpha.nimbo.ts", true)]);
+    const notebook = showNotebook([cellOf("c_1", "1")]);
+    if (notebook.mirror.notebook !== null) {
+      notebook.mirror = {
+        ...notebook.mirror,
+        notebook: { ...notebook.mirror.notebook, path: "sub/alpha.nimbo.ts" },
+      };
+    }
+
+    const ui = useUiStore();
+    const wrapper = mount(
+      {
+        components: { TooltipProvider, NotebookTabs },
+        template: '<TooltipProvider><NotebookTabs :mac="true" /></TooltipProvider>',
+      },
+      { attachTo: document.body },
+    );
+
+    // Escape cancels without calling rename.
+    await wrapper.find('[data-part="tab-label"]').trigger("dblclick");
+    await nextTick();
+    await wrapper.find('[data-part="tab-rename-input"]').setValue("gamma");
+    await wrapper.find('[data-part="tab-rename-input"]').trigger("keydown", { key: "Escape" });
+    await nextTick();
+    expect(wrapper.find('[data-part="tab-rename-input"]').exists()).toBe(false);
+    expect(renameCalls).toEqual([]);
+
+    // Unchanged name is a no-op and closes the input.
+    await wrapper.find('[data-part="tab-label"]').trigger("dblclick");
+    await nextTick();
+    await wrapper.find('[data-part="tab-rename-input"]').trigger("keydown", { key: "Enter" });
+    await nextTick();
+    expect(wrapper.find('[data-part="tab-rename-input"]').exists()).toBe(false);
+    expect(renameCalls).toEqual([]);
+    expect(ui.toasts).toHaveLength(0);
+
+    // Invalid name shows an error toast, keeps the input open, and never calls rename.
+    await wrapper.find('[data-part="tab-label"]').trigger("dblclick");
+    await nextTick();
+    await wrapper.find('[data-part="tab-rename-input"]').setValue("../evil");
+    await wrapper.find('[data-part="tab-rename-input"]').trigger("keydown", { key: "Enter" });
+    await nextTick();
+    expect(wrapper.find('[data-part="tab-rename-input"]').exists()).toBe(true);
+    expect(renameCalls).toEqual([]);
+    expect(ui.toasts.some((toast) => toast.kind === "error")).toBe(true);
+
+    // Blurring an empty draft cancels cleanly without calling rename.
+    await wrapper.find('[data-part="tab-rename-input"]').setValue("   ");
+    await wrapper.find('[data-part="tab-rename-input"]').trigger("blur");
+    await nextTick();
+    expect(wrapper.find('[data-part="tab-rename-input"]').exists()).toBe(false);
+    expect(renameCalls).toEqual([]);
+
+    wrapper.unmount();
+  });
+
+  it("navigates active tab URL cleanly, disables input while in flight, and restores tab order on RPC error", async () => {
+    const pendingReplies: ((reply: RpcReply) => void)[] = [];
+    await startMockSession("sub/alpha.nimbo.ts", (method) => {
+      if (method === "notebook.rename") {
+        return new Promise<RpcReply>((resolve) => {
+          pendingReplies.push(resolve);
+        });
+      }
+      return { result: {} };
+    });
+
+    const workspace = useWorkspaceStore();
+    workspace.info = workspaceInfo([
+      entry("first.nimbo.ts", true),
+      entry("sub/alpha.nimbo.ts", true),
+    ]);
+    const notebook = showNotebook([cellOf("c_1", "1")]);
+    if (notebook.mirror.notebook !== null) {
+      notebook.mirror = {
+        ...notebook.mirror,
+        notebook: { ...notebook.mirror.notebook, path: "sub/alpha.nimbo.ts" },
+      };
+    }
+
+    const tabs = useTabsStore();
+    const ui = useUiStore();
+    const visited: string[] = [];
+
+    // Failure restores tab order and surfaces a toast.
+    const failedCall = tabs.renameTab(
+      "sub/alpha.nimbo.ts",
+      "taken",
+      { search: "?token=xyz" },
+      (url) => {
+        visited.push(url);
+      },
+    );
+    expect(tabs.renaming).toBe("sub/alpha.nimbo.ts");
+    await vi.waitFor(() => {
+      expect(pendingReplies).toHaveLength(1);
+    });
+    pendingReplies.shift()?.({
+      error: {
+        code: 1002,
+        message: "sub/taken.nimbo.ts already exists.",
+        data: { name: "NotebookExists", path: "sub/taken.nimbo.ts" },
+      },
+    });
+    expect(await failedCall).toBe(false);
+    expect(tabs.renaming).toBeNull();
+    expect(visited).toEqual([]);
+    expect(readTabOrder(sessionStorage, "/tmp/ws")).toEqual([
+      "first.nimbo.ts",
+      "sub/alpha.nimbo.ts",
+    ]);
+    expect(ui.toasts.some((toast) => toast.kind === "error")).toBe(true);
+
+    // Success on active tab updates sessionStorage in place and navigates to the new notebook URL.
+    const wrapper = mount(
+      {
+        components: { TooltipProvider, NotebookTabs },
+        template: '<TooltipProvider><NotebookTabs :mac="true" /></TooltipProvider>',
+      },
+      { attachTo: document.body },
+    );
+    const alphaTab = wrapper.find('[data-notebook="sub/alpha.nimbo.ts"]');
+    await alphaTab.find('[data-part="tab-label"]').trigger("dblclick");
+    await nextTick();
+
+    const successCall = tabs.renameTab(
+      "sub/alpha.nimbo.ts",
+      "renamed",
+      { search: "?token=xyz" },
+      (url) => {
+        visited.push(url);
+      },
+    );
+    await nextTick();
+    expect(alphaTab.find('[data-part="tab-rename-input"]').attributes("disabled")).toBeDefined();
+    expect(alphaTab.find('[data-part="tab-close"]').attributes("disabled")).toBeDefined();
+
+    await vi.waitFor(() => {
+      expect(pendingReplies).toHaveLength(1);
+    });
+    pendingReplies.shift()?.({ result: {} });
+    expect(await successCall).toBe(true);
+    expect(tabs.renaming).toBeNull();
+    expect(readTabOrder(sessionStorage, "/tmp/ws")).toEqual([
+      "first.nimbo.ts",
+      "sub/renamed.nimbo.ts",
+    ]);
+    expect(visited).toEqual(["/ui/sub/renamed.nimbo.ts?token=xyz"]);
+
+    wrapper.unmount();
   });
 });

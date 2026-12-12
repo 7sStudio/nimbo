@@ -1,12 +1,13 @@
 <!-- SearchView: the left icon bar's Search (between Explorer and Environment): a text found across the notebook's cells, grouped by cell with each matching line (its number, the line, the match marked), and in the workspace's notebook file names. A click or Enter on a line goes to that cell and puts the caret on the match (a folded cell opens); Enter in the field goes to the first one; a file opens its notebook. Match case narrows it. -->
 <script setup lang="ts">
-import { NotebookText, Search } from "@lucide/vue";
+import { CaseSensitive, NotebookText, Search } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 
 import TypeIcon from "../cells/TypeIcon.vue";
 import { useCellNames } from "../cells/names";
 import { typeTone } from "../cells/tones";
 import { useDispatcher } from "../commands/dispatch";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 import TextInput from "../primitives/text-input/TextInput.vue";
 import { notebookPageUrl } from "../store/address";
 import { splitPath } from "../store/homeRows";
@@ -17,7 +18,7 @@ import Section from "./Section.vue";
 import ViewHead from "./ViewHead.vue";
 import type { CellHits, LineHit } from "./searchHits";
 import { cellHits, fileHits } from "./searchHits";
-import { note, rowButton, rowEnd, wordButton } from "./rows";
+import { note, rowButton, rowEnd } from "./rows";
 
 const dispatcher = useDispatcher();
 const store = useNotebookStore();
@@ -103,14 +104,14 @@ onMounted(() => {
         @keydown.enter.prevent="first"
       />
     </label>
-    <button
-      type="button"
-      :aria-pressed="matchCase"
-      :class="[wordButton, 'ui:aria-pressed:bg-sheet']"
+    <IconButton
+      label="Match Case"
+      :pressed="matchCase"
+      class="ui:block-7 ui:inline-7 ui:aria-pressed:border-border ui:aria-pressed:bg-sheet"
       @click="matchCase = !matchCase"
     >
-      Match case
-    </button>
+      <CaseSensitive class="ui:block-4 ui:inline-4" aria-hidden="true" />
+    </IconButton>
   </div>
   <div class="ui:flex ui:flex-1 ui:flex-col ui:overflow-y-auto ui:min-block-0">
     <template v-if="text.trim() !== ''">

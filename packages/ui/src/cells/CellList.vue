@@ -15,6 +15,7 @@ import AddCellRow from "./AddCellRow.vue";
 import CellCard from "./CellCard.vue";
 import MarkdownBlock from "./MarkdownBlock.vue";
 import MarkdownCard from "./MarkdownCard.vue";
+import ScrollJumpButton from "./ScrollJumpButton.vue";
 import { cellEvents } from "./cellEvents";
 import { showsValues, useScopes } from "./lineValues";
 import type { NamedValue } from "../editor/lineValues";
@@ -30,6 +31,7 @@ import { useDrafts } from "./useDrafts";
 import { useFileDrop } from "./useFileDrop";
 import { useFocusFollow } from "./useFocusFollow";
 import { useLanguage } from "./useLanguage";
+import { useScrollJump } from "./useScrollJump";
 import { useValues } from "./useValues";
 
 const dispatcher = useDispatcher();
@@ -129,6 +131,7 @@ const lineValues = (cell: CellModel) =>
     : none;
 const on = (cell: CellId) => cellEvents(cell, { dispatcher, ui, drafts });
 const list = ref<HTMLElement | null>(null);
+const scrollJump = useScrollJump(list);
 const { point, edit, add } = useFocusFollow(store, ui, list);
 
 function scrollCellIntoView(id: CellId): void {
@@ -291,5 +294,6 @@ const fileDrop = useFileDrop({
     <AddCellRow place="last" :off="off" @add="(type) => addAfter(type, shown.at(-1)?.id)" />
     <EmptyNotebookHero v-if="isEmptyNotebook && !off" />
     <div aria-hidden="true" class="ui:block-20" />
+    <ScrollJumpButton :target="scrollJump.target.value" @jump="scrollJump.jump()" />
   </div>
 </template>
