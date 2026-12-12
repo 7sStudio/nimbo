@@ -1,11 +1,13 @@
-<!-- DiffPage: conflict compare view (on disk vs. in-memory notebook via notebook.compareDisk). -->
+<!-- DiffPage: compare view for on-disk conflicts (`notebook.compareDisk`) and read-only Git diffs (`git.diff` against HEAD or local branches). -->
 <script setup lang="ts">
 import type { SocketClient } from "@jsnb/client";
+import type { GitDiff } from "@jsnb/core";
 import { isNotebookFile } from "@jsnb/core";
-import { ArrowDown, ArrowUp, Columns2, GitCompare, Rows2, X } from "@lucide/vue";
+import { ArrowDown, ArrowUp, Columns2, GitBranch, GitCompare, Rows2, X } from "@lucide/vue";
 import { computed, ref, shallowRef, watch } from "vue";
 
 import IconButton from "../primitives/icon-button/IconButton.vue";
+import { useGitStore } from "../store/git";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useSessionStore } from "../store/socket";
@@ -20,18 +22,58 @@ const ui = useUiStore();
 const session = useSessionStore();
 const book = useNotebookStore();
 const settings = useSettingsStore();
-type Answer = Awaited<ReturnType<SocketClient["notebook"]["compareDisk"]>>;
-const answer = shallowRef<Answer | null>(null);
+const git = useGitStore();
+
+type DiskAnswer = Awaited<ReturnType<SocketClient["notebook"]["compareDisk"]>>;
+const answer = shallowRef<DiskAnswer | null>(null);
+const gitAnswer = shallowRef<GitDiff | null>(null);
 const failed = ref(false);
 const version = ref(0);
 const target = computed(() => ui.diff);
+const isGit = computed(() => target.value?.kind === "git");
+const activeRef = computed(() => target.value?.ref ?? "HEAD");
 const sideBySide = computed(() => settings.valueOf("diffEditor.renderSideBySide") !== false);
+
+const refChoices = computed<readonly string[]>(() => {
+  const seen = new Set<string>(["HEAD"]);
+  const list = ["HEAD"];
+  for (const branch of git.info?.branches ?? []) {
+    if (!seen.has(branch)) {
+      seen.add(branch);
+      list.push(branch);
+    }
+  }
+  const current = activeRef.value;
+  if (!seen.has(current)) list.push(current);
+  return list;
+});
 
 let asked = 0;
 async function load(): Promise<void> {
   const now = target.value;
   if (now === null) return;
   const mine = (asked += 1);
+  if (now.kind === "git") {
+    const refName = now.ref ?? "HEAD";
+    if (git.info === null) void git.refresh(now.path);
+    const got = await session
+      .session()
+      .client.git.diff({ notebook: now.path, ref: refName })
+      .catch(() => undefined);
+    if (mine !== asked) return;
+    failed.value = got === undefined;
+    const prev = gitAnswer.value;
+    if (
+      got !== undefined &&
+      (prev?.before !== got.before || prev.after !== got.after || prev.ref !== got.ref)
+    ) {
+      version.value += 1;
+    }
+    answer.value = null;
+    gitAnswer.value = got ?? null;
+    return;
+  }
+
   const got = await session
     .session()
     .client.notebook.compareDisk({ notebook: now.path })
@@ -41,11 +83,21 @@ async function load(): Promise<void> {
   const before = answer.value;
   if (got !== undefined && (before?.before !== got.before || before?.after !== got.after))
     version.value += 1;
+  gitAnswer.value = null;
   answer.value = got ?? null;
 }
+
 watch([target, () => book.mirror.external, () => book.mirror.saveState], () => void load(), {
   immediate: true,
 });
+
+function selectRef(event: Event): void {
+  const now = target.value;
+  if (now === null || !(event.target instanceof HTMLSelectElement)) return;
+  const nextRef = event.target.value;
+  if (nextRef === "" || nextRef === activeRef.value) return;
+  ui.diff = { path: now.path, kind: "git", ref: nextRef };
+}
 
 const body = ref<HTMLElement | null>(null);
 const text = ref<InstanceType<typeof TextDiff> | null>(null);
@@ -67,9 +119,12 @@ watch(
     if (askedStep !== null) step(askedStep.by);
   },
 );
-const title = computed(() =>
-  target.value === null ? "" : `${target.value.path} (On Disk ↔ Yours)`,
-);
+const title = computed(() => {
+  if (target.value === null) return "";
+  return isGit.value
+    ? `${target.value.path} (${activeRef.value} \u2194 Working)`
+    : `${target.value.path} (On Disk \u2194 Yours)`;
+});
 const notebook = computed(() => target.value !== null && isNotebookFile(target.value.path));
 const toggleLayout = () =>
   void settings.set("diffEditor.renderSideBySide", !sideBySide.value, "user");
@@ -93,7 +148,7 @@ const icon = "ui:block-3.5 ui:inline-3.5";
           class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5"
           aria-hidden="true"
         />
-        {{ title }}
+        <span data-testid="diff-title">{{ title }}</span>
         <IconButton
           label="Close"
           data-testid="diff-close"
@@ -101,6 +156,20 @@ const icon = "ui:block-3.5 ui:inline-3.5";
         >
           <X :class="icon" aria-hidden="true" />
         </IconButton>
+      </div>
+      <div v-if="isGit" class="ui:flex ui:items-center ui:gap-1.5 ui:ps-2.5">
+        <GitBranch class="ui:shrink-0 ui:text-muted ui:block-3 ui:inline-3" aria-hidden="true" />
+        <select
+          data-testid="diff-git-ref"
+          aria-label="Compare with Git ref"
+          :value="activeRef"
+          class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-bg ui:px-2 ui:font-mono ui:text-tiny ui:text-fg ui:block-6 ui:max-inline-[12rem]"
+          @change="selectRef"
+        >
+          <option v-for="refName in refChoices" :key="refName" :value="refName">
+            {{ refName }}
+          </option>
+        </select>
       </div>
       <span class="ui:flex-1" />
       <div class="ui:flex ui:items-center ui:gap-0.5 ui:pe-2">
@@ -125,6 +194,35 @@ const icon = "ui:block-3.5 ui:inline-3.5";
       <p v-if="failed" class="ui:m-0 ui:p-6 ui:text-small ui:text-muted">
         The diff could not be read.
       </p>
+      <template v-else-if="isGit && gitAnswer !== null && target !== null">
+        <p
+          v-if="gitAnswer.before === gitAnswer.after"
+          data-testid="diff-empty"
+          class="ui:m-0 ui:p-6 ui:text-small ui:text-muted"
+        >
+          No changes compared to {{ gitAnswer.ref }}.
+        </p>
+        <template v-else>
+          <div v-if="!gitAnswer.existsInRef" class="ui:px-4 ui:pbs-3">
+            <span
+              data-testid="diff-new-file"
+              class="ui:inline-flex ui:items-center ui:rounded-pill ui:bg-well ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg-2"
+            >
+              New in working tree (not in {{ gitAnswer.ref }})
+            </span>
+          </div>
+          <TextDiff
+            ref="text"
+            :key="`${target.path}:git:${gitAnswer.ref}:${String(sideBySide)}:${String(version)}`"
+            :before="gitAnswer.before"
+            :after="gitAnswer.after"
+            :language="notebook ? 'code' : languageOfPath(target.path)"
+            :side-by-side="sideBySide"
+            :label="target.path"
+            :actions="[]"
+          />
+        </template>
+      </template>
       <template v-else-if="answer !== null && target !== null">
         <p v-if="answer.kind === 'binary'" class="ui:m-0 ui:p-6 ui:text-small ui:text-muted">
           Binary file, not shown.

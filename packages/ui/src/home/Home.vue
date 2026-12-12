@@ -26,6 +26,7 @@ import { bounds } from "../store/layout";
 import { useSettingsStore } from "../store/settings";
 import { useSessionStore } from "../store/socket";
 import { useUiStore } from "../store/ui";
+import { useUpdatesStore } from "../store/updates";
 import HomeLearn from "./HomeLearn.vue";
 import HomeList from "./HomeList.vue";
 import HomeRail from "./HomeRail.vue";
@@ -47,6 +48,7 @@ const mac = isMac(navigator.userAgent);
 useKeybindings();
 useShortcuts(dispatcher, "home");
 usePageTheme(document.documentElement, globalThis.localStorage);
+useUpdatesStore().startBackgroundCheck();
 
 const run = (id: string, args?: Record<string, unknown>) => void dispatcher.dispatch(id, args);
 const open = computed(() => home.notebooks.filter((each) => each.open).map((each) => each.path));

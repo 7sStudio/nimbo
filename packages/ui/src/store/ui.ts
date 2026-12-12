@@ -37,11 +37,13 @@ const storage = (): Storage | undefined =>
 
 type SettingsScope = "user" | "workspace";
 
-/** What the diff page compares: a working file (staged: the index's side), a commit's change, a commit against the
- * working tree (base), or an open notebook's file on disk against the page's state (disk: a conflict's Compare). */
+/** What the diff page compares: an open notebook's file on disk against the page's state (`kind: "disk"` or omitted),
+ * or a notebook against a Git ref (`kind: "git"`, `ref`), plus legacy git fields for compatibility. */
 export type DiffTarget = {
   readonly path: string;
-  readonly staged: boolean;
+  readonly kind?: "disk" | "git";
+  readonly ref?: string;
+  readonly staged?: boolean;
   readonly commit?: string;
   readonly base?: string;
   readonly disk?: boolean;

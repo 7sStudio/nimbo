@@ -25,8 +25,8 @@ export type Overlay =
   /** Home's Open folder picker at `path` (the workspace folder without one); `confirm` asks at once whether to leave
    * the open notebooks (a recent folder chosen in the palette while notebooks are open). */
   | { readonly kind: "folderPicker"; readonly path?: string; readonly confirm?: true }
-  /** Help > About: the version, its Nodes and platform, Copy. */
-  | { readonly kind: "about" }
+  /** Help > About: the version, its Nodes and platform, update check, and Copy. */
+  | { readonly kind: "about"; readonly checkUpdates?: boolean }
   /** Leaving the notebook for Home with changes not on disk asks first: Save, Don't Save or Cancel, as VS Code does. */
   | { readonly kind: "confirmLeave" }
   /** Closing Settings or leaving the page with unsaved Settings (JSON) text asks first: Save, Don't Save or Cancel;

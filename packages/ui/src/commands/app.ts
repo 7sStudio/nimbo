@@ -1,6 +1,7 @@
 // What both pages' dispatchers share: the theme, Keyboard Shortcuts editor, Settings editor, and About.
 import { syntaxThemes } from "@jsnb/tokens";
 
+import { useNotebookStore } from "../store/notebook.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useSessionStore } from "../store/socket.js";
 import { useUiStore } from "../store/ui.js";
@@ -149,6 +150,8 @@ function openDiff(store: ReturnType<typeof useUiStore>, args: Args | undefined):
 /** The diff editor: a changed file's diff in the main area, as VS Code opens one in an
  * editor tab, and the keys that step from change to change in it (Alt F5, Shift Alt F5). */
 function diffCommands(store: ReturnType<typeof useUiStore>): readonly Command[] {
+  const session = useSessionStore();
+  const notebook = useNotebookStore();
   return [
     ui(
       "ui.diff.open",
@@ -157,6 +160,27 @@ function diffCommands(store: ReturnType<typeof useUiStore>): readonly Command[] 
         openDiff(store, args);
       },
       (args) => typeof args?.path === "string",
+    ),
+    ui(
+      "ui.git.diff",
+      "Git: Compare Notebook with HEAD",
+      (args) => {
+        const path =
+          stringArg(args, "path") ??
+          notebook.mirror.notebook?.path ??
+          (session.notebook !== "" ? session.notebook : undefined);
+        if (path === undefined || path === "") return;
+        const ref = stringArg(args, "ref") ?? "HEAD";
+        store.closePalette();
+        store.overlay = null;
+        store.diff = { path, kind: "git", ref };
+        store.page = "diff";
+      },
+      (args) =>
+        session.current !== null &&
+        (typeof args?.path === "string" ||
+          notebook.mirror.notebook !== null ||
+          session.notebook !== ""),
     ),
     ui(
       "ui.diff.next",
@@ -177,8 +201,7 @@ function diffCommands(store: ReturnType<typeof useUiStore>): readonly Command[] 
   ];
 }
 
-/** About, and the app's update as the gear's item and About's button offer it: check, download, restart, the release
- * notes; `ui.update.next` is whichever of them the state calls for. */
+/** About and Check for Updates… (Help menu & Command Palette). */
 function updateCommands(store: ReturnType<typeof useUiStore>): readonly Command[] {
   const session = useSessionStore();
   return [
@@ -188,6 +211,15 @@ function updateCommands(store: ReturnType<typeof useUiStore>): readonly Command[
       () => {
         store.closePalette();
         store.overlay = { kind: "about" };
+      },
+      () => session.current !== null,
+    ),
+    ui(
+      "ui.update.check",
+      "Check for Updates…",
+      () => {
+        store.closePalette();
+        store.overlay = { kind: "about", checkUpdates: true };
       },
       () => session.current !== null,
     ),

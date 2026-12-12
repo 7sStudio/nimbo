@@ -25,6 +25,7 @@ const help = (tutorial: MenuItem | null): AppMenuSpec => ({
     item("Settings", "ui.settings.open"),
     item("Keyboard Shortcuts", "ui.shortcuts.open"),
     line,
+    item("Check for Updates…", "ui.update.check"),
     item("About", "ui.about.open"),
   ],
 });

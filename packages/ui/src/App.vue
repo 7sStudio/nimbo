@@ -22,10 +22,12 @@ import { useKeybindings } from "./app/useKeybindings";
 import Overlays from "./overlays/Overlays.vue";
 import IconBar from "./panel/IconBar.vue";
 import TooltipProvider from "./primitives/tooltip/TooltipProvider.vue";
+import { useGitStore } from "./store/git";
 import { useRunCountStore } from "./store/runCounts";
 import { useNotebookStore } from "./store/notebook";
 import { useSettingsStore } from "./store/settings";
 import { useUiStore } from "./store/ui";
+import { useUpdatesStore } from "./store/updates";
 
 // The side panel, the inspector (and its icons when hidden) and the bottom panel are chunks of their own, loaded when
 // they first show: the first load carries the
@@ -58,6 +60,8 @@ const menus = computed(() =>
   notebookMenus(theme.value, syntaxThemeOf(settings.valueOf("editor.syntaxTheme"))),
 );
 usePageTheme(document.documentElement, globalThis.localStorage);
+useUpdatesStore().startBackgroundCheck();
+useGitStore().startAutoRefresh();
 
 const run = (id: string, args?: Record<string, unknown>) => void dispatcher.dispatch(id, args);
 const counts = useRunCountStore();
