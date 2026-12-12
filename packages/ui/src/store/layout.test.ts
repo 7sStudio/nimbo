@@ -61,7 +61,7 @@ describe("the workbench layout", () => {
     expect(readLayout(undefined)).toEqual(defaultLayout);
   });
 
-  it("writes JSON under jsnb.ui.layout, and survives a storage that throws", () => {
+  it("writes JSON under nimbo.ui.layout, and survives a storage that throws", () => {
     const written = new Map<string, string>();
     writeLayout({ setItem: (key, value) => written.set(key, value) }, defaultLayout);
     expect(JSON.parse(written.get(layoutKey) ?? "")).toMatchObject({ side: { open: true } });

@@ -14,7 +14,7 @@ type PanelLayout = {
 export type HomeLayout = { readonly side: PanelLayout };
 export type HomePanel = keyof HomeLayout;
 
-const layoutKey = "jsnb.ui.home";
+const layoutKey = "nimbo.ui.home";
 /** The notebook page's region whose bounds each panel shares. */
 const regionOf = { side: "side" } as const;
 const storage = (): Storage | undefined =>

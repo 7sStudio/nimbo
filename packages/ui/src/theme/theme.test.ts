@@ -1,7 +1,8 @@
 // Tests the theme helpers: the scheme shown for each ui.theme value, the toggle, and data-theme on the root.
 import { describe, expect, it } from "vitest";
 
-import { applyTheme, shownScheme, toggledTheme } from "./theme";
+import { moveLegacyStorageKeys } from "../store/storageKeys";
+import { applyTheme, rememberedTheme, rememberTheme, shownScheme, toggledTheme } from "./theme";
 
 describe("shownScheme", () => {
   it.each([
@@ -33,5 +34,20 @@ describe("applyTheme", () => {
     expect(root.getAttribute("data-theme")).toBe("light");
     applyTheme(root, "system");
     expect(root.hasAttribute("data-theme")).toBe(false);
+  });
+});
+
+describe("rememberedTheme", () => {
+  it("survives moveLegacyStorageKeys on reload and migrates legacy jsnb.ui.theme", () => {
+    localStorage.clear();
+    rememberTheme(localStorage, "light");
+    moveLegacyStorageKeys(localStorage);
+    expect(rememberedTheme(localStorage)).toBe("light");
+
+    localStorage.clear();
+    localStorage.setItem("jsnb.ui.theme", "dark");
+    moveLegacyStorageKeys(localStorage);
+    expect(rememberedTheme(localStorage)).toBe("dark");
+    expect(localStorage.getItem("jsnb.ui.theme")).toBeNull();
   });
 });

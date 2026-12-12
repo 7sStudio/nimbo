@@ -25,7 +25,7 @@ export function applyTheme(root: HTMLElement, choice: ThemeChoice): void {
 }
 
 /** Where this browser remembers the last theme the setting gave, for the first paint of the next load. */
-const rememberedKey = "jsnb.ui.theme";
+const rememberedKey = "nimbo.ui.theme";
 
 /** The theme this browser last showed, or system when it has none (or no storage: a private window, a test). */
 export function rememberedTheme(storage: Pick<Storage, "getItem"> | undefined): ThemeChoice {

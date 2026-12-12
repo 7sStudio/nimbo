@@ -30,7 +30,7 @@ export function applySyntaxTheme(root: HTMLElement, id: SyntaxThemeId): void {
   }
 }
 
-const rememberedKey = "jsnb.editor.syntaxTheme";
+const rememberedKey = "nimbo.editor.syntaxTheme";
 
 /** The syntax theme this browser last showed, or the default. */
 export function rememberedSyntaxTheme(

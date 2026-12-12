@@ -27,7 +27,7 @@ export type Place =
   | { readonly region: "bottom"; readonly tab: BottomTab }
   | { readonly region: "inspector"; readonly section?: InspectorSection };
 
-export const layoutKey = "jsnb.ui.layout";
+export const layoutKey = "nimbo.ui.layout";
 /** Each region's bounds in rem: a width for the two sides, a height for the bottom panel. */
 export const bounds: Readonly<Record<Region, { readonly min: number; readonly max: number }>> = {
   side: { min: 13, max: 28 },
