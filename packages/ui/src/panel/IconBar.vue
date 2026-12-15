@@ -54,7 +54,7 @@ const shown = views;
   <nav
     aria-label="Views"
     data-keys="own"
-    class="ui:flex ui:flex-col ui:items-center ui:gap-1 ui:pbs-1 ui:pbe-2 ui:block-full"
+    class="ui:flex ui:flex-col ui:items-center ui:gap-1 ui:pbe-2 ui:block-full"
   >
     <span v-for="view in shown" :key="view.id" :data-rail="view.id" class="ui:relative ui:flex">
       <IconButton

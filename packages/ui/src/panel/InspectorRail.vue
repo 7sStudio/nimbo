@@ -24,7 +24,7 @@ const some = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ?
   <nav
     aria-label="Inspector"
     data-keys="own"
-    class="ui:flex ui:flex-col ui:items-center ui:gap-1 ui:pbs-1 ui:pbe-2 ui:block-full"
+    class="ui:flex ui:flex-col ui:items-center ui:gap-1 ui:pbe-2 ui:block-full"
   >
     <IconButton
       size="rail"

@@ -77,7 +77,7 @@ async function showIn(next: Scope, key: string): Promise<void> {
 <template>
   <section aria-label="Settings" class="ui:flex ui:flex-col ui:bg-bg ui:block-full ui:min-block-0">
     <div
-      class="ui:flex ui:shrink-0 ui:items-stretch ui:border-be ui:border-border ui:bg-side ui:block-8.5"
+      class="ui:flex ui:shrink-0 ui:items-stretch ui:border-be ui:border-border ui:bg-side ui:block-9"
     >
       <div
         class="ui:flex ui:items-center ui:gap-2 ui:border-e ui:border-border ui:bg-bg ui:ps-3 ui:pe-1 ui:text-small ui:text-fg"

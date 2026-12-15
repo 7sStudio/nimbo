@@ -1,6 +1,6 @@
 <!-- NotebookTabs: compact center-column tab bar right above the notebook toolbar. Shows every open notebook in the workspace, lets the user switch between them without stopping kernels, rename notebooks inline by double-clicking a tab label, close tabs in place (or jump to an adjacent tab / Home when closing the active one), and open or create notebooks via the unified Quick Switcher. -->
 <script setup lang="ts">
-import { Plus, X } from "@lucide/vue";
+import { NotebookText, Plus, X } from "@lucide/vue";
 import { computed, nextTick, ref, watch } from "vue";
 
 import { keysShown } from "../keyboard/keymap";
@@ -86,11 +86,11 @@ async function blurRename(tab: NotebookTab): Promise<void> {
 <template>
   <div
     data-testid="notebook-tabs"
-    class="ui:flex ui:shrink-0 ui:items-center ui:gap-1 ui:border-be ui:border-well ui:bg-ground ui:px-1.5 ui:block-8 ui:min-inline-0"
+    class="ui:flex ui:shrink-0 ui:items-stretch ui:bg-ground ui:block-9 ui:min-inline-0"
   >
     <nav
       aria-label="Open notebooks"
-      class="ui:flex ui:items-center ui:gap-1 ui:overflow-x-auto ui:block-full ui:min-inline-0"
+      class="ui:flex ui:items-stretch ui:overflow-x-auto ui:block-full ui:min-inline-0"
     >
       <div
         v-for="tab in tabsStore.tabs"
@@ -99,16 +99,23 @@ async function blurRename(tab: NotebookTab): Promise<void> {
         :data-notebook="tab.path"
         :data-active="tab.active ? 'true' : undefined"
         :class="[
-          'ui:group/tab ui:inline-flex ui:shrink-0 ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:ps-2.5 ui:pe-1 ui:text-tiny ui:block-6.5 ui:max-inline-[14rem] ui:motion-safe:transition-colors',
+          'ui:group/tab ui:relative ui:inline-flex ui:shrink-0 ui:items-center ui:gap-1.5 ui:border-e ui:border-bs-2 ui:border-be ui:border-e-well ui:ps-3.5 ui:pe-1.5 ui:text-small ui:block-full ui:max-inline-[15rem] ui:motion-safe:transition-colors',
           tab.active
-            ? 'ui:border-border-2 ui:bg-surface ui:font-medium ui:text-fg'
-            : 'ui:border-transparent ui:bg-transparent ui:text-fg-2 ui:hover:bg-well ui:hover:text-fg',
+            ? 'ui:border-bs-fg ui:border-be-side ui:bg-side ui:font-medium ui:text-fg'
+            : 'ui:border-bs-transparent ui:border-be-well ui:bg-transparent ui:text-fg-2 ui:hover:bg-well ui:hover:text-fg',
         ]"
       >
         <div
           v-if="editingPath === tab.path"
           class="ui:inline-flex ui:items-center ui:gap-1.5 ui:min-inline-0"
         >
+          <NotebookText
+            :class="[
+              'ui:shrink-0 ui:block-3.5 ui:inline-3.5',
+              tab.active ? 'ui:text-fill' : 'ui:text-muted',
+            ]"
+            aria-hidden="true"
+          />
           <span
             v-if="tab.dirty"
             data-part="tab-dirty"
@@ -127,7 +134,7 @@ async function blurRename(tab: NotebookTab): Promise<void> {
             :disabled="tabsStore.renaming === tab.path"
             autocomplete="off"
             spellcheck="false"
-            class="ui:rounded-small ui:border ui:border-accent ui:bg-sheet ui:px-1 ui:font-inherit ui:text-tiny ui:text-fg ui:block-5 ui:inline-[8.5rem] ui:min-inline-0 ui:disabled:opacity-45"
+            class="ui:rounded-small ui:border ui:border-accent ui:bg-sheet ui:px-1.5 ui:font-inherit ui:text-small ui:text-fg ui:block-6 ui:inline-[8.5rem] ui:min-inline-0 ui:disabled:opacity-45"
             @keydown.enter.prevent.stop="void commitRename(tab, true)"
             @keydown.esc.prevent.stop="cancelRename"
             @blur="void blurRename(tab)"
@@ -139,11 +146,18 @@ async function blurRename(tab: NotebookTab): Promise<void> {
           <button
             type="button"
             :aria-current="tab.active ? 'page' : undefined"
-            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:border-0 ui:bg-transparent ui:p-0 ui:font-inherit ui:text-current ui:min-inline-0"
+            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:border-0 ui:bg-transparent ui:p-0 ui:font-inherit ui:text-current ui:block-full ui:min-inline-0"
             @click="tabsStore.switchTo(tab.path)"
             @dblclick.stop.prevent="void startRename(tab)"
             @auxclick.middle.prevent="void tabsStore.closeTab(tab.path)"
           >
+            <NotebookText
+              :class="[
+                'ui:shrink-0 ui:block-3.5 ui:inline-3.5',
+                tab.active ? 'ui:text-fill' : 'ui:text-muted',
+              ]"
+              aria-hidden="true"
+            />
             <span
               v-if="tab.dirty"
               data-part="tab-dirty"
@@ -170,7 +184,7 @@ async function blurRename(tab: NotebookTab): Promise<void> {
               'ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:block-5 ui:inline-5 ui:hover:bg-well ui:hover:text-fg ui:disabled:pointer-events-none ui:disabled:opacity-45 ui:motion-safe:transition-opacity',
               tab.active
                 ? 'ui:opacity-100'
-                : 'ui:opacity-60 ui:group-hover/tab:opacity-100 ui:focus-visible:opacity-100',
+                : 'ui:opacity-50 ui:group-hover/tab:opacity-100 ui:focus-visible:opacity-100',
             ]"
             @click.stop="void tabsStore.closeTab(tab.path)"
           >
@@ -180,16 +194,19 @@ async function blurRename(tab: NotebookTab): Promise<void> {
       </div>
     </nav>
 
-    <Tip label="Open or create notebook" :keys="switcherKeys" side="bottom">
-      <button
-        type="button"
-        data-part="tab-new"
-        aria-label="Open or create notebook"
-        class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:text-fg-2 ui:block-6.5 ui:inline-6.5 ui:hover:bg-well ui:hover:text-fg"
-        @click="emit('command', 'ui.switcher.open')"
-      >
-        <Plus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-      </button>
-    </Tip>
+    <div class="ui:flex ui:shrink-0 ui:items-center ui:border-be ui:border-be-well ui:px-1.5">
+      <Tip label="Open or create notebook" :keys="switcherKeys" side="bottom">
+        <button
+          type="button"
+          data-part="tab-new"
+          aria-label="Open or create notebook"
+          class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:text-muted ui:block-6.5 ui:inline-6.5 ui:hover:bg-well ui:hover:text-fg"
+          @click="emit('command', 'ui.switcher.open')"
+        >
+          <Plus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </button>
+      </Tip>
+    </div>
+    <div aria-hidden="true" class="ui:flex-1 ui:border-be ui:border-be-well" />
   </div>
 </template>

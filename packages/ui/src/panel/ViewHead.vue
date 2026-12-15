@@ -47,7 +47,7 @@ async function hide(): Promise<void> {
 </script>
 
 <template>
-  <header class="ui:flex ui:shrink-0 ui:items-center ui:gap-2 ui:block-8.5 ui:min-inline-0">
+  <header class="ui:flex ui:shrink-0 ui:items-center ui:gap-2 ui:block-9 ui:min-inline-0">
     <h2
       :id="props.id"
       :class="
