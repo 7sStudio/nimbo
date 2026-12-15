@@ -61,7 +61,18 @@ function collectScopes(file: ts.SourceFile): {
   const classSelf = new Map<ts.ClassLikeDeclaration, string>();
 
   const visit = (node: ts.Node): void => {
-    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return;
+    if (
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ((ts.isVariableStatement(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isEnumDeclaration(node) ||
+        ts.isModuleDeclaration(node)) &&
+        hasDeclareModifier(node))
+    ) {
+      return;
+    }
 
     if (ts.isVariableDeclaration(node)) {
       collectPattern(node.name, scopes, scopeContainerOf(node));
@@ -90,9 +101,9 @@ function collectScopes(file: ts.SourceFile): {
       }
     } else if (ts.isImportEqualsDeclaration(node)) {
       if (!node.isTypeOnly) addBinding(scopes, file, node.name.text);
-    } else if (ts.isEnumDeclaration(node) && !hasDeclareModifier(node)) {
+    } else if (ts.isEnumDeclaration(node)) {
       addBinding(scopes, scopeContainerOf(node), node.name.text);
-    } else if (ts.isModuleDeclaration(node) && !hasDeclareModifier(node)) {
+    } else if (ts.isModuleDeclaration(node)) {
       if (ts.isIdentifier(node.name)) addBinding(scopes, scopeContainerOf(node), node.name.text);
     }
 
@@ -116,7 +127,8 @@ export function createClassify(file: ts.SourceFile): Classify {
       if (
         (ts.isClassDeclaration(node) || ts.isClassExpression(node)) &&
         classSelf.get(node) === name &&
-        !ts.isHeritageClause(prev)
+        !ts.isHeritageClause(prev) &&
+        !ts.isDecorator(prev)
       ) {
         return "local";
       }

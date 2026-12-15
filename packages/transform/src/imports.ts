@@ -48,10 +48,62 @@ function namedProperties(clause: ts.ImportClause, rewrite: Rewrite): ts.Property
   return properties;
 }
 
+export function isJsonSpecifier(specifier: string): boolean {
+  const base = specifier.split(/[?#]/u)[0] ?? specifier;
+  return base.toLowerCase().endsWith(".json");
+}
+
+export function jsonImportOptions(factory: ts.NodeFactory): ts.ObjectLiteralExpression {
+  return factory.createObjectLiteralExpression(
+    [
+      factory.createPropertyAssignment(
+        "with",
+        factory.createObjectLiteralExpression(
+          [factory.createPropertyAssignment("type", factory.createStringLiteral("json"))],
+          false,
+        ),
+      ),
+    ],
+    false,
+  );
+}
+
+function importOptions(
+  declaration: ts.ImportDeclaration,
+  specifier: string,
+  factory: ts.NodeFactory,
+): ts.ObjectLiteralExpression | undefined {
+  const attributes = declaration.attributes;
+  if (attributes && attributes.elements.length > 0) {
+    const props: ts.PropertyAssignment[] = [];
+    for (const element of attributes.elements) {
+      if (!ts.isStringLiteral(element.value)) continue;
+      const key = ts.isIdentifier(element.name)
+        ? element.name
+        : factory.createStringLiteral(element.name.text);
+      props.push(
+        factory.createPropertyAssignment(key, factory.createStringLiteral(element.value.text)),
+      );
+    }
+    if (props.length > 0) {
+      return factory.createObjectLiteralExpression(
+        [
+          factory.createPropertyAssignment(
+            "with",
+            factory.createObjectLiteralExpression(props, false),
+          ),
+        ],
+        false,
+      );
+    }
+  }
+  return isJsonSpecifier(specifier) ? jsonImportOptions(factory) : undefined;
+}
+
 /**
  * `import d, { a as b } from "p"` → `({ default: __scope.d, a: __scope.b } = await __scope.__import("p"));`;
  * `import * as ns from "p"` → `__scope.ns = await __scope.__import("p");`; `import "p"` → `await __scope.__import("p");`;
- * type-only imports vanish; import attributes are dropped (the realm resolves the specifier, not the script).
+ * type-only imports vanish; import attributes (`with { type: "json" }`) and `.json` specifiers pass `{ with: { ... } }`.
  */
 export function convertImport(declaration: ts.ImportDeclaration, rewrite: Rewrite): ts.Statement[] {
   const { factory } = rewrite;
@@ -60,10 +112,12 @@ export function convertImport(declaration: ts.ImportDeclaration, rewrite: Rewrit
   if (!ts.isStringLiteral(declaration.moduleSpecifier)) return [];
   const specifier = declaration.moduleSpecifier.text;
   rewrite.recorder.import(specifier);
-  const load = (): ts.Expression =>
-    factory.createAwaitExpression(
-      rewrite.plumbing("__import", [factory.createStringLiteral(specifier)], declaration),
-    );
+  const load = (): ts.Expression => {
+    const options = importOptions(declaration, specifier, factory);
+    const args: ts.Expression[] = [factory.createStringLiteral(specifier)];
+    if (options !== undefined) args.push(options);
+    return factory.createAwaitExpression(rewrite.plumbing("__import", args, declaration));
+  };
   const statement = (expression: ts.Expression): ts.Statement =>
     ts.setSourceMapRange(factory.createExpressionStatement(expression), declaration);
   if (!clause) return [statement(load())];

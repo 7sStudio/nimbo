@@ -19,7 +19,9 @@ const cache = new Map<string, CacheEntry>();
 const cacheLimit = 512;
 
 function remember(key: string, entry: CacheEntry): void {
-  if (cache.size >= cacheLimit) {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= cacheLimit) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
   }
@@ -35,6 +37,8 @@ export function analyze(source: string, options: AnalyzeOptions = {}): CellAnaly
   const key = jsx ? `tsx\0${source}` : source;
   const cached = cache.get(key);
   if (cached !== undefined) {
+    cache.delete(key);
+    cache.set(key, cached);
     if (cached.ok) return cached.analysis;
     throw cached.error;
   }

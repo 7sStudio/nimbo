@@ -80,6 +80,14 @@ describe("analysis.uses", () => {
   it("includes a free name read inside a nested function even when written there", () => {
     expect(analysisOf("function f() { n++ }").uses).toEqual(["n"]);
   });
+
+  it("does not let ambient declare statements shadow free cross-cell references", () => {
+    expect(
+      analysisOf(
+        "declare const x: number\ndeclare function f(): number\ndeclare class C {}\nx + f() + (new C() ? 1 : 0)",
+      ).uses,
+    ).toEqual(["x", "f", "C"]);
+  });
 });
 
 describe("analysis.kinds", () => {

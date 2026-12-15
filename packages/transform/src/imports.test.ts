@@ -41,14 +41,26 @@ describe("imports", () => {
     expect(analysis.defines).toEqual([]);
   });
 
-  it("drops type-only imports and type specifiers, and import attributes", () => {
+  it("drops type-only imports and type specifiers while preserving import attributes", () => {
     const { code, analysis } = run(
       'import type { T } from "t"\nimport { a, type B } from "p" with { type: "json" }',
     );
     expect(body(code)).not.toContain('"t"');
-    expect(code).toContain('({ a: __scope.a } = await __scope.__import("p"));');
-    expect(body(code)).not.toContain("json");
+    expect(code).toContain(
+      '({ a: __scope.a } = await __scope.__import("p", { with: { type: "json" } }));',
+    );
     expect(analysis.imports).toEqual(["p"]);
+  });
+
+  it("auto-attaches json import attributes for static and dynamic .json imports", () => {
+    const stat = run('import data from "./data.json"');
+    expect(stat.code).toContain(
+      '({ default: __scope.data } = await __scope.__import("./data.json", { with: { type: "json" } }));',
+    );
+    const dyn = run('const data = await import("./data.json")');
+    expect(dyn.code).toContain(
+      '__scope.data = await __scope.__import("./data.json", { with: { type: "json" } });',
+    );
   });
 
   it("keeps a string-named import binding as a string key", () => {
@@ -98,5 +110,23 @@ describe("exports", () => {
   it("keeps exports in source order and deduplicated in the analysis, hoisted functions included", () => {
     const { analysis } = run("export const a = 1\nexport function f() {}\nexport { a, f as g }");
     expect(analysis.exports).toEqual(["a", "f", "g"]);
+  });
+
+  it("records free cross-cell identifiers in export lists as uses and skips pure same-cell types", () => {
+    const cross = run("export { fn, helper as run }");
+    expect(cross.analysis.uses).toEqual(["fn", "helper"]);
+    expect(cross.analysis.exports).toEqual(["fn", "run"]);
+    expect(cross.code).toContain('__scope.__export("fn");\n    __scope.__export("run", "helper");');
+
+    const pureType = run(
+      "type MyType = { a: number }\ninterface MyIface { b: string }\nexport { MyType, MyIface as I }",
+    );
+    expect(body(pureType.code)).not.toContain("__export");
+    expect(pureType.analysis.uses).toEqual([]);
+    expect(pureType.analysis.exports).toEqual([]);
+
+    const merged = run("interface Foo { x: number }\nconst Foo = { x: 1 }\nexport { Foo }");
+    expect(merged.code).toContain('__scope.__export("Foo");');
+    expect(merged.analysis.exports).toEqual(["Foo"]);
   });
 });
