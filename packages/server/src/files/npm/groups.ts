@@ -17,6 +17,7 @@ import {
   checkedInputs,
   entryOf,
   packagePlugin,
+  probeReadDirs,
   refusal,
 } from "./bundle.js";
 import type { BareImport, BuildQueue, CachedSpec, Resolver, Where } from "./cache.js";
@@ -228,7 +229,11 @@ async function bundleGroup(
   const checked = await checkedInputs(folder, lookup, made.metafile, seen);
   if (!checked.ok) return refusal;
   const files = await commonJsEntries(lookup, made.metafile);
-  const commonJs = { files, names: await packageCommonJsNames([...files.values()], signal) };
+  const readDirs = probeReadDirs(resolver.root, folder);
+  const commonJs = {
+    files,
+    names: await packageCommonJsNames([...files.values()], signal, readDirs),
+  };
   signal.throwIfAborted();
   const entries = new Map<string, string>();
   const chunks = new Map<string, string>();

@@ -2,8 +2,10 @@
 // sandboxed `--permission` runtime key probing for UMD/IIFE packages, named-export shimming,
 // and module-scoped `require()` preludes for standalone and split bundles.
 import { spawn } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { extname, isAbsolute } from "node:path";
+import { homedir } from "node:os";
+import { dirname, extname, isAbsolute, parse as parsePath, sep } from "node:path";
 
 import { init, parse } from "cjs-module-lexer";
 
@@ -33,13 +35,81 @@ for (const file of files) {
 send({ nimboLoaded: found }, () => exit(0));
 `;
 
+const identifierPattern = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
+
+/** Whether `name` is a valid JavaScript identifier name. */
+const isIdentifier = (name: string): boolean => identifierPattern.test(name);
+
+const tryRealpath = (path: string): string | undefined => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return undefined;
+  }
+};
+
+/** Safe read paths for Node's own installation root, never returning `/` or `$HOME`. */
+export function nodeReadPaths(): readonly string[] {
+  const home = homedir();
+  const realHome = tryRealpath(home) ?? home;
+  const blocked = (candidate: string): boolean =>
+    candidate === parsePath(candidate).root ||
+    candidate === home ||
+    candidate === realHome ||
+    home.startsWith(`${candidate}${sep}`) ||
+    realHome.startsWith(`${candidate}${sep}`);
+  const paths = new Set<string>();
+  const execs = new Set([process.execPath]);
+  const realExec = tryRealpath(process.execPath);
+  if (realExec !== undefined) execs.add(realExec);
+  for (const exec of execs) {
+    const installRoot = dirname(dirname(exec));
+    paths.add(blocked(installRoot) ? exec : installRoot);
+  }
+  return [...paths];
+}
+
+/** The outermost `node_modules` directory enclosing `path`, if `path` lies inside one. */
+export function enclosingNodeModules(path: string): string | undefined {
+  const marker = `${sep}node_modules${sep}`;
+  const at = path.indexOf(marker);
+  if (at >= 0) return path.slice(0, at + sep.length + "node_modules".length);
+  if (path.endsWith(`${sep}node_modules`)) return path;
+  return undefined;
+}
+
+function commonJsReadPaths(
+  files: readonly string[],
+  extraDirs: readonly string[],
+): readonly string[] {
+  const paths = new Set<string>(nodeReadPaths());
+  for (const dir of extraDirs) {
+    paths.add(dir);
+    const real = tryRealpath(dir);
+    if (real !== undefined) paths.add(real);
+  }
+  for (const file of files) {
+    paths.add(file);
+    const real = tryRealpath(file);
+    if (real !== undefined) paths.add(real);
+    for (const candidate of real === undefined ? [file] : [file, real]) {
+      const nm = enclosingNodeModules(candidate);
+      if (nm !== undefined) paths.add(nm);
+    }
+  }
+  return [...paths];
+}
+
 function namesIn(message: unknown, file: string): string[] {
   const found: unknown = Reflect.get(Object(Reflect.get(Object(message), "nimboLoaded")), file);
   if (!Array.isArray(found)) return [];
   return found
     .filter(
       (name): name is string =>
-        typeof name === "string" && name.length <= maxNameLength && name.isWellFormed(),
+        typeof name === "string" &&
+        name.length <= maxNameLength &&
+        name.isWellFormed() &&
+        isIdentifier(name),
     )
     .slice(0, maxNames);
 }
@@ -47,15 +117,17 @@ function namesIn(message: unknown, file: string): string[] {
 function loadedNames(
   files: readonly string[],
   signal: AbortSignal,
+  readDirs: readonly string[],
 ): Promise<Map<string, string[]>> {
   const names = new Map<string, string[]>();
   if (files.length === 0 || signal.aborted) return Promise.resolve(names);
+  const allowArgs = commonJsReadPaths(files, readDirs).map((dir) => `--allow-fs-read=${dir}`);
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
       [
         "--permission",
-        "--allow-fs-read=*",
+        ...allowArgs,
         "--max-old-space-size=512",
         "-e",
         probeScript,
@@ -135,11 +207,12 @@ export async function commonJsNames(file: string): Promise<string[]> {
 export async function packageCommonJsNames(
   files: readonly string[],
   signal: AbortSignal,
+  readDirs: readonly string[] = [],
 ): Promise<Map<string, string[]>> {
   const unique = [...new Set(files)];
   const [lexed, loaded] = await Promise.all([
     Promise.all(unique.map((file) => commonJsNames(file))),
-    loadedNames(unique, signal),
+    loadedNames(unique, signal, readDirs),
   ]);
   return new Map(
     unique.map((file, at) => {

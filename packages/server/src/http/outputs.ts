@@ -9,7 +9,8 @@ import { pipeline } from "node:stream/promises";
 import type { Declaration } from "../commands/context.js";
 import { toWireError } from "../commands/wireError.js";
 import type { Log } from "../events/log.js";
-import { hasBearer } from "./auth.js";
+import type { PageCookie } from "./auth.js";
+import { hasBearer, hasBrowserPageCookie } from "./auth.js";
 import { declarationOf, headerValue } from "./declaration.js";
 import { jsonChunks } from "./jsonStream.js";
 import { isRead, sendError, sendReadOnly, sendStatus, sendUnauthorized } from "./respond.js";
@@ -42,6 +43,7 @@ export type OutputRequest = {
   readonly response: ServerResponse;
   readonly pathname: string;
   readonly token: string;
+  readonly cookie: PageCookie;
   readonly fullValue: FullValue;
   readonly log: Log;
 };
@@ -54,6 +56,7 @@ async function sendValue(output: OutputRequest, ref: ValueRef): Promise<void> {
     const client = declarationOf(
       headerValue(request.headers["x-jsnb-client"]),
       headerValue(request.headers["x-jsnb-agent"]),
+      { allowUi: hasBrowserPageCookie(request, output.cookie) },
     );
     value = await output.fullValue(ref.execution, ref.index, client);
   } catch (error) {

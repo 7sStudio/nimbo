@@ -16,6 +16,7 @@ import { isAllowed } from "./guard.js";
 import type { PageEndpoints } from "./pages.js";
 import { answerPage } from "./pages.js";
 import { maxBodyBytes, sendStatus } from "./respond.js";
+import { routesPrefix } from "./routes.js";
 import { answerRpcPost } from "./rpcPost.js";
 import { serveSocket } from "./socket.js";
 import { onUpgrade } from "./upgrade.js";
@@ -95,8 +96,11 @@ export async function startHttp(options: HttpOptions): Promise<DaemonHttp> {
   let accepting = true;
   const inFlight = createInFlight();
   const wss = new WebSocketServer({ noServer: true, maxPayload: maxBodyBytes });
+  const cookie = { name: () => pageCookieName(port), key: options.pageKey };
   const route = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
-    if (!isAllowed(request.headers, port)) {
+    const rawPath = (request.url ?? "/").split("?")[0] ?? "/";
+    const allowNullOrigin = rawPath.startsWith(routesPrefix);
+    if (!isAllowed(request.headers, port, { allowNullOrigin })) {
       sendStatus(response, 403);
       return;
     }
@@ -105,10 +109,15 @@ export async function startHttp(options: HttpOptions): Promise<DaemonHttp> {
       return;
     }
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    if (url.pathname === "/rpc") await answerRpcPost(request, response, options);
-    else {
+    if (url.pathname === "/rpc") {
+      await answerRpcPost(request, response, {
+        token: options.token,
+        cookie,
+        dispatch: options.dispatch,
+        log: options.log,
+      });
+    } else {
       const { token, pages, log } = options;
-      const cookie = { name: () => pageCookieName(port), key: options.pageKey };
       await answerPage({ request, response, url, token, cookie, pages, log });
     }
   };
@@ -133,6 +142,7 @@ export async function startHttp(options: HttpOptions): Promise<DaemonHttp> {
     onUpgrade({
       wss,
       token: options.token,
+      pageKey: options.pageKey,
       port: () => port,
       accepting: () => accepting,
       serve,

@@ -6,7 +6,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { CallContext } from "../commands/context.js";
 import type { Dispatch } from "../commands/dispatch.js";
 import type { Log } from "../events/log.js";
-import { bearerOf, isToken } from "./auth.js";
+import type { PageCookie } from "./auth.js";
+import { bearerOf, hasBrowserPageCookie, isToken } from "./auth.js";
 import { declarationOf, headerValue } from "./declaration.js";
 import type { Incoming } from "./frames.js";
 import { readIncoming, writeAnswer, writeError } from "./frames.js";
@@ -14,6 +15,7 @@ import { readBody, sendJson, sendStatus, sendUnauthorized } from "./respond.js";
 
 export type RpcPostOptions = {
   readonly token: string;
+  readonly cookie: PageCookie;
   readonly dispatch: Dispatch;
   readonly log: Log;
 };
@@ -63,6 +65,7 @@ export async function answerRpcPost(
     declaration: declarationOf(
       headerValue(request.headers["x-jsnb-client"]),
       headerValue(request.headers["x-jsnb-agent"]),
+      { allowUi: hasBrowserPageCookie(request, options.cookie) },
     ),
     peer: undefined,
     afterAnswer: (task) => tasks.push(task),

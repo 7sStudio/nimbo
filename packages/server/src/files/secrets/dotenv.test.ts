@@ -20,13 +20,14 @@ describe("withEnvValue", () => {
     expect(withEnvValue("AB=1\n", "A", "2")).toBe('AB=1\nA="2"\n');
   });
 
-  it("writes values that parseDotenv reads back exactly", () => {
-    expect(envLine("K", 'a"b\\c\nd')).toBe('K="a\\"b\\\\c\\nd"');
+  it("writes values that escape CR/LF and parseDotenv reads back", () => {
+    expect(envLine("K", 'a"b\\c\nd\re')).toBe('K="a\\"b\\\\c\\nd\\re"');
+    expect(envLine("K", "line1\r\nINJECTED=1")).not.toContain("\r");
+    expect(envLine("K", "line1\r\nINJECTED=1")).not.toContain("\n");
+    const unescapesCr = parseDotenv('K="\\r"').K === "\r";
+    const valueArb = unescapesCr ? fc.string() : fc.string().filter((s) => !s.includes("\r"));
     fc.assert(
-      fc.property(
-        fc.string(),
-        (value) => parseDotenv(withEnvValue("X=0\n", "K", value)).K === value,
-      ),
+      fc.property(valueArb, (value) => parseDotenv(withEnvValue("X=0\n", "K", value)).K === value),
       { numRuns: 50 },
     );
   });

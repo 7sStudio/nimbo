@@ -10,13 +10,14 @@ import type { WebSocket, WebSocketServer } from "ws";
 
 import type { Declaration } from "../commands/context.js";
 import type { Log } from "../events/log.js";
-import { isToken } from "./auth.js";
+import { hasUpgradePageCookie, isToken } from "./auth.js";
 import { declarationOf } from "./declaration.js";
 import { isAllowed } from "./guard.js";
 
 export type UpgradeOptions = {
   readonly wss: WebSocketServer;
   readonly token: string;
+  readonly pageKey: string;
   readonly port: () => number;
   /** Whether the daemon still takes connections (false while it stops). */
   readonly accepting: () => boolean;
@@ -58,6 +59,7 @@ export function onUpgrade(options: UpgradeOptions) {
     const declaration = declarationOf(
       url.searchParams.get("client"),
       url.searchParams.get("agent"),
+      { allowUi: hasUpgradePageCookie(request, options.port(), options.pageKey) },
     );
     options.wss.handleUpgrade(request, socket, head, (ws) => {
       ws.on("error", (error) => {

@@ -33,6 +33,10 @@ export type CompileRequest = {
   readonly assetBase?: string;
   /** The files a `<script setup>` may read imported types from: below `root`, nothing hidden, module source only. */
   readonly types: { readonly root: string; readonly modulesOnly: boolean };
+  /** Pre-verified imported type files read by the parent so the child never needs read permission on workspace root. */
+  readonly typeSources?: Readonly<Record<string, string>>;
+  /** Realpath mapping for pre-verified type files. */
+  readonly typeRealpaths?: Readonly<Record<string, string>>;
 };
 
 /** The compiled module, or the problems that stop it. */
@@ -174,11 +178,31 @@ function readRegular(file: string): string | undefined {
   }
 }
 
-/** The file system a `<script setup>` reads imported types through: the files the request's rule allows. */
+/** The file system a `<script setup>` reads imported types through: pre-verified parent snapshots or allowed paths. */
 function typeFiles(
-  types: CompileRequest["types"],
+  request: CompileRequest,
   read: Set<string>,
 ): NonNullable<Sfc.SFCScriptCompileOptions["fs"]> {
+  const { types, typeSources, typeRealpaths } = request;
+  if (typeSources !== undefined) {
+    const resolved = (file: string): string =>
+      typeRealpaths !== undefined && Object.hasOwn(typeRealpaths, file)
+        ? (typeRealpaths[file] ?? file)
+        : file;
+    return {
+      fileExists: (file) =>
+        Object.hasOwn(typeSources, file) || Object.hasOwn(typeSources, resolved(file)),
+      readFile: (file) => {
+        const direct = Object.hasOwn(typeSources, file) ? typeSources[file] : undefined;
+        const target = resolved(file);
+        const text =
+          direct ?? (Object.hasOwn(typeSources, target) ? typeSources[target] : undefined);
+        if (text !== undefined) read.add(target);
+        return text;
+      },
+      realpath: resolved,
+    };
+  }
   const allowed = (file: string): boolean => {
     const real = realOf(file);
     if (real?.startsWith(`${types.root}${sep}`) !== true) return false;
@@ -217,7 +241,7 @@ function scriptOf(
       sourceMap: false,
       inlineTemplate: false,
       genDefaultAs: "_sfc_main",
-      fs: typeFiles(request.types, read),
+      fs: typeFiles(request, read),
     });
     return { code: script.content, bindings: script.bindings, deps: script.deps ?? [] };
   } finally {

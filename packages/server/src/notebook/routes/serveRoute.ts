@@ -4,8 +4,9 @@
 // route form (routePath), so `/n/caf%c3%a9/…` and `/n/a,b/…` reach `café.jsnb` and `a,b.jsnb` as their route URLs do.
 // No open notebook there, or no kernel running: no route (the caller answers 404). The kernel itself answers 404
 // when no route matches.
-import type { RouteRequest, RouteResponse } from "@jsnb/core";
-import { routePath } from "@jsnb/core";
+import type { Route, RouteRequest, RouteResponse } from "@jsnb/core";
+import { isPlainTextNotebook, routePath } from "@jsnb/core";
+import type { NodeKernel } from "@jsnb/kernel-node";
 import { routeName } from "@jsnb/kernel-node";
 
 import { KernelRequestTimedOut, withTimeout } from "../../kernel/requests.js";
@@ -20,21 +21,77 @@ const text = (status: number, message: string): RouteResponse => ({
   body: Buffer.from(message).toString("base64"),
 });
 
-/** The open session whose route name is the longest prefix of `pathname`, with the path below it, in route form. */
-function target(
+const tryRoutePath = (path: string): string | undefined => {
+  try {
+    return routePath(path);
+  } catch {
+    return undefined;
+  }
+};
+
+const routeMatches = (route: Route, method: string, path: string): boolean => {
+  const form = tryRoutePath(route.path);
+  if (form !== path) return false;
+  const upper = method.toUpperCase();
+  const routeMethod = route.method.toUpperCase();
+  return routeMethod === upper || (upper === "HEAD" && routeMethod === "GET");
+};
+
+type Candidate = {
+  readonly session: Session;
+  readonly path: string;
+  readonly length: number;
+  readonly plainText: boolean;
+};
+
+type ResolvedRoute = {
+  readonly session: Session;
+  readonly kernel: NodeKernel;
+  readonly path: string;
+};
+
+/** Finds the longest-prefix open session whose live kernel actually registers a route for `method` and `pathname`. */
+function resolveTarget(
   sessions: readonly Session[],
+  method: string,
   pathname: string,
-): { session: Session; path: string } | undefined {
-  const form = routePath(pathname);
-  let found: { session: Session; path: string; length: number } | undefined;
+): ResolvedRoute | undefined {
+  const form = tryRoutePath(pathname);
+  if (form === undefined) return undefined;
+  const candidates: Candidate[] = [];
   for (const session of sessions) {
     const prefix = `/n/${routeName(session.ref)}`;
-    const matches = form === prefix || form.startsWith(`${prefix}/`);
-    if (matches && prefix.length > (found?.length ?? 0)) {
-      found = { session, path: form.slice(prefix.length) || "/", length: prefix.length };
+    if (form === prefix || form.startsWith(`${prefix}/`)) {
+      candidates.push({
+        session,
+        path: form.slice(prefix.length) || "/",
+        length: prefix.length,
+        plainText: isPlainTextNotebook(session.ref),
+      });
     }
   }
-  return found;
+  candidates.sort((a, b) => {
+    if (b.length !== a.length) return b.length - a.length;
+    if (a.plainText !== b.plainText) return a.plainText ? -1 : 1;
+    return a.session.ref.localeCompare(b.session.ref);
+  });
+  for (const candidate of candidates) {
+    const kernel = candidate.session.context.kernel.live();
+    if (!kernel) continue;
+    if (kernel.routes().some((route) => routeMatches(route, method, candidate.path))) {
+      return { session: candidate.session, kernel, path: candidate.path };
+    }
+  }
+  return undefined;
+}
+
+/** Whether any open notebook currently serves a route for `method` and `pathname`. */
+export function hasMatchingRoute(
+  sessions: readonly Session[],
+  method: string,
+  pathname: string,
+): boolean {
+  return resolveTarget(sessions, method, pathname) !== undefined;
 }
 
 /** The kernel's answer to `call`, a 504 past the timeout, a 502 when the kernel failed; undefined: no route there. */
@@ -44,16 +101,15 @@ export async function serveRoute(
   waiting: { readonly signal: AbortSignal; readonly timeoutMs: number },
 ): Promise<RouteResponse | undefined> {
   const { signal, timeoutMs } = waiting;
-  const found = target(sessions, call.pathname);
-  const kernel = found?.session.context.kernel.live();
-  if (!found || !kernel) return undefined;
+  const found = resolveTarget(sessions, call.method, call.pathname);
+  if (!found) return undefined;
   const { method, search, headers, rawBody } = call;
   const request = { method, path: found.path, search, headers, rawBody };
   try {
     return await withTimeout(
       "route",
       timeoutMs,
-      (both) => kernel.handleRoute(request, { signal: both }),
+      (both) => found.kernel.handleRoute(request, { signal: both }),
       { caller: signal, pauses: found.session.context.kernel.pauses },
     );
   } catch (error) {

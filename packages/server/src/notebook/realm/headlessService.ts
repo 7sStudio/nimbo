@@ -32,9 +32,9 @@ export type HeadlessCredentials = {
 
 const pagePath = "/ui/headless.html";
 
-/** The page cookie for `/ui/` and `/npm/`, as the daemon sets it on a tab's first load (http/auth.ts). */
+/** The page cookies for all browser-facing daemon paths, as set on a tab's first load. */
 const cookiesOf = (port: number, key: string): CookieData[] =>
-  ["/ui/", "/npm/"].map((path) => ({
+  ["/ui/", "/npm/", "/rpc", "/outputs/"].map((path) => ({
     name: `nimbo-${String(port)}`,
     value: key,
     domain: "127.0.0.1",

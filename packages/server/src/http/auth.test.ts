@@ -38,10 +38,12 @@ describe("bearerOf and cookieOf", () => {
 });
 
 describe("the page cookie", () => {
-  it("is named after the port, holds the page key, and is set for /ui/ and /npm/ only", () => {
+  it("is named after the port, holds the page key, and is set for browser daemon paths only", () => {
     expect(pageCookies(cookie)).toEqual([
       "nimbo-4100=k3y; HttpOnly; SameSite=Strict; Path=/ui/",
       "nimbo-4100=k3y; HttpOnly; SameSite=Strict; Path=/npm/",
+      "nimbo-4100=k3y; HttpOnly; SameSite=Strict; Path=/rpc",
+      "nimbo-4100=k3y; HttpOnly; SameSite=Strict; Path=/outputs/",
     ]);
     expect([isPageCookieName("nimbo-4100"), isPageCookieName("jsnb_token")]).toEqual([true, false]);
   });
