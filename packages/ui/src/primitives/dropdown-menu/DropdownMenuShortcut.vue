@@ -11,7 +11,7 @@ const props = defineProps<{
 <template>
   <span
     data-slot="dropdown-menu-shortcut"
-    :class="cn('ui:tracking-widest ui:ms-auto ui:text-small ui:text-muted', props.class)"
+    :class="cn('ui:ms-auto ui:text-small ui:tracking-widest ui:text-muted', props.class)"
   >
     <slot />
   </span>

@@ -86,7 +86,7 @@ const icon = "ui:block-3.5 ui:inline-3.5";
         <div class="ui:flex ui:flex-col ui:gap-10 ui:min-inline-0">
           <header class="ui:flex ui:flex-col ui:gap-3 ui:ps-3">
             <h1
-              class="ui:tracking-tight ui:m-0 ui:text-h1 ui:leading-tight ui:font-semibold ui:text-balance ui:text-fg"
+              class="ui:m-0 ui:text-h1 ui:leading-tight ui:font-semibold ui:tracking-tight ui:text-balance ui:text-fg"
             >
               {{ props.page ? "Tutorial" : "Notebooks for JavaScript and TypeScript" }}
             </h1>

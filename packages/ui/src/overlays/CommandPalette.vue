@@ -154,7 +154,7 @@ function returnFocus(event: Event): void {
               <span class="ui:ellipsis ui:min-inline-0">{{ entry.title }}</span>
               <CommandShortcut
                 v-if="entry.keys.length > 0"
-                class="ui:tracking-normal ui:flex ui:shrink-0 ui:gap-1"
+                class="ui:flex ui:shrink-0 ui:gap-1 ui:tracking-normal"
                 ><Kbd v-for="keys in entry.keys" :key="keys">{{
                   keyWords(keys, mac)
                 }}</Kbd></CommandShortcut
@@ -178,7 +178,7 @@ function returnFocus(event: Event): void {
                 aria-hidden="true"
               />
               <span class="ui:ellipsis ui:min-inline-0">{{ item.label }}</span>
-              <CommandShortcut class="ui:tracking-normal ui:font-mono">{{
+              <CommandShortcut class="ui:font-mono ui:tracking-normal">{{
                 item.key
               }}</CommandShortcut>
               <span hidden>{{ item.description }}</span>

@@ -61,7 +61,7 @@ const run = (id: string, args?: Record<string, unknown>) => {
       <Pin class="ui:shrink-0 ui:text-fg ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
       <h3
         id="section-pinned"
-        class="ui:tracking-wide ui:m-0 ui:text-tiny ui:font-semibold ui:text-fg-2 ui:uppercase"
+        class="ui:m-0 ui:text-tiny ui:font-semibold ui:tracking-wide ui:text-fg-2 ui:uppercase"
       >
         Pinned
       </h3>

@@ -224,7 +224,7 @@ const checkLabel =
           <code
             v-for="line in usage.secrets"
             :key="line"
-            class="ui:leading-snug ui:font-mono ui:whitespace-pre"
+            class="ui:font-mono ui:leading-snug ui:whitespace-pre"
             >{{ codeOf(line) }}<span class="ui:text-pop-muted">{{ commentOf(line) }}</span></code
           >
         </TooltipContent>

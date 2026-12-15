@@ -31,7 +31,7 @@ function move(event: KeyboardEvent): void {
   <section :aria-labelledby="`${props.id}-title`" :data-testid="props.id">
     <h2
       :id="`${props.id}-title`"
-      class="ui:tracking-wide ui:m-0 ui:mbe-1.5 ui:flex ui:items-center ui:ps-3 ui:text-tiny ui:font-semibold ui:text-fg-2 ui:uppercase ui:block-7"
+      class="ui:m-0 ui:mbe-1.5 ui:flex ui:items-center ui:ps-3 ui:text-tiny ui:font-semibold ui:tracking-wide ui:text-fg-2 ui:uppercase ui:block-7"
     >
       {{ props.title }}
     </h2>

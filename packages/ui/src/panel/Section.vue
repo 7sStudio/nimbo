@@ -91,7 +91,7 @@ watch(isEmpty, (empty) => {
         />
         <h3
           :id="`section-${props.name}`"
-          class="ui:tracking-wide ui:m-0 ui:ellipsis ui:text-tiny ui:font-semibold ui:text-fg-2 ui:uppercase"
+          class="ui:m-0 ui:ellipsis ui:text-tiny ui:font-semibold ui:tracking-wide ui:text-fg-2 ui:uppercase"
         >
           {{ props.title }}
         </h3>
@@ -126,7 +126,7 @@ watch(isEmpty, (empty) => {
             <code
               v-for="line in props.usage"
               :key="line"
-              class="ui:leading-snug ui:font-mono ui:whitespace-pre"
+              class="ui:font-mono ui:leading-snug ui:whitespace-pre"
               >{{ codeOf(line) }}<span class="ui:text-pop-muted">{{ commentOf(line) }}</span></code
             >
           </TooltipContent>

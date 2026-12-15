@@ -96,7 +96,7 @@ const icon = "ui:block-3.5 ui:inline-3.5";
   <header class="ui:flex ui:shrink-0 ui:items-center ui:gap-2 ui:ps-1 ui:block-8.5 ui:min-inline-0">
     <h2
       id="side-title"
-      class="ui:tracking-wide ui:m-0 ui:flex-1 ui:text-tiny ui:font-semibold ui:text-fg-2 ui:uppercase"
+      class="ui:m-0 ui:flex-1 ui:text-tiny ui:font-semibold ui:tracking-wide ui:text-fg-2 ui:uppercase"
     >
       Explorer
     </h2>

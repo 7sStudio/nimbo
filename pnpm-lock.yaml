@@ -653,10 +653,6 @@ importers:
         version: 4.11.0
 
   packages/ui:
-    dependencies:
-      pele:
-        specifier: ^1.13.0
-        version: 1.13.0
     devDependencies:
       '@codemirror/autocomplete':
         specifier: ^6.20.4
@@ -745,6 +741,9 @@ importers:
       marked:
         specifier: ~18.4.1
         version: 18.4.1
+      pele:
+        specifier: ^1.13.0
+        version: 1.13.0
       pinia:
         specifier: ^4.1.0
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3))
@@ -772,9 +771,6 @@ importers:
 
   tests/output-view:
     dependencies:
-      '@jsnb/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@jsnb/output-view':
         specifier: workspace:*
         version: link:../../packages/output-view

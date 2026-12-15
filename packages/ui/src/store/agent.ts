@@ -6,7 +6,7 @@ import type {
   AgentProviderId,
   AgentProviderInfo,
   AgentScope,
-  AnyCommand,
+  AgentToolMode,
   CellId,
 } from "@jsnb/core";
 import {
@@ -29,25 +29,14 @@ import { useSettingsStore } from "./settings.js";
 import { useSessionStore } from "./socket.js";
 import { useUiStore } from "./ui.js";
 
-export type AgentToolsMode = "core" | "all";
-
 export type AgentSendOptions = {
   readonly cell?: CellId;
   readonly model?: string | null;
   readonly effort?: string | null;
   readonly mentions?: readonly AgentMention[];
   readonly provider?: AgentProviderId;
-  readonly tools?: AgentToolsMode;
+  readonly tools?: AgentToolMode;
 };
-
-function readToolsSetting(values: Readonly<Record<string, unknown>>): AgentToolsMode {
-  const raw: unknown = Reflect.get(values, "agent.tools");
-  if (raw === "all") return "all";
-  if (typeof raw === "object" && raw !== null && Reflect.get(raw, "value") === "all") {
-    return "all";
-  }
-  return "core";
-}
 
 export const useAgentStore = defineStore("agent", () => {
   const session = useSessionStore();
@@ -72,9 +61,11 @@ export const useAgentStore = defineStore("agent", () => {
 
   const state = computed(() => notebook.mirror.agent);
   const availableProviders = computed(() => providers.value.filter((p) => p.available));
-  const selectedTools = computed<AgentToolsMode>(() => readToolsSetting(settings.values));
+  const selectedTools = computed<AgentToolMode>(() =>
+    settings.valueOf("agent.tools") === "all" ? "all" : "core",
+  );
 
-  async function setTools(mode: AgentToolsMode): Promise<void> {
+  async function setTools(mode: AgentToolMode): Promise<void> {
     const prev = settings.values["agent.tools"];
     settings.values = {
       ...settings.values,
@@ -88,8 +79,7 @@ export const useAgentStore = defineStore("agent", () => {
     const current = session.current;
     if (current === null) return;
     try {
-      const setCommand: AnyCommand = settingsSet;
-      await current.client.call(setCommand, {
+      await current.client.call(settingsSet, {
         key: "agent.tools",
         value: mode,
         scope: "user",
@@ -341,7 +331,6 @@ export const useAgentStore = defineStore("agent", () => {
     const model = opts.model !== undefined ? opts.model : selectedModel.value;
     const effort = opts.effort !== undefined ? opts.effort : selectedEffort.value;
     const tools = opts.tools ?? selectedTools.value;
-    const toolParam: { readonly tools: AgentToolsMode } = { tools };
 
     sending.value = true;
     try {
@@ -351,7 +340,7 @@ export const useAgentStore = defineStore("agent", () => {
         ...(opts.cell === undefined ? {} : { cell: opts.cell }),
         ...(provider === null ? {} : { provider }),
         scope: selectedScope.value,
-        ...toolParam,
+        tools,
         ...(model === null || model === "" ? {} : { model }),
         ...(effort === null || effort === "" ? {} : { effort }),
         ...(opts.mentions !== undefined && opts.mentions.length > 0

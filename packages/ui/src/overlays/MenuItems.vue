@@ -57,7 +57,7 @@ const icon = "ui:shrink-0 ui:text-fg-2 ui:block-[1.1cap] ui:inline-[1.1cap]";
           entry.hint
         }}</span>
       </span>
-      <DropdownMenuShortcut v-if="entry.keys" class="ui:tracking-normal ui:ps-6"
+      <DropdownMenuShortcut v-if="entry.keys" class="ui:ps-6 ui:tracking-normal"
         ><Kbd>{{ keyWords(entry.keys, props.mac) }}</Kbd></DropdownMenuShortcut
       >
     </DropdownMenuItem>

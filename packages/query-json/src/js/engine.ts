@@ -25,7 +25,7 @@ export const createJsExprEngine = (options: JsExprEngineOptions = {}): Transform
   createJsExprEngineWith(options, spawnWorker);
 
 /** createJsExprEngine over a given way to start its worker. */
-export const createJsExprEngineWith = (
+const createJsExprEngineWith = (
   options: JsExprEngineOptions,
   spawn: SpawnWorker,
 ): TransformEngine => {

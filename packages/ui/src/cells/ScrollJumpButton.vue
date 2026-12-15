@@ -28,7 +28,7 @@ const emit = defineEmits<{
         type="button"
         data-testid="scroll-jump"
         :data-jump-kind="props.target.kind"
-        class="ui:backdrop-blur-sm ui:pointer-events-auto ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-bg/95 ui:px-2.5 ui:py-1.25 ui:text-tiny ui:font-medium ui:text-fg ui:shadow-pop ui:hover:bg-surface-2 ui:motion-safe:transition"
+        class="ui:pointer-events-auto ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-bg/95 ui:px-2.5 ui:py-1.25 ui:text-tiny ui:font-medium ui:text-fg ui:shadow-pop ui:backdrop-blur-sm ui:hover:bg-surface-2 ui:motion-safe:transition"
         @click="emit('jump')"
       >
         <ArrowDown class="ui:shrink-0 ui:text-hot ui:block-3.5 ui:inline-3.5" aria-hidden="true" />

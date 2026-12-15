@@ -53,7 +53,7 @@ async function hide(): Promise<void> {
       :class="
         props.quiet
           ? 'ui:visually-hidden'
-          : 'ui:tracking-wide ui:m-0 ui:text-tiny ui:font-semibold ui:whitespace-nowrap ui:text-fg-2 ui:uppercase'
+          : 'ui:m-0 ui:text-tiny ui:font-semibold ui:tracking-wide ui:whitespace-nowrap ui:text-fg-2 ui:uppercase'
       "
     >
       {{ props.title }}

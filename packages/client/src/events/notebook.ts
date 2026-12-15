@@ -33,9 +33,7 @@ async function fetchState(call: Caller, notebook: string, signal: AbortSignal): 
   try {
     const sub = await call(eventsSubscribe, { notebook }, { signal });
     const fetched = await call(notebookGet, { notebook }, { signal });
-    const snapshotSeq: unknown = Reflect.get(fetched, "seq");
-    const seq = typeof snapshotSeq === "number" ? snapshotSeq : sub.seq;
-    return { ok: true, seq, state: fetched.notebook };
+    return { ok: true, seq: fetched.seq ?? sub.seq, state: fetched.notebook };
   } catch (error) {
     if (!isJsnbError(error)) throw error;
     return { ok: false, error }; // a failed call: the subscription decides whether it ends there

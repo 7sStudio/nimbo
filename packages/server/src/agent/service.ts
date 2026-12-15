@@ -357,8 +357,7 @@ export function createAgentService(options: {
       }
 
       const scope = request.scope ?? settings["agent.scope"];
-      const settingToolMode: unknown = Reflect.get(settings, "agent.tools");
-      const toolMode: AgentToolMode = request.tools ?? (settingToolMode === "all" ? "all" : "core");
+      const toolMode: AgentToolMode = request.tools ?? settings["agent.tools"];
       const requestedModel = request.model?.trim();
       const configuredModel = settings["agent.model"]?.trim();
       const overrideModel =

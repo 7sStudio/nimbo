@@ -80,7 +80,7 @@ const rail =
     <div class="ui:mbe-1.5 ui:flex ui:items-center ui:gap-3 ui:ps-3 ui:block-7">
       <h2
         id="lessons-title"
-        class="ui:tracking-wide ui:m-0 ui:text-tiny ui:font-semibold ui:text-fg-2 ui:uppercase"
+        class="ui:m-0 ui:text-tiny ui:font-semibold ui:tracking-wide ui:text-fg-2 ui:uppercase"
       >
         {{ props.title }}
       </h2>
