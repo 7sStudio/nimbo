@@ -10,7 +10,7 @@
 <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-blue"></a>
 <img alt="Platforms: macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey">
 <img alt="Node 24+ LTS" src="https://img.shields.io/badge/Node-24%2B%20LTS-339933?logo=nodedotjs&amp;logoColor=white">
-<img alt="Status: early, version 0.4" src="https://img.shields.io/badge/status-early%20(0.4)-orange">
+<img alt="Status: early, version 0.6" src="https://img.shields.io/badge/status-early%20(0.6)-orange">
 </p>
 
 <p>
@@ -121,7 +121,7 @@ brew install 7sStudio/nimbo/nimbo
 You can also install directly from a GitHub Release tarball (handy in air-gapped or corporate environments):
 
 ```sh
-npm install -g https://github.com/7sStudio/nimbo/releases/latest/download/nimbo-0.4.3.tgz
+npm install -g https://github.com/7sStudio/nimbo/releases/latest/download/nimbo-0.6.0.tgz
 ```
 
 Check your installation and optionally register the MCP server with your coding agents:
@@ -333,8 +333,10 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   (`agy`)**, **Cursor CLI / Grok Build**, **Codex**, **Gemini CLI**, **OpenCode**) and wires them straight to
   `nimbo mcp`, or connects via HTTP to OpenAI-compatible / Ollama / corporate gateways and Anthropic endpoints.
 - Every operation goes through one command registry exposed as a `nimbo` subcommand and a curated **26-tool MCP server**
-  (`--tools=all` opts into the full registry): add, edit, move, format, and run cells, read outputs as JSON, query them,
-  type-check, rename, install packages, and check secrets.
+  (strict `"core"` mode by default; `--tools=all` opts into the full registry): add, edit, move, format, and run cells,
+  read outputs as JSON, query them, type-check, rename, install packages, and check secrets. In the Live Agent panel,
+  switch between **Safe tools** (the curated 26 notebook tools) and **Full tools** (the full public registry) at any time
+  via the tool-access toggle (`agent.tools`).
 - Each cell records who edited it last: you (the page, or the CLI with no agent named) or an agent (Live Agent, MCP, or
   the CLI naming one). An agent's edit that you have not reviewed keeps the code it replaced, marks the changed lines
   and offers **Mark reviewed**, **Revert** and **Full diff**; the Agent view streams live tool steps, surfaces missing
@@ -512,7 +514,7 @@ Architecture notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status and roadmap
 
-nimbo is early (version 0.4). The kernel, the bridge, routes, the output viewer and query engine, plain-text `.nimbo.ts`
+nimbo is early (version 0.6). The kernel, the bridge, routes, the output viewer and query engine, plain-text `.nimbo.ts`
 format, React TSX / Vue 3 support, App Mode, Live Agent, the CLI, and the MCP server are built and tested against the
 real components (Node kernel, language service, Playwright browser journeys). Expect rough edges in the UI and changes
 before 1.0.

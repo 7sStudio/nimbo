@@ -18,7 +18,7 @@ Nimbo is a local JavaScript/TypeScript notebook: **server cells** run in a persi
 | `client` | Typed HTTP/WS API client + shared Node daemon discovery helpers |
 | `ui` | Event-sourced Vue 3 workbench (lazy-mounted CodeMirror 6, Home, Settings, Keybindings, Diff, and `?app` App Mode) |
 | `cli` | `nimbo` CLI (`open`, `app`, `run`, `ls`, `outputs`, `check`, `add`, `export`, `mcp`, `stop`) |
-| `mcp` | Stdio MCP server exposing 24 curated core tools by default (`--tools=all` for full registry) |
+| `mcp` | Stdio MCP server strictly enforcing 26 curated core tools by default (`--tools=all` for full registry; mirrored by the Live Agent UI's **Safe tools** vs **Full tools** toggle) |
 
 ## File Format & Workspace Layout
 

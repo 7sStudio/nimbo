@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-Node 26 through nvm (`nvm use` reads `.nvmrc`) and pnpm 12.26.0, the version pinned in `packageManager`. Node 26 does not bundle corepack, so install pnpm yourself: `npm i -g pnpm@12.26.0`. Then `pnpm install` once, `pnpm hooks` once to install the git hooks (there is no lifecycle script), and `pnpm run ci` to run the full pipeline locally before a pull request; `STAGES=lint,typecheck pnpm run ci` runs a subset, and every stage is also a root script (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:integration`, `pnpm test:browser`, `pnpm test:contract`, `pnpm size`, `pnpm test:security`, `pnpm test:acceptance`).
+Node 24+ LTS (or Node 26 via `.nvmrc` / `nvm use`) and pnpm 12.26.0, the version pinned in `packageManager`. Install pnpm globally if needed (`npm i -g pnpm@12.26.0`), then run `pnpm install` once, `pnpm hooks` once to install the git hooks (there is no lifecycle script), and `pnpm run ci` to run the full pipeline locally before a pull request; `STAGES=lint,typecheck pnpm run ci` runs a subset, and every stage is also a root script (`pnpm lint`, `pnpm format:check`, `pnpm knip`, `pnpm depcruise`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:integration`, `pnpm test:browser`, `pnpm test:contract`, `pnpm size`, `pnpm test:security`, `pnpm test:acceptance`).
 
 ## Branches
 
@@ -14,7 +14,7 @@ git worktree add .worktrees/<branch> -b <branch> main
 
 ## Commits
 
-Conventional Commits with the package as scope (08-code-standards §10). The scopes are the fifteen packages (`core`, `tokens`, `transform`, `language`, `kernel-node`, `runtime-web`, `install`, `server`, `client`, `output-view`, `query-json`, `query-sql`, `ui`, `cli`, `mcp`) plus `repo`, `docs`, `tools` and `ui-theme`; the subject starts in lower case; commitlint rejects anything else. Examples:
+Conventional Commits with the package or repository area as scope (enforced by `commitlint.config.js`). The scopes are the thirteen packages (`core`, `tokens`, `transform`, `language`, `kernel-node`, `runtime-web`, `server`, `client`, `output-view`, `query-json`, `ui`, `cli`, `mcp`) plus `repo`, `docs`, `tools` and `ui-theme`; the subject starts in lower case; commitlint rejects anything else. Examples:
 
 ```
 feat(kernel-node): interrupt through the inspector
@@ -22,12 +22,12 @@ fix(output-view): keep the grid header sticky while scrolling
 chore(repo): pin pnpm 12.26.0
 ```
 
-One unit of work per commit: a feature with its tests and docs. A user-visible change ships with a changeset (`pnpm changeset`); `output-view`, `query-json` and `query-sql` are versioned on their own, the rest moves together.
+One unit of work per commit: a feature with its tests and docs. A user-visible change ships with a changeset (`pnpm changeset`); `output-view` and `query-json` are versioned on their own, and the rest ships together.
 
 ## Code and tests
 
-`docs/08-code-standards.md` and `docs/09-testing.md` are the gates: `pnpm lint` (ESLint, Stylelint), `pnpm typecheck`, knip and dependency-cruiser must be green, and coverage is 90 % lines for the kernel and the backend data logic (`core`, `transform`, `kernel-node`, `query-json`, `query-sql`), never lowered there; no other package has a floor, and the UI is checked live with a handful of Playwright journeys at a 14 inch laptop and a large display (09-testing §1). Coverage counts every source file of a floored package, tested or not, so an untested file is 0 %. `kernel-node` is unit-tested in-process (its `scope/`, `outputs/`, `builtins/` and `ipc/` modules import without forking; only its `main.ts` is excluded), and `runtime-web` runs in Chromium through Vitest browser mode; Playwright end-to-end runs never count toward the floor.
+Follow the conventions and gates in [AGENTS.md](AGENTS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): `pnpm lint` (ESLint, Stylelint), `pnpm format:check`, `pnpm typecheck`, `pnpm knip`, and `pnpm depcruise` must be green. Coverage is 90 % lines for the kernel and the backend data logic (`core`, `transform`, `kernel-node`, `query-json`), never lowered there; no other package has a floor, and the UI is verified live with Playwright journeys at a 14 inch laptop and a large display. Coverage counts every source file of a floored package, tested or not, so an untested file is 0 %. `kernel-node` is unit-tested in-process (its `scope/`, `outputs/`, `builtins/` and `ipc/` modules import without forking; only its `main.ts` is excluded), and `runtime-web` runs in Chromium through Vitest browser mode; Playwright end-to-end runs never count toward the floor.
 
-The specification is in `docs/` (start with `docs/00-overview.md`); `docs/02-architecture.md` §2 decides which package owns what.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for package responsibilities, file formats, and security boundaries.
 
 While iterating, run only the affected tests (see [AGENTS.md](AGENTS.md)); every feature that adds or changes a command, a setting or a file the app writes is checked for the CLI and the MCP server in the same change.
