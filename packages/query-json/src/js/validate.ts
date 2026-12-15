@@ -45,9 +45,7 @@ const regexPrecedingKeywords: ReadonlySet<string> = new Set([
   "new",
   "case",
   "throw",
-  "of",
   "yield",
-  "await",
   "else",
   "do",
 ]);
@@ -70,8 +68,10 @@ const isIdentPart = (ch: string): boolean => isIdentStart(ch) || (ch >= "0" && c
 
 const isDigit = (ch: string): boolean => ch >= "0" && ch <= "9";
 
-const isWhitespace = (ch: string): boolean =>
-  ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f" || ch === "\v";
+const isLineTerminator = (ch: string): boolean =>
+  ch === "\n" || ch === "\r" || ch === "\u2028" || ch === "\u2029";
+
+const isWhitespace = (ch: string): boolean => ch === "\ufeff" || /\s/u.test(ch);
 
 function decodeUnicodeEscapes(raw: string): string {
   if (!raw.includes("\\")) return raw;
@@ -113,7 +113,7 @@ function skipRegex(source: string, start: number): number {
       i += 1;
       while (i < source.length && /[a-z]/iu.test(source[i] ?? "")) i += 1;
       return i;
-    } else if (ch === "\n" || ch === "\r") return -1;
+    } else if (isLineTerminator(ch ?? "")) return -1;
     i += 1;
   }
   return -1;
@@ -162,10 +162,11 @@ export function scanJsExpression(query: string): Result<string> {
       i += 1;
       continue;
     }
-    // Line comment
+    // Line comment (stops at any ECMAScript LineTerminator: LF, CR, LS, PS)
     if (ch === "/" && trimmed[i + 1] === "/") {
-      const nl = trimmed.indexOf("\n", i + 2);
-      i = nl === -1 ? trimmed.length : nl + 1;
+      i += 2;
+      while (i < trimmed.length && !isLineTerminator(trimmed[i] ?? "")) i += 1;
+      if (i < trimmed.length) i += 1;
       continue;
     }
     // Block comment
@@ -292,11 +293,18 @@ export function scanJsExpression(query: string): Result<string> {
       while (i < trimmed.length && isIdentPart(trimmed[i] ?? "")) i += 1;
       const rawIdent = trimmed.slice(start, i);
       const ident = decodeUnicodeEscapes(rawIdent);
-      if (!prevDot && disallowedIdentifiers.has(ident)) {
+      const wasProp = prevDot;
+      if (!wasProp && disallowedIdentifiers.has(ident)) {
         return fail("syntax", "dynamic code evaluation is not allowed in query expressions");
       }
       prevDot = false;
-      regexAllowed = regexPrecedingKeywords.has(ident);
+      regexAllowed = !wasProp && regexPrecedingKeywords.has(ident);
+      continue;
+    }
+    // Prefix/postfix ++ and -- preserve regexAllowed (postfix keeps false so `/` stays division)
+    if ((ch === "+" && trimmed[i + 1] === "+") || (ch === "-" && trimmed[i + 1] === "-")) {
+      i += 2;
+      prevDot = false;
       continue;
     }
     // Operators and punctuation
