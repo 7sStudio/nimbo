@@ -18,6 +18,9 @@ export type AgentProviderId = z.infer<typeof AgentProviderId>;
 export const AgentScope = z.enum(["notebook", "workspace"]);
 export type AgentScope = z.infer<typeof AgentScope>;
 
+export const AgentToolMode = z.enum(["core", "all"]);
+export type AgentToolMode = z.infer<typeof AgentToolMode>;
+
 export const AgentProviderInfo = z
   .object({
     id: AgentProviderId,

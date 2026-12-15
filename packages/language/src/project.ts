@@ -65,6 +65,7 @@ function diagnosticsOf(files: NotebookFiles, cell: VirtualCell, index: number): 
     .flatMap((other) => [...other.declarations.names.keys()]);
   const context = {
     cell,
+    file: service.getProgram()?.getSourceFile(cell.fileName),
     own: new Set(scanned[index]?.declarations.names.keys()),
     sameRealm: new Set(sameRealm),
     otherRealm: otherRealmNames(scanned, cell.realm),
@@ -76,22 +77,26 @@ function diagnosticsOf(files: NotebookFiles, cell: VirtualCell, index: number): 
 
 export function createLanguageProject(options: LanguageProjectOptions): LanguageProject {
   const files = createNotebookFiles(options);
-  /** Runs `query` at a position of a cell, or answers `none` for a cell the project has no file for. */
+  /** Runs `query` at a position of a cell with one config check, or answers `none` for a cell the project has no file for. */
   const at =
     <A extends unknown[], R>(query: (where: At, ...args: A) => R, none: R) =>
     (id: CellId, position: CellPosition, ...args: A): R => {
       const cell = files.cell(id);
       if (!cell) return none;
-      return query({ cell, offset: cell.start + offsetOf(cell, position) }, ...args);
+      return files.runQuery(() =>
+        query({ cell, offset: cell.start + offsetOf(cell, position) }, ...args),
+      );
     };
   return {
     sync: files.sync,
     diagnostics: (id) =>
-      files
-        .cells()
-        .flatMap((cell, index) =>
-          id === undefined || cell.id === id ? [diagnosticsOf(files, cell, index)] : [],
-        ),
+      files.runQuery(() =>
+        files
+          .cells()
+          .flatMap((cell, index) =>
+            id === undefined || cell.id === id ? [diagnosticsOf(files, cell, index)] : [],
+          ),
+      ),
     completions: at((where) => queries.completions(files, where), []),
     completionDetails: at(
       (where, label: string) => queries.completionDetails(files, where, label),

@@ -105,4 +105,65 @@ describe("workspaceHooks", () => {
       hook.deregister();
     }
   });
+
+  it("matches .nimbo/loader.mjs even when workspace is given through a symlink", async () => {
+    const realWs = tempWorkspace();
+    const linkParent = tempWorkspace();
+    const linkedWs = join(linkParent, "linked-ws");
+    symlinkSync(realWs, linkedWs);
+    write(realWs, "lib/val.mjs", "export const v = 1;\n");
+    const loader = write(realWs, ".nimbo/loader.mjs", "export const load = (s) => import(s);\n");
+    const versions = createModuleVersions(linkedWs);
+    const hook = registerWorkspaceHooks(linkedWs, versions);
+    try {
+      const mod: unknown = await nativeImport(pathToFileURL(loader).href);
+      const loadFn: unknown =
+        typeof mod === "object" && mod !== null ? Reflect.get(mod, "load") : undefined;
+      expect(typeof loadFn).toBe("function");
+      if (typeof loadFn !== "function") return;
+      const first: unknown = await Reflect.apply(loadFn, undefined, ["../lib/val.mjs"]);
+      expect(first).toMatchObject({ v: 1 });
+      write(realWs, "lib/val.mjs", "export const v = 2;\n");
+      versions.apply({ "lib/val.mjs": 1 });
+      const second: unknown = await Reflect.apply(loadFn, undefined, ["../lib/val.mjs"]);
+      expect(second).toMatchObject({ v: 2 });
+    } finally {
+      hook.deregister();
+    }
+  });
+
+  it("reloads transitive workspace imports loaded through a symlinked workspace path", async () => {
+    const realWs = tempWorkspace();
+    const linkParent = tempWorkspace();
+    const linkedWs = join(linkParent, "linked-ws");
+    symlinkSync(realWs, linkedWs);
+    write(realWs, "lib/b.mjs", "export const value = 10;\n");
+    write(
+      realWs,
+      "lib/a.mjs",
+      'import { value } from "./b.mjs";\nexport const read = () => value;\n',
+    );
+
+    const linkedEntryUrl = pathToFileURL(join(linkedWs, "lib/a.mjs")).href;
+    const versions = createModuleVersions(linkedWs);
+    const hook = registerWorkspaceHooks(linkedWs, versions);
+    try {
+      const firstUrl = cacheBustedUrl(linkedWs, linkedEntryUrl, versions);
+      expect(firstUrl).toMatch(/\?v=\d+/u);
+      const first: unknown = await nativeImport(firstUrl);
+      expect(hasRead(first)).toBe(true);
+      if (hasRead(first)) expect(first.read()).toBe(10);
+
+      write(realWs, "lib/b.mjs", "export const value = 42;\n");
+      versions.apply({ "lib/b.mjs": 1 });
+
+      const nextUrl = cacheBustedUrl(linkedWs, linkedEntryUrl, versions);
+      expect(nextUrl).toContain("?nimbo_v=");
+      const second: unknown = await nativeImport(nextUrl);
+      expect(hasRead(second)).toBe(true);
+      if (hasRead(second)) expect(second.read()).toBe(42);
+    } finally {
+      hook.deregister();
+    }
+  });
 });

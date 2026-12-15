@@ -14,14 +14,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ClientOnlyModule, LoaderInvalid } from "./errors.js";
 import { createImport, createWorkspaceRequire, pathUrl } from "./imports.js";
 
-type Load = (url: string) => Promise<unknown>;
+type Load = (url: string, options?: ImportCallOptions) => Promise<unknown>;
 const isLoad = (value: unknown): value is Load => typeof value === "function";
 
 /** Node's own import(), as the kernel calls it, compiled outside Vitest's module runner, which loads the test's. */
 function nativeImportOf(): Load {
-  const compiled: unknown = runInThisContext("(url) => import(url)", {
-    importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
-  });
+  const compiled: unknown = runInThisContext(
+    "(url, options) => (options === undefined ? import(url) : import(url, options))",
+    {
+      importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+    },
+  );
   if (!isLoad(compiled)) throw new Error("no native import()");
   return compiled;
 }
@@ -59,9 +62,9 @@ const recordingLoader = {
 /** Node's import(), each URL it is asked for recorded. */
 function realLoad() {
   const urls: string[] = [];
-  const load = (url: string): Promise<unknown> => {
+  const load = (url: string, options?: ImportCallOptions): Promise<unknown> => {
     urls.push(url);
-    return nativeImport(url);
+    return nativeImport(url, options);
   };
   return { urls, load };
 }
@@ -87,6 +90,21 @@ describe("pathUrl and path specifiers", () => {
     const workspace = workspaceWith(whereModule);
     const url = pathToFileURL(join(workspace, "lib", "where.mjs")).href;
     expect(await createImport({ workspace, load: realLoad().load })(url)).toMatchObject({ url });
+  });
+
+  it("imports workspace .json files with explicit or auto-attached json import attributes", async () => {
+    const workspace = workspaceWith({ "data.json": '{"ok":true,"count":3}\n' });
+    const importer = createImport({ workspace, load: realLoad().load });
+    expect(await importer("./data.json", { with: { type: "json" } })).toMatchObject({
+      default: { ok: true, count: 3 },
+    });
+    expect(await importer("./data.json")).toMatchObject({
+      default: { ok: true, count: 3 },
+    });
+    const url = pathToFileURL(join(workspace, "data.json")).href;
+    expect(await importer(url)).toMatchObject({
+      default: { ok: true, count: 3 },
+    });
   });
 });
 

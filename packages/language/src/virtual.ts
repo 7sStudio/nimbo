@@ -50,12 +50,21 @@ export const cellFileName = (
 
 const baseName = (fileName: string): string => fileName.slice(fileName.lastIndexOf("/") + 1);
 
-/** The cell's top-level names its own exports do not already export, as an export statement. */
-function ownExports(declarations: CellDeclarations): string {
-  const names = [...declarations.names.keys()].filter(
-    (name) => !declarations.exportNames.has(name),
-  );
-  return `export { ${names.join(", ")} };`;
+/** The cell's top-level names its own exports do not already export, plus value aliases for `export type { X }` and generic bridge signatures. */
+function ownExports(declarations: CellDeclarations, realm: Realm): string {
+  const specifiers: string[] = [];
+  for (const name of declarations.names.keys()) {
+    if (!declarations.exportNames.has(name)) specifiers.push(name);
+    else if (declarations.typeOnlyValueExports.has(name))
+      specifiers.push(`${name} as __nimbo_v_${name}`);
+  }
+  let out = `export { ${specifiers.join(", ")} };`;
+  if (realm === "server") {
+    for (const [name, signature] of declarations.genericSignatures) {
+      out += `export declare function __nimbo_r_${name}${signature};`;
+    }
+  }
+  return out;
 }
 
 /** Line starts of `text`: `\r\n`, `\r` and `\n` each end a line. */
@@ -78,6 +87,8 @@ type Inputs = {
   readonly fileOf: (cell: CellId) => string;
   /** A cell's element kind for a name it declares. */
   readonly kindIn: (cell: CellId, name: string) => string | undefined;
+  /** True when `cell` exported `name` type-only while also declaring a value, so its value sits under `__nimbo_v_<name>`. */
+  readonly isTypeOnlyValueExport: (cell: CellId, name: string) => boolean;
 };
 
 /** The generated first line, without its line break, and the bridge declarations' links in it. */
@@ -85,8 +96,12 @@ function prefixLine(inputs: Inputs): { text: string; links: BridgeLink[] } {
   const { visibility: seen, fileOf } = inputs;
   const spec = (cell: CellId): string => JSON.stringify(`./${baseName(fileOf(cell))}`);
   let text = "";
-  for (const [cell, names] of seen.imports)
-    text += `import { ${names.join(", ")} } from ${spec(cell)};`;
+  for (const [cell, names] of seen.imports) {
+    const specifiers = names.map((name) =>
+      inputs.isTypeOnlyValueExport(cell, name) ? `__nimbo_v_${name} as ${name}` : name,
+    );
+    text += `import { ${specifiers.join(", ")} } from ${spec(cell)};`;
+  }
   if (seen.builtins.length > 0)
     text += `import { ${seen.builtins.join(", ")} } from "nimbo:${inputs.realm}";`;
   const links: BridgeLink[] = [];
@@ -100,17 +115,36 @@ function prefixLine(inputs: Inputs): { text: string; links: BridgeLink[] } {
     links.push({ name, provider, declared, target: declared + name.length + middle.length });
     text += `${head}${name}${middle}${name}${tail}`;
   };
-  for (const { name, provider, kind } of seen.bridge) {
+  for (const { name, provider, kind, elementKind, genericSource } of seen.bridge) {
     const target = `import(${spec(provider)}).`;
-    if (kind !== "type")
-      declare(
-        ["declare const ", `: import("nimbo:bridge").Remote<typeof ${target}`, ">;"],
-        name,
-        provider,
-      );
+    if (elementKind === "class") {
+      // Classes throw NotTransferable across the runtime bridge; expose only the instance type to client cells.
+      declare(["type ", ` = ${target}`, ";"], name, provider);
+      continue;
+    }
+    if (kind !== "type") {
+      if (genericSource !== undefined) {
+        const asyncRef = `typeof import(${spec(genericSource.cell)}).__nimbo_r_${genericSource.name}`;
+        declare(
+          [
+            "declare const ",
+            `: import("nimbo:bridge").RemoteGeneric<typeof ${target}`,
+            `, ${asyncRef}>;`,
+          ],
+          name,
+          provider,
+        );
+      } else {
+        declare(
+          ["declare const ", `: import("nimbo:bridge").Remote<typeof ${target}`, ">;"],
+          name,
+          provider,
+        );
+      }
+    }
     if (kind !== "value") declare(["type ", ` = ${target}`, ";"], name, provider);
   }
-  text += ownExports(inputs.declarations);
+  text += ownExports(inputs.declarations, inputs.realm);
   return { text, links };
 }
 

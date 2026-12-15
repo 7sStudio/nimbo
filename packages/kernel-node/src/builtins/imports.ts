@@ -16,12 +16,23 @@ export type ImportOptions = {
   /** The workspace folder (the kernel's cwd). */
   readonly workspace: string;
   /** The kernel's own `import()`, so the loader and files load in the kernel's realm. */
-  readonly load: (url: string) => Promise<unknown>;
+  readonly load: (url: string, options?: ImportCallOptions) => Promise<unknown>;
   /** Optional version stamps for workspace-local module cache-busting. */
   readonly moduleVersions?: ModuleVersionReader;
 };
 
-type Load = (specifier: string, version?: number) => Promise<unknown>;
+type Load = (specifier: string, version?: number, options?: ImportCallOptions) => Promise<unknown>;
+
+const isJsonTarget = (target: string): boolean => {
+  const base = target.split(/[?#]/u)[0] ?? target;
+  return base.toLowerCase().endsWith(".json");
+};
+
+const withJsonDefault = (
+  target: string,
+  importOptions?: ImportCallOptions,
+): ImportCallOptions | undefined =>
+  importOptions ?? (isJsonTarget(target) ? { with: { type: "json" } } : undefined);
 
 const isLoad = (value: unknown): value is Load => typeof value === "function";
 
@@ -65,8 +76,10 @@ function versionedFileUrl(specifier: string, moduleVersions?: ModuleVersionReade
   return version === undefined ? specifier : `${base}?nimbo_v=${String(version)}`;
 }
 
-/** `__scope.__import(specifier)`. */
-export function createImport(options: ImportOptions): (specifier: string) => Promise<unknown> {
+/** `__scope.__import(specifier, importOptions?)`. */
+export function createImport(
+  options: ImportOptions,
+): (specifier: string, importOptions?: ImportCallOptions) => Promise<unknown> {
   const loaderPath = join(options.workspace, ".nimbo", "loader.mjs");
   let loader: Load | undefined;
   const loadLoader = async (): Promise<Load> => {
@@ -76,19 +89,24 @@ export function createImport(options: ImportOptions): (specifier: string) => Pro
     if (!isLoad(load)) throw new LoaderInvalid({ path: loaderPath });
     return load;
   };
-  return async (specifier) => {
+  return async (specifier, importOptions) => {
     if (/\.(?:vue|css)(?:[?#]|$)/i.test(specifier)) throw new ClientOnlyModule({ spec: specifier });
     if (isPath(specifier)) {
-      return options.load(pathUrl(options.workspace, specifier, options.moduleVersions));
+      const url = pathUrl(options.workspace, specifier, options.moduleVersions);
+      const callOptions = withJsonDefault(url, importOptions);
+      return callOptions === undefined ? options.load(url) : options.load(url, callOptions);
     }
     if (specifier.startsWith("file:")) {
-      return options.load(versionedFileUrl(specifier, options.moduleVersions));
+      const url = versionedFileUrl(specifier, options.moduleVersions);
+      const callOptions = withJsonDefault(url, importOptions);
+      return callOptions === undefined ? options.load(url) : options.load(url, callOptions);
     }
     // Kept once loaded; until then every import asks again (Node caches the module), so a load that failed, or that an
     // interrupt cut short and left pending, leaves nothing behind for the next import to wait on.
     const load = loader ?? (await loadLoader());
     loader = load;
-    return load(specifier);
+    const callOptions = withJsonDefault(specifier, importOptions);
+    return callOptions === undefined ? load(specifier) : load(specifier, undefined, callOptions);
   };
 }
 

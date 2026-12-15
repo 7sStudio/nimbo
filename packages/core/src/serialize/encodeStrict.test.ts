@@ -133,6 +133,36 @@ describe("encodeStrict on edge cases", () => {
       expect(decoded.secret).toBe("***");
       expect(decoded.re).toBeInstanceOf(RegExp);
       expect(new TextDecoder().decode(decoded.buf)).toBe("token=***");
+      expect((wire.buf as { length: number }).length).toBe(decoded.buf.length);
+    }
+  });
+
+  it("keeps non-UTF-8 binary Float64Arrays intact under redact and aligns redacted TypedArrays for decode", () => {
+    const mask = (text: string) => text.replaceAll("sk_test_12345678", "***");
+    const floats = new Float64Array([1.5, -2.25, Math.PI]);
+    const floatRes = encodeStrict(floats, { redact: mask });
+    expect(floatRes.ok).toBe(true);
+    if (floatRes.ok) {
+      expect(decode(floatRes.json)).toEqual(floats);
+    }
+
+    const secretBytes = new TextEncoder().encode("sk_test_12345678");
+    const u32 = new Uint32Array(
+      secretBytes.buffer.slice(
+        secretBytes.byteOffset,
+        secretBytes.byteOffset + secretBytes.byteLength,
+      ),
+    );
+    const u32Res = encodeStrict(u32, { redact: mask });
+    expect(u32Res.ok).toBe(true);
+    if (u32Res.ok) {
+      const wire = u32Res.json as { length: number; view: string };
+      expect(wire.view).toBe("Uint32Array");
+      expect(wire.length).toBe(4);
+      const rebuilt = decode(u32Res.json);
+      expect(rebuilt).toBeInstanceOf(Uint32Array);
+      const rebuiltBytes = new Uint8Array((rebuilt as Uint32Array).buffer);
+      expect(new TextDecoder().decode(rebuiltBytes)).toBe("***\0");
     }
   });
 

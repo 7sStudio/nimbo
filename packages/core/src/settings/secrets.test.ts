@@ -30,6 +30,12 @@ describe("patternProblem", () => {
     expect(patternProblem(String.raw`\*`)).toMatch(/matches \*\*\*, the mask itself/u);
     expect(patternProblem(String.raw`(a+)+b`)).toMatch(/nested quantifier/u);
     expect(patternProblem(String.raw`(\w*){2,}`)).toMatch(/nested quantifier/u);
+    expect(patternProblem(String.raw`((a)+)+`)).toMatch(/nested quantifier/u);
+    expect(patternProblem(String.raw`((a+))+`)).toMatch(/nested quantifier/u);
+    expect(patternProblem(String.raw`(x|(b*))+`)).toMatch(/nested quantifier/u);
+    expect(patternProblem(String.raw`(?:(a){2,}){2,}`)).toMatch(/nested quantifier/u);
+    expect(patternProblem(String.raw`([a+])+`)).toBeUndefined();
+    expect(patternProblem(String.raw`(a)+(b)+`)).toBeUndefined();
   });
 
   it("compiles only the patterns it accepts, each global", () => {
@@ -203,17 +209,22 @@ describe("noteProblem", () => {
 describe("the secrets settings", () => {
   const secretKeys = settingsKeys.filter((name) => name.startsWith("secrets."));
 
-  it("are every one user-only (alongside agent.scope, agent.http.* and updates.mode)", () => {
+  it("are every one user-only (alongside agent.scope, agent.tools, agent.http.* and updates.mode)", () => {
     const userOnlyKeys = settingsKeys.filter(
       (name) =>
         name.startsWith("secrets.") ||
         name === "agent.scope" ||
+        name === "agent.tools" ||
         name.startsWith("agent.http.") ||
         name === "updates.mode",
     );
     expect(settingsKeys.filter(isUserOnly)).toEqual(userOnlyKeys);
+    expect(settingsDefaults()["agent.tools"]).toBe("core");
+    expect(validateSetting("agent.tools", "all", "user")).toEqual({ ok: true, value: "all" });
+    expect(validateSetting("agent.tools", "all", "workspace").ok).toBe(false);
     const { properties } = settingsJsonSchema();
     expect(secretKeys.map((name) => properties[name]?.scope)).toEqual(secretKeys.map(() => "user"));
+    expect(properties["agent.tools"]?.scope).toBe("user");
     expect(properties["ui.theme"]).not.toHaveProperty("scope");
   });
 

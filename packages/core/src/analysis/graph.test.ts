@@ -74,6 +74,16 @@ describe("buildGraph across realms", () => {
     const self = buildGraph([cell("c_000009", "server", { defines: ["a"], uses: ["a"] })]);
     expect(self.cells[0]?.dependsOn).toEqual([]);
   });
+
+  it("does not add a server bridge edge when a prior client cell already defines the binding", () => {
+    const shadowed = buildGraph([
+      cell("c_000001", "server", { defines: ["token"], exports: ["token"] }),
+      cell("c_000002", "client", { defines: ["token"] }),
+      cell("c_000003", "client", { defines: ["out"], uses: ["token"] }),
+    ]);
+    expect(shadowed.cells[2]?.dependsOn).toEqual(["c_000002"]);
+    expect(shadowed.cells[2]?.uses).toEqual(["token"]);
+  });
 });
 
 describe("dependentsOf", () => {

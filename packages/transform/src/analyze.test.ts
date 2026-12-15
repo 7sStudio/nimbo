@@ -33,6 +33,21 @@ describe("analyze", () => {
 
   it("throws the same errors as transform", () => {
     expect(() => analyze("const x = ;")).toThrow(InvalidSyntax);
+    expect(() => analyze("const x;")).toThrow(InvalidSyntax);
+    expect(() => analyze("return 1;")).toThrow(InvalidSyntax);
     expect(() => analyze("let __scope")).toThrow(ReservedName);
+  });
+
+  it("refreshes LRU recency on cache hits rather than evicting FIFO", () => {
+    const hot = "const __lru_hot__ = 1";
+    const cold = "const __lru_cold__ = 2";
+    const firstHot = analyze(hot);
+    const firstCold = analyze(cold);
+    for (let i = 0; i < 400; i += 1) analyze(`const __lru_a_${String(i)} = ${String(i)}`);
+    // Touch `hot` so it moves to MRU before the cache reaches capacity 512.
+    expect(analyze(hot)).toBe(firstHot);
+    for (let i = 0; i < 200; i += 1) analyze(`const __lru_b_${String(i)} = ${String(i)}`);
+    expect(analyze(hot)).toBe(firstHot);
+    expect(analyze(cold)).not.toBe(firstCold);
   });
 });

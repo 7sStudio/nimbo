@@ -15,8 +15,80 @@ export const isLiveKey = (value: string): boolean => /^(?:sk|rk)_live_/u.test(va
 export const patternMaxLength = 200;
 export const patternsMax = 32;
 
-// A quantified group with a quantifier inside, `(a+)+` or `(\w*)*`: the classic catastrophic backtracking shape.
-const nestedQuantifier = /\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)(?:[+*]|\{\d+,\d*\})/u;
+const curlyQuantifier = /^\{(\d+)(?:,(\d*))?\}/u;
+
+function quantifierSpan(
+  source: string,
+  at: number,
+): { readonly len: number; readonly repeats: boolean } {
+  const ch = source[at];
+  if (ch === "+" || ch === "*") {
+    return { len: source[at + 1] === "?" ? 2 : 1, repeats: true };
+  }
+  if (ch === "?") {
+    return { len: source[at + 1] === "?" ? 2 : 1, repeats: false };
+  }
+  if (ch === "{") {
+    const match = curlyQuantifier.exec(source.slice(at));
+    if (match) {
+      const min = Number(match[1]);
+      const maxPart = match[2];
+      const repeats = maxPart === undefined ? min > 1 : maxPart === "" || Number(maxPart) > 1;
+      const baseLen = match[0].length;
+      return { len: source[at + baseLen] === "?" ? baseLen + 1 : baseLen, repeats };
+    }
+  }
+  return { len: 0, repeats: false };
+}
+
+// A quantified group with a repetition quantifier inside at any group nesting depth (`(a+)+`, `((a)+)+`, `((a+))+`).
+function hasNestedQuantifier(source: string): boolean {
+  let inCharClass = false;
+  const stack: { hasInnerQuantifier: boolean }[] = [];
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (inCharClass) {
+      if (ch === "]") inCharClass = false;
+      continue;
+    }
+    if (ch === "[") {
+      inCharClass = true;
+      continue;
+    }
+    if (ch === "(") {
+      stack.push({ hasInnerQuantifier: false });
+      if (source[i + 1] === "?") i += 1;
+      continue;
+    }
+    if (ch === ")") {
+      const group = stack.pop();
+      const after = quantifierSpan(source, i + 1);
+      if (after.repeats) {
+        if (group?.hasInnerQuantifier === true) return true;
+        const parent = stack.at(-1);
+        if (parent !== undefined) parent.hasInnerQuantifier = true;
+      } else if (group?.hasInnerQuantifier === true) {
+        const parent = stack.at(-1);
+        if (parent !== undefined) parent.hasInnerQuantifier = true;
+      }
+      i += after.len;
+      continue;
+    }
+    const quant = quantifierSpan(source, i);
+    if (quant.len > 0) {
+      if (quant.repeats) {
+        const top = stack.at(-1);
+        if (top !== undefined) top.hasInnerQuantifier = true;
+      }
+      i += quant.len - 1;
+    }
+  }
+  return false;
+}
 
 /** Why an extra pattern is refused, or undefined for one that redaction can use. */
 export function patternProblem(source: string): string | undefined {
@@ -29,7 +101,7 @@ export function patternProblem(source: string): string | undefined {
   } catch (error) {
     return `${source} is not a regular expression: ${error instanceof Error ? error.message : String(error)}`;
   }
-  if (nestedQuantifier.test(source))
+  if (hasNestedQuantifier(source))
     return `${source} repeats a group that repeats itself, which can take forever to match: write it without the nested quantifier`;
   if (compiled.test(""))
     return `${source} matches the empty string, so it would mask every position`;

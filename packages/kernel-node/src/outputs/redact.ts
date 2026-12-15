@@ -77,8 +77,10 @@ const inspectCut = /(['"`])\.\.\. \d+ more characters?/g;
 /** The shortest secret start masked before an inspect cut: three characters say nothing of a secret. */
 const minPartial = 4;
 
-/** `before` with a secret's start at its end masked, or `before` itself. */
-function maskPartial(before: string, literals: readonly string[]): string {
+/** `before` with a secret's start (or partial AWS IAM key) at its end masked, or `before` itself. */
+const partialAwsTail = /\bAKIA[0-9A-Z]{0,15}$/;
+
+function maskPartial(before: string, literals: readonly string[], checkAwsPrefix: boolean): string {
   let longest = 0;
   for (const literal of literals) {
     for (
@@ -92,6 +94,10 @@ function maskPartial(before: string, literals: readonly string[]): string {
         break;
       }
     }
+  }
+  if (checkAwsPrefix) {
+    const awsMatch = partialAwsTail.exec(before);
+    if (awsMatch !== null && awsMatch[0].length > longest) longest = awsMatch[0].length;
   }
   return longest === 0 ? before : `${before.slice(0, before.length - longest)}${secretMask}`;
 }
@@ -182,16 +188,6 @@ export function createRedactor(secrets: Iterable<string>, options: RedactorOptio
       at = Math.min(...split.map(([start]) => start));
     }
   };
-  const inspected = (text: string): string => {
-    if (literals.length === 0) return text;
-    let out = "";
-    let from = 0;
-    for (const match of text.matchAll(inspectCut)) {
-      out += maskPartial(text.slice(from, match.index), literals);
-      from = match.index;
-    }
-    return out + text.slice(from);
-  };
   const prefixHeads =
     options.matchKeyPrefixes === false
       ? []
@@ -214,24 +210,54 @@ export function createRedactor(secrets: Iterable<string>, options: RedactorOptio
           "AIza",
           "AKIA",
         ];
-  const activeTokenTail =
-    options.matchKeyPrefixes === false ? undefined : new RegExp(`${keyPrefixPattern}$`);
-  const candidates = [...hidden, ...prefixHeads];
+  const inspectedLiterals = options.reveal === true ? always : [...literals, ...prefixHeads];
+  const checkAwsInInspected = options.reveal !== true && options.matchKeyPrefixes !== false;
+  const inspected = (text: string): string => {
+    if (inspectedLiterals.length === 0 && !checkAwsInInspected) return text;
+    let out = "";
+    let from = 0;
+    for (const match of text.matchAll(inspectCut)) {
+      out += maskPartial(text.slice(from, match.index), inspectedLiterals, checkAwsInInspected);
+      from = match.index;
+    }
+    return out + text.slice(from);
+  };
+  const checkKeyPrefixesInStream = options.reveal !== true && options.matchKeyPrefixes !== false;
+  const activeTokenTail = checkKeyPrefixesInStream ? new RegExp(`${keyPrefixPattern}$`) : undefined;
+  const streamCandidates = options.reveal === true ? always : [...hidden, ...prefixHeads];
+  const streamExtra = options.reveal === true ? [] : extra;
+  const patternMayMatchNewline = streamExtra.some((re) => /\\(?:n|r|s)|\[\^/u.test(re.source));
+  const maxPatternHold = 256;
   const streamCut = (text: string): number => {
-    if (text.length === 0 || (candidates.length === 0 && activeTokenTail === undefined))
+    if (
+      text.length === 0 ||
+      (streamCandidates.length === 0 && activeTokenTail === undefined && streamExtra.length === 0)
+    ) {
       return text.length;
+    }
     let hold = 0;
     if (activeTokenTail !== undefined) {
       const match = activeTokenTail.exec(text);
       if (match !== null && match[0].length > hold) hold = match[0].length;
+      const awsMatch = partialAwsTail.exec(text);
+      if (awsMatch !== null && awsMatch[0].length > hold) hold = awsMatch[0].length;
     }
-    for (const candidate of candidates) {
+    for (const candidate of streamCandidates) {
       const max = Math.min(candidate.length - 1, text.length);
       for (let len = max; len > hold; len -= 1) {
         if (text.endsWith(candidate.slice(0, len))) {
           hold = len;
           break;
         }
+      }
+    }
+    if (streamExtra.length > 0) {
+      if (patternMayMatchNewline) {
+        hold = Math.max(hold, Math.min(text.length, maxPatternHold));
+      } else {
+        const lastNewline = text.lastIndexOf("\n");
+        const tailLen = lastNewline === -1 ? text.length : text.length - (lastNewline + 1);
+        hold = Math.max(hold, Math.min(tailLen, maxPatternHold));
       }
     }
     return text.length - hold;

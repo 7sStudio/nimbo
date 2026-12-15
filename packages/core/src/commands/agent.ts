@@ -8,6 +8,7 @@ import {
   AgentProviderId,
   AgentProviderInfo,
   AgentScope,
+  AgentToolMode,
 } from "../model/agent.js";
 import { CellId, NotebookRef } from "../model/ids.js";
 import { defineCommand } from "./define.js";
@@ -56,6 +57,7 @@ export const agentPrompt = defineCommand({
     effort: z.string().min(1).optional(),
     mentions: z.array(AgentMention).readonly().optional(),
     scope: AgentScope.optional(),
+    tools: AgentToolMode.optional(),
   }),
   output: z.object({
     runId: z.string(),

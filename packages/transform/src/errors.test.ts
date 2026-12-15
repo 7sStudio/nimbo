@@ -53,6 +53,14 @@ describe("InvalidSyntax", () => {
     if (!(error instanceof InvalidSyntax)) throw new Error("expected InvalidSyntax");
     expect(error.data.line).toBe(2);
   });
+
+  it.each(["const x;", "let { a };", "return 1;", "break;", "continue;"])(
+    "rejects grammar error %s identically in transform and analyze",
+    (source) => {
+      const error = thrown(source);
+      expect(error).toBeInstanceOf(InvalidSyntax);
+    },
+  );
 });
 
 describe("DefaultExport", () => {

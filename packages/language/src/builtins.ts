@@ -215,8 +215,14 @@ declare module "*.css" {
   export default css;
 }
 declare module "nimbo:bridge" {
-  /** A server export as a client cell receives it: a function answers through a promise, data crosses as it is. */
-  export type Remote<T> = T extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : T;
+  /** A server export as a client cell receives it: class constructors cannot cross, functions become async, data crosses as it is. */
+  export type Remote<T> = T extends abstract new (...args: any[]) => any
+    ? never
+    : T extends (...args: infer A) => infer R
+      ? (...args: A) => Promise<Awaited<R>>
+      : T;
+  /** Preserves a single-signature generic function's type parameters across the bridge while linking to the server export. */
+  export type RemoteGeneric<_Original, AsyncSig> = AsyncSig;
 }
 `;
 }

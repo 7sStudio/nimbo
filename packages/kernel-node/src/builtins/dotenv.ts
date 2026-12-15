@@ -9,7 +9,7 @@ export const maxEnvBytes = 1024 * 1024;
 const assignment = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*?)\s*$/s;
 const skipped = /^\s*(?:#.*)?$/;
 
-/** The text between double quotes with `\"`, `\\` and `\n` unescaped, or undefined when no quote closes it. */
+/** The text between double quotes with `\"`, `\\`, `\n`, and `\r` unescaped, or undefined when no quote closes it. */
 function doubleQuoted(raw: string): string | undefined {
   let out = "";
   for (let index = 1; index < raw.length; index += 1) {
@@ -20,7 +20,14 @@ function doubleQuoted(raw: string): string | undefined {
       continue;
     }
     const next = raw.charAt(index + 1);
-    out += next === "n" ? "\n" : next === '"' || next === "\\" ? next : `\\${next}`;
+    out +=
+      next === "n"
+        ? "\n"
+        : next === "r"
+          ? "\r"
+          : next === '"' || next === "\\"
+            ? next
+            : `\\${next}`;
     index += 1;
   }
   return undefined;

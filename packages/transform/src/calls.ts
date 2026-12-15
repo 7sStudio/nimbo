@@ -1,6 +1,7 @@
 // Calls, optional calls and tagged templates of a scoped name → `(0, __scope.f)…`, and dynamic `import()`.
 import ts from "typescript";
 
+import { isJsonSpecifier, jsonImportOptions } from "./imports.js";
 import { isReferencePosition } from "./references.js";
 import type { Rewrite } from "./rewrite.js";
 import { reference } from "./rewrite.js";
@@ -28,9 +29,15 @@ function dynamicImport(
   args: ts.NodeArray<ts.Expression>,
 ) {
   const [specifier] = node.arguments;
-  if (specifier && ts.isStringLiteralLike(specifier)) rewrite.recorder.import(specifier.text);
+  let finalArgs: readonly ts.Expression[] = args;
+  if (specifier && ts.isStringLiteralLike(specifier)) {
+    rewrite.recorder.import(specifier.text);
+    if (args.length === 1 && isJsonSpecifier(specifier.text)) {
+      finalArgs = [...args, jsonImportOptions(rewrite.factory)];
+    }
+  }
   const load = rewrite.scoped("__import", node.expression);
-  return rewrite.factory.updateCallExpression(node, load, node.typeArguments, args);
+  return rewrite.factory.updateCallExpression(node, load, node.typeArguments, finalArgs);
 }
 
 /** The call rules; `undefined` when the call needs no rule beyond visiting its children. */

@@ -2,7 +2,7 @@
 // explicitly invalidated) or `?v=<mtime>` to transitive local workspace imports (`./...`, `../...`,
 // `#...`) outside node_modules and .nimbo so editing any local helper module takes effect on the
 // next cell re-run without restarting the kernel.
-import { statSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,13 +47,24 @@ export function cacheBustedUrl(
   return mtime === undefined ? url : `${base}?v=${String(mtime)}`;
 }
 
+function canonicalPath(path: string): string {
+  const abs = resolve(path);
+  try {
+    return realpathSync(abs);
+  } catch {
+    return abs;
+  }
+}
+
 /** Registers synchronous ESM resolve hooks for transitive workspace hot-reload; returns an unregister handle. */
 export function registerWorkspaceHooks(
   workspace: string,
   moduleVersions?: ModuleVersionReader,
 ): { readonly deregister: () => void } {
-  const root = resolve(workspace);
-  const loaderPath = join(root, ".nimbo", "loader.mjs");
+  const rawRoot = resolve(workspace);
+  const root = canonicalPath(workspace);
+  const rawLoaderPath = join(rawRoot, ".nimbo", "loader.mjs");
+  const realLoaderPath = join(root, ".nimbo", "loader.mjs");
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
       const resolved = nextResolve(specifier, context);
@@ -62,14 +73,16 @@ export function registerWorkspaceHooks(
       }
       const parentPath = pathFromFileUrl(context.parentURL);
       if (parentPath === undefined) return resolved;
-      const parentIsWorkspace = isWorkspaceModulePath(root, parentPath);
-      const parentIsLoader = resolve(parentPath) === loaderPath;
+      const parentIsWorkspace = isWorkspaceModulePath(rawRoot, parentPath);
+      const canonicalParent = canonicalPath(parentPath);
+      const parentIsLoader =
+        canonicalParent === realLoaderPath || resolve(parentPath) === rawLoaderPath;
       if (!parentIsWorkspace && !parentIsLoader) return resolved;
       const resolvedPath = pathFromFileUrl(resolved.url);
       if (resolvedPath !== undefined && parentIsWorkspace) {
         moduleVersions?.recordImport(parentPath, resolvedPath);
       }
-      const busted = cacheBustedUrl(root, resolved.url, moduleVersions);
+      const busted = cacheBustedUrl(rawRoot, resolved.url, moduleVersions);
       return busted === resolved.url ? resolved : { ...resolved, url: busted };
     },
   });

@@ -27,21 +27,24 @@ export type ParseResult =
 
 const emptyHeader = "// nimbo notebook";
 const headerPattern = /^\/\/ %%\s+\[(server|client|markdown)\](?:\s+(.*))?$/u;
+const codeEscapePattern = /^\/\/ (\\*)%%(\s+\[)/u;
+const codeUnescapePattern = /^\/\/ \\(\\*%%\s+\[)/u;
 
+// Bijective backslash-doubling escapes so user code holding `// \%% [` or markdown holding `*\/` round-trips intact.
 const escapeCode = (source: string): string =>
   source
     .split("\n")
-    .map((line) => (line.startsWith("// %% [") ? `// \\%% [${line.slice(7)}` : line))
+    .map((line) => line.replace(codeEscapePattern, "// \\$1%%$2"))
     .join("\n");
 
 const unescapeCode = (source: string): string =>
   source
     .split("\n")
-    .map((line) => (line.startsWith("// \\%% [") ? `// %% [${line.slice(8)}` : line))
+    .map((line) => line.replace(codeUnescapePattern, "// $1"))
     .join("\n");
 
-const escapeMarkdown = (source: string): string => source.replaceAll("*/", "*\\/");
-const unescapeMarkdown = (source: string): string => source.replaceAll("*\\/", "*/");
+const escapeMarkdown = (source: string): string => source.replace(/\*(\\*)\//gu, "*\\$1/");
+const unescapeMarkdown = (source: string): string => source.replace(/\*\\(\\*)\//gu, "*$1/");
 
 function formatHeader(cell: DocumentCell): string {
   const parts = [`// %% [${cell.type}]`, `id=${cell.id}`];
@@ -131,13 +134,18 @@ function parseAttrs(raw: string): ParsedAttrs {
   return id === undefined ? { meta } : { id, meta };
 }
 
+const multilineBlockComment = /^\/\*\n([\s\S]*)\n\*\/\s*$/u;
+const inlineBlockComment = /^\/\*([\s\S]*)\*\/\s*$/u;
+
 function unwrapMarkdown(body: string): string {
   if (body === "") return "";
-  if (body.startsWith("/*\n") && body.endsWith("\n*/")) {
-    return unescapeMarkdown(body.slice(3, -3));
+  const multiline = multilineBlockComment.exec(body);
+  if (multiline !== null) {
+    return unescapeMarkdown(multiline[1] ?? "");
   }
-  if (body.startsWith("/*") && body.endsWith("*/")) {
-    return unescapeMarkdown(body.slice(2, -2).trim());
+  const inline = inlineBlockComment.exec(body);
+  if (inline !== null) {
+    return unescapeMarkdown((inline[1] ?? "").trim());
   }
   const lines = body.split("\n");
   if (lines.every((line) => line.startsWith("// ") || line === "//")) {
@@ -165,14 +173,21 @@ const isCellType = (value: string): value is CellType =>
 
 /** Parses a plain-text `.nimbo.ts` notebook into a `NotebookDocument`. */
 export function parsePlainText(text: string, options: ParseOptions): ParseResult {
-  const normalized = text.replace(/\r\n?/gu, "\n");
+  const withoutBom = text.startsWith("\uFEFF") ? text.slice(1) : text;
+  const normalized = withoutBom.replace(/\r\n?/gu, "\n");
   const withoutFinalNewline = normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized;
   const lines = withoutFinalNewline === "" ? [] : withoutFinalNewline.split("\n");
 
   const sections: RawSection[] = [];
   let current: RawSection | undefined;
+  let inMarkdownComment = false;
 
   for (const [index, line] of lines.entries()) {
+    if (inMarkdownComment) {
+      current?.bodyLines.push(line);
+      if (line.includes("*/")) inMarkdownComment = false;
+      continue;
+    }
     const match = headerPattern.exec(line);
     if (match) {
       const rawType = match[1] ?? "";
@@ -191,7 +206,18 @@ export function parsePlainText(text: string, options: ParseOptions): ParseResult
       sections.push(current);
       continue;
     }
-    if (current !== undefined) current.bodyLines.push(line);
+    if (current !== undefined) {
+      if (
+        current.type === "markdown" &&
+        current.bodyLines.every((existing) => existing.trim() === "")
+      ) {
+        const trimmedStart = line.trimStart();
+        if (trimmedStart.startsWith("/*") && !trimmedStart.slice(2).includes("*/")) {
+          inMarkdownComment = true;
+        }
+      }
+      current.bodyLines.push(line);
+    }
   }
 
   if (sections.length === 0) {

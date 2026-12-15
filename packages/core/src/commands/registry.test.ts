@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { cellRun } from "./cell.js";
 import { commandNamePattern, descriptionParts } from "./define.js";
-import { notebookRun } from "./notebook.js";
 import { expected } from "./fixtures/expected.js";
+import registryGolden from "./fixtures/registry.json" with { type: "json" };
+import { registryJsonSchema } from "./jsonSchema.js";
+import { notebookGet, notebookRun } from "./notebook.js";
 import { commandByName, commandNames, commands, publicCommands } from "./registry.js";
 
 const tagged = (tag: "mutating" | "destructive" | "internal" | "streaming" | "idempotent") =>
@@ -224,5 +226,32 @@ describe("the input schemas", () => {
         query: [{ key: "k", op: "exists" }],
       }).success,
     ).toBe(true);
+    expect(
+      commandByName("agent.prompt")?.input.safeParse({
+        notebook: "d",
+        prompt: "explain",
+        tools: "core",
+      }).success,
+    ).toBe(true);
+    expect(
+      commandByName("agent.prompt")?.input.safeParse({
+        notebook: "d",
+        prompt: "explain",
+        tools: "all",
+      }).success,
+    ).toBe(true);
+    expect(
+      commandByName("agent.prompt")?.input.safeParse({
+        notebook: "d",
+        prompt: "explain",
+        tools: "unsafe",
+      }).success,
+    ).toBe(false);
+    expect(notebookGet.output.shape.seq.safeParse(0).success).toBe(true);
+    expect(notebookGet.output.shape.seq.safeParse(-1).success).toBe(false);
+  });
+
+  it("matches the committed registry.json schema contract", () => {
+    expect(JSON.parse(JSON.stringify(registryJsonSchema()))).toEqual(registryGolden);
   });
 });

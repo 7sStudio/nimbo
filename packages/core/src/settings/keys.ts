@@ -66,6 +66,7 @@ export const settingsKeys = [
   "agent.model",
   "agent.onProviderSwitch",
   "agent.scope",
+  "agent.tools",
   "agent.http.baseUrl",
   "agent.http.model",
   "agent.http.format",

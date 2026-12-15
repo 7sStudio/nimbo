@@ -3,7 +3,7 @@ import { DefaultExport, UnsupportedSyntax } from "@jsnb/core";
 import ts from "typescript";
 
 import { convertClass, convertFunction, hasModifier } from "./declarations.js";
-import { convertExport } from "./exports.js";
+import { convertExport, hasRuntimeExport } from "./exports.js";
 import { convertImport } from "./imports.js";
 import type { Rewrite } from "./rewrite.js";
 import { exportStatement } from "./rewrite.js";
@@ -87,6 +87,28 @@ function isDropped(statement: ts.Statement): boolean {
   );
 }
 
+/** True when `statement` emits runtime code rather than vanishing as type-only/ambient syntax. */
+function isRuntimeStatement(statement: ts.Statement, rewrite: Rewrite): boolean {
+  if (isDropped(statement)) return false;
+  if (
+    ts.isImportDeclaration(statement) &&
+    statement.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
+  ) {
+    return false;
+  }
+  if (ts.isExportDeclaration(statement)) {
+    if (statement.isTypeOnly) return false;
+    if (
+      !statement.moduleSpecifier &&
+      statement.exportClause &&
+      ts.isNamedExports(statement.exportClause)
+    ) {
+      return hasRuntimeExport(statement.exportClause, rewrite);
+    }
+  }
+  return true;
+}
+
 function convert(statement: ts.Statement, tools: Tools): ts.Statement[] {
   const { rewrite, visit } = tools;
   reject(statement, rewrite);
@@ -130,7 +152,7 @@ export function rewriteStatements(rewrite: Rewrite): ts.SourceFile {
     rewrite,
     visit,
     variables: createVariableRules(rewrite, visit),
-    last: statements.at(-1),
+    last: statements.findLast((s) => isRuntimeStatement(s, rewrite)),
   };
   const hoisted: ts.Statement[] = [];
   const body: ts.Statement[] = [];

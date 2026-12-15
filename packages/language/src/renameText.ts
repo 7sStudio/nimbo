@@ -69,7 +69,13 @@ export function renameTexts(
   to: string,
   kind: string,
 ): Map<number, string | null> {
-  const file = ts.createSourceFile(cell.fileName, cell.text, ts.ScriptTarget.ESNext, true);
+  const file = ts.createSourceFile(
+    cell.fileName,
+    cell.text,
+    ts.ScriptTarget.ESNext,
+    true,
+    cell.realm === "client" ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
   const property = propertyKinds.has(kind);
   return new Map(
     offsets.map((offset) => [offset, textAt(identifierAt(file, offset), to, property)]),

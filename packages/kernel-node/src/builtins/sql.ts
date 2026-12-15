@@ -5,7 +5,7 @@ import { extname, resolve } from "node:path";
 import type { SQLInputValue } from "node:sqlite";
 import { DatabaseSync } from "node:sqlite";
 
-export type SqlRow = Record<string, unknown>;
+type SqlRow = Record<string, unknown>;
 
 export type SqlFunction = {
   (strings: TemplateStringsArray, ...values: readonly unknown[]): SqlRow[];
@@ -50,12 +50,37 @@ function toPlainRow(raw: unknown): SqlRow {
   return out;
 }
 
+type CsvCell = { readonly value: string; readonly quoted: boolean };
+
+const safeNumericLiteral = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u;
+
+function coerceCsvField(cell: CsvCell | undefined): unknown {
+  if (cell === undefined) return null;
+  if (cell.quoted) return cell.value;
+  const raw = cell.value.trim();
+  if (raw === "") return null;
+  if (safeNumericLiteral.test(raw)) {
+    const num = Number(raw);
+    if (!raw.includes(".")) {
+      return Number.isSafeInteger(num) ? num : raw;
+    }
+    return Number.isFinite(num) ? num : raw;
+  }
+  return raw;
+}
+
 /** Lightweight RFC 4180 delimited parser for `sql.load(table, "data.csv" | "data.tsv")`. */
 function parseDelimited(text: string, delimiter: "," | "\t" = ","): SqlRow[] {
-  const rows: string[][] = [];
-  let row: string[] = [];
+  const rows: CsvCell[][] = [];
+  let row: CsvCell[] = [];
   let field = "";
   let inQuotes = false;
+  let wasQuoted = false;
+  const pushField = (): void => {
+    row.push({ value: field, quoted: wasQuoted });
+    field = "";
+    wasQuoted = false;
+  };
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (inQuotes) {
@@ -67,40 +92,48 @@ function parseDelimited(text: string, delimiter: "," | "\t" = ","): SqlRow[] {
       } else {
         field += ch ?? "";
       }
-    } else if (ch === '"') {
+    } else if (ch === '"' && !wasQuoted && field.trim() === "") {
       inQuotes = true;
-    } else if (ch === delimiter) {
-      row.push(field);
+      wasQuoted = true;
       field = "";
+    } else if (ch === delimiter) {
+      pushField();
     } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && text[i + 1] === "\n") i += 1;
-      row.push(field);
-      field = "";
-      if (row.some((cell) => cell !== "")) rows.push(row);
+      pushField();
+      if (row.some((cell) => cell.quoted || cell.value !== "")) rows.push(row);
       row = [];
+    } else if (wasQuoted && (ch === " " || ch === "\t")) {
+      // Ignore trailing spaces after a closing quote before the next delimiter or newline.
     } else {
       field += ch ?? "";
     }
   }
-  row.push(field);
-  if (row.some((cell) => cell !== "")) rows.push(row);
+  pushField();
+  if (row.some((cell) => cell.quoted || cell.value !== "")) rows.push(row);
   const [header, ...body] = rows;
   if (header === undefined || header.length === 0) return [];
+  const seen = new Set<string>();
   const cols = header.map((col, idx) => {
-    const cleaned = col
+    const cleaned = col.value
       .trim()
       .replace(/[^A-Za-z0-9_]+/gu, "_")
       .replace(/^_+|_+$/gu, "");
-    return cleaned === "" || /^\d/u.test(cleaned) ? `col_${String(idx + 1)}` : cleaned;
+    const base = cleaned === "" || /^\d/u.test(cleaned) ? `col_${String(idx + 1)}` : cleaned;
+    let name = base;
+    let suffix = 2;
+    while (seen.has(name.toLowerCase())) {
+      name = `${base}_${String(suffix)}`;
+      suffix += 1;
+    }
+    seen.add(name.toLowerCase());
+    return name;
   });
   return body.map((cells) => {
     const record: SqlRow = {};
     for (let i = 0; i < cols.length; i += 1) {
       const col = cols[i] ?? `col_${String(i + 1)}`;
-      const raw = (cells[i] ?? "").trim();
-      if (raw === "") record[col] = null;
-      else if (/^-?\d+(?:\.\d+)?$/u.test(raw)) record[col] = Number(raw);
-      else record[col] = raw;
+      record[col] = coerceCsvField(cells[i]);
     }
     return record;
   });
@@ -141,14 +174,7 @@ export function createSql(cwd: string): SqlFunction {
   const query = (statement: string, params: readonly unknown[] = []): SqlRow[] => {
     const stmt = db().prepare(statement);
     const args = params.map(toSqlValue);
-    const trimmed = statement.trimStart().toUpperCase();
-    const reads =
-      trimmed.startsWith("SELECT") ||
-      trimmed.startsWith("WITH") ||
-      trimmed.startsWith("PRAGMA") ||
-      trimmed.startsWith("EXPLAIN") ||
-      trimmed.includes("RETURNING");
-    if (reads) return stmt.all(...args).map(toPlainRow);
+    if (stmt.columns().length > 0) return stmt.all(...args).map(toPlainRow);
     const info = stmt.run(...args);
     return [{ changes: Number(info.changes), lastInsertRowid: Number(info.lastInsertRowid) }];
   };

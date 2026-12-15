@@ -26,25 +26,29 @@ export type EnvNames = { readonly server: readonly string[]; readonly client: re
 export type NotebookFiles = Lookup & {
   readonly sync: (cells: readonly LanguageCell[], env?: EnvNames) => void;
   readonly scanned: () => readonly ScannedCell[];
+  readonly runQuery: <T>(fn: () => T) => T;
   readonly reset: () => void;
   readonly dispose: () => void;
 };
 
-/** One cell's top-level names, scanned again only when its source changed. */
+/** One cell's top-level names, scanned again only when its source or realm changed. */
 function declarationCache() {
-  const scans = new Map<CellId, { source: string; declarations: CellDeclarations }>();
+  const scans = new Map<CellId, { source: string; type: Realm; declarations: CellDeclarations }>();
   const of = (cell: LanguageCell): CellDeclarations => {
     const cached = scans.get(cell.id);
-    if (cached?.source === cell.source) return cached.declarations;
-    const declarations = scanDeclarations(cell.source);
-    scans.set(cell.id, { source: cell.source, declarations });
+    if (cached?.source === cell.source && cached.type === cell.type) return cached.declarations;
+    const scriptKind = cell.type === "client" ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const declarations = scanDeclarations(cell.source, scriptKind);
+    scans.set(cell.id, { source: cell.source, type: cell.type, declarations });
     return declarations;
   };
   const keep = (ids: ReadonlySet<CellId>): void => {
     for (const id of scans.keys()) if (!ids.has(id)) scans.delete(id);
   };
   const kindIn = (id: CellId, name: string) => scans.get(id)?.declarations.elementKinds.get(name);
-  return { of, keep, kindIn };
+  const isTypeOnlyValueExport = (id: CellId, name: string): boolean =>
+    scans.get(id)?.declarations.typeOnlyValueExports.has(name) === true;
+  return { of, keep, kindIn, isTypeOnlyValueExport };
 }
 
 /** The two realms' language services over one document registry, each created on first use. */
@@ -60,6 +64,7 @@ function realmServices(options: {
     options.documentRegistry ?? ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root);
   const services = new Map<Realm, ts.LanguageService>();
   let config: WorkspaceTsConfig | undefined;
+  let queryDepth = 0;
 
   const dispose = (): void => {
     for (const languageService of services.values()) languageService.dispose();
@@ -68,10 +73,22 @@ function realmServices(options: {
   };
 
   const activeConfig = (): WorkspaceTsConfig => {
-    if (config !== undefined && isWorkspaceConfigCurrent(root, config)) return config;
+    if (config !== undefined && (queryDepth > 0 || isWorkspaceConfigCurrent(root, config))) {
+      return config;
+    }
     dispose();
     config = readWorkspaceConfig(root);
     return config;
+  };
+
+  const runQuery = <T>(fn: () => T): T => {
+    if (queryDepth === 0) activeConfig();
+    queryDepth += 1;
+    try {
+      return fn();
+    } finally {
+      queryDepth -= 1;
+    }
   };
 
   const service = (realm: Realm): ts.LanguageService => {
@@ -87,7 +104,7 @@ function realmServices(options: {
     services.set(realm, created);
     return created;
   };
-  return { service, reset: dispose, dispose };
+  return { service, runQuery, reset: dispose, dispose };
 }
 
 export function createNotebookFiles(options: {
@@ -139,6 +156,7 @@ export function createNotebookFiles(options: {
         source: cell.source,
         fileOf,
         kindIn: scans.kindIn,
+        isTypeOnlyValueExport: scans.isTypeOnlyValueExport,
         declarations: scans.of(cell),
         visibility: visibility(scanned, index),
       }),
@@ -157,6 +175,7 @@ export function createNotebookFiles(options: {
     cells: () => cells,
     scanned: () => scanned,
     service: services.service,
+    runQuery: services.runQuery,
     sync,
     reset: services.reset,
     dispose: services.dispose,

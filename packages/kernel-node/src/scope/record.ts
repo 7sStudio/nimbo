@@ -3,7 +3,7 @@
 
 /** The transform's own calls on `__scope` besides `$peek`; own, non-writable, never shadowed. */
 export type Plumbing = {
-  readonly __import: (specifier: string) => Promise<unknown>;
+  readonly __import: (specifier: string, options?: ImportCallOptions) => Promise<unknown>;
   readonly __export: (name: string, from?: string) => void;
 };
 

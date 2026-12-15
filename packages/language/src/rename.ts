@@ -29,13 +29,22 @@ function bridgeTarget(lookup: Lookup, at: At): Location | undefined {
     const cell = lookup.file(definition.fileName);
     const link = cell?.links.find((candidate) => candidate.declared === definition.textSpan.start);
     if (!cell || !link) continue;
+    const providerCell = lookup.cell(link.provider);
+    if (providerCell !== undefined) {
+      // `findRenameLocations` on `link.target` lands on `as b` for `export { a as b }`, while `getDefinitionAtPosition` jumps to `a`.
+      const targetLocations = find(lookup, "client", cell.fileName, link.target);
+      const providerHit = targetLocations.find(
+        (loc) => loc.fileName === providerCell.fileName && inSource(providerCell, loc.start),
+      );
+      if (providerHit !== undefined) return providerHit;
+    }
     const target = service.getDefinitionAtPosition(cell.fileName, link.target)?.[0];
     if (target) return { fileName: target.fileName, ...target.textSpan };
   }
   return undefined;
 }
 
-/** The client cells' uses of a server name: through each bridge declaration the client service reaches from it. */
+/** The client cells' uses of a server name: through each bridge declaration whose exported name was actually renamed. */
 function acrossBridge(lookup: Lookup, server: readonly Location[]): Location[] {
   if (!lookup.cells().some((cell) => cell.realm === "client")) return [];
   const program = lookup.service("client").getProgram();
@@ -46,12 +55,27 @@ function acrossBridge(lookup: Lookup, server: readonly Location[]): Location[] {
   };
   const start = reachable.find(inCell) ?? reachable[0];
   if (!start) return [];
+  const renamedInProvider = (provider: CellId, name: string): boolean => {
+    const providerCell = lookup.cell(provider);
+    if (!providerCell) return false;
+    return server.some(
+      (loc) =>
+        loc.fileName === providerCell.fileName &&
+        inSource(providerCell, loc.start) &&
+        providerCell.text.slice(loc.start, loc.start + loc.length) === name,
+    );
+  };
   const found = find(lookup, "client", start.fileName, start.start);
-  const uses: Location[] = [...found];
+  const uses: Location[] = [];
   for (const location of found) {
     const cell = lookup.file(location.fileName);
     const link = cell?.links.find((candidate) => candidate.target === location.start);
-    if (cell && link) uses.push(...find(lookup, "client", cell.fileName, link.declared));
+    if (cell && link) {
+      if (!renamedInProvider(link.provider, link.name)) continue;
+      uses.push(location, ...find(lookup, "client", cell.fileName, link.declared));
+    } else if (cell && inSource(cell, location.start)) {
+      uses.push(location);
+    }
   }
   return uses;
 }
@@ -104,6 +128,8 @@ function refusal(lookup: Lookup, at: At, to: string): { refused: string } | { ki
   const definitions = service.getDefinitionAtPosition(at.cell.fileName, at.offset) ?? [];
   if (definitions.some((d) => /\/__nimbo_[^/]*\.d\.ts$/u.test(d.fileName)))
     return no(`${info.displayName} is a built-in of the notebook and cannot be renamed.`);
+  if (definitions.some((d) => lookup.file(d.fileName) === undefined))
+    return no(`${info.displayName} is defined outside the notebook and cannot be renamed.`);
   return { kind: info.kind };
 }
 
@@ -116,6 +142,13 @@ export function rename(lookup: Lookup, at: At, to: string): RenameResult {
   const startCell = bridged ? lookup.file(bridged.fileName) : at.cell;
   if (!startCell) return cannot;
   const own = find(lookup, startCell.realm, startCell.fileName, bridged?.start ?? at.offset);
+  if (
+    own.some(
+      (loc) => lookup.file(loc.fileName) === undefined && !loc.fileName.includes("/__nimbo_"),
+    )
+  ) {
+    return { refused: "Symbols defined outside the notebook cannot be renamed." };
+  }
   const crossed = startCell.realm === "server" ? acrossBridge(lookup, own) : [];
   const result = edits(lookup, [...own, ...crossed], { to, kind: allowed.kind });
   return result.length > 0 ? { edits: result } : cannot;

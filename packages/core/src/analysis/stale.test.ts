@@ -93,6 +93,30 @@ describe("staleReason", () => {
     expect(reason("c_000003", false)).toBe("b changed in cell 2");
     expect(reason("c_000001", false)).toBe("");
   });
+
+  it("reports aliased or re-exported server symbols via upstream exports", () => {
+    const aliased = buildGraph([
+      {
+        id: "c_000001",
+        type: "server",
+        analysis: { ...emptyAnalysis(), defines: ["internalFn"], exports: ["publicFn"], uses: [] },
+      },
+      {
+        id: "c_000002",
+        type: "client",
+        analysis: { ...emptyAnalysis(), defines: [], exports: [], uses: ["publicFn"] },
+      },
+    ]);
+    const aliasedById = new Map(aliased.cells.map((each) => [each.id, each]));
+    expect(
+      staleReason(
+        aliasedById.get("c_000002"),
+        (id) => aliasedById.get(id),
+        false,
+        (id) => aliased.cells.findIndex((each) => each.id === id) + 1,
+      ),
+    ).toBe("publicFn changed in cell 1");
+  });
 });
 
 describe("afterKernelRestart", () => {

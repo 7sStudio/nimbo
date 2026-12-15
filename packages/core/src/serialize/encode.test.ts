@@ -87,6 +87,47 @@ describe("encode with limits", () => {
       nested: [{ $type: "error", name: "Error", message: "key *** leaked" }],
     });
   });
+
+  it("preserves non-UTF-8 binary bytes when redacting and catches secrets straddling bytesPreview", () => {
+    const redact = (text: string) => text.replaceAll("sk_test_123456", "***");
+    const pureBinary = new Uint8Array([0xff, 0xfe, 0x80, 0xc3, 0x28, 0x00]);
+    const unredacted = encode(pureBinary, { redact });
+    expect(unredacted.json).toEqual(encode(pureBinary).json);
+
+    const mixed = new Uint8Array([
+      0xff,
+      0xfe,
+      ...new TextEncoder().encode("key=sk_test_123456"),
+      0x80,
+    ]);
+    const mixedWire = encode(mixed, { redact }).json as {
+      $type: string;
+      length: number;
+      base64: string;
+    };
+    const expectedMixed = new Uint8Array([
+      0xff,
+      0xfe,
+      ...new TextEncoder().encode("key=***"),
+      0x80,
+    ]);
+    expect(mixedWire.length).toBe(expectedMixed.length);
+    expect(mixedWire.base64).toBe((encode(expectedMixed).json as { base64: string }).base64);
+
+    // "hello " (6 bytes) + "sk_test_123456" (14 bytes) straddles bytesPreview = 10.
+    const straddling = new TextEncoder().encode("hello sk_test_123456 world");
+    const straddledWire = encode(straddling, { bytesPreview: 10, redact }).json as {
+      $type: string;
+      length: number;
+      base64: string;
+    };
+    const decodedPreview = new TextDecoder().decode(
+      Uint8Array.from(atob(straddledWire.base64), (c) => c.charCodeAt(0)),
+    );
+    expect(decodedPreview).not.toContain("sk_");
+    expect(decodedPreview).toBe("hello *** ");
+    expect(straddledWire.length).toBe(10);
+  });
 });
 
 describe("encode with refs", () => {

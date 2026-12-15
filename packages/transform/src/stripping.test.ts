@@ -51,6 +51,17 @@ describe("lowering", () => {
     expect(out).toContain("__scope).dec.bind");
     expect(out).toContain("__scope).mark.bind");
     expect(out).not.toContain("@dec");
+
+    const sameName = code("@Foo class Foo {}");
+    expect(sameName).toContain("__scope).Foo.bind");
+  });
+
+  it("keeps the cell return value when trailing type, interface, declare, or export type follow", () => {
+    expect(code("const x = 1\nx + 2\ntype Result = number")).toContain("return (__scope.x + 2);");
+    expect(code("42\ninterface Row { id: string }\nexport { Row }")).toContain("return (42);");
+    expect(
+      code('42\ndeclare const z: number\nimport type { T } from "p"\nexport type { T }'),
+    ).toContain("return (42);");
   });
 
   it("rewrites a free name under an instantiation expression", () => {

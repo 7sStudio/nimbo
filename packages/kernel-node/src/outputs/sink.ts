@@ -66,10 +66,24 @@ function fitBytes(text: string, budget: number): string {
   return text.slice(0, index);
 }
 
+type RetiredBudget = { readonly bytes: number; readonly truncated: boolean };
+const retiredBudgetLimit = 2048;
+
 /** A sink over `options.send`. */
 export function createSink(options: SinkOptions): Sink {
   const states = new Map<ExecutionId, State>();
   const latest = new Map<CellId, ExecutionId>();
+  // Keeps cumulative byte/truncation counters for superseded executions so late >16ms logs cannot reset `bytes: 0`.
+  const retired = new Map<ExecutionId, RetiredBudget>();
+
+  const rememberRetired = (execution: ExecutionId, budget: RetiredBudget): void => {
+    retired.delete(execution);
+    if (retired.size >= retiredBudgetLimit) {
+      const oldest = retired.keys().next().value;
+      if (oldest !== undefined) retired.delete(oldest);
+    }
+    retired.set(execution, budget);
+  };
 
   const sendSegment = (execution: ExecutionId, state: State, segment: Segment): void => {
     const { send, redact, rewrite, maxStreamBytes } = options;
@@ -110,9 +124,10 @@ export function createSink(options: SinkOptions): Sink {
       if (state.truncated) break;
       sendSegment(execution, state, segment);
     }
-    // An execution that is no longer its cell's latest keeps no state once its late text is out.
+    // An execution that is no longer its cell's latest drops its segment buffer while keeping its cumulative budget.
     const current = latest.get(state.cell);
     if (state.segments.length === 0 && current !== undefined && current !== execution) {
+      rememberRetired(execution, { bytes: state.bytes, truncated: state.truncated });
       states.delete(execution);
     }
   };
@@ -125,11 +140,13 @@ export function createSink(options: SinkOptions): Sink {
   const stateOf = (store: SinkStore): State => {
     const known = states.get(store.execution);
     if (known) return known;
+    const prior = retired.get(store.execution);
+    if (prior !== undefined) retired.delete(store.execution);
     const fresh: State = {
       cell: store.cell,
       segments: [],
-      bytes: 0,
-      truncated: false,
+      bytes: prior?.bytes ?? 0,
+      truncated: prior?.truncated ?? false,
       pending: false,
     };
     states.set(store.execution, fresh);
@@ -138,8 +155,11 @@ export function createSink(options: SinkOptions): Sink {
 
   return {
     write: (store, stream, text) => {
+      if (text === "") return;
+      const prior = retired.get(store.execution);
+      if (prior?.truncated === true) return;
       const state = stateOf(store);
-      if (text === "" || state.truncated) return;
+      if (state.truncated) return;
       const last = state.segments.at(-1);
       if (last?.stream === stream) last.text += text;
       else state.segments.push({ stream, text });

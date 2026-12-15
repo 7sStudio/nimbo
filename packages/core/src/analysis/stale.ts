@@ -1,4 +1,5 @@
 // Pure staleness transitions over the graph; every function returns a new map.
+import type { CellType } from "../model/cell.js";
 import type { CellId } from "../model/ids.js";
 import type { Graph, GraphCell } from "./graph.js";
 import { dependentsOf } from "./graph.js";
@@ -52,14 +53,25 @@ export const editedReason = "edited since its last run";
  * cell it depends on defines ("count changed in cell 2"); "" when neither says.
  */
 export function staleReason(
-  cell: Pick<GraphCell, "uses" | "dependsOn"> | undefined,
-  upstream: (id: CellId) => Pick<GraphCell, "defines"> | undefined,
+  cell: (Pick<GraphCell, "uses" | "dependsOn"> & { readonly type?: CellType }) | undefined,
+  upstream: (id: CellId) =>
+    | {
+        readonly type?: CellType;
+        readonly defines: readonly string[];
+        readonly exports?: readonly string[];
+      }
+    | undefined,
   edited: boolean,
   numberOf: (id: CellId) => number,
 ): string {
   if (edited) return editedReason;
   for (const id of cell?.dependsOn ?? []) {
-    const name = upstream(id)?.defines.find((each) => cell?.uses.includes(each));
+    const source = upstream(id);
+    const crossRealm = cell?.type === "client" && source?.type === "server";
+    const name = crossRealm
+      ? source.exports?.find((each) => cell.uses.includes(each))
+      : (source?.defines.find((each) => cell?.uses.includes(each)) ??
+        source?.exports?.find((each) => cell?.uses.includes(each)));
     if (name !== undefined) return `${name} changed in cell ${String(numberOf(id))}`;
   }
   return "";

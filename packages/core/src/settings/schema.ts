@@ -147,6 +147,7 @@ export const settingsShape = {
     z.enum(["carryContext", "new"]).default("carryContext"),
   ),
   "agent.scope": describe("agent.scope", z.enum(["notebook", "workspace"]).default("notebook")),
+  "agent.tools": describe("agent.tools", z.enum(["core", "all"]).default("core")),
   "agent.http.baseUrl": describe(
     "agent.http.baseUrl",
     z
