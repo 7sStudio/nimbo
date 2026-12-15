@@ -32,7 +32,3 @@ export const segment = (label: string): HTMLElement | undefined =>
   [...document.querySelectorAll<HTMLElement>('[data-part="segment"]')].find(
     (s) => s.textContent.trim().split(", ")[0] === label,
   );
-
-/** A button by its text. */
-export const button = (text: string): HTMLElement | undefined =>
-  [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent.trim() === text);

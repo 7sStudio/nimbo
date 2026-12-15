@@ -9,6 +9,10 @@
 @import "@jsnb/tokens/viewer.css";
 
 @layer tokens {
+  .jsnb-ov:where(:not([data-jsnb-tokens] *)) {
+    color-scheme: light dark;
+  }
+
   .jsnb-ov[data-theme="light"] {
     color-scheme: light;
   }
