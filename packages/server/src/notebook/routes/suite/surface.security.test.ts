@@ -26,10 +26,10 @@ const nothingThere: readonly (readonly [method: string, path: string, body: stri
   ["GET", "/n/", "No route at /n/."],
   ["GET", "/n/other/ping", "No route at /n/other/ping."],
   ["GET", "/n/hooksx/ping", "No route at /n/hooksx/ping."],
-  ["POST", "/n/hooks/ping", "No route for POST /ping"],
-  ["GET", "/n/hooks/nope", "No route for GET /nope"],
+  ["POST", "/n/hooks/ping", "No route at /n/hooks/ping."],
+  ["GET", "/n/hooks/nope", "No route at /n/hooks/nope."],
   ...["/rpc", "/ui/hooks", "/npm/zod", "/outputs/x_00000000/0.json", "/schema/settings.json"].map(
-    (below) => ["GET", `/n/hooks${below}`, `No route for GET ${below}`] as const,
+    (below) => ["GET", `/n/hooks${below}`, `No route at /n/hooks${below}.`] as const,
   ),
 ];
 
@@ -67,7 +67,7 @@ describe("a path below /n/ that climbs out", () => {
 });
 
 describe("the network rules below /n/", () => {
-  it("refuse a foreign Host and a foreign Origin, and let the daemon's own origins and none through", async () => {
+  it("refuse a foreign Host and a foreign Origin, allow Origin: null on /n/ only, and let the daemon's own origins and none through", async () => {
     await withRoutes(async ({ daemon, cell, send }) => {
       await cell(ping);
       const port = String(daemon.server.port);
@@ -76,7 +76,25 @@ describe("the network rules below /n/", () => {
       expect(await status({ host: `evil.example:${port}` })).toBe(403);
       expect(await status({ host: "127.0.0.1:1" })).toBe(403);
       expect(await status({ origin: "https://evil.example" })).toBe(403);
-      expect(await status({ origin: "null" })).toBe(403);
+      expect(await status({ origin: "null" })).toBe(200);
+      expect(
+        (
+          await rawHttp(daemon.server.port, {
+            method: "POST",
+            path: "/rpc",
+            headers: { origin: "null" },
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await rawHttp(daemon.server.port, {
+            method: "POST",
+            path: "/n/../rpc",
+            headers: { origin: "null" },
+          })
+        ).status,
+      ).toBe(403);
       expect(await status({ origin: `http://127.0.0.1:${port}` })).toBe(200);
       expect(await status({ origin: `http://localhost:${port}`, host: `localhost:${port}` })).toBe(
         200,

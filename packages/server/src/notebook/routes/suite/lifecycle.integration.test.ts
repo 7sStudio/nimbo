@@ -64,7 +64,7 @@ describe("a re-run", () => {
       await changed((list) => list.length === 0);
       expect([(await send("/old")).status, (await send("/old")).body]).toEqual([
         404,
-        "No route for GET /old",
+        "No route at /n/hooks/old.",
       ]);
     });
   });
