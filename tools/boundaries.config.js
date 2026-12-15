@@ -140,7 +140,7 @@ export const boundariesRules = {
         allow("output-view:renderers", ["output-view:vue", "output-view:model"]),
         allow("output-view:vue", "output-view:model"),
 
-        // query-json, query-sql: "`engine.ts` is the only import path for hosts" — the package `exports` map
+        // query-json: "`engine.ts` is the only import path for hosts" — the package `exports` map
         // (only "." → index.ts) is what holds hosts to the entry; nothing to encode here.
 
         // ui: "`app/`, `cells/`, `panel/`, `overlays/`, `home/`, `primitives/` → `commands/`, `store/`, `composables/`,

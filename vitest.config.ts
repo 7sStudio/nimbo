@@ -17,8 +17,8 @@ import { scopeTailwindProperties } from "./tools/style-gate/src/tailwindScope.ts
 
 const lines = 90;
 // The floor covers the kernel and the backend data logic only: the format and graph (core), the transform, the kernel,
-// and the two query engines. The UI, the viewer, the client, the server's plumbing, the CLI and MCP have none.
-const floored = ["core", "transform", "kernel-node", "query-json", "query-sql"];
+// and the query engine. The UI, the viewer, the client, the server's plumbing, the CLI and MCP have none.
+const floored = ["core", "transform", "kernel-node", "query-json"];
 const thresholds = Object.fromEntries(
   floored.map((name) => [`packages/${name}/**`, { lines }] as const),
 );

@@ -191,12 +191,6 @@ export default defineConfig([
   },
   // output-view's model has no DOM, no Vue and no Node (tools/boundaries.config.js).
   outputViewModel,
-  // query-sql runs in the page and on the daemon; only its daemon engine (src/node/) imports node:*.
-  {
-    files: ["packages/query-sql/src/**"],
-    ignores: ["packages/query-sql/src/node/**"],
-    rules: { "no-restricted-imports": ["error", noNode] },
-  },
   // client runs anywhere (the page, the CLI, the MCP server); its sources use the platform fetch and
   // WebSocket, never a Node module or Node-only global. Its tests and fixtures stand up a peer on node:http and ws, and
   // its `./node` export (src/node/, the CLI's and the MCP server's shared daemon start) runs in Node only.
@@ -219,12 +213,12 @@ export default defineConfig([
   },
   // Browser and Node globals per package.
   {
-    files: ["packages/{ui,output-view,query-json,query-sql}/src/**"],
+    files: ["packages/{ui,output-view,query-json}/src/**"],
     languageOptions: { globals: globals.browser },
   },
   {
     files: [
-      "packages/{transform,kernel-node,install,server,client,cli,mcp}/src/**",
+      "packages/{transform,kernel-node,server,client,cli,mcp}/src/**",
       "tools/**",
       "*.ts",
       "packages/*/vite.config.ts",

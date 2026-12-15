@@ -52,7 +52,6 @@ const prebundled: Readonly<Record<string, Pick<Project, "optimizeDeps">>> = {
   "runtime-web": { optimizeDeps: ["@jridgewell/trace-mapping", "zod", "fast-check"] },
 };
 
-// query-sql's daemon engine (src/node, on @duckdb/node-api) runs in Node; the rest of the package in Chromium.
 // kernel-node's and server's tests of their built entries run in kernel-node:integration and server:integration below,
 // not in the unit stage.
 // output-view's model runs in Node, so its tests run in a Node project of their own.
@@ -165,9 +164,8 @@ export const projects: readonly Project[] = [
     kind: "node",
     include: ["src/**/*.contract.test.ts"],
   },
-  // The output-view test host (tests/output-view, private, never published): the viewer with query-json's and
-  // query-sql's real engines. In happy-dom on Node: real JSONPath, jq's Node worker and DuckDB
-  // through @jsnb/query-sql/node.
+  // The output-view test host (tests/output-view, private, never published): the viewer with query-json's real engines
+  // in happy-dom on Node.
   {
     name: "output-view-tests",
     root: "tests/output-view",

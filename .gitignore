@@ -2,8 +2,6 @@
 node_modules/
 dist/
 dist-npm/
-# js-debug, fetched at its pinned version by tools/fetch-js-debug.mjs
-packages/server/vendor/
 coverage/
 *.tsbuildinfo
 
