@@ -44,14 +44,26 @@ function readCreateRoot(mod: unknown): CreateRoot | undefined {
   return def !== null && typeof def === "object" ? candidate(def) : undefined;
 }
 
+/** React 18+ `root.render()` commits asynchronously; wait briefly for the initial DOM commit before snapshotting. */
+async function waitForReactCommit(target: HTMLElement, isStale?: () => boolean): Promise<void> {
+  for (let i = 0; i < 6; i += 1) {
+    if (isStale?.() === true || target.childNodes.length > 0) return;
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 8);
+    });
+  }
+}
+
 /** Mounts a React element into `target` using `react-dom/client` and registers unmount via `addDisposer`. */
 export async function mountReactElement(
   element: unknown,
   target: HTMLElement,
   importModule: (specifier: string) => Promise<unknown>,
   addDisposer: (cleanup: () => void) => void,
+  isStale?: () => boolean,
 ): Promise<void> {
   const mod = await importModule("react-dom/client");
+  if (isStale?.() === true) return;
   const createRoot = readCreateRoot(mod);
   if (createRoot === undefined) {
     throw new Error(
@@ -63,6 +75,7 @@ export async function mountReactElement(
   addDisposer(() => {
     root.unmount();
   });
+  await waitForReactCommit(target, isStale);
 }
 
 /** True when `value` is a detached browser Element or DocumentFragment suitable for auto-mounting. */

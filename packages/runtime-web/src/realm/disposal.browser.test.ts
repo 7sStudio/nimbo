@@ -60,6 +60,29 @@ describe("a re-run", () => {
     );
     expect(late.execution).toBe(again.execution);
   });
+  it("removes addEventListener and onclick handlers attached to display.div() on re-run", async () => {
+    const code = [
+      "globalThis.__clicks = (globalThis.__clicks ?? 0);",
+      "const root = display.div();",
+      "root.addEventListener('click', () => { globalThis.__clicks += 1; });",
+      "root.onclick = () => { globalThis.__clicks += 10; };",
+    ].join("\n");
+    Reflect.deleteProperty(globalThis, "__clicks");
+    const first = await world.run(code);
+    await world.run(code, { cell: first.cell });
+    await world.run(code, { cell: first.cell });
+
+    const container = world.realm.containerOf(first.cell);
+    expect(container).toBeDefined();
+    container?.dispatchEvent(new MouseEvent("click"));
+    expect(Reflect.get(globalThis, "__clicks")).toBe(11);
+
+    // Re-running without listeners clears both previous handlers cleanly.
+    await world.run("display.div().textContent = 'clean'", { cell: first.cell });
+    container?.dispatchEvent(new MouseEvent("click"));
+    expect(Reflect.get(globalThis, "__clicks")).toBe(11);
+    Reflect.deleteProperty(globalThis, "__clicks");
+  });
 });
 
 describe("a full reset and detach", () => {

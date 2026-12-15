@@ -12,6 +12,7 @@ import { createBuiltins } from "./builtins.js";
 import type { Disposers } from "./disposers.js";
 import { createDisposers } from "./disposers.js";
 import type { EventListeners } from "./events.js";
+import { guard } from "./guard.js";
 import type { ListenerRegistry } from "./listeners.js";
 import type { PauseClock } from "../bridge/stub.js";
 import type { RealmLimits } from "./options.js";
@@ -68,6 +69,10 @@ export type Run = {
   /** Resolves when a reset or a re-run abandons the run, so realm.execute answers without waiting for it. */
   readonly abandoned: Promise<undefined>;
   readonly abandon: () => void;
+  /** Registers an async render (Mermaid SVG, React mount) to await before taking the DOM snapshot. */
+  readonly trackRender: (promise: Promise<unknown>) => void;
+  /** Waits for registered async renders to settle (bounded by `timeoutMs` and abandonment). */
+  readonly awaitRenders: (timeoutMs?: number) => Promise<void>;
 };
 
 /**
@@ -99,15 +104,63 @@ export function createRun(
   const disposers = createDisposers();
   const bridge = createLayer();
   const defines = new Set<string>();
+  const { promise: abandoned, resolve } = Promise.withResolvers<undefined>();
+  const pendingRenders = new Set<Promise<unknown>>();
+  const trackRender = (promise: Promise<unknown>): void => {
+    const tracked = promise
+      .catch(() => undefined)
+      .finally(() => {
+        pendingRenders.delete(tracked);
+      });
+    pendingRenders.add(tracked);
+  };
+  const awaitRenders = async (timeoutMs = 5_000): Promise<void> => {
+    if (pendingRenders.size === 0 || flags.stale) return;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<void>((done) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        done();
+      }, timeoutMs);
+    });
+    const shouldStop = (): boolean => flags.stale || timedOut;
+    try {
+      while (pendingRenders.size > 0 && !shouldStop()) {
+        await Promise.race([Promise.all([...pendingRenders]), abandoned, deadline]);
+      }
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  };
+  const isStale = (): boolean => flags.stale;
+  const guardCallback = <T>(callback: (value: T) => void): ((value: T) => void) => {
+    const guarded = guard((value: unknown) => {
+      Reflect.apply(callback, undefined, [value]);
+    }, reportError);
+    return (value: T) => {
+      guarded(value);
+    };
+  };
   const ensureContainer = containerOf(context, cell, flags);
   const display = createDisplay(ensureContainer, {
     onControlChange: (immediate) => {
       if (!flags.stale) context.onControlChange?.(cell, immediate);
     },
+    guardCallback,
+    onError: reportError,
+    trackRender,
+    isStale,
     mountReact: (element, target) =>
-      mountReactElement(element, target, context.importModule, (cleanup) => {
-        disposers.add(cleanup);
-      }),
+      mountReactElement(
+        element,
+        target,
+        context.importModule,
+        (cleanup) => {
+          disposers.add(cleanup);
+        },
+        isStale,
+      ),
   });
   const { env, listeners } = context;
   const on = context.events.on({
@@ -136,7 +189,6 @@ export function createRun(
       streams.write("stderr", `redacted a secret in the result of ${fn}\n`);
     },
   };
-  const { promise: abandoned, resolve } = Promise.withResolvers<undefined>();
   return {
     cell,
     execution,
@@ -153,6 +205,8 @@ export function createRun(
     abandon: () => {
       resolve(undefined);
     },
+    trackRender,
+    awaitRenders,
     install: (bindings) => {
       install(bridge, bindings, stubs);
     },

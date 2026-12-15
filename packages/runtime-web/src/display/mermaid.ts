@@ -19,8 +19,17 @@ function applyTheme(el: HTMLElement): void {
   for (const [key, value] of Object.entries(peleTheme)) el.style.setProperty(key, value);
 }
 
+export type MermaidHooks = {
+  readonly trackRender?: (promise: Promise<unknown>) => void;
+  readonly isStale?: () => boolean;
+};
+
 /** Appends a Mermaid diagram container to `parent` and populates it via Pele. */
-export function createMermaid(parent: HTMLElement, source: string): HTMLElement {
+export function createMermaid(
+  parent: HTMLElement,
+  source: string,
+  hooks: MermaidHooks = {},
+): HTMLElement {
   const host = document.createElement("div");
   host.dataset.part = "mermaid";
   host.style.overflowX = "auto";
@@ -29,8 +38,9 @@ export function createMermaid(parent: HTMLElement, source: string): HTMLElement 
   const text = source;
   parent.append(host);
 
-  void renderAsync(text)
+  const rendered = renderAsync(text)
     .then(({ svg }) => {
+      if (hooks.isStale?.() === true) return;
       const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
       const root = parsed.documentElement;
       if (root.tagName.toLowerCase() === "svg") {
@@ -38,10 +48,12 @@ export function createMermaid(parent: HTMLElement, source: string): HTMLElement 
       }
     })
     .catch((error: unknown) => {
+      if (hooks.isStale?.() === true) return;
       const pre = document.createElement("pre");
       pre.textContent = `${error instanceof Error ? error.message : String(error)}\n\n${text}`;
       host.replaceChildren(pre);
     });
+  hooks.trackRender?.(rendered);
 
   return host;
 }

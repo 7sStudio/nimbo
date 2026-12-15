@@ -193,7 +193,9 @@ function renderPie(
       const circle = el("circle", { cx, cy, r: outerR, fill: color });
       circle.append(el("title", {}, `${slice.label}: ${formatTick(slice.value)} (${pct})`));
       svg.append(circle);
-      svg.append(el("circle", { cx, cy, r: innerR, fill: "var(--nimbo-bg, #fff)" }));
+      svg.append(
+        el("circle", { cx, cy, r: innerR, fill: "var(--nimbo-code, var(--nimbo-bg, #fff))" }),
+      );
     } else {
       const end = angle + sweep;
       const x1 = cx + outerR * Math.cos(angle);
@@ -209,7 +211,7 @@ function renderPie(
       const path = el("path", {
         d,
         fill: color,
-        stroke: "var(--nimbo-bg, #fff)",
+        stroke: "var(--nimbo-code, var(--nimbo-bg, #fff))",
         "stroke-width": 1,
       });
       path.append(el("title", {}, `${slice.label}: ${formatTick(slice.value)} (${pct})`));

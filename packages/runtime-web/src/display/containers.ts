@@ -62,35 +62,108 @@ function ownAttributes(container: HTMLElement, cell: string): void {
   container.setAttribute("style", containerStyle);
 }
 
+type TrackedListener = {
+  readonly type: string;
+  readonly listener: EventListenerOrEventListenerObject;
+  readonly capture: boolean;
+};
+
+const captureOf = (options: AddEventListenerOptions | boolean | undefined): boolean =>
+  typeof options === "boolean" ? options : options?.capture === true;
+
+/** Intercepts addEventListener/removeEventListener on `container` so re-runs and resets never leak listeners. */
+function trackContainerListeners(container: HTMLElement): () => void {
+  const tracked: TrackedListener[] = [];
+  const nativeAdd = container.addEventListener.bind(container);
+  const nativeRemove = container.removeEventListener.bind(container);
+  Object.defineProperties(container, {
+    addEventListener: {
+      configurable: true,
+      value: (
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: AddEventListenerOptions | boolean,
+      ) => {
+        if (listener === null) return;
+        nativeAdd(type, listener, options);
+        const capture = captureOf(options);
+        if (
+          !tracked.some(
+            (entry) =>
+              entry.type === type && entry.listener === listener && entry.capture === capture,
+          )
+        ) {
+          tracked.push({ type, listener, capture });
+        }
+      },
+    },
+    removeEventListener: {
+      configurable: true,
+      value: (
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: EventListenerOptions | boolean,
+      ) => {
+        if (listener === null) return;
+        nativeRemove(type, listener, options);
+        const capture = captureOf(options);
+        const index = tracked.findIndex(
+          (entry) =>
+            entry.type === type && entry.listener === listener && entry.capture === capture,
+        );
+        if (index !== -1) tracked.splice(index, 1);
+      },
+    },
+  });
+  return () => {
+    for (const { type, listener, capture } of tracked.splice(0)) {
+      nativeRemove(type, listener, capture);
+    }
+    for (const key in container) {
+      if (key.startsWith("on") && Reflect.get(container, key) !== null) {
+        Reflect.set(container, key, null);
+      }
+    }
+  };
+}
+
 export function createContainers(mount: Mount): Containers {
-  const byCell = new Map<string, HTMLElement>();
+  const byCell = new Map<
+    string,
+    { readonly element: HTMLElement; readonly clearListeners: () => void }
+  >();
   const create = (cell: string): HTMLElement => {
     const container = document.createElement("div");
     ownAttributes(container, cell);
-    byCell.set(cell, container);
+    const clearListeners = trackContainerListeners(container);
+    byCell.set(cell, { element: container, clearListeners });
     mount(cell, container);
     return container;
   };
   return {
-    get: (cell) => byCell.get(cell),
-    ensure: (cell) => byCell.get(cell) ?? create(cell),
+    get: (cell) => byCell.get(cell)?.element,
+    ensure: (cell) => byCell.get(cell)?.element ?? create(cell),
     empty: (cell) => {
-      const container = byCell.get(cell);
-      if (container) unmountApps(container);
-      container?.replaceChildren();
-      if (container) ownAttributes(container, cell);
+      const entry = byCell.get(cell);
+      if (!entry) return;
+      entry.clearListeners();
+      unmountApps(entry.element);
+      entry.element.replaceChildren();
+      ownAttributes(entry.element, cell);
     },
     remove: (cell) => {
-      const container = byCell.get(cell);
-      if (!container) return;
-      unmountApps(container);
-      container.remove();
+      const entry = byCell.get(cell);
+      if (!entry) return;
+      entry.clearListeners();
+      unmountApps(entry.element);
+      entry.element.remove();
       byCell.delete(cell);
     },
     removeAll: () => {
-      for (const container of byCell.values()) {
-        unmountApps(container);
-        container.remove();
+      for (const entry of byCell.values()) {
+        entry.clearListeners();
+        unmountApps(entry.element);
+        entry.element.remove();
       }
       byCell.clear();
     },
