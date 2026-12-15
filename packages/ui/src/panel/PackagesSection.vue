@@ -228,7 +228,7 @@ whenStarted(notebook, workspace.refreshPackages);
         <LoaderCircle
           v-if="searching"
           data-part="search-spinner"
-          class="ui:pointer-events-none ui:absolute ui:inset-e-2 ui:animate-spin ui:text-muted ui:block-3 ui:inline-3 ui:motion-reduce:animate-none"
+          class="ui:pointer-events-none ui:absolute ui:inset-e-2 ui:text-muted ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
           aria-hidden="true"
         />
         <button
@@ -251,10 +251,20 @@ whenStarted(notebook, workspace.refreshPackages);
         class="ui:m-0 ui:flex ui:items-center ui:px-1 ui:py-1 ui:text-tiny ui:text-muted"
       >
         <span>Searching</span>
-        <span class="search-dots" aria-hidden="true"
-          ><span class="search-dot search-dot-1">.</span
-          ><span class="search-dot search-dot-2">.</span
-          ><span class="search-dot search-dot-3">.</span></span
+        <span class="ui:inline-flex" aria-hidden="true"
+          ><span
+            data-part="search-dot"
+            class="ui:opacity-100 ui:motion-safe:animate-search-dot-1 ui:motion-safe:opacity-0"
+            >.</span
+          ><span
+            data-part="search-dot"
+            class="ui:opacity-100 ui:motion-safe:animate-search-dot-2 ui:motion-safe:opacity-0"
+            >.</span
+          ><span
+            data-part="search-dot"
+            class="ui:opacity-100 ui:motion-safe:animate-search-dot-3 ui:motion-safe:opacity-0"
+            >.</span
+          ></span
         >
       </p>
 
@@ -441,7 +451,7 @@ whenStarted(notebook, workspace.refreshPackages);
             <code
               v-for="line in usage.packages"
               :key="line"
-              class="ui:leading-snug ui:font-mono ui:whitespace-pre"
+              class="ui:font-mono ui:leading-snug ui:whitespace-pre"
               >{{ codeOf(line) }}<span class="ui:text-pop-muted">{{ commentOf(line) }}</span></code
             >
           </TooltipContent>
@@ -492,68 +502,3 @@ whenStarted(notebook, workspace.refreshPackages);
     </div>
   </section>
 </template>
-
-<style scoped>
-.search-dots {
-  display: inline-flex;
-}
-
-.search-dot {
-  opacity: 0;
-}
-
-.search-dot-1 {
-  animation: jsnb-ui-search-dot-1 1.2s steps(1, end) infinite;
-}
-
-.search-dot-2 {
-  animation: jsnb-ui-search-dot-2 1.2s steps(1, end) infinite;
-}
-
-.search-dot-3 {
-  animation: jsnb-ui-search-dot-3 1.2s steps(1, end) infinite;
-}
-
-@keyframes jsnb-ui-search-dot-1 {
-  0%,
-  24.9% {
-    opacity: 0;
-  }
-
-  25%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes jsnb-ui-search-dot-2 {
-  0%,
-  49.9% {
-    opacity: 0;
-  }
-
-  50%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes jsnb-ui-search-dot-3 {
-  0%,
-  74.9% {
-    opacity: 0;
-  }
-
-  75%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .search-dot {
-    animation: none;
-    opacity: 1;
-  }
-}
-</style>

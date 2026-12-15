@@ -2,9 +2,15 @@
 <script setup lang="ts">
 import { Sparkles } from "@lucide/vue";
 
+import { keyWords } from "../keyboard/keymap";
+import { isMac } from "../keyboard/modes";
 import { useAgentStore } from "../store/agent";
 
 const agent = useAgentStore();
+const agentShortcut = keyWords(
+  "Mod+L",
+  typeof navigator !== "undefined" && isMac(navigator.userAgent),
+);
 
 const starters: readonly { readonly title: string; readonly prompt: string }[] = [
   {
@@ -39,7 +45,7 @@ function runStarter(prompt: string): void {
 <template>
   <section
     data-part="empty-notebook-hero"
-    class="ui:max-w-3xl ui:rounded-panel ui:mx-auto ui:mt-2 ui:mb-4 ui:flex ui:flex-col ui:gap-3 ui:border ui:border-agent/25 ui:bg-sheet ui:p-4"
+    class="ui:mx-auto ui:mt-2 ui:mb-4 ui:flex ui:max-w-3xl ui:flex-col ui:gap-3 ui:rounded-card ui:border ui:border-agent/25 ui:bg-sheet ui:p-4"
   >
     <div class="ui:flex ui:items-center ui:gap-2">
       <Sparkles class="ui:text-agent ui:block-4 ui:inline-4" aria-hidden="true" />
@@ -48,9 +54,10 @@ function runStarter(prompt: string): void {
       </h2>
     </div>
     <p class="ui:m-0 ui:text-tiny ui:text-fg-2">
-      Pick a starter below or open the Agent panel (⌘L) to build, run, and debug cells live.
+      Pick a starter below or open the Agent panel ({{ agentShortcut }}) to build, run, and debug
+      cells live.
     </p>
-    <div class="ui:sm:grid-cols-2 ui:grid ui:grid-cols-1 ui:gap-2">
+    <div class="ui:grid ui:grid-cols-1 ui:gap-2 ui:sm:grid-cols-2">
       <button
         v-for="item in starters"
         :key="item.title"

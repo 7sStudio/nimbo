@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
+import { remPx } from "../composables/useResize";
 import type { AgentLines } from "../editor/setup";
 import AgentEditCard from "./AgentEditCard.vue";
 import { changedBy, markedLines, pendingEdit } from "./agentEdit";
@@ -39,7 +40,7 @@ watch(agentLines, (now) => {
   <div
     ref="code"
     class="ui:relative ui:flex ui:flex-col ui:bg-sheet"
-    :style="room > 0 ? { paddingBlockEnd: `${String(room)}px` } : undefined"
+    :style="room > 0 ? { paddingBlockEnd: `${String(room / remPx())}rem` } : undefined"
     @mouseover="card.over"
     @mouseleave="card.leave"
     @focusin="card.focusIn"

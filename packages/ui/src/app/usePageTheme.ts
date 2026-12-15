@@ -25,13 +25,13 @@ export function usePageTheme(root: HTMLElement, storage: Storage | undefined) {
     applyTheme(root, theme.value);
     rememberTheme(storage, theme.value);
   });
-  // editor.fontSize, in px at the 16 px root, as --editor-size (editor/theme.ts); the design's --text-code while the
-  // key is at its default
+  // editor.fontSize, in px at the 16 px root, as --nimbo-editor-size (editor/theme.ts); the design's --nimbo-text-code
+  // while the key is at its default
   watchEffect(() => {
     const size = settings.values["editor.fontSize"];
     if (size === undefined || size.source === "default" || typeof size.value !== "number")
-      root.style.removeProperty("--editor-size");
-    else root.style.setProperty("--editor-size", `${String(size.value / 16)}rem`);
+      root.style.removeProperty("--nimbo-editor-size");
+    else root.style.setProperty("--nimbo-editor-size", `${String(size.value / 16)}rem`);
   });
   // Side effect: the code colours editor.syntaxTheme picks, on <html> and remembered, once the settings have loaded.
   watchEffect(() => {
