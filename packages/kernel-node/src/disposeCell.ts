@@ -28,6 +28,8 @@ async function retire(realm: Realm, cell: CellId): Promise<void> {
 export async function disposeFlow(realm: Realm, message: DisposeMessage): Promise<void> {
   let fields: ResultFields;
   try {
+    realm.exports.clear(message.cell);
+    realm.send({ type: "exports", names: realm.exports.list() });
     await retire(realm, message.cell);
     const checked = realm.checkHooks(undefined);
     if (checked) await checked;

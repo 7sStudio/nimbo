@@ -10,7 +10,8 @@ import type { Harness } from "./fixtures/realmHarness.js";
 import { cellBook, createHarness, warmUp } from "./fixtures/realmHarness.js";
 
 const book = cellBook({
-  doomed: `route("GET /a", () => "a")
+  doomed: `export const answer = () => 42
+route("GET /a", () => "a")
 dispose(() => { throw new Error("cleanup failed") })`,
 });
 
@@ -37,7 +38,13 @@ describe("disposeFlow", () => {
     const doomed = book.cell("doomed");
     await harness.run(doomed);
     expect(harness.realm.routes.list()).toHaveLength(1);
+    expect(harness.realm.exports.resolve("answer")).toBeDefined();
     expect(await dispose(doomed.cell)).toMatchObject({ type: "result", value: null });
+    expect(harness.realm.exports.resolve("answer")).toBeUndefined();
+    expect(harness.messages.filter((m) => m.type === "exports").at(-1)).toEqual({
+      type: "exports",
+      names: [],
+    });
     expect(harness.realm.routes.list()).toEqual([]);
     expect(harness.messages.filter((m) => m.type === "routes").at(-1)).toEqual({
       type: "routes",

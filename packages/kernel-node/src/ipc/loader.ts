@@ -12,12 +12,13 @@ import { readRegularFile, writeRegularFile } from "./regularFile.js";
 /** The loader's whole text: a header and the one export the kernel calls. */
 export const loaderSource = `// Written by nimbo when a kernel starts: kernels import packages through this module, so Node
 // resolves them from this workspace's node_modules with their exports conditions. Edits are overwritten.
-export const load = (specifier, version) =>
-  import(
+export const load = (specifier, version, options) => {
+  const target =
     version === undefined
       ? specifier
-      : \`\${specifier}\${specifier.includes("?") ? "&" : "?"}nimbo_v=\${String(version)}\`,
-  );
+      : \`\${specifier}\${specifier.includes("?") ? "&" : "?"}nimbo_v=\${String(version)}\`;
+  return options === undefined ? import(target) : import(target, options);
+};
 `;
 
 /** The most the loader read back may hold: its source is a few hundred bytes. */
@@ -26,15 +27,15 @@ const maxLoaderBytes = 64 * 1024;
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** Makes `folder` (.jsnb) when it is missing; the reason it cannot hold the loader otherwise (a link, a file). */
+/** Makes `folder` (.nimbo) when it is missing; the reason it cannot hold the loader otherwise (a link, a file). */
 async function loaderFolder(folder: string): Promise<string | undefined> {
   try {
     const found = await lstat(folder).catch((error: unknown) => {
       if (error instanceof Error && Reflect.get(error, "code") === "ENOENT") return undefined;
       throw error;
     });
-    if (found?.isSymbolicLink()) return "its folder .jsnb is a symbolic link";
-    if (found && !found.isDirectory()) return "its folder .jsnb is not a directory";
+    if (found?.isSymbolicLink()) return "its folder .nimbo is a symbolic link";
+    if (found && !found.isDirectory()) return "its folder .nimbo is not a directory";
     if (!found) await mkdir(folder);
     return undefined;
   } catch (error) {

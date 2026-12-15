@@ -18,11 +18,6 @@ export type PatchedStdio = {
 
 type Patched = { readonly log: (text: string) => void; readonly restore: () => void };
 
-const decoder = new TextDecoder();
-
-const asText = (chunk: string | Uint8Array): string =>
-  typeof chunk === "string" ? chunk : decoder.decode(chunk);
-
 /** Starts user code later: the kernel's promise job, never queueMicrotask. */
 export type StartLater = (job: () => void) => void;
 
@@ -46,8 +41,13 @@ function patch(
 ): Patched {
   const own = Object.getOwnPropertyDescriptor(stream, "write");
   const original = stream.write.bind(stream);
+  let decoder = new TextDecoder("utf-8");
   stream.write = (chunk, ...rest) => {
-    if (!take(name, asText(chunk))) return original(chunk, ...rest);
+    const text = typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+    if (!take(name, text)) {
+      if (typeof chunk !== "string") decoder = new TextDecoder("utf-8");
+      return original(chunk, ...rest);
+    }
     acknowledge(rest, later);
     return true;
   };

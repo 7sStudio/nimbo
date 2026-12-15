@@ -85,6 +85,24 @@ describe("createSink coalescing", () => {
       .join("");
     expect(combined).toBe("key *** end");
   });
+
+  it("redacts split AWS IAM keys and custom patterns across separate timer flushes", () => {
+    const awsKey = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+    const { sink, texts, tick } = harness({
+      redact: createRedactor([], { patterns: [String.raw`order-\d{6}`] }),
+    });
+    sink.write(first, "stdout", `aws=${awsKey.slice(0, 10)}`);
+    tick();
+    sink.write(first, "stdout", `${awsKey.slice(10)} order-123`);
+    tick();
+    sink.write(first, "stdout", "456\n");
+    tick();
+    sink.flush(first.execution);
+    const combined = texts()
+      .map((output) => (output.kind === "stream" ? output.text : ""))
+      .join("");
+    expect(combined).toBe("aws=*** ***\n");
+  });
 });
 
 describe("createSink printed stacks", () => {
@@ -164,19 +182,20 @@ describe("createSink executions", () => {
     ]);
   });
 
-  it("sends late text of a retired execution under its own id and keeps no state for it", () => {
+  it("enforces maxStreamBytes cumulatively for late writes of a superseded execution", () => {
     const { sink, sent, tick } = harness({ maxStreamBytes: 4 });
     sink.begin(first);
     sink.begin(second);
     sink.write(first, "stdout", "late");
     tick();
     sink.write(first, "stdout", "again");
+    tick();
+    sink.write(first, "stdout", "more");
     sink.flushAll();
     expect(
       sent.map(({ execution, output }) => [execution, output.kind === "stream" && output.text]),
     ).toEqual([
       [first.execution, "late"],
-      [first.execution, "agai"],
       [first.execution, "[output truncated]"],
     ]);
   });

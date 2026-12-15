@@ -9,7 +9,7 @@ const runs = { numRuns: 50 };
 
 /** A value as secrets.set writes it. */
 const quoted = (value: string): string =>
-  `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\n", "\\n")}"`;
+  `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\n", "\\n").replaceAll("\r", "\\r")}"`;
 
 const name = fc.stringMatching(/^[A-Z][A-Z0-9_]{0,15}$/);
 const value = fc.string({ unit: "binary", maxLength: 40 });

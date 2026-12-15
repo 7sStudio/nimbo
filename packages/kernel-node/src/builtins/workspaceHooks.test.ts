@@ -105,4 +105,30 @@ describe("workspaceHooks", () => {
       hook.deregister();
     }
   });
+
+  it("matches .nimbo/loader.mjs even when workspace is given through a symlink", async () => {
+    const realWs = tempWorkspace();
+    const linkParent = tempWorkspace();
+    const linkedWs = join(linkParent, "linked-ws");
+    symlinkSync(realWs, linkedWs);
+    write(realWs, "lib/val.mjs", "export const v = 1;\n");
+    const loader = write(realWs, ".nimbo/loader.mjs", "export const load = (s) => import(s);\n");
+    const versions = createModuleVersions(linkedWs);
+    const hook = registerWorkspaceHooks(linkedWs, versions);
+    try {
+      const mod: unknown = await nativeImport(pathToFileURL(loader).href);
+      const loadFn: unknown =
+        typeof mod === "object" && mod !== null ? Reflect.get(mod, "load") : undefined;
+      expect(typeof loadFn).toBe("function");
+      if (typeof loadFn !== "function") return;
+      const first: unknown = await Reflect.apply(loadFn, undefined, ["../lib/val.mjs"]);
+      expect(first).toMatchObject({ v: 1 });
+      write(realWs, "lib/val.mjs", "export const v = 2;\n");
+      versions.apply({ "lib/val.mjs": 1 });
+      const second: unknown = await Reflect.apply(loadFn, undefined, ["../lib/val.mjs"]);
+      expect(second).toMatchObject({ v: 2 });
+    } finally {
+      hook.deregister();
+    }
+  });
 });

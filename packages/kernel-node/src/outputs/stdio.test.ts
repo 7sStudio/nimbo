@@ -43,6 +43,30 @@ describe("patchStdio", () => {
     expect(taken).toEqual(["stdout:one", "stderr:two", "stdout:three"]);
     expect(out.written).toEqual([["three", "utf8"]]);
   });
+
+  it("decodes multi-byte UTF-8 sequences split across chunks independently on stdout and stderr", () => {
+    const out = fakeStream();
+    const err = fakeStream();
+    const stdoutText: string[] = [];
+    const stderrText: string[] = [];
+    patchStdio(
+      { stdout: out.stream, stderr: err.stream },
+      (stream, text) => {
+        if (stream === "stdout") stdoutText.push(text);
+        else stderrText.push(text);
+        return true;
+      },
+      later,
+    );
+    const emoji = new TextEncoder().encode("😀");
+    const kanji = new TextEncoder().encode("日本語");
+    out.stream.write(emoji.subarray(0, 2));
+    err.stream.write(kanji.subarray(0, 2));
+    out.stream.write(emoji.subarray(2));
+    err.stream.write(kanji.subarray(2));
+    expect(stdoutText.join("")).toBe("😀");
+    expect(stderrText.join("")).toBe("日本語");
+  });
 });
 
 describe("patchStdio write callbacks and restore", () => {

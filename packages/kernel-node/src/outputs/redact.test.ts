@@ -95,6 +95,31 @@ describe("createRedactor under the secrets settings", () => {
     expect(inspected(cut("xxhun"))).toBe(cut("xxhun"));
     expect(inspected(`'xx'`)).toBe(`'xx'`);
     expect(createRedactor([]).inspected(cut("xxhunt"))).toBe(cut("xxhunt"));
+
+    // Even with zero .env literals, partial key prefixes and AWS keys before an inspect cut are masked.
+    expect(createRedactor([]).inspected(cut("key=sk_live"))).toBe(cut("key=***"));
+    expect(createRedactor([]).inspected(cut("key=AKIAIOSFOD"))).toBe(cut("key=***"));
+
+    // With reveal: true, only `always` partials are masked, never .env secrets or key prefixes.
+    const revealed = createRedactor(["hunter22secret"], { always: ["tok12345"], reveal: true });
+    expect(revealed.inspected(cut("xxhunt"))).toBe(cut("xxhunt"));
+    expect(revealed.inspected(cut("key=AKIAIOSFOD"))).toBe(cut("key=AKIAIOSFOD"));
+    expect(revealed.inspected(cut("xxtok12"))).toBe(cut("xx***"));
+  });
+
+  it("holds back partial AWS IAM keys (4..19 chars) and custom patterns in streamCut", () => {
+    const awsKey = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+    const redact = createRedactor([]);
+    for (let split = 1; split < awsKey.length; split += 1) {
+      const chunk = `key=${awsKey.slice(0, split)}`;
+      expect(redact.streamCut(chunk)).toBe(4);
+    }
+    expect(redact.streamCut("key=AKIA_not_a_key")).toBe("key=AKIA_not_a_key".length);
+
+    const custom = createRedactor([], { patterns: [String.raw`order-\d{6}`] });
+    expect(custom.streamCut("ok\norder-123")).toBe(3);
+    expect(custom.streamCut("order-123")).toBe(0);
+    expect(custom.streamCut("line1\n")).toBe(6);
   });
 });
 

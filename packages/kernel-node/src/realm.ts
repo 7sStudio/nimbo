@@ -48,7 +48,7 @@ export type RealmDeps = {
   /** Writes to the original stdout or stderr: the daemon's kernel log. */
   readonly log: (stream: StreamName, text: string) => void;
   /** The kernel's own `import()`. */
-  readonly load: (url: string) => Promise<unknown>;
+  readonly load: (url: string, options?: ImportCallOptions) => Promise<unknown>;
   /** The sink's flush timer: 16 ms in production. */
   readonly schedule: (flush: () => void) => void;
   /** Now as an ISO string (registeredAt, event outputs). */

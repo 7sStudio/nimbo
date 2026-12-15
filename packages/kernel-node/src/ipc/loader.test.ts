@@ -35,7 +35,7 @@ describe("writeLoader", () => {
   it("writes .nimbo/loader.mjs with its one export, creating the folder", async () => {
     expect(await writeLoader(workspace)).toBe(loaderPath());
     expect(readFileSync(loaderPath(), "utf8")).toBe(loaderSource);
-    expect(loaderSource).toContain("export const load = (specifier, version) =>");
+    expect(loaderSource).toContain("export const load = (specifier, version, options) =>");
     expect(loaderSource).toContain("nimbo_v=");
   });
 
@@ -63,17 +63,17 @@ describe("writeLoader", () => {
     });
   });
 
-  it("reports a .jsnb that is not a folder as LoaderWriteFailed with the reason", async () => {
+  it("reports a .nimbo that is not a folder as LoaderWriteFailed with the reason", async () => {
     writeFileSync(join(workspace, ".nimbo"), "");
     await expect(writeLoader(workspace)).rejects.toMatchObject({
       name: "LoaderWriteFailed",
-      data: { path: loaderPath(), reason: "its folder .jsnb is not a directory" },
+      data: { path: loaderPath(), reason: "its folder .nimbo is not a directory" },
     });
   });
 });
 
 describe("writeLoader and symbolic links", () => {
-  it("refuses a loader that is one, or a .jsnb that is one, leaving what they point to as it was", async () => {
+  it("refuses a loader that is one, or a .nimbo that is one, leaving what they point to as it was", async () => {
     const outside = mkdtempSync(join(tmpdir(), "nimbo-outside-"));
     try {
       writeFileSync(join(outside, "user.mjs"), "the user's");
@@ -86,7 +86,7 @@ describe("writeLoader and symbolic links", () => {
       rmSync(join(workspace, ".nimbo"), { recursive: true });
       symlinkSync(outside, join(workspace, ".nimbo"));
       await expect(writeLoader(workspace)).rejects.toMatchObject({
-        data: { reason: "its folder .jsnb is a symbolic link" },
+        data: { reason: "its folder .nimbo is a symbolic link" },
       });
       expect([readFileSync(join(outside, "user.mjs"), "utf8"), readdirSync(outside)]).toEqual([
         "the user's",

@@ -46,7 +46,7 @@ export type KernelProcess = {
 
 /** What tests replace; production takes the defaults. */
 type StartOptions = {
-  readonly load?: (url: string) => Promise<unknown>;
+  readonly load?: (url: string, options?: ImportCallOptions) => Promise<unknown>;
   readonly schedule?: (flush: () => void) => void;
   readonly defer?: (turn: () => void) => void;
   readonly clock?: () => string;
@@ -154,7 +154,10 @@ export function startKernel(proc: KernelProcess, options: StartOptions = {}): Pr
     interrupted: interrupts.has,
     send: channel.send,
     log: stdio.log,
-    load: options.load ?? ((specifier) => import(specifier)),
+    load:
+      options.load ??
+      ((specifier, importOptions) =>
+        importOptions === undefined ? import(specifier) : import(specifier, importOptions)),
     schedule: options.schedule ?? flushLater,
     defer: options.defer ?? ((turn) => nextTurn(turn)),
     clock: options.clock ?? (() => new NativeDate().toISOString()),
