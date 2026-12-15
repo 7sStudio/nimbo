@@ -17,6 +17,7 @@ const refused = (): Result<never> =>
 const answer = (task: unknown, held: Map<string, unknown>): Result<unknown> => {
   if (!isWorkerTask(task)) return refused();
   if (task.kind === "release") return released(held, task.keys);
+  if (task.kind === "js") return refused();
   const value =
     task.kind === "jsonpath" ? fromJsonText(task.json) : heldValue(held, task, fromJsonText);
   return value.ok ? selectPaths(value.value, task.query) : value;

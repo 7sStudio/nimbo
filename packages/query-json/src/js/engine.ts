@@ -1,78 +1,65 @@
-// Lightweight plain JavaScript expression transform engine for querying JSON outputs (`$`).
-// Supports expressions over `$` (e.g. `$.filter(r => r.amount > 100)` or `$.map(r => r.name)`),
-// with zero external dependencies and blocked access to dangerous ambient globals.
-import type { CompiledTransform, TransformEngine } from "../engine.ts";
-import { maxQueryLength } from "../engine.ts";
+// Worker-backed JavaScript expression TransformEngine (`id: "js"`).
+// Syntax validation runs synchronously in `compile(query)`; evaluation runs in a dedicated, hardened Worker
+// (Node `worker_threads` + `node:vm`, or browser Web Worker) with input cloning, real timeout/abort termination,
+// and sandbox escape protection.
+import type { CompiledTransform, RunOptions, TransformEngine, TransformResult } from "../engine.ts";
+import { queryDefaults } from "../engine.ts";
 import type { Result } from "../errors.ts";
-import { fail, ok } from "../errors.ts";
+import { ok } from "../errors.ts";
+import { createWorkerClient } from "../worker/client.ts";
+import { cancelled, timeoutError } from "../worker/job.ts";
+import type { SpawnWorker } from "../worker/protocol.ts";
+import { isTransformResult, toJsonText } from "../worker/protocol.ts";
+import { spawnWorker } from "../worker/spawn.ts";
+import { validateJsExpression } from "./validate.ts";
 
-const blockedGlobals = [
-  "globalThis",
-  "window",
-  "self",
-  "document",
-  "process",
-  "fetch",
-  "XMLHttpRequest",
-  "WebSocket",
-  "Function",
-  "importScripts",
-  "require",
-] as const;
+export type JsExprEngineOptions = {
+  /** Wall-clock limit of a transform (`query.timeoutMs`); default 5 000. */
+  readonly timeoutMs?: number;
+  /** Heap cap of the worker thread in Node, in MB; default 512. */
+  readonly memoryMb?: number;
+};
 
-const disallowedCall = /\b(?:eval|Function)\s*\(/u;
+/** A worker-isolated, hardened JavaScript expression TransformEngine (`id: "js"`). */
+export const createJsExprEngine = (options: JsExprEngineOptions = {}): TransformEngine =>
+  createJsExprEngineWith(options, spawnWorker);
 
-type Evaluator = ($: unknown, ...shadowed: undefined[]) => unknown;
+/** createJsExprEngine over a given way to start its worker. */
+export const createJsExprEngineWith = (
+  options: JsExprEngineOptions,
+  spawn: SpawnWorker,
+): TransformEngine => {
+  const client = createWorkerClient("js", options.memoryMb ?? queryDefaults.memoryMb, spawn);
+  const defaultTimeoutMs = options.timeoutMs ?? queryDefaults.timeoutMs;
 
-function compileExpression(query: string): Result<Evaluator> {
-  const trimmed = query.trim();
-  if (trimmed === "") return fail("syntax", "expression is empty");
-  if (trimmed.length > maxQueryLength) {
-    return fail("syntax", `expression exceeds ${String(maxQueryLength)} characters`);
-  }
-  if (disallowedCall.test(trimmed)) {
-    return fail("syntax", "dynamic code evaluation is not allowed in query expressions");
-  }
-  try {
-    // Shadow ambient globals as undefined parameters so expressions operate strictly on `$` and JS builtins.
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- intentional JS expression query engine
-    const raw: unknown = new Function("$", ...blockedGlobals, `"use strict"; return (${trimmed});`);
-    if (typeof raw !== "function") return fail("syntax", "expression did not compile");
-    const evaluator: Evaluator = (value) => Reflect.apply(raw, undefined, [value]);
-    return ok(evaluator);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return fail("syntax", message);
-  }
-}
+  const run = (
+    query: string,
+    json: unknown,
+    runOptions: RunOptions = {},
+  ): Promise<Result<TransformResult>> => {
+    if (runOptions.signal?.aborted) return Promise.resolve({ ok: false, error: cancelled });
+    const timeoutMs = runOptions.timeoutMs ?? defaultTimeoutMs;
+    if (timeoutMs <= 0) return Promise.resolve({ ok: false, error: timeoutError(timeoutMs) });
+    const text = toJsonText(json);
+    if (!text.ok) return Promise.resolve(text);
+    return client.run({ kind: "js", query, json: text.value }, isTransformResult, {
+      timeoutMs,
+      signal: runOptions.signal,
+    });
+  };
 
-/** A synchronous, zero-dependency JavaScript expression TransformEngine (`id: "js"`). */
-export function createJsExprEngine(): TransformEngine {
   return {
     id: "js",
     mode: "transform",
     load: () => Promise.resolve(),
-    dispose: () => Promise.resolve(),
+    dispose: () => client.dispose(),
     compile: (query): Result<CompiledTransform> => {
-      const compiled = compileExpression(query);
-      if (!compiled.ok) return compiled;
-      const run = compiled.value;
+      const checked = validateJsExpression(query);
+      if (!checked.ok) return checked;
       return ok({
         query,
-        transform: (json, options) => {
-          if (options?.signal?.aborted === true) {
-            return Promise.resolve(fail("aborted", "query cancelled"));
-          }
-          try {
-            const value = run(json);
-            const count = Array.isArray(value) ? value.length : value === undefined ? 0 : 1;
-            return Promise.resolve(ok({ value, count }));
-          } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            return Promise.resolve(fail("runtime", message));
-          }
-        },
+        transform: (json, runOptions) => run(checked.value, json, runOptions),
       });
     },
   };
-}
+};

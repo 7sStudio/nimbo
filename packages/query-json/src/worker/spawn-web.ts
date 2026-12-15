@@ -3,12 +3,14 @@
 // engine inside (and resolves the .js name to the .ts source when running from source).
 import type { WorkerChannel, WorkerEvents, WorkerKind } from "./protocol.ts";
 
-const create = (): Worker =>
-  new Worker(new URL("./entry-jsonpath-web.js", import.meta.url), { type: "module" });
+const create = (kind: WorkerKind): Worker =>
+  kind === "js"
+    ? new Worker(new URL("./entry-js-web.js", import.meta.url), { type: "module" })
+    : new Worker(new URL("./entry-jsonpath-web.js", import.meta.url), { type: "module" });
 
 /** A Web Worker channel. */
-export const spawnWebWorker = (_kind: WorkerKind, events: WorkerEvents): WorkerChannel => {
-  const worker = create();
+export const spawnWebWorker = (kind: WorkerKind, events: WorkerEvents): WorkerChannel => {
+  const worker = create(kind);
   worker.addEventListener("message", (event: MessageEvent<unknown>) => {
     events.onReply(event.data);
   });
