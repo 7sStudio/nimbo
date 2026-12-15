@@ -32,6 +32,8 @@ export type EventBus = {
    * whose seq goes on from the higher of the two, so a follower sees no step back.
    */
   readonly moveStream: (from: string, to: string) => void;
+  /** Whether at least one subscriber is explicitly watching `notebook`'s stream. */
+  readonly hasSubscribers: (notebook: string) => boolean;
   /** Forgets a subscriber (its socket closed). */
   readonly unsubscribe: (id: string) => void;
   /** Hears every event in the daemon, after its subscribers (the language service's triggers); returns the stop. */
@@ -86,6 +88,12 @@ export function createEventBus(now: () => Date): EventBus {
     },
     moveStream: (from, to) => {
       moveStream({ seqs, subscriptions }, from, to);
+    },
+    hasSubscribers: (notebook) => {
+      for (const subscription of subscriptions.values()) {
+        if (subscription.notebooks.has(notebook)) return true;
+      }
+      return false;
     },
     unsubscribe: (id) => {
       subscriptions.delete(id);

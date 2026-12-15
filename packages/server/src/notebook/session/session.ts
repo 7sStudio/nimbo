@@ -30,7 +30,7 @@ import {
 } from "./external.js";
 import { savesOutputs, textOf } from "./fileForm.js";
 import { moveRecovery } from "../../files/notebooks/recovery.js";
-import { moveSidecarState } from "../../files/notebooks/sidecarState.js";
+import { flushSidecarState, moveSidecarState } from "../../files/notebooks/sidecarState.js";
 import { recoverOnOpen, recoveryKeeper } from "./recoveryCopy.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
 import { diffDisk } from "./diffDisk.js";
@@ -370,6 +370,7 @@ export function createSession(options: SessionOptions): Session {
       hotReload.close();
       watch.close();
       await context.autosave.flush();
+      await flushSidecarState(context.root, context.ref);
       context.autosave.close();
       realm.close();
       await runs.stop();

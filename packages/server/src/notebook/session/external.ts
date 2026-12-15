@@ -8,10 +8,16 @@
 // out until it changes. Runs in the queue of the file's writes, so a write of the daemon is never taken for another
 // program's.
 import type { CellId, CellMerge, CellType, DocumentCell } from "@jsnb/core";
-import { mergeCells, textHash } from "@jsnb/core";
+import { isPlainTextNotebook, mergeCells, textHash } from "@jsnb/core";
 
 import { identityOf } from "../../files/atomicWrite.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
+import type { SidecarCellMap } from "../../files/notebooks/sidecarState.js";
+import {
+  mergeTransientMeta,
+  readSidecarState,
+  stripTransientMeta,
+} from "../../files/notebooks/sidecarState.js";
 import { analysisOf } from "./analysis.js";
 import type { SessionContext } from "./context.js";
 import type { LoadedDocument } from "./fileForm.js";
@@ -84,6 +90,8 @@ function recordsOf(
   state: ExternalState,
   merged: CellMerge,
   theirs: LoadedDocument,
+  plainText: boolean,
+  sidecar: SidecarCellMap | undefined,
 ): CellRecord[] {
   const at = context.now().toISOString();
   const fromTheirs = new Set(merged.fromTheirs);
@@ -92,9 +100,17 @@ function recordsOf(
     const old = context.cells.get(cell.id);
     const before = old ?? { source: "", type: cell.type };
     let meta = cell.meta;
+    if (plainText) {
+      if (old !== undefined) {
+        meta = mergeTransientMeta(meta, old.meta);
+      } else {
+        const side = sidecar?.get(cell.id);
+        if (side !== undefined) meta = { ...side, ...meta };
+      }
+    }
     if (fromTheirs.has(cell.id)) {
       const lastEdit = stamped(old?.meta.lastEdit, { client: "file" }, at, { before, after: cell });
-      meta = { ...cell.meta, lastEdit };
+      meta = { ...meta, lastEdit };
       state.fromDisk.set(cell.id, {
         hash: textHash(cell.source),
         before: { source: before.source, type: before.type },
@@ -206,13 +222,18 @@ export async function reconcileExternal(
     return state.held.size === 0 && !state.order ? resume(context, base.text) : "same";
   if (read.theirs instanceof Error) return unreadable(context, read.theirs);
   const theirs = read.theirs;
-  const ours = context.cells.list().map(documentCell);
-  const baseDoc = baseCells(context, state, base.text);
+  const plainText = isPlainTextNotebook(context.ref);
+  const sidecar = plainText ? await readSidecarState(context.root, context.ref) : undefined;
+  const durableCell = (cell: DocumentCell): DocumentCell =>
+    plainText ? { ...cell, meta: stripTransientMeta(cell.meta) } : cell;
+  const ours = context.cells.list().map((record) => durableCell(documentCell(record)));
+  const baseDoc = baseCells(context, state, base.text).map(durableCell);
+  const theirsDoc = theirs.records.map((record) => durableCell(documentCell(record)));
   const held = new Set(state.held.keys());
-  const merged = mergeCells(baseDoc, ours, theirs.records.map(documentCell), { held });
+  const merged = mergeCells(baseDoc, ours, theirsDoc, { held });
   const { dirty } = context.autosave.state();
   // the session takes the merged cells; ours stay on top of the file's where the merge kept them
-  const next = recordsOf(context, state, merged, theirs);
+  const next = recordsOf(context, state, merged, theirs, plainText, sidecar);
   context.header = theirs.header;
   for (const cell of merged.removed) state.fromDisk.delete(cell);
   const { changed, added, removed } = applyRecords(context, next, removing);

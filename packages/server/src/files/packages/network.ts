@@ -2,10 +2,7 @@
 // HTTP_PROXY and NO_PROXY, in either case), trusting Node's own roots, the operating system's trust store and
 // NODE_EXTRA_CA_CERTS (read from the environment given, so a daemon started without it in its own still honours a
 // caller's), and why a connection failed, in kinds the callers word for their own settings.
-import { readFileSync, statSync } from "node:fs";
 import { getCACertificates } from "node:tls";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 let systemCertificates: readonly string[] | undefined;
 
@@ -21,23 +18,6 @@ export function trustedByDefault(): readonly string[] {
     systemCertificates = [...new Set([...getCACertificates("default"), ...system])];
   }
   return systemCertificates;
-}
-
-/** The certificates of a PEM file, none when it is no regular file of at most 8 MiB. */
-export function pemCertificates(path: string): readonly string[] {
-  try {
-    if (!statSync(path).isFile() || statSync(path).size > 8 * 1024 * 1024) return [];
-    const text = readFileSync(path, "utf8");
-    return text.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/gu) ?? [];
-  } catch {
-    return [];
-  }
-}
-
-/** What a request trusts: Node's and the system's roots, and the file NODE_EXTRA_CA_CERTS names in `env`. */
-export function trustedIn(env: Env): readonly string[] {
-  const extra = env.NODE_EXTRA_CA_CERTS ?? "";
-  return extra === "" ? trustedByDefault() : [...trustedByDefault(), ...pemCertificates(extra)];
 }
 
 /** Whether `url`'s host is one `noProxy` lists (`*`, a host, `.domain`, `*.domain`, with an optional port). */
@@ -57,25 +37,10 @@ export function bypassesProxy(url: URL, noProxy: string | undefined): boolean {
     });
 }
 
-const firstSet = (...values: readonly (string | undefined)[]): string | undefined =>
-  values.find((value) => value !== undefined && value !== "");
-
 /** The proxy address `proxy` names, with http:// when it names no scheme; undefined when it is no address. */
 export function proxyUrl(proxy: string): URL | undefined {
   const named = /^[a-z][a-z0-9+.-]*:\/\//iu.test(proxy) ? proxy : `http://${proxy}`;
   return URL.canParse(named) ? new URL(named) : undefined;
-}
-
-/** The proxy `url` goes through under `env`, as curl reads it: HTTPS_PROXY or HTTP_PROXY by the URL's protocol, in
- * either case, unless NO_PROXY names its host. */
-export function envProxy(url: URL, env: Env): URL | undefined {
-  const proxy =
-    url.protocol === "https:"
-      ? firstSet(env.HTTPS_PROXY, env.https_proxy)
-      : firstSet(env.HTTP_PROXY, env.http_proxy);
-  if (proxy === undefined || bypassesProxy(url, firstSet(env.NO_PROXY, env.no_proxy)))
-    return undefined;
-  return proxyUrl(proxy);
 }
 
 /** OpenSSL's codes for a chain that ends at no certificate this process trusts. */

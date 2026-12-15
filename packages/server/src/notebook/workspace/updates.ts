@@ -8,6 +8,7 @@ import { z } from "zod";
 
 const DEFAULT_RELEASE_API_URL = "https://api.github.com/repos/7sStudio/nimbo/releases/latest";
 const DEFAULT_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const DEFAULT_ERROR_CACHE_TTL_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 5_000;
 
 const ReleasePayload = z.object({
@@ -77,6 +78,17 @@ export function isNewerVersion(current: string, latest: string): boolean {
   return comparePrerelease(next.prerelease, cur.prerelease) > 0;
 }
 
+const isGlobalNpmPath = (normalized: string): boolean => {
+  if (normalized.includes("/_npx/")) return false;
+  return (
+    normalized.includes("/lib/node_modules/nimbo/") ||
+    normalized.includes("/AppData/Roaming/npm/node_modules/nimbo/") ||
+    normalized.includes("/nodejs/node_modules/nimbo/") ||
+    normalized.includes("/.volta/tools/image/packages/nimbo/") ||
+    normalized.includes("/.volta/tools/shared/nimbo/")
+  );
+};
+
 /** Detects how this nimbo installation was installed from its resolved module path. */
 export function detectInstallMethod(modulePath: string): InstallMethod {
   const normalized = modulePath.replaceAll("\\", "/");
@@ -84,7 +96,7 @@ export function detectInstallMethod(modulePath: string): InstallMethod {
   if (normalized.includes("/pnpm/global/")) return "pnpm";
   if (normalized.includes("/yarn/global/")) return "yarn";
   if (normalized.includes("/.bun/install/global/")) return "bun";
-  if (normalized.includes("/node_modules/nimbo/")) return "npm";
+  if (isGlobalNpmPath(normalized)) return "npm";
   return "source";
 }
 
@@ -115,6 +127,7 @@ export type UpdateCheckerOptions = {
   readonly releaseApiUrl?: string;
   readonly currentVersion?: string;
   readonly cacheTtlMs?: number;
+  readonly errorCacheTtlMs?: number;
   readonly timeoutMs?: number;
 };
 
@@ -141,9 +154,11 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateChecke
   const installMethod = detectInstallMethod(options.modulePath ?? currentModulePath());
   const upgradeCommand = upgradeCommandOf(installMethod);
   const cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
+  const errorCacheTtlMs = options.errorCacheTtlMs ?? DEFAULT_ERROR_CACHE_TTL_MS;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
-  let cached: { readonly at: number; readonly result: UpdateCheck } | null = null;
+  let cached: { readonly at: number; readonly ttlMs: number; readonly result: UpdateCheck } | null =
+    null;
   let inFlight: Promise<UpdateCheck> | null = null;
 
   const disabledResult = (): UpdateCheck => ({
@@ -156,16 +171,20 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateChecke
     checkedAt: null,
   });
 
-  const errorResult = (checkedAt: string, error: string): UpdateCheck => ({
-    current,
-    latest: null,
-    status: "error",
-    releaseUrl: null,
-    installMethod,
-    upgradeCommand,
-    checkedAt,
-    error,
-  });
+  const errorResult = (checkedAt: string, error: string): UpdateCheck => {
+    const result: UpdateCheck = {
+      current,
+      latest: null,
+      status: "error",
+      releaseUrl: null,
+      installMethod,
+      upgradeCommand,
+      checkedAt,
+      error,
+    };
+    cached = { at: now().getTime(), ttlMs: errorCacheTtlMs, result };
+    return result;
+  };
 
   async function fetchLive(): Promise<UpdateCheck> {
     const checkedAt = now().toISOString();
@@ -206,7 +225,7 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateChecke
         upgradeCommand,
         checkedAt,
       };
-      cached = { at: now().getTime(), result };
+      cached = { at: now().getTime(), ttlMs: cacheTtlMs, result };
       return result;
     } catch (error: unknown) {
       return errorResult(checkedAt, formatFetchError(error));
@@ -228,11 +247,11 @@ export function createUpdateChecker(options: UpdateCheckerOptions): UpdateChecke
       if (!force) {
         const mode = options.readSettings()["updates.mode"];
         if (mode === "off" || mode === "manual") return Promise.resolve(disabledResult());
-        if (cached !== null && now().getTime() - cached.at < cacheTtlMs) {
+        if (cached !== null && now().getTime() - cached.at < cached.ttlMs) {
           return Promise.resolve(cached.result);
         }
-        if (inFlight !== null) return inFlight;
       }
+      if (inFlight !== null) return inFlight;
       return runLive();
     },
   };

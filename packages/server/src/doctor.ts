@@ -2,7 +2,7 @@
 // the daemon's, which loads what the daemon loads and prints one JSON line: esbuild (bundles and the transform's
 // output), TypeScript (the language service), npm, and the package manager notebook installs would use.
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -34,14 +34,35 @@ async function typescriptCheck(): Promise<Check> {
   }
 }
 
-/** The npm beside the Node running the daemon. */
+function isExecutableFile(file: string): boolean {
+  try {
+    if (!statSync(file).isFile()) return false;
+    if (process.platform !== "win32") accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function findExecutableOnPath(name: string, pathEnv: string): string | undefined {
+  return pathEnv
+    .split(delimiter)
+    .filter((folder) => folder !== "")
+    .map((folder) => join(folder, name))
+    .find((file) => isExecutableFile(file));
+}
+
+/** The npm beside the Node running the daemon, falling back to PATH. */
 async function npmCheck(): Promise<Check> {
-  const npm = join(dirname(process.execPath), "npm");
-  if (!existsSync(npm)) return { ok: false, detail: `no npm beside ${process.execPath}` };
+  const path = managerPath();
+  const beside = join(dirname(process.execPath), "npm");
+  const npm = isExecutableFile(beside) ? beside : findExecutableOnPath("npm", path);
+  if (npm === undefined)
+    return { ok: false, detail: `no npm beside ${process.execPath} or on PATH` };
   try {
     const { stdout } = await run(npm, ["--version"], {
       timeout: 20_000,
-      env: { ...process.env, PATH: managerPath() },
+      env: { ...process.env, PATH: path },
     });
     return { ok: true, detail: `npm ${stdout.trim()} (${npm})` };
   } catch (error) {
@@ -55,10 +76,7 @@ async function managerCheck(): Promise<
 > {
   const path = managerPath();
   const manager = managerFor(process.cwd(), "auto", path);
-  const found = path
-    .split(delimiter)
-    .map((folder) => join(folder, manager))
-    .find((file) => existsSync(file));
+  const found = findExecutableOnPath(manager, path);
   if (found === undefined)
     return { ok: false, manager, path: "", detail: `${manager} is not on PATH` };
   try {

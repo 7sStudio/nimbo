@@ -2,10 +2,11 @@
 // the same id keeps its status and outputs, a new cell starts idle, a removed one disappears, the kernel is untouched.
 // Subscribers see it as the events of those changes (deleted, updated, added, moved), then notebook.saved.
 import type { CellId, StaleMap } from "@jsnb/core";
-import { afterDelete, afterEdit, NotebookNotFound } from "@jsnb/core";
+import { afterDelete, afterEdit, isPlainTextNotebook, NotebookNotFound } from "@jsnb/core";
 
 import { identityOf } from "../../files/atomicWrite.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
+import { mergeTransientMeta, readSidecarState } from "../../files/notebooks/sidecarState.js";
 import type { SessionContext } from "./context.js";
 import { loadDocument } from "./fileForm.js";
 import { restale } from "./edits.js";
@@ -26,7 +27,11 @@ export type Plan = {
 };
 
 /** The reconciled cells: the file's, each keeping the status and runs of the cell it replaces. */
-function plan(current: readonly CellRecord[], fromFile: readonly CellRecord[]): CellRecord[] {
+function plan(
+  current: readonly CellRecord[],
+  fromFile: readonly CellRecord[],
+  plainText: boolean,
+): CellRecord[] {
   const byId = new Map(current.map((record) => [record.id, record]));
   return fromFile.map((record): CellRecord => {
     const old = byId.get(record.id);
@@ -34,6 +39,7 @@ function plan(current: readonly CellRecord[], fromFile: readonly CellRecord[]): 
     // a cell this session ran keeps its runs; one it never ran shows the file's saved run
     return {
       ...record,
+      meta: plainText ? mergeTransientMeta(record.meta, old.meta) : record.meta,
       status: old.status,
       last: old.last ?? record.last,
       previous: old.last ? old.previous : undefined,
@@ -126,9 +132,11 @@ export async function reloadSession(context: SessionContext): Promise<void> {
   const read = await readNotebook(context.path);
   if (read.kind === "missing") throw new NotebookNotFound({ path: context.ref });
   context.identity = (await identityOf(context.path)) ?? context.identity; // editors and git replace the inode
-  const loaded = loadDocument(read.text, context.ref, context.ids);
+  const plainText = isPlainTextNotebook(context.ref);
+  const sidecar = plainText ? await readSidecarState(context.root, context.ref) : undefined;
+  const loaded = loadDocument(read.text, context.ref, context.ids, sidecar);
   for (const warning of loaded.warnings) context.log.warn({ notebook: context.ref }, warning);
   context.header = loaded.header;
-  applyRecords(context, plan(context.cells.list(), loaded.records));
+  applyRecords(context, plan(context.cells.list(), loaded.records, plainText));
   context.autosave.reloaded(read.text, loaded.dirty);
 }

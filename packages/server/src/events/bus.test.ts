@@ -61,4 +61,17 @@ describe("subscriptions", () => {
     bus.emit("a.jsnb", "notebook.closed", { path: "a.jsnb" });
     expect(both.seen).toHaveLength(3);
   });
+
+  it("reports hasSubscribers only for explicit notebook subscribers, not workspace-only listeners", () => {
+    const bus = createEventBus(() => at);
+    const wsOnly = subscriber("ws");
+    const nbSub = subscriber("nb");
+    bus.subscribe(wsOnly);
+    expect(bus.hasSubscribers("a.jsnb")).toBe(false);
+    bus.subscribe(nbSub, "a.jsnb");
+    expect(bus.hasSubscribers("a.jsnb")).toBe(true);
+    expect(bus.hasSubscribers("b.jsnb")).toBe(false);
+    bus.unsubscribe("nb");
+    expect(bus.hasSubscribers("a.jsnb")).toBe(false);
+  });
 });

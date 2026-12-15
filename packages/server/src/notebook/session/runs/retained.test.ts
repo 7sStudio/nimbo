@@ -161,4 +161,18 @@ describe("createRetained's refuse", () => {
     retained.keep("e2", 0, "again"); // a later run of the same key is kept as usual
     expect([retained.refusal("e2", 0), retained.get("e2", 0)?.bytes]).toEqual([undefined, 7]);
   });
+
+  it("accounts for pending unmeasured bytes and evicts older unmeasured values when budget is exceeded", () => {
+    const { options, runAll } = sliced();
+    // Each 600-element array is 2291 bytes; after slice 1 (256 nodes) ~900 bytes are walked.
+    const retained = createRetained(() => 2500, options);
+    const makeLarge = () => Array.from({ length: 600 }, (_, at) => at);
+    retained.keep("e1", 0, makeLarge());
+    retained.keep("e2", 0, makeLarge());
+    retained.keep("e3", 0, makeLarge());
+    expect(retained.get("e1", 0)).toBeUndefined();
+    runAll();
+    expect(retained.get("e3", 0)?.bytes).toBe(2291);
+    expect(retained.get("e2", 0)).toBeUndefined();
+  });
 });

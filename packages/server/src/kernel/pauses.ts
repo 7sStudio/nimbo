@@ -43,25 +43,6 @@ export function createPauseClock(): PauseClock & { readonly set: (paused: boolea
   };
 }
 
-/** A clock paused while either clock is; `stop` ends its listening. */
-export function eitherPaused(
-  a: PauseClock,
-  b: PauseClock,
-): PauseClock & { readonly stop: () => void } {
-  const clock = createPauseClock();
-  const follow = (): void => {
-    clock.set(a.paused() || b.paused());
-  };
-  const stops = [a.onChange(follow), b.onChange(follow)];
-  follow();
-  return {
-    ...clock,
-    stop: () => {
-      for (const stop of stops) stop();
-    },
-  };
-}
-
 /** How often a wait whose time ran out while paused looks again. */
 const pollMs = 250;
 

@@ -9,6 +9,10 @@ import type { ExecutionRecord } from "../records.js";
 import { terminalStatuses } from "../records.js";
 import { savesOutputs } from "../fileForm.js";
 
+/** Maximum outputs recorded per execution to prevent runaway loops/timers from exhausting daemon memory. */
+export const maxExecutionOutputs = 5_000;
+const truncatedExecutions = new WeakSet<ExecutionRecord>();
+
 /** An execution id no cell of the notebook uses (from the injected generator). */
 function freshId(context: SessionContext): ExecutionId {
   const used = new Set(
@@ -118,6 +122,25 @@ export function addOutput(
   arrived: Output,
   full?: FullValue,
 ): void {
+  if (execution.outputs.length >= maxExecutionOutputs) {
+    if (!truncatedExecutions.has(execution)) {
+      truncatedExecutions.add(execution);
+      const notice: Output = {
+        kind: "stream",
+        stream: "stderr",
+        text: `\n[nimbo] output limit reached (${String(maxExecutionOutputs)} items); further outputs for this run are truncated.\n`,
+      };
+      execution.outputs.push(notice);
+      if (isLatest(context, execution)) {
+        context.emit("cell.output", {
+          cell: execution.cell,
+          execution: execution.id,
+          output: notice,
+        });
+      }
+    }
+    return;
+  }
   const index = execution.outputs.length;
   // an error output comes from a callback: raised while its run went on, or once it had ended
   const output: Output =

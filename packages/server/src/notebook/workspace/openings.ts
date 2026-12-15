@@ -44,6 +44,8 @@ export type NotebooksOptions = {
   /** How often each open notebook's file is checked for a move (moves.ts) and stat'ed for an external edit
    * (watch.ts); 2 s by default, 0 for never. */
   readonly moveCheckMs?: number;
+  /** How long an unattached, unsubscribed, route-less, idle session stays open before its kernel is reaped; 5 min by default, 0 for never. */
+  readonly idleSessionMs?: number;
   /** Follows a session's file that left its path (set by createNotebooks for the sessions it opens). */
   readonly follow?: (session: Session) => Promise<void>;
 };

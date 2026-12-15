@@ -143,7 +143,7 @@ function resultOf(object: z.infer<typeof Answer>["objects"][number]): SearchResu
 type Unanswered = Extract<RegistryAnswer, { kind: "failed" }>;
 
 /** Why a request got no answer, in words a person can act on, with Node's code. */
-export function failureReason(failure: Unanswered, timedOutMs: number | undefined): string {
+function failureReason(failure: Unanswered, timedOutMs: number | undefined): string {
   if (timedOutMs !== undefined)
     return `it did not answer within ${String(timedOutMs / 1000)} s; check the network`;
   const { proxy } = failure;
@@ -172,7 +172,7 @@ export function failureReason(failure: Unanswered, timedOutMs: number | undefine
 }
 
 /** Why an answer of `status` is no search, in words a person can act on. */
-export function refusalReason(status: number, authorized: boolean): string {
+function refusalReason(status: number, authorized: boolean): string {
   const http = `HTTP ${String(status)}`;
   if (status === 401 || status === 403)
     return authorized

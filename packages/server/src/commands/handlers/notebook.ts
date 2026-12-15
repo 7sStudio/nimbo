@@ -17,16 +17,18 @@ import type { Bound } from "../bind.js";
 import { bind } from "../bind.js";
 import type { Services } from "../services.js";
 
-export function notebookHandlers({ workspace }: Services): readonly Bound[] {
+export function notebookHandlers({ workspace, bus }: Services): readonly Bound[] {
   const { notebooks } = workspace;
   return [
     bind(notebookCreate, async ({ path }) => ({
       notebook: (await notebooks.create(path)).state(),
     })),
     bind(notebookOpen, async ({ path }) => ({ notebook: (await notebooks.open(path)).state() })),
-    bind(notebookGet, async ({ notebook }) => ({
-      notebook: (await notebooks.require(notebook)).state(),
-    })),
+    bind(notebookGet, async ({ notebook }) => {
+      const session = await notebooks.require(notebook);
+      const result = { notebook: session.state(), seq: bus.seqOf(session.ref) };
+      return result;
+    }),
     bind(notebookSave, async ({ notebook, force }) => ({
       savedAt: await (await notebooks.require(notebook)).save(force),
     })),
