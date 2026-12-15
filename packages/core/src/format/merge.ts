@@ -4,6 +4,7 @@
 // differently is a conflict, as is a cell one side removed and the other changed. `meta.lastEdit` is never a
 // conflict: it follows the side that changed it, ours first. The order of the cells both sides kept follows the side
 // that reordered them; each side's new cells are placed after the cell they follow on that side.
+import { isTransientMetaKey } from "../model/cell.js";
 import type { DocumentCell } from "./schema.js";
 import { FileCellMeta } from "./schema.js";
 
@@ -65,27 +66,33 @@ function pick<T>(base: T, ours: T, theirs: T): Merged<T> {
   return conflicted;
 }
 
-const withoutEdit = (meta: Meta): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(meta).filter(([key]) => key !== "lastEdit"));
+const withoutTransient = (meta: Meta): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(meta).filter(([key]) => !isTransientMetaKey(key)));
 
-/** Whether `cell` differs from `base` other than in lastEdit. */
+/** Whether `cell` differs from `base` in durable content or metadata. */
 const changed = (base: DocumentCell, cell: DocumentCell): boolean =>
   base.type !== cell.type ||
   base.source !== cell.source ||
   !sameJson(base.extra, cell.extra) ||
-  !sameJson(withoutEdit(base.meta), withoutEdit(cell.meta));
+  !sameJson(withoutTransient(base.meta), withoutTransient(cell.meta));
 
 function mergeMeta(base: Meta, ours: Meta, theirs: Meta): Merged<Meta> {
   const keys = new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)]);
-  keys.delete("lastEdit");
   const out: Record<string, unknown> = {};
   for (const key of keys) {
-    const value = pick(Reflect.get(base, key), Reflect.get(ours, key), Reflect.get(theirs, key));
+    const baseVal = Reflect.get(base, key);
+    const oursVal = Reflect.get(ours, key);
+    const theirsVal = Reflect.get(theirs, key);
+    if (isTransientMetaKey(key)) {
+      const chosen = sameJson(oursVal, baseVal) ? (theirsVal ?? oursVal) : oursVal;
+      if (chosen !== undefined) out[key] = chosen;
+      continue;
+    }
+    const value = pick(baseVal, oursVal, theirsVal);
     if (value === conflicted) return conflicted;
     if (value !== undefined) out[key] = value;
   }
-  const lastEdit = sameJson(ours.lastEdit, base.lastEdit) ? theirs.lastEdit : ours.lastEdit;
-  return FileCellMeta.parse(lastEdit === undefined ? out : { ...out, lastEdit });
+  return FileCellMeta.parse(out);
 }
 
 /** The type changed on one side and the source on the other: merged, a markdown cell would hold code. */

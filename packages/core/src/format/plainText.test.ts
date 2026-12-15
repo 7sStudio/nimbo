@@ -129,4 +129,92 @@ describe("plain-text .nimbo.ts format", () => {
     expect(notebookPageName("sub/demo.nimbo.ts")).toBe("sub/demo.nimbo.ts");
     expect(notebookPageName("sub/demo.jsnb")).toBe("sub/demo");
   });
+
+  it("never splits markdown cells containing // %% [server] or // %% [client] lines", () => {
+    const mdWithMarkers: NotebookDocument = {
+      version: 1,
+      cells: [
+        {
+          id: "c_000001",
+          type: "markdown",
+          source: [
+            "# Notebook format guide",
+            "```ts",
+            "// %% [server] id=c_999999",
+            "export const x = 1;",
+            "// %% [client]",
+            "display.text(x);",
+            "// %% [markdown]",
+            "```",
+          ].join("\n"),
+          meta: {},
+          extra: {},
+        },
+        {
+          id: "c_000002",
+          type: "server",
+          source: "const real = 42;",
+          meta: {},
+          extra: {},
+        },
+      ],
+      extra: {},
+    };
+    const serialized = serializePlainText(mdWithMarkers);
+    const parsed = parse(serialized, { ids: sequenceIds(), path: "guide.nimbo.ts" });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.doc.cells).toEqual(mdWithMarkers.cells);
+  });
+
+  it("round-trips literal *\\/ in markdown regexes and pre-escaped // \\%% [ in code bijectively", () => {
+    const tricky: NotebookDocument = {
+      version: 1,
+      cells: [
+        {
+          id: "c_000001",
+          type: "markdown",
+          source: "Regex `/a*\\/b/` and `/c*\\\\/d/` alongside `/* block */`.",
+          meta: {},
+          extra: {},
+        },
+        {
+          id: "c_000002",
+          type: "server",
+          source: [
+            "// %% [server] plain marker",
+            "// %%\t[client] tab marker",
+            "// %%   [markdown] multi-space marker",
+            "// \\%% [client] already escaped once",
+            "// \\\\%% [server] already escaped twice",
+          ].join("\n"),
+          meta: {},
+          extra: {},
+        },
+      ],
+      extra: {},
+    };
+    const serialized = serializePlainText(tricky);
+    const parsed = parse(serialized, { ids: sequenceIds(), path: "tricky.nimbo.ts" });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.doc.cells).toEqual(tricky.cells);
+  });
+
+  it("strips leading UTF-8 BOM and tolerates trailing whitespace after */ in markdown", () => {
+    const raw =
+      "\uFEFF// %% [markdown] id=c_000001\n/*\n# BOM Title\n*/   \t \n\n// %% [server] id=c_000002\nconst x = 1;\n";
+    const parsed = parse(raw, { ids: sequenceIds() });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(
+      parsed.value.doc.cells.map((c) => ({ id: c.id, type: c.type, source: c.source })),
+    ).toEqual([
+      { id: "c_000001", type: "markdown", source: "# BOM Title" },
+      { id: "c_000002", type: "server", source: "const x = 1;" },
+    ]);
+
+    const emptyWithBom = parse("\uFEFF// nimbo notebook\n", { ids: sequenceIds() });
+    expect(emptyWithBom.ok && emptyWithBom.value.doc.cells).toEqual([]);
+  });
 });

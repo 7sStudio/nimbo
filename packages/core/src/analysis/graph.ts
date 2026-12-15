@@ -29,6 +29,23 @@ function addProvider(map: Map<string, Provider[]>, name: string, provider: Provi
   else map.set(name, [provider]);
 }
 
+function resolvePriorProvider(
+  providers: readonly Provider[] | undefined,
+  selfId: CellId,
+  selfOrder: number,
+  out: Set<CellId>,
+): boolean {
+  if (!providers || providers.length === 0) return false;
+  let nearestBefore: Provider | undefined;
+  for (const p of providers) {
+    if (p.id === selfId || p.order >= selfOrder) continue;
+    if (nearestBefore === undefined || p.order > nearestBefore.order) nearestBefore = p;
+  }
+  if (nearestBefore === undefined) return false;
+  out.add(nearestBefore.id);
+  return true;
+}
+
 /** Resolves providers for `name` read by cell at `order`: prefers nearest preceding cell in the same realm when
  * multiple cells redefine the same name (preventing false mutual cycles), falling back to later cells if none precedes. */
 function resolveProviders(
@@ -89,14 +106,18 @@ export function buildGraph(cells: readonly GraphInput[]): Graph {
         if (cell.type === "server") {
           if (resolveProviders(serverDefines.get(name), cell.id, order, depIds)) uses.push(name);
         } else {
-          const fromClient = resolveProviders(clientDefines.get(name), cell.id, order, depIds);
-          let fromServer = false;
-          const exported = serverExports.get(name);
-          if (exported && exported.length > 0) {
-            fromServer = true;
-            for (const p of exported) depIds.add(p.id);
+          // A prior client cell binding shadows server bridge exports of the same name.
+          if (resolvePriorProvider(clientDefines.get(name), cell.id, order, depIds)) {
+            uses.push(name);
+          } else {
+            const exported = serverExports.get(name);
+            if (exported && exported.length > 0) {
+              for (const p of exported) depIds.add(p.id);
+              uses.push(name);
+            } else if (resolveProviders(clientDefines.get(name), cell.id, order, depIds)) {
+              uses.push(name);
+            }
           }
-          if (fromClient || fromServer) uses.push(name);
         }
       }
       const dependsOn = [...depIds].sort(

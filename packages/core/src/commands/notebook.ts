@@ -45,7 +45,10 @@ export const notebookGet = defineCommand({
   name: "notebook.get",
   description: "Read an open notebook's whole state. Each cell with its last execution.",
   input: z.object({ notebook: NotebookRef }),
-  output: state,
+  output: z.object({
+    notebook: NotebookState,
+    seq: z.number().int().nonnegative().optional(),
+  }),
 });
 
 export const notebookSave = defineCommand({

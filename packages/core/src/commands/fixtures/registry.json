@@ -1531,6 +1531,11 @@
           },
           "required": ["path", "cells", "kernel", "realm", "savedAt", "dirty"],
           "additionalProperties": false
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": ["notebook"],
@@ -9604,6 +9609,7 @@
             "agent.model",
             "agent.onProviderSwitch",
             "agent.scope",
+            "agent.tools",
             "agent.http.baseUrl",
             "agent.http.model",
             "agent.http.format",
@@ -9725,6 +9731,7 @@
             "agent.model",
             "agent.onProviderSwitch",
             "agent.scope",
+            "agent.tools",
             "agent.http.baseUrl",
             "agent.http.model",
             "agent.http.format",
@@ -11276,6 +11283,10 @@
         "scope": {
           "type": "string",
           "enum": ["notebook", "workspace"]
+        },
+        "tools": {
+          "type": "string",
+          "enum": ["core", "all"]
         }
       },
       "required": ["notebook", "prompt"]

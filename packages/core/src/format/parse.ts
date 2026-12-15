@@ -19,17 +19,22 @@ export type { Parsed, ParseOptions, ParseResult };
 
 const failed = (error: JsnbError): ParseResult => ({ ok: false, error });
 
+const stripBom = (text: string): string => (text.startsWith("\uFEFF") ? text.slice(1) : text);
+
 const looksPlainText = (text: string, path?: string): boolean => {
   if (isPlainTextNotebook(path)) return true;
   if (path?.endsWith(".jsnb") === true) return false;
-  return text.startsWith("// %% [") || text.startsWith("// nimbo notebook");
+  return (
+    /^\/\/ %%\s+\[(?:server|client|markdown)\]/u.test(text) || text.startsWith("// nimbo notebook")
+  );
 };
 
 /** Parses plain-text `.nimbo.ts` or strict JSON `.jsnb`, validated, migrated, ids assigned. */
 export function parse(text: string, options: ParseOptions): ParseResult {
   const path = options.path;
-  if (looksPlainText(text, path)) return parsePlainText(text, options);
-  const json = readJson(text);
+  const clean = stripBom(text);
+  if (looksPlainText(clean, path)) return parsePlainText(clean, options);
+  const json = readJson(clean);
   if (!json.ok)
     return failed(
       new InvalidNotebook({ ...(path === undefined ? {} : { path }), issues: [json.issue] }),

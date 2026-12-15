@@ -235,6 +235,10 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Agent tool scope",
     "Default tool scope for local CLI agents: 'notebook' restricts to Nimbo MCP tools; 'workspace' also allows shell/file tools.",
   ),
+  "agent.tools": userOnly(
+    "Agent tools",
+    "Which Nimbo tools the in-UI agent may call: 'core' exposes the curated safe core tools; 'all' exposes all public tools.",
+  ),
   "agent.http.baseUrl": userOnly(
     "Agent HTTP base URL",
     "Base URL of an OpenAI-compatible (LiteLLM, Ollama, corporate gateway) or Anthropic HTTP endpoint for the in-UI agent.",

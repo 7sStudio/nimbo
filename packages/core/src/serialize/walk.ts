@@ -70,7 +70,8 @@ const overBudget = (state: State): boolean =>
   (state.nodes >= state.options.maxNodes || state.bytes > state.options.maxBytes);
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+const fatalDecoder = new TextDecoder("utf-8", { fatal: true });
+const bytesLookahead = 16_384;
 /** Captured when the module loads: user code that replaces JSON.stringify cannot break the encoder. */
 const stringify = JSON.stringify.bind(JSON);
 
@@ -174,6 +175,173 @@ function visit(value: unknown, at: Cursor, state: State): unknown {
   }
 }
 
+const isCont = (b: number | undefined): boolean => b !== undefined && (b & 0xc0) === 0x80;
+
+/** Byte length (1..4) of a valid RFC 3629 UTF-8 code point starting at `at`, or 0 when invalid/incomplete. */
+function utf8SeqLen(buf: Uint8Array, at: number): number {
+  const b0 = buf[at];
+  if (b0 === undefined) return 0;
+  if (b0 < 0x80) return 1;
+  if (b0 >= 0xc2 && b0 <= 0xdf) return isCont(buf[at + 1]) ? 2 : 0;
+  if (b0 === 0xe0) {
+    const b1 = buf[at + 1];
+    return b1 !== undefined && b1 >= 0xa0 && b1 <= 0xbf && isCont(buf[at + 2]) ? 3 : 0;
+  }
+  if ((b0 >= 0xe1 && b0 <= 0xec) || (b0 >= 0xee && b0 <= 0xef)) {
+    return isCont(buf[at + 1]) && isCont(buf[at + 2]) ? 3 : 0;
+  }
+  if (b0 === 0xed) {
+    const b1 = buf[at + 1];
+    return b1 !== undefined && b1 >= 0x80 && b1 <= 0x9f && isCont(buf[at + 2]) ? 3 : 0;
+  }
+  if (b0 === 0xf0) {
+    const b1 = buf[at + 1];
+    return b1 !== undefined &&
+      b1 >= 0x90 &&
+      b1 <= 0xbf &&
+      isCont(buf[at + 2]) &&
+      isCont(buf[at + 3])
+      ? 4
+      : 0;
+  }
+  if (b0 >= 0xf1 && b0 <= 0xf3) {
+    return isCont(buf[at + 1]) && isCont(buf[at + 2]) && isCont(buf[at + 3]) ? 4 : 0;
+  }
+  if (b0 === 0xf4) {
+    const b1 = buf[at + 1];
+    return b1 !== undefined &&
+      b1 >= 0x80 &&
+      b1 <= 0x8f &&
+      isCont(buf[at + 2]) &&
+      isCont(buf[at + 3])
+      ? 4
+      : 0;
+  }
+  return 0;
+}
+
+function commonPrefixLength(a: Uint8Array, b: Uint8Array): number {
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    if (a[i] !== b[i]) return i;
+  }
+  return len;
+}
+
+function utf8Cost(point: number): number {
+  if (point < 0x80) return 1;
+  if (point < 0x800) return 2;
+  return point < 0x10000 ? 3 : 4;
+}
+
+function capRedactedUtf8(
+  redactedText: string,
+  maxBytes: number,
+  safeEnd: (value: string, end: number) => number,
+): Uint8Array {
+  let used = 0;
+  let end = 0;
+  for (const char of redactedText) {
+    const cost = utf8Cost(char.codePointAt(0) ?? 0);
+    if (used + cost > maxBytes) break;
+    used += cost;
+    end += char.length;
+  }
+  return encoder.encode(redactedText.slice(0, safeEnd(redactedText, end)));
+}
+
+function redactBytes(
+  view: Uint8Array,
+  limit: number,
+  redact: (value: string) => string,
+  safeEnd: (value: string, end: number) => number,
+): { readonly slice: Uint8Array; readonly redacted: boolean } {
+  if (limit <= 0 || view.length === 0) return { slice: view.subarray(0, 0), redacted: false };
+  let windowEnd = Math.min(view.length, limit + bytesLookahead);
+  if (windowEnd < view.length) {
+    for (let back = 1; back <= 3 && back <= windowEnd; back += 1) {
+      if (utf8SeqLen(view, windowEnd - back) > back) {
+        windowEnd -= back;
+        break;
+      }
+    }
+  }
+  const window = view.subarray(0, windowEnd);
+  let wholeText: string | undefined;
+  try {
+    wholeText = fatalDecoder.decode(window);
+  } catch {
+    wholeText = undefined;
+  }
+  if (wholeText !== undefined) {
+    const redactedText = redact(wholeText);
+    if (redactedText === wholeText) {
+      return { slice: view.subarray(0, Math.min(view.length, limit)), redacted: false };
+    }
+    const redactedBytes = encoder.encode(redactedText);
+    if (windowEnd > limit && commonPrefixLength(window, redactedBytes) >= limit) {
+      return { slice: view.subarray(0, limit), redacted: false };
+    }
+    const capped =
+      redactedBytes.length <= limit ? redactedBytes : capRedactedUtf8(redactedText, limit, safeEnd);
+    return { slice: capped, redacted: true };
+  }
+
+  // Mixed or binary buffer: redact valid UTF-8 runs independently and preserve non-UTF-8 bytes verbatim.
+  const parts: Uint8Array[] = [];
+  let changedBeforeLimit = false;
+  let pos = 0;
+  while (pos < window.length) {
+    const seq = utf8SeqLen(window, pos);
+    if (seq === 0) {
+      const start = pos;
+      pos += 1;
+      while (pos < window.length && utf8SeqLen(window, pos) === 0) pos += 1;
+      parts.push(window.subarray(start, pos));
+      continue;
+    }
+    const start = pos;
+    pos += seq;
+    while (pos < window.length) {
+      const next = utf8SeqLen(window, pos);
+      if (next === 0) break;
+      pos += next;
+    }
+    const run = window.subarray(start, pos);
+    const decoded = fatalDecoder.decode(run);
+    const redactedText = redact(decoded);
+    if (redactedText === decoded) {
+      parts.push(run);
+    } else {
+      const encoded = encoder.encode(redactedText);
+      if (start + commonPrefixLength(run, encoded) < limit) changedBeforeLimit = true;
+      parts.push(encoded);
+    }
+  }
+  if (!changedBeforeLimit) {
+    return { slice: view.subarray(0, Math.min(view.length, limit)), redacted: false };
+  }
+  const total = Math.min(
+    limit,
+    parts.reduce((sum, part) => sum + part.length, 0),
+  );
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    if (offset >= total) break;
+    const take = Math.min(part.length, total - offset);
+    merged.set(part.subarray(0, take), offset);
+    offset += take;
+  }
+  return { slice: merged, redacted: true };
+}
+
+function elementSizeOf(value: object): number {
+  if (!ArrayBuffer.isView(value) || value instanceof DataView) return 1;
+  const bpe: unknown = Reflect.get(value, "BYTES_PER_ELEMENT");
+  return typeof bpe === "number" && Number.isInteger(bpe) && bpe > 1 ? bpe : 1;
+}
+
 function bytes(value: object, at: Cursor, state: State): unknown {
   const view = bytesOf(value);
   if (!view) return undefinedMarker;
@@ -181,16 +349,30 @@ function bytes(value: object, at: Cursor, state: State): unknown {
     return fail(state, at.path, className(value), view.length); // the value's own class: Buffer, Float64Array
   }
   let slice = view.subarray(0, state.options.bytesLimit);
-  if (state.options.hasRedactor === true && slice.length > 0) {
-    const decoded = decoder.decode(slice);
-    const redacted = state.options.redact(decoded);
-    if (redacted !== decoded) slice = encoder.encode(redacted);
+  let wasRedacted = false;
+  if (state.options.hasRedactor === true && view.length > 0) {
+    const outcome = redactBytes(
+      view,
+      state.options.bytesLimit,
+      state.options.redact,
+      state.options.safeEnd,
+    );
+    slice = outcome.slice;
+    wasRedacted = outcome.redacted;
+  }
+  if (wasRedacted) {
+    const elementBytes = elementSizeOf(value);
+    if (elementBytes > 1 && slice.length % elementBytes !== 0) {
+      const aligned = new Uint8Array(Math.ceil(slice.length / elementBytes) * elementBytes);
+      aligned.set(slice);
+      slice = aligned;
+    }
   }
   const base64 = toBase64(slice);
   state.bytes += base64.length;
   const name = className(value);
   const kept = state.options.strict && name !== "Uint8Array" && name !== "Buffer";
-  return bytesMarker(view.length, base64, kept ? name : undefined);
+  return bytesMarker(wasRedacted ? slice.length : view.length, base64, kept ? name : undefined);
 }
 
 /** Containers: a repeated object becomes a ref, a too-deep one a truncated marker, the rest is walked. */
