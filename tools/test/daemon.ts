@@ -87,9 +87,57 @@ export type Daemon<Running extends ServerHandle> = {
 const withAgent = (agent: string | undefined): { readonly agent?: string } =>
   agent === undefined ? {} : { agent };
 
+type PageHeaders = { readonly cookie: string; readonly origin: string };
+
+const withPageHeaders = new WeakMap<OpenSocket, (headers: PageHeaders) => OpenSocket>();
+
+const openSocketWithHeaders =
+  (headers?: PageHeaders): OpenSocket =>
+  (url, events) => {
+    const socket = headers ? new WebSocket(url, { headers }) : new WebSocket(url);
+    socket.addEventListener("open", () => {
+      events.open();
+    });
+    socket.addEventListener("message", (event) => {
+      events.message(event.data);
+    });
+    socket.addEventListener("close", (event) => {
+      events.close(event.code);
+    });
+    return {
+      send: (text) => {
+        socket.send(text);
+      },
+      close: (code) => {
+        socket.close(code);
+      },
+    };
+  };
+
+/** Fetches `/ui/?token=<token>` once so simulated `ui` clients carry a real page cookie. */
+async function fetchPageCookie(url: string, token: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(`${url}/ui/?token=${encodeURIComponent(token)}`, {
+      headers: { "sec-fetch-site": "none" },
+    });
+    await response.arrayBuffer();
+    return response.headers
+      .getSetCookie()
+      .map((header) => header.split(";")[0]?.trim() ?? "")
+      .find((pair) => /^nimbo-\d+=/.test(pair));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Socket and HTTP clients of one daemon, each declared as asked (`cli` by default); the sockets close at stop. */
-function clientsOf(running: { readonly url: string; readonly token: string }) {
+function clientsOf(
+  running: { readonly url: string; readonly token: string },
+  pageCookie: string | undefined,
+) {
   const base = { url: running.url, token: running.token };
+  const pageHeaders: PageHeaders | undefined =
+    pageCookie === undefined ? undefined : { cookie: pageCookie, origin: running.url };
   const sockets: SocketClient[] = [];
   const declared = (declaration: Declaration) => ({
     ...base,
@@ -99,9 +147,15 @@ function clientsOf(running: { readonly url: string; readonly token: string }) {
   return {
     socket: (declaration: SocketDeclaration = {}): SocketClient => {
       const { openSocket, reconnect } = declaration;
+      const effectiveOpen =
+        declaration.client === "ui" && pageHeaders !== undefined
+          ? openSocket === undefined
+            ? openSocketWithHeaders(pageHeaders)
+            : (withPageHeaders.get(openSocket)?.(pageHeaders) ?? openSocket)
+          : openSocket;
       const opened = connectSocket({
         ...declared(declaration),
-        ...(openSocket === undefined ? {} : { openSocket }),
+        ...(effectiveOpen === undefined ? {} : { openSocket: effectiveOpen }),
         ...(reconnect === undefined ? {} : { reconnect }),
       });
       sockets.push(opened);
@@ -129,7 +183,8 @@ export async function connectDaemon(
   declaration: Declaration = {},
 ): Promise<Connected> {
   const { url, token } = daemon;
-  const clients = clientsOf(daemon);
+  const pageCookie = await fetchPageCookie(url, token);
+  const clients = clientsOf(daemon, pageCookie);
   const events = recorder();
   const client = clients.socket({
     client: declaration.client ?? "cli",
@@ -150,27 +205,31 @@ export async function connectDaemon(
 /** A socket opener whose live socket a test can drop, to watch the client reconnect and resync. */
 export function droppableSocket(): { readonly openSocket: OpenSocket; readonly drop: () => void } {
   let current: WebSocket | undefined;
-  const openSocket: OpenSocket = (url, events) => {
-    const socket = new WebSocket(url);
-    current = socket;
-    socket.addEventListener("open", () => {
-      events.open();
-    });
-    socket.addEventListener("message", (event) => {
-      events.message(event.data);
-    });
-    socket.addEventListener("close", (event) => {
-      events.close(event.code);
-    });
-    return {
-      send: (text) => {
-        socket.send(text);
-      },
-      close: (code) => {
-        socket.close(code);
-      },
+  const makeOpen =
+    (headers?: PageHeaders): OpenSocket =>
+    (url, events) => {
+      const socket = headers ? new WebSocket(url, { headers }) : new WebSocket(url);
+      current = socket;
+      socket.addEventListener("open", () => {
+        events.open();
+      });
+      socket.addEventListener("message", (event) => {
+        events.message(event.data);
+      });
+      socket.addEventListener("close", (event) => {
+        events.close(event.code);
+      });
+      return {
+        send: (text) => {
+          socket.send(text);
+        },
+        close: (code) => {
+          socket.close(code);
+        },
+      };
     };
-  };
+  const openSocket = makeOpen();
+  withPageHeaders.set(openSocket, makeOpen);
   return {
     openSocket,
     drop: () => {

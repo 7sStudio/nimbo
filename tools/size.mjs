@@ -19,10 +19,12 @@ if (!existsSync(html)) {
 const refs = [
   ...readFileSync(html, "utf8").matchAll(/(?:src|href)="(?:\/ui)?\/?(assets\/[^"]+\.(?:js|css))"/g),
 ].map((m) => m[1]);
-// output-view's stylesheets, which the page links itself at start (packages/ui/src/main.ts), are part of the first load too
-for (const name of readdirSync(join(dist, "assets"))) {
-  if (/^(?:style|theme)-.+\.css$/.test(name) && !refs.includes(`assets/${name}`))
-    refs.push(`assets/${name}`);
+// every built stylesheet under dist/assets (including output-view's style-*/theme-* and any split CSS chunks) counts
+const assetsDir = join(dist, "assets");
+if (existsSync(assetsDir)) {
+  for (const name of readdirSync(assetsDir).sort()) {
+    if (name.endsWith(".css") && !refs.includes(`assets/${name}`)) refs.push(`assets/${name}`);
+  }
 }
 let total = 0;
 for (const ref of refs) {

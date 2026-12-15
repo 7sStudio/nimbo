@@ -31,7 +31,7 @@ const added = {
   // a color is a token or color-mix() of tokens: no literal color function, which color-no-hex and color-named miss
   "function-disallowed-list": "rgb rgba hsl hsla hwb lab lch oklab oklch color".split(" "),
   "declaration-property-value-allowed-list": {
-    "z-index": ["/^var\\(--z-(?:toolbar|panel|overlay|toast)\\)$/"],
+    "z-index": ["/^var\\(--nimbo-z-(?:toolbar|panel|overlay|toast)\\)$/"],
   },
   // :focus-visible is the one focus style; :focus and :focus-within light on a pointer's focus too
   "selector-pseudo-class-disallowed-list": ["focus", "focus-within"],

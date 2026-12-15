@@ -103,9 +103,10 @@ export const valueCases: readonly Case[] = [
     rule: "declaration-property-value-allowed-list",
     refused: [
       ".x\\:a { z-index: 1; }",
-      ".x\\:a { z-index: calc(var(--z-panel) + 1); }",
-      ".x\\:a { z-index: var(--z-panel, 999); }",
+      ".x\\:a { z-index: calc(var(--nimbo-z-panel) + 1); }",
+      ".x\\:a { z-index: var(--nimbo-z-panel, 999); }",
+      ".x\\:a { z-index: var(--z-overlay); }",
     ],
-    passed: [".x\\:a { z-index: var(--z-overlay); }"],
+    passed: [".x\\:a { z-index: var(--nimbo-z-overlay); }"],
   },
 ];

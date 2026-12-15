@@ -2,9 +2,16 @@
 // plain JavaScript and core is TypeScript, so the list is kept here; mutating-commands.test.js holds it equal to core's
 // registry, so a new mutating command fails the tests until it is added.
 export const mutatingCommands = [
+  "agent.acceptTurn",
+  "agent.cancel",
+  "agent.installMcp",
+  "agent.prompt",
+  "agent.reset",
+  "agent.revertTurn",
   "cache.clear",
   "cell.add",
   "cell.delete",
+  "cell.format",
   "cell.markReviewed",
   "cell.move",
   "cell.revert",
@@ -38,4 +45,5 @@ export const mutatingCommands = [
   "settings.writeFile",
   "workspace.open",
   "workspace.stop",
+  "workspace.uploadFile",
 ];
