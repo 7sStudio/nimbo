@@ -55,6 +55,26 @@ describe("ValueRaw", () => {
     );
     wrapper.unmount();
   });
+
+  it("virtualizes large multi-thousand-line payloads instead of mounting every line in the DOM", () => {
+    const text = Array.from({ length: 5000 }, (_, i) => `  "k${String(i)}": ${String(i)}`).join(
+      ",\n",
+    );
+    const { wrapper } = mountView(ValueRaw, {
+      text: `{\n${text}\n}`,
+      json: true,
+      label: "raw",
+      maxHeight: 300,
+      truncated: true,
+    });
+    const renderedLines = wrapper.findAll('[data-part="raw-line"]');
+    expect(renderedLines.length).toBeGreaterThan(0);
+    expect(renderedLines.length).toBeLessThan(100);
+    expect(wrapper.get('[data-part="raw-rest"]').text()).toContain(
+      "copy or export to get all of it",
+    );
+    wrapper.unmount();
+  });
 });
 
 describe("PrimitiveView", () => {

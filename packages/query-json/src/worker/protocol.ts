@@ -5,7 +5,7 @@ import type { QueryError, Result } from "../errors.ts";
 import { fail, messageOf, ok } from "../errors.ts";
 
 /** Each engine has its own worker, whose bundle holds that engine alone. */
-export type WorkerKind = "jsonpath";
+export type WorkerKind = "jsonpath" | "js";
 
 /**
  * One unit of work for the worker. The value travels as its JSON text: JSON.stringify and JSON.parse work at any
@@ -17,6 +17,7 @@ export type WorkerKind = "jsonpath";
 export type WorkerTask =
   | { readonly kind: "jsonpath"; readonly query: string; readonly json: string }
   | ({ readonly kind: "jsonpath-held"; readonly query: string } & HeldFields)
+  | { readonly kind: "js"; readonly query: string; readonly json: string }
   | { readonly kind: "release"; readonly keys: readonly string[] };
 
 /** What a held task carries besides its query: the key, the value when it is sent, the keys to forget first. */
@@ -74,6 +75,7 @@ const isHeldTask = (value: Fields): boolean =>
 const taskChecks: Readonly<Record<WorkerTask["kind"], (value: Fields) => boolean>> = {
   jsonpath: (value) => typeof value.query === "string" && typeof value.json === "string",
   "jsonpath-held": (value) => typeof value.query === "string" && isHeldTask(value),
+  js: (value) => typeof value.query === "string" && typeof value.json === "string",
   release: (value) => isKeys(value.keys),
 };
 

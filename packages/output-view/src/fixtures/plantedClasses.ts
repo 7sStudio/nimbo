@@ -80,7 +80,7 @@ export const allowedClasses: readonly string[] = [
   "ov:overflow-hidden",
   "ov:truncate",
   "ov:line-clamp-2",
-  "ov:z-(--z-panel)",
+  "ov:z-(--nimbo-z-panel)",
   "ov:fixed",
   "ov:motion-safe:transition-opacity",
   "ov:motion-reduce:transition-none",

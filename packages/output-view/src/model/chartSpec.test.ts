@@ -75,12 +75,19 @@ describe("chart payload parsing and inference", () => {
     expect(canChartTabular(salesRows)).toBe(true);
     expect(tabularChartPayload(salesRows)?.rows).toHaveLength(3);
     expect(canChartTabular([{ name: "Alice" }, { name: "Bob" }])).toBe(false);
+    expect(canChartTabular([1, 2, 3])).toBe(false);
+    expect(tabularChartPayload([1, 2, 3])).toBeUndefined();
     expect(canChartTabular({ a: 1 })).toBe(false);
     expect(canChartTabular([])).toBe(false);
   });
 });
 
 describe("ECharts option builder", () => {
+  it("guards inside dataZoom against accidental mouse-wheel page scroll hijack on >24 rows", () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ x: `item-${String(i)}`, y: i + 1 }));
+    const opt = buildEChartsOption(resolveChartSpec({ type: "bar", rows: many }));
+    expect(opt.dataZoom).toEqual([{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: "shift" }]);
+  });
   it("builds bar, line, area, scatter, and pie options with theme tokens and stacking", () => {
     const bar = buildEChartsOption(
       resolveChartSpec({ type: "bar", stacked: true, title: "Sales", rows: salesRows }),
@@ -151,6 +158,8 @@ describe("SVG fallback, detect, summarize, and HTML export", () => {
       expect(svg).toContain("<svg ");
       expect(svg).toContain("&lt;Q1&gt;");
       expect(svg).toContain("<title>");
+      expect(svg).not.toContain("font-size:11px");
+      expect(svg).toContain("font-size:0.6875rem");
     }
   });
 

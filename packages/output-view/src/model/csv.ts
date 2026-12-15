@@ -4,7 +4,7 @@ import { leafText } from "./leaf.js";
 import { toPlain } from "./plain.js";
 import type { Cell, Grid } from "./records.js";
 import { cellOf, gridOf } from "./records.js";
-import { isContainer, textField } from "./wire.js";
+import { isContainer, isJsonObject, kindOf, refTarget, resolve, textField } from "./wire.js";
 
 /** The JSON text of a plain value (toPlain's output), empty for undefined, which JSON cannot write. */
 export const jsonText = (value: unknown): string =>
@@ -43,6 +43,51 @@ function gridCsv(grid: Grid, root: unknown): string {
       .join(","),
   );
   return [header, ...lines].map((line) => `${line}\r\n`).join("");
+}
+
+const maxCsvSampleRows = 200;
+const recordKinds: ReadonlySet<string> = new Set(["object", "instance"]);
+
+function resolveRow(element: unknown, root: unknown): unknown {
+  if (kindOf(element) !== "ref") return element;
+  const target = refTarget(element);
+  return target === undefined ? element : resolve(root, target)?.node;
+}
+
+/**
+ * Lightweight O(1) sampled check for whether a value can be exported as CSV without building the CSV string or
+ * allocating a full row list on large tables.
+ */
+export function canExportCsv(json: unknown, root: unknown = json): boolean {
+  if (!Array.isArray(json)) return false;
+  let end = json.length;
+  while (end > 0 && kindOf(json[end - 1]) === "truncated") end -= 1;
+  if (end < 2) return false;
+
+  const sampleIndices: number[] = [];
+  const head = Math.min(end, maxCsvSampleRows);
+  for (let i = 0; i < head; i += 1) sampleIndices.push(i);
+  if (end > head) sampleIndices.push(end - 1);
+
+  const sampleNodes = sampleIndices.map((index) => resolveRow(json[index], root));
+  const first = sampleNodes[0];
+
+  if (Array.isArray(first)) {
+    const width = first.length;
+    return width > 0 && sampleNodes.every((node) => Array.isArray(node) && node.length === width);
+  }
+
+  const counts = new Map<string, number>();
+  for (const node of sampleNodes) {
+    if (!isJsonObject(node) || !recordKinds.has(kindOf(node))) return false;
+    for (const key in node) {
+      if (key !== "$class" && Object.hasOwn(node, key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  if (counts.size === 0) return false;
+  let shared = 0;
+  for (const count of counts.values()) if (count === sampleNodes.length) shared += 1;
+  return shared / counts.size >= 0.6;
 }
 
 /** The CSV of a value that reads as a grid (records or a matrix), or undefined for any other value. */

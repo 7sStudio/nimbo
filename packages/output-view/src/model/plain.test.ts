@@ -98,4 +98,16 @@ describe("toPlain refs", () => {
     };
     expect(toPlain(many, many, 8)).toEqual({ a: [1, 2, 3], b: [1, 2, 3], c: "[Ref → $.a]" });
   });
+
+  it("converts 5,000-level deep objects iteratively without stack overflow", () => {
+    let deep: unknown = { leaf: 42 };
+    for (let i = 0; i < 5000; i += 1) deep = { next: deep };
+    const plain = toPlain(deep);
+    let cur: unknown = plain;
+    for (let i = 0; i < 5000; i += 1) {
+      expect(typeof cur).toBe("object");
+      cur = cur && typeof cur === "object" ? Reflect.get(cur, "next") : undefined;
+    }
+    expect(cur).toEqual({ leaf: 42 });
+  });
 });

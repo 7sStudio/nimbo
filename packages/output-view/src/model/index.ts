@@ -26,6 +26,7 @@ export {
   defaultExpandDepth,
   expandAll,
   expansion,
+  maxExpandAllNodes,
   revealPath,
   toggle,
   toggleDeep,
@@ -54,7 +55,8 @@ export {
   sharedKeyRatio,
   showAllColumns,
 } from "./records.js";
-export { compareCells } from "./sort.js";
+export type { SortKey } from "./sort.js";
+export { compareCells, compareSortKeys, sortKey, sortRows } from "./sort.js";
 export type { Chip, ChipOp, ChipValue, ComparisonOp, TextOp } from "./chips.js";
 export {
   chipKey,
@@ -95,8 +97,10 @@ export { errorModel, frameLocation, groupFrames, packageOf } from "./frames.js";
 export type { Summary } from "./summary.js";
 export { formatBytes, jsonBytes, summarize, summaryParts, summaryText } from "./summary.js";
 export { toPlain } from "./plain.js";
+export type { BoundedJson } from "./rawJson.js";
+export { defaultRawLimit, sliceUtf16, toBoundedJSON } from "./rawJson.js";
 export { toLiteral } from "./literal.js";
-export { toCSV } from "./csv.js";
+export { canExportCsv, toCSV } from "./csv.js";
 export type { HtmlOptions } from "./html.js";
 export { toHTML } from "./html.js";
 export { notebookToHTML } from "./notebookHtml.js";

@@ -1,7 +1,7 @@
 // Tests useSearch.ts: the counter, stepping with wrap-around, the error of a bad regex, the focus that hides what has
 // no match until "show all", and a new query starting over at its first match.
-import { describe, expect, it } from "vitest";
-import { nextTick, ref } from "vue";
+import { describe, expect, it, vi } from "vitest";
+import { effectScope, nextTick, ref } from "vue";
 
 import { useSearch } from "./useSearch.js";
 
@@ -38,5 +38,30 @@ describe("useSearch", () => {
     const search = useSearch({ json: ref(json), timeZone: ref("UTC"), initial: "cus" });
     search.scope.value = "keys";
     expect(search.matches.value?.size).toBe(1);
+  });
+
+  it("debounces typing on large inputs and clears immediately", async () => {
+    vi.useFakeTimers();
+    const scope = effectScope();
+    try {
+      const large = Array.from({ length: 2500 }, (_, i) => ({
+        id: i,
+        tag: i === 2499 ? "needle" : "x",
+      }));
+      const search = scope.run(() => useSearch({ json: ref(large), timeZone: ref("UTC") }));
+      expect(search).toBeDefined();
+      if (!search) return;
+
+      search.text.value = "needle";
+      expect(search.counter.value).toBe("");
+      await vi.advanceTimersByTimeAsync(120);
+      expect(search.counter.value).toBe("1 / 1");
+
+      search.text.value = "";
+      expect(search.counter.value).toBe("");
+    } finally {
+      scope.stop();
+      vi.useRealTimers();
+    }
   });
 });

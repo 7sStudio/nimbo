@@ -4,10 +4,12 @@ import { computed } from "vue";
 
 import type { ShownView, ViewOption } from "../model/detect.js";
 import { chooseView, viewsFor } from "../model/detect.js";
-import { toJSON } from "../model/export.js";
 import { focusOf } from "../model/focus.js";
 import type { ViewInput } from "../model/output.js";
+import type { BoundedJson } from "../model/rawJson.js";
+import { toBoundedJSON } from "../model/rawJson.js";
 import { gridOf } from "../model/records.js";
+import { rawLimit } from "./rawView.js";
 import type { Checked } from "./useValue.js";
 import type { QueryBar } from "./useQueryBar.js";
 import type { Search } from "./useSearch.js";
@@ -22,17 +24,17 @@ export type ShownSource = {
   readonly rootOf: (json: unknown) => unknown;
 };
 
-/** The text of the Raw view (pretty JSON) or of the Text view (the repr, a display's data, a DOM's text). */
+/** The text of the Raw view (bounded pretty JSON) or of the Text view (the repr, a display's data, a DOM's text). */
 function textOf(
   input: ViewInput | undefined,
   shown: ShownView,
   json: unknown,
   root: unknown,
-): string {
-  if (shown === "raw") return toJSON(json, root);
-  if (input === undefined) return "";
-  if (input.kind === "value") return input.repr;
-  return input.kind === "display" ? input.data : "";
+): BoundedJson {
+  if (shown === "raw") return toBoundedJSON(json, root, rawLimit);
+  if (input === undefined) return { text: "", truncated: false };
+  if (input.kind === "value") return { text: input.repr, truncated: false };
+  return { text: input.kind === "display" ? input.data : "", truncated: false };
 }
 
 export function useShown(source: ShownSource) {
@@ -42,6 +44,9 @@ export function useShown(source: ShownSource) {
   const shown = computed<ShownView>(() =>
     input.value ? chooseView(input.value, source.view.value) : "text",
   );
+  const raw = computed(() =>
+    textOf(input.value, shown.value, json.value, source.rootOf(json.value)),
+  );
   return {
     input,
     json,
@@ -50,7 +55,8 @@ export function useShown(source: ShownSource) {
     grid: computed(() =>
       shown.value === "grid" ? gridOf(json.value, source.rootOf(json.value)) : undefined,
     ),
-    text: computed(() => textOf(input.value, shown.value, json.value, source.rootOf(json.value))),
+    text: computed(() => raw.value.text),
+    rawTruncated: computed(() => raw.value.truncated),
     focus: computed(() =>
       result.value !== undefined
         ? focusOf(result.value.paths, source.bar.state.value.only)

@@ -90,6 +90,7 @@ function arrangeColumns(layout: ColumnLayout): void {
           :json="shown.json.value"
           :grid="shown.grid.value"
           :text="shown.text.value"
+          :raw-truncated="shown.rawTruncated.value"
           :renderer="renderer"
           :matches="shown.matches.value"
           :current="shown.current.value"

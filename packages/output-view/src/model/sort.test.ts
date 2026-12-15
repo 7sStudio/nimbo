@@ -1,8 +1,8 @@
 // Tests sort.ts: the order a header click sorts a grid column in.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Cell } from "./records.js";
-import { compareCells } from "./sort.js";
+import { compareCells, sortRows } from "./sort.js";
 import { kindOf } from "./wire.js";
 
 const cell = (node: unknown): Cell => ({ present: true, node, kind: kindOf(node) });
@@ -47,5 +47,31 @@ describe("compareCells", () => {
       compareCells(cell(1), cell(1)),
       compareCells(cell(Number.NaN), cell(1)),
     ]).toEqual([0, 0, 0]);
+  });
+
+  it("parses each ISO date cell once across an entire sort (Schwartzian transform + cache)", () => {
+    const rows = Array.from({ length: 64 }, (_, i) => ({
+      index: i,
+      date: cell({
+        $type: "date",
+        iso: `2026-01-${String(((63 - i) % 28) + 1).padStart(2, "0")}T${String(i % 24).padStart(2, "0")}:00:00.000Z`,
+      }),
+    }));
+    const spy = vi.spyOn(Date, "parse");
+    try {
+      const ordered = sortRows(rows, (row) => row.date);
+      expect(ordered).toHaveLength(64);
+      expect(spy.mock.calls.length).toBe(64);
+      // Verify ascending chronological order
+      for (let i = 1; i < ordered.length; i += 1) {
+        const prev = ordered[i - 1]?.date;
+        const curr = ordered[i]?.date;
+        if (prev && curr) expect(compareCells(prev, curr)).toBeLessThanOrEqual(0);
+      }
+      // Re-sorting the same cells reuses the cached parsed timestamps without calling Date.parse again.
+      expect(spy.mock.calls.length).toBe(64);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

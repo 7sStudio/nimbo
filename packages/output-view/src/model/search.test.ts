@@ -110,4 +110,12 @@ describe("search results", () => {
     const byId = matchesById(run({ ab: "ab" }, "a"));
     expect(byId.get("$.ab")?.map((m) => m.in)).toEqual(["key", "value"]);
   });
+
+  it("searches 5,000-level deep objects iteratively without stack overflow", () => {
+    let deep: unknown = { target: "needle" };
+    for (let i = 0; i < 5000; i += 1) deep = { next: deep };
+    const result = run(deep, "needle");
+    expect(result.total).toBe(1);
+    expect(result.matches[0]?.path).toHaveLength(5001);
+  });
 });

@@ -60,7 +60,10 @@ describe("theme.css", () => {
     expect(selectors.filter((selector) => !selector.startsWith(".jsnb-ov"))).toEqual([]);
   });
 
-  it("pins a theme through data-theme and leaves find's highlights to the palette", () => {
+  it("pins a theme through data-theme, enables standalone OS dark mode, and leaves find's highlights to the palette", () => {
+    expect(css).toMatch(
+      /\.jsnb-ov:where\(:not\(\[data-jsnb-tokens\] \*\)\)\s*\{\s*color-scheme: light dark;/,
+    );
     expect(css).toMatch(/\.jsnb-ov\[data-theme="dark"\]\s*\{\s*color-scheme: dark;/);
     expect(code).not.toMatch(/--nimbo-match(?:-current)?:/);
   });

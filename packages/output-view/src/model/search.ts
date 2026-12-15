@@ -1,4 +1,4 @@
-// Find inside an output: keys and values, substring or /re/, over the whole value without copying it.
+// Find inside an output: keys and values, substring or /re/, over the whole value iteratively without copying it.
 import type { Path } from "@jsnb/core";
 import { unescapeKey } from "@jsnb/core";
 
@@ -47,6 +47,15 @@ type Walk = {
   total: number;
 };
 
+type Frame =
+  | {
+      readonly tag: "visit";
+      readonly node: unknown;
+      readonly push?: readonly (string | number)[];
+      readonly keyText?: string | undefined;
+    }
+  | { readonly tag: "pop"; readonly count: number };
+
 function record(walk: Walk, where: "key" | "value", text: string): void {
   walk.total += 1;
   if (walk.matches.length >= walk.limit) return;
@@ -65,74 +74,53 @@ function valueText(walk: Walk, node: unknown, kind: WireKind): string | undefine
     : leafText(node, kind, walk.timeZone === undefined ? {} : { timeZone: walk.timeZone });
 }
 
-function visit(walk: Walk, node: unknown): void {
-  const kind = kindOf(node);
-  if (isContainer(kind)) {
-    containers[kind]?.(walk, node);
-    return;
-  }
-  const text = walk.values ? valueText(walk, node, kind) : undefined;
-  if (text !== undefined && walk.matcher.test(text)) record(walk, "value", text);
-}
-
 function testKey(walk: Walk, text: string | undefined): void {
   if (walk.keys && text !== undefined && walk.matcher.test(text)) record(walk, "key", text);
 }
 
-function fields(walk: Walk, node: unknown, skipClass: boolean): void {
+function pushContainer(stack: Frame[], node: unknown, kind: WireKind): void {
+  if (kind === "array") {
+    const list = Array.isArray(node) ? node : [];
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      stack.push({ tag: "visit", node: list[i], push: [i] });
+    }
+    return;
+  }
+  if (kind === "set") {
+    const list = setValues(node);
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      stack.push({ tag: "visit", node: list[i], push: ["values", i] });
+    }
+    return;
+  }
+  if (kind === "map") {
+    const list = mapEntries(node);
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const entry = list[i];
+      const pair: readonly unknown[] = Array.isArray(entry) ? entry : [];
+      const key = pair[0];
+      const keyText = typeof key === "string" || typeof key === "number" ? String(key) : undefined;
+      stack.push({ tag: "visit", node: pair[1], push: ["entries", i, 1], keyText });
+    }
+    return;
+  }
   if (!isJsonObject(node)) return;
+  const skipClass = kind === "instance";
+  const keys: string[] = [];
   for (const key in node) {
-    if (!Object.hasOwn(node, key) || (skipClass && key === "$class")) continue;
-    walk.path.push(key);
-    testKey(walk, unescapeKey(key));
-    visit(walk, node[key]);
-    walk.path.length -= 1;
+    if (Object.hasOwn(node, key) && (!skipClass || key !== "$class")) keys.push(key);
+  }
+  for (let i = keys.length - 1; i >= 0; i -= 1) {
+    const key = keys[i];
+    if (key === undefined) continue;
+    stack.push({ tag: "visit", node: node[key], push: [key], keyText: unescapeKey(key) });
   }
 }
-
-function entries(walk: Walk, node: unknown): void {
-  const list = mapEntries(node);
-  for (let index = 0; index < list.length; index += 1) {
-    const entry = list[index];
-    const pair: readonly unknown[] = Array.isArray(entry) ? entry : [];
-    const key = pair[0];
-    walk.path.push("entries", index, 1);
-    testKey(walk, typeof key === "string" || typeof key === "number" ? String(key) : undefined);
-    visit(walk, pair[1]);
-    walk.path.length -= 3;
-  }
-}
-
-/** Array items, or Set members under their `values` segment; the path grows and shrinks in place. */
-function items(walk: Walk, list: readonly unknown[], prefix: "values" | undefined): void {
-  if (prefix !== undefined) walk.path.push(prefix);
-  for (let index = 0; index < list.length; index += 1) {
-    walk.path.push(index);
-    visit(walk, list[index]);
-    walk.path.length -= 1;
-  }
-  if (prefix !== undefined) walk.path.length -= 1;
-}
-
-const containers: Partial<Record<WireKind, (walk: Walk, node: unknown) => void>> = {
-  array: (walk, node) => {
-    items(walk, Array.isArray(node) ? node : [], undefined);
-  },
-  object: (walk, node) => {
-    fields(walk, node, false);
-  },
-  instance: (walk, node) => {
-    fields(walk, node, true);
-  },
-  map: entries,
-  set: (walk, node) => {
-    items(walk, setValues(node), "values");
-  },
-};
 
 /**
  * Every key and value of the wire form matching the query, in the order the tree shows them: keys of objects and Maps, the text of
  * leaves (a string's own text, a number's digits, a date in `timeZone`). An empty query matches nothing.
+ * Runs iteratively so deeply nested values never overflow the call stack.
  */
 export function search(json: unknown, query: string, options: SearchOptions = {}): SearchOutcome {
   const scope = options.scope ?? "both";
@@ -150,7 +138,29 @@ export function search(json: unknown, query: string, options: SearchOptions = {}
     matches: [],
     total: 0,
   };
-  visit(walk, json);
+
+  const stack: Frame[] = [{ tag: "visit", node: json }];
+  while (stack.length > 0) {
+    const frame = stack.pop();
+    if (frame === undefined) break;
+    if (frame.tag === "pop") {
+      walk.path.length -= frame.count;
+      continue;
+    }
+    if (frame.push !== undefined) {
+      stack.push({ tag: "pop", count: frame.push.length });
+      walk.path.push(...frame.push);
+    }
+    if (frame.keyText !== undefined) testKey(walk, frame.keyText);
+    const kind = kindOf(frame.node);
+    if (isContainer(kind)) {
+      pushContainer(stack, frame.node, kind);
+      continue;
+    }
+    const text = walk.values ? valueText(walk, frame.node, kind) : undefined;
+    if (text !== undefined && walk.matcher.test(text)) record(walk, "value", text);
+  }
+
   return { ok: true, value: { query, matches: walk.matches, total: walk.total } };
 }
 
@@ -164,6 +174,10 @@ export function step(result: SearchResult, index: number, direction: 1 | -1): nu
 /** The matches of each row, for highlighting. */
 export function matchesById(result: SearchResult): ReadonlyMap<string, readonly SearchMatch[]> {
   const byId = new Map<string, SearchMatch[]>();
-  for (const match of result.matches) byId.set(match.id, [...(byId.get(match.id) ?? []), match]);
+  for (const match of result.matches) {
+    const list = byId.get(match.id);
+    if (list === undefined) byId.set(match.id, [match]);
+    else list.push(match);
+  }
   return byId;
 }

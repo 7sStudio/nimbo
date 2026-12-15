@@ -73,7 +73,7 @@ async function load(bar: Bar, mode: QueryMode): Promise<boolean> {
   return loaded.ok;
 }
 
-export async function run(bar: Bar, pin: boolean): Promise<void> {
+export async function run(bar: Bar, pin: boolean, notifyPin = true): Promise<void> {
   const signal = fresh(bar);
   const { mode, text, chips } = bar.state.value;
   bar.last[bar.source.view.value] = mode;
@@ -90,7 +90,7 @@ export async function run(bar: Bar, pin: boolean): Promise<void> {
   );
   if (!pin || !outcome.ok) return;
   dispatch(bar, { type: "pin" });
-  bar.source.onPin(pinOf(bar.state.value));
+  if (notifyPin) bar.source.onPin(pinOf(bar.state.value));
 }
 
 /** Esc and "Show all": the result goes (and its pin), the query stays; Esc also closes the bar. */
@@ -140,5 +140,12 @@ export function openBar(bar: Bar): void {
 
 export function cancel(bar: Bar): void {
   bar.controller?.abort();
+  bar.controller = undefined;
   dispatch(bar, { type: "failed", error: { kind: "cancelled", message: "Cancelled." } });
+}
+
+/** Silently aborts any in-flight query without mutating bar state (used on unmount or empty source transitions). */
+export function abort(bar: Bar): void {
+  bar.controller?.abort();
+  bar.controller = undefined;
 }

@@ -1,7 +1,7 @@
 // Tests csv.ts: the CSV of a grid, RFC 4180 quoting, CRLF lines and formula-like text defused.
 import { describe, expect, it } from "vitest";
 
-import { toCSV } from "./csv.js";
+import { canExportCsv, toCSV } from "./csv.js";
 
 describe("toCSV", () => {
   it("writes a header and one CRLF line per row, empty for absent, null and undefined", () => {
@@ -62,5 +62,19 @@ describe("toCSV cells", () => {
       ]),
     ).toBe("0,1\r\n1,2\r\n3,4\r\n");
     expect([toCSV({ a: 1 }), toCSV([1, 2])]).toEqual([undefined, undefined]);
+  });
+
+  it("checks CSV eligibility via canExportCsv without materializing CSV text", () => {
+    expect(canExportCsv([{ a: 1 }, { a: 2 }])).toBe(true);
+    expect(
+      canExportCsv([
+        [1, 2],
+        [3, 4],
+      ]),
+    ).toBe(true);
+    expect(canExportCsv([1, 2, 3])).toBe(false);
+    expect(canExportCsv([{ a: 1 }])).toBe(false);
+    expect(canExportCsv({ a: 1 })).toBe(false);
+    expect(canExportCsv([[1, 2], [3]])).toBe(false);
   });
 });

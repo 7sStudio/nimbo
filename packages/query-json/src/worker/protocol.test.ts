@@ -15,6 +15,8 @@ import {
 describe("isWorkerTask", () => {
   it.each<[unknown, boolean]>([
     [{ kind: "jsonpath", query: "$", json: "[]" }, true],
+    [{ kind: "js", query: "$", json: "[]" }, true],
+    [{ kind: "js", query: 1, json: "[]" }, false],
     [{ kind: "jsonpath", query: 1, json: "[]" }, false],
     [{ kind: "jsonpath", query: "$", json: [] }, false],
     [{ kind: "eval", json: "1" }, false],

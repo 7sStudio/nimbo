@@ -4,7 +4,7 @@
 import type { Path } from "@jsnb/core";
 import { computed, inject, provide, ref, shallowReactive, shallowRef, toRef, watch } from "vue";
 
-import { tabularChartPayload } from "../model/chartSpec.js";
+import { canChartTabular, tabularChartPayload } from "../model/chartSpec.js";
 import type { SwitchView } from "../model/detect.js";
 import { chooseView, tableMime } from "../model/detect.js";
 import type { HintContext } from "../model/hints.js";
@@ -113,18 +113,26 @@ export function useOutputView(props: Readonly<OutputViewProps>, notify: Notify) 
   late.value = shown;
 
   const chartActive = ref(false);
-  const chartPayload = computed(() => {
+  const isTabular = computed(() => {
     const input = shown.input.value;
-    if (input === undefined) return undefined;
-    const isTabular =
+    if (input === undefined) return false;
+    return (
       input.kind === "value" ||
-      (input.kind === "display" && (input.mime === tableMime || input.mime === "application/json"));
-    if (!isTabular) return undefined;
+      (input.kind === "display" && (input.mime === tableMime || input.mime === "application/json"))
+    );
+  });
+  const chartAvailable = computed(() => {
+    if (!isTabular.value) return false;
+    const json = shown.json.value;
+    return canChartTabular(json, placeOf(context, json).root);
+  });
+  const chartPayload = computed(() => {
+    if (!chartActive.value || !chartAvailable.value) return undefined;
     const json = shown.json.value;
     return tabularChartPayload(json, placeOf(context, json).root);
   });
-  watch(chartPayload, (next) => {
-    if (next === undefined) chartActive.value = false;
+  watch(chartAvailable, (available) => {
+    if (!available) chartActive.value = false;
   });
 
   // Full screen opens with find, its keys / values / both scope offered.
@@ -139,7 +147,7 @@ export function useOutputView(props: Readonly<OutputViewProps>, notify: Notify) 
     chart: {
       active: chartActive,
       payload: chartPayload,
-      available: computed(() => chartPayload.value !== undefined),
+      available: chartAvailable,
       setActive: (on: boolean): void => {
         chartActive.value = on;
       },

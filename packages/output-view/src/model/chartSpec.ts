@@ -185,22 +185,19 @@ export function analyzeChartColumns(rows: readonly ChartRow[]): ChartColumnInfo[
 /** Whether a wire-form or plain JSON value is a tabular array of objects with at least one numeric column. */
 export function canChartTabular(json: unknown, root: unknown = json): boolean {
   if (!Array.isArray(json) || json.length === 0) return false;
-  const plain = toPlain(json, root);
-  if (!Array.isArray(plain) || plain.length === 0) return false;
-  let recordCount = 0;
-  for (const item of plain.slice(0, maxInferScanRows)) {
-    if (isPlainRecord(item)) recordCount += 1;
-  }
-  if (recordCount === 0) return false;
-  const rows = normalizeChartRows(plain);
+  const sample = toPlain(json.slice(0, maxInferScanRows), root);
+  if (!Array.isArray(sample) || sample.length === 0) return false;
+  if (!sample.some((item) => isPlainRecord(item))) return false;
+  const rows = normalizeChartRows(sample);
   return analyzeChartColumns(rows).some((col) => col.kind === "number");
 }
 
 /** Builds a default ChartPayload from tabular JSON data (for 1-click "Chart This"). */
 export function tabularChartPayload(json: unknown, root: unknown = json): ChartPayload | undefined {
   if (!Array.isArray(json) || json.length === 0) return undefined;
-  const plain = toPlain(json, root);
+  const plain = toPlain(json.slice(0, maxTabularChartRows), root);
   if (!Array.isArray(plain) || plain.length === 0) return undefined;
+  if (!plain.some((item) => isPlainRecord(item))) return undefined;
   const rows = normalizeChartRows(plain);
   if (rows.length === 0) return undefined;
   const columns = analyzeChartColumns(rows);
@@ -464,7 +461,9 @@ export function buildEChartsOption(
       top: topPad,
       bottom: bottomPad,
     },
-    ...(useDataZoom ? { dataZoom: [{ type: "inside", xAxisIndex: 0 }] } : {}),
+    ...(useDataZoom
+      ? { dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: "shift" }] }
+      : {}),
     xAxis: numericScatterX
       ? {
           type: "value",
@@ -530,7 +529,7 @@ function renderPieSvg(spec: ResolvedChartSpec, width: number, height: number): s
     parts.push(
       `<text x="${String(width / 2)}" y="${String(height / 2)}" text-anchor="middle" fill="currentColor" opacity="0.6">No positive numeric data to chart</text>`,
     );
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${escapeHtml(spec.title ?? "pie chart")}" style="display:block;width:100%;max-width:${String(width / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:11px;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${escapeHtml(spec.title ?? "pie chart")}" style="display:block;width:100%;max-width:${String(width / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:0.6875rem;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
   }
 
   let angle = -Math.PI / 2;
@@ -585,7 +584,7 @@ function renderPieSvg(spec: ResolvedChartSpec, width: number, height: number): s
     );
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${escapeHtml(spec.title ?? "pie chart")}" style="display:block;width:100%;max-width:${String(width / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:11px;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${escapeHtml(spec.title ?? "pie chart")}" style="display:block;width:100%;max-width:${String(width / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:0.6875rem;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
 }
 
 /** Renders a self-contained inline SVG fallback for offline HTML exports and non-canvas environments. */
@@ -618,7 +617,7 @@ export function renderChartSvg(spec: ResolvedChartSpec, width = 640): string {
     parts.push(
       `<text x="${String(w / 2)}" y="${String(h / 2)}" text-anchor="middle" fill="currentColor" opacity="0.6">No numeric data to chart</text>`,
     );
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(w)} ${String(h)}" role="img" aria-label="${escapeHtml(spec.title ?? `${spec.type} chart`)}" style="display:block;width:100%;max-width:${String(w / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:11px;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(w)} ${String(h)}" role="img" aria-label="${escapeHtml(spec.title ?? `${spec.type} chart`)}" style="display:block;width:100%;max-width:${String(w / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:0.6875rem;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
   }
 
   let minY = spec.type === "bar" || spec.type === "area" ? 0 : Infinity;
@@ -795,5 +794,5 @@ export function renderChartSvg(spec: ResolvedChartSpec, width = 640): string {
     });
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(w)} ${String(h)}" role="img" aria-label="${escapeHtml(spec.title ?? `${spec.type} chart`)}" style="display:block;width:100%;max-width:${String(w / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:11px;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(w)} ${String(h)}" role="img" aria-label="${escapeHtml(spec.title ?? `${spec.type} chart`)}" style="display:block;width:100%;max-width:${String(w / 16)}rem;height:auto;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:0.6875rem;color:var(--nimbo-fg,currentColor)">${parts.join("")}</svg>`;
 }

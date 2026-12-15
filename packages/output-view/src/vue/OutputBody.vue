@@ -28,6 +28,7 @@ defineProps<{
   readonly json: unknown;
   readonly grid: Grid | undefined;
   readonly text: string;
+  readonly rawTruncated?: boolean | undefined;
   readonly renderer: Component | undefined;
   readonly matches: ReadonlyMap<string, readonly SearchMatch[]> | undefined;
   readonly current: SearchMatch | undefined;
@@ -111,5 +112,7 @@ defineExpose({ tree });
     :text="text"
     :json="shown === 'raw'"
     :label="shown === 'raw' ? 'Raw JSON' : 'Output text'"
+    :max-height="maxHeight"
+    :truncated="shown === 'raw' && rawTruncated === true"
   />
 </template>

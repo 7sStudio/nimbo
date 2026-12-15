@@ -7,7 +7,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@jsnb/core": "workspace:*",
     "@jsnb/output-view": "workspace:*",
     "@jsnb/query-json": "workspace:*"
   },
