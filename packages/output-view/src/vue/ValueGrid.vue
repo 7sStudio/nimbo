@@ -40,6 +40,7 @@ const props = defineProps<{
   readonly arrange?: boolean | undefined;
 }>();
 const selection = defineModel<readonly number[]>("selection", { default: () => [] });
+const selectedRows = computed(() => new Set(selection.value));
 const emit = defineEmits<{ layout: [layout: ColumnLayout] }>();
 // Every view below reads the arranged grid: hidden columns are gone, the rest in the user's order.
 const arranged = computed(() => arrangeGrid(props.grid, props.layout));
@@ -155,7 +156,7 @@ const addChip = (column: Column, text: string) =>
         data-part="grid-row"
         :class="gridRow"
         :aria-rowindex="at + 2"
-        :aria-selected="selection.includes(row.index)"
+        :aria-selected="selectedRows.has(row.index)"
         :data-active="keys.active.value === at ? '' : undefined"
         :data-current="hasCurrent(row.index) ? '' : undefined"
         :style="{ '--row-y': `${start}px` }"

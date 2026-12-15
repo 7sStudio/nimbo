@@ -6,7 +6,7 @@ import { onBeforeUnmount, onMounted, onUpdated, ref } from "vue";
 /** The elements that scroll inside the cap: the tree, the grid, the raw text and the stream. */
 const scrollers = '[data-part="tree"], [data-part="grid"], [data-part="raw"], [data-part="stream"]';
 /** The bodies whose size is the content's (a virtual list's full height). */
-const bodies = '[data-part="tree-body"], [data-part="grid-body"]';
+const bodies = '[data-part="tree-body"], [data-part="grid-body"], [data-part="raw-body"]';
 
 export function useOverflow(root: Readonly<Ref<HTMLElement | null>>) {
   const overflows = ref(false);

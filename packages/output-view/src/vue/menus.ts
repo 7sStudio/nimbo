@@ -2,7 +2,7 @@
 // (the text of any other output), and each export format of the output plus the grid's selection as a list.
 import type { Path } from "@jsnb/core";
 
-import { toCSV } from "../model/csv.js";
+import { canExportCsv, toCSV } from "../model/csv.js";
 import { displayJson } from "../model/detect.js";
 import type { ExportFormat } from "../model/export.js";
 import { exportFormats } from "../model/export.js";
@@ -30,11 +30,12 @@ export function copyItems(input: ViewInput, text: () => string, root?: unknown):
   const value = valueJson(input);
   if (value === undefined) return [{ label: "Copy text", what: "value", text }];
   const from = root ?? value.json;
-  const csv = toCSV(value.json, from);
   return [
     { label: "Copy as JSON", what: "json", text: () => valueText(value.json, from) },
     { label: "Copy as JavaScript", what: "js", text: () => toLiteral(value.json, from) },
-    ...(csv === undefined ? [] : [{ label: "Copy as CSV", what: "csv" as const, text: () => csv }]),
+    ...(canExportCsv(value.json, from)
+      ? [{ label: "Copy as CSV", what: "csv" as const, text: () => toCSV(value.json, from) ?? "" }]
+      : []),
   ];
 }
 

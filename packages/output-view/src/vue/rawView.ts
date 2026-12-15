@@ -4,10 +4,11 @@ import { jsonLanguage } from "@codemirror/lang-json";
 import { highlightCode, tagHighlighter, tags } from "@lezer/highlight";
 
 import type { Token, TokenKind } from "../model/leaf.js";
+import { defaultRawLimit, sliceUtf16 } from "../model/rawJson.js";
 import { withStarts } from "./marks.js";
 
 /** Characters of the Raw view highlighted and shown; the rest is one "copy or export" away. */
-export const rawLimit = 256 * 1024;
+export const rawLimit = defaultRawLimit;
 
 const highlighter = tagHighlighter([
   { tag: tags.propertyName, class: "key" },
@@ -36,7 +37,7 @@ export type RawLine = {
 
 /** JSON text as lines of tokens; text that is not JSON (a repr) comes back as plain lines. */
 export function rawLines(text: string, json: boolean): RawLine[] {
-  const shown = text.length > rawLimit ? text.slice(0, rawLimit) : text;
+  const shown = sliceUtf16(text, rawLimit);
   const split = json
     ? tokenLines(shown)
     : shown.split("\n").map((line): Token[] => [{ kind: "text", text: line }]);

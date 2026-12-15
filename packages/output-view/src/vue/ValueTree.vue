@@ -87,9 +87,8 @@ function activate(index: number, row: NodeRow): void {
 /** Opens the way to a path and scrolls its row into view (find's ↩, a breadcrumb). */
 function reveal(path: Path): void {
   tree.reveal(path);
-  const index = rows.value.findIndex(
-    (row) => row.role === "node" && formatPath(row.path) === formatPath(path),
-  );
+  const target = formatPath(path);
+  const index = rows.value.findIndex((row) => row.role === "node" && row.id === target);
   if (index < 0) return;
   keys.active.value = index;
   virtual.scrollTo(index, "center");

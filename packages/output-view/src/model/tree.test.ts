@@ -91,4 +91,22 @@ describe("flatten with a focus", () => {
     );
     expect(rows.flatMap((row) => (row.role === "hidden" ? [row.count] : []))).toEqual([2, 1]);
   });
+
+  it("flattens 5,000-level deep objects iteratively without stack overflow", () => {
+    let deep: unknown = "bottom";
+    for (let i = 0; i < 5000; i += 1) deep = { a: deep };
+    const rows = flatten(deep, { expansion: expandAll() });
+    expect(rows.some((row) => row.role === "node" && row.value === "bottom")).toBe(true);
+    const opened = rows.filter((row) => row.role === "node" && row.expanded).length;
+    expect(rows.filter((row) => row.role === "close")).toHaveLength(opened);
+  });
+
+  it("caps Expand All auto-expansion at maxNodes while keeping close rows balanced", () => {
+    const big = Array.from({ length: 200 }, (_, i) => ({ id: i, child: { x: i } }));
+    const rows = flatten(big, { expansion: expandAll(), maxNodes: 50 });
+    const nodes = rows.filter((row) => row.role === "node");
+    const opened = nodes.filter((row) => row.expanded).length;
+    expect(nodes.length).toBeLessThan(300);
+    expect(rows.filter((row) => row.role === "close")).toHaveLength(opened);
+  });
 });

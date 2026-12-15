@@ -16,6 +16,9 @@ export type Expansion = {
 /** The default of `options.expandDepth`. */
 export const defaultExpandDepth = 2;
 
+/** Safe node ceiling for Expand All / deep auto-expansion so 200k-node values cannot lock the UI thread. */
+export const maxExpandAllNodes = 25_000;
+
 /** Nodes open down to `depth` (default 2) and nothing toggled. */
 export const expansion = (depth = defaultExpandDepth): Expansion => ({
   depth,
