@@ -46,17 +46,20 @@ watch(
 <template>
   <div
     v-if="props.open"
+    id="agent-slash-listbox"
     ref="list"
     role="listbox"
     aria-label="Slash commands"
     data-part="agent-slash-menu"
-    class="ui:absolute ui:inset-x-0 ui:inset-be-full ui:z-20 ui:mbe-1 ui:flex ui:flex-col ui:gap-0.5 ui:overflow-y-auto ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:p-1 ui:shadow-pop ui:max-block-52"
+    class="ui:absolute ui:inset-x-0 ui:inset-be-full ui:z-(--nimbo-z-overlay) ui:mbe-1 ui:flex ui:flex-col ui:gap-0.5 ui:overflow-y-auto ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:p-1 ui:shadow-pop ui:max-block-52"
   >
     <button
       v-for="(item, index) in props.items"
+      :id="`agent-slash-option-${String(index)}`"
       :key="item.key"
       type="button"
       role="option"
+      tabindex="-1"
       data-part="agent-slash-option"
       :data-command="item.command"
       :data-slash-index="index"

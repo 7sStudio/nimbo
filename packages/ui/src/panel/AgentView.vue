@@ -27,6 +27,7 @@ import { runsOff } from "../app/useShell";
 import { linesOf, overOf, pendingEdit, whenOf, whoOf } from "../cells/agentEdit";
 import { useCellNames } from "../cells/names";
 import { useDispatcher } from "../commands/dispatch";
+import { remPx } from "../composables/useResize";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
 import { useNotebookStore } from "../store/notebook";
@@ -117,6 +118,7 @@ const pendingTurnAction = ref<string | null>(null);
 const acceptedTurns = ref<ReadonlySet<string>>(new Set());
 const expandedTurns = ref<ReadonlySet<string>>(new Set());
 const runningStepsOverride = ref<ReadonlyMap<string, boolean>>(new Map());
+const stickToBottom = ref(true);
 
 void loadAgentMarkdown().then((loaded) => {
   renderMarkdown.value = loaded;
@@ -193,6 +195,16 @@ const mentionOpen = computed(
     !running.value &&
     mentionDismissedAt.value !== mentionToken.value.start,
 );
+
+const activePopupOptionId = computed<string | undefined>(() => {
+  if (slashOpen.value && filteredSlashCommands.value[activeSlashIndex.value] !== undefined) {
+    return `agent-slash-option-${String(activeSlashIndex.value)}`;
+  }
+  if (mentionOpen.value && filteredMentions.value[activeMentionIndex.value] !== undefined) {
+    return `agent-mention-option-${String(activeMentionIndex.value)}`;
+  }
+  return undefined;
+});
 
 function formatEffortLabel(level: string): string {
   if (level === "") return "";
@@ -458,7 +470,19 @@ const rows = computed(() =>
 const writes = computed(() => dispatcher.available("cell.markReviewed", { cell: "c_000000" }));
 const action = [wordButton, rowAction, "ui:group-data-current/row:opacity-100"];
 
-function scrollToBottom(): void {
+function isNearBottom(el: HTMLElement): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= 3 * remPx();
+}
+
+function onTimelineScroll(): void {
+  const el = timeline.value;
+  if (el !== null) stickToBottom.value = isNearBottom(el);
+}
+
+function scrollToBottom(force = false): void {
+  const current = timeline.value;
+  if (!force && (!stickToBottom.value || (current !== null && !isNearBottom(current)))) return;
+  if (force) stickToBottom.value = true;
   void nextTick(() => {
     const el = timeline.value;
     if (el !== null) el.scrollTop = el.scrollHeight;
@@ -486,6 +510,7 @@ function retryWithProvider(turn: AgentTurn, provider: AgentProviderId): void {
   if (running.value) return;
   agent.selectedProvider = provider;
   agent.selectedModel = null;
+  scrollToBottom(true);
   void agent.send(turn.prompt, {
     ...(turn.cell === undefined ? {} : { cell: turn.cell }),
     provider,
@@ -657,6 +682,16 @@ function selectSlashCommandByKey(key: string): void {
   if (item !== undefined) executeSlashCommand(item);
 }
 
+function isTurnAccepted(turn: AgentTurn): boolean {
+  if (acceptedTurns.value.has(turn.id)) return true;
+  const changed = turn.changedCells;
+  if (changed === undefined || changed.length === 0) return false;
+  return !changed.some((id) => {
+    const edit = store.byId.get(id)?.meta.lastEdit;
+    return edit !== undefined && edit.by !== "external" && edit.review !== undefined;
+  });
+}
+
 async function onAcceptTurn(runId: string): Promise<void> {
   if (pendingTurnAction.value !== null) return;
   pendingTurnAction.value = runId;
@@ -706,12 +741,10 @@ function selectMention(item: MentionCandidate): void {
   if (token !== null) {
     const before = draft.value.slice(0, token.start);
     const after = draft.value.slice(token.end);
-    const joined =
-      before.endsWith(" ") && after.startsWith(" ")
-        ? `${before}${after.slice(1)}`
-        : `${before}${after}`;
-    draft.value = joined;
-    const caret = before.length;
+    const needsSpace = after === "" || !/^\s/u.test(after);
+    const inserted = needsSpace ? `${item.label} ` : item.label;
+    draft.value = `${before}${inserted}${after}`;
+    const caret = before.length + item.label.length + 1;
     void nextTick(() => {
       const el = input.value;
       if (el !== null) {
@@ -749,7 +782,7 @@ onMounted(() => {
       input.value?.focus();
     });
   }
-  scrollToBottom();
+  scrollToBottom(true);
 });
 
 onBeforeUnmount(() => {
@@ -815,6 +848,7 @@ async function submit(): Promise<void> {
   selectedMentions.value = [];
   mentionToken.value = null;
   mentionDismissedAt.value = null;
+  scrollToBottom(true);
   const ok = await agent.send(text, {
     ...(chips.length > 0 ? { mentions: chips.map((c) => c.mention) } : {}),
   });
@@ -984,6 +1018,7 @@ function openSecrets(): void {
       ref="timeline"
       data-part="agent-timeline"
       class="ui:flex ui:flex-1 ui:flex-col ui:gap-2.5 ui:overflow-y-auto ui:px-2.5 ui:py-2.5 ui:min-block-0 ui:min-inline-0"
+      @scroll="onTimelineScroll"
     >
       <div v-if="turns.length > 0" class="ui:flex ui:flex-col ui:gap-2.5 ui:min-inline-0">
         <article
@@ -1041,7 +1076,7 @@ function openSecrets(): void {
               <ChevronRight v-else class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
               <LoaderCircle
                 v-if="turn.status === 'running'"
-                class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+                class="ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
                 aria-hidden="true"
               />
               <X
@@ -1094,7 +1129,7 @@ function openSecrets(): void {
                   >
                     <LoaderCircle
                       v-if="step.status === 'running'"
-                      class="ui:shrink-0 ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+                      class="ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
                       aria-hidden="true"
                     />
                     <Check
@@ -1194,12 +1229,12 @@ function openSecrets(): void {
             <button
               type="button"
               data-part="agent-accept-turn"
-              :disabled="running || pendingTurnAction === turn.id || acceptedTurns.has(turn.id)"
+              :disabled="running || pendingTurnAction === turn.id || isTurnAccepted(turn)"
               class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-ok/40 ui:bg-ok-soft ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-ok-text ui:hover:border-ok ui:disabled:cursor-default ui:disabled:opacity-50"
               @click="onAcceptTurn(turn.id)"
             >
               <Check class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-              {{ acceptedTurns.has(turn.id) ? "Accepted" : "Accept all" }}
+              {{ isTurnAccepted(turn) ? "Accepted" : "Accept all" }}
             </button>
             <button
               type="button"
@@ -1223,15 +1258,15 @@ function openSecrets(): void {
             <span class="ui:inline-flex ui:items-center ui:gap-0.5" aria-hidden="true">
               <span
                 data-part="agent-working-dot"
-                class="agent-dot agent-dot-1 ui:shrink-0 ui:rounded-pill ui:bg-agent ui:block-1 ui:inline-1"
+                class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-1 ui:motion-safe:opacity-28"
               />
               <span
                 data-part="agent-working-dot"
-                class="agent-dot agent-dot-2 ui:shrink-0 ui:rounded-pill ui:bg-agent ui:block-1 ui:inline-1"
+                class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-2 ui:motion-safe:opacity-28"
               />
               <span
                 data-part="agent-working-dot"
-                class="agent-dot agent-dot-3 ui:shrink-0 ui:rounded-pill ui:bg-agent ui:block-1 ui:inline-1"
+                class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-3 ui:motion-safe:opacity-28"
               />
             </span>
             <span>{{ turn.steps.length === 0 && turn.text === "" ? "Thinking" : "Working" }}</span>
@@ -1384,17 +1419,24 @@ function openSecrets(): void {
           @hover="(index) => (activeMentionIndex = index)"
         />
         <div
-          class="ui:flex ui:items-end ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-1.5 ui:focus-within:border-agent/60"
+          class="ui:flex ui:items-end ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-1.5 ui:has-focus-visible:border-agent/60"
         >
           <textarea
             ref="input"
             v-model="draft"
             rows="2"
+            role="combobox"
+            aria-autocomplete="list"
+            :aria-expanded="slashOpen || mentionOpen"
+            :aria-controls="
+              slashOpen ? 'agent-slash-listbox' : mentionOpen ? 'agent-mention-listbox' : undefined
+            "
+            :aria-activedescendant="activePopupOptionId"
             data-part="agent-prompt-input"
             aria-label="Ask Nimbo agent"
             :disabled="running"
             placeholder="Ask Nimbo Agent… (/ commands, @ mentions)"
-            class="ui:max-h-32 ui:flex-1 ui:resize-none ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:font-sans ui:text-ui ui:text-fg ui:outline-none ui:placeholder:text-muted"
+            class="ui:max-h-32 ui:flex-1 ui:resize-none ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:font-sans ui:text-ui ui:text-fg ui:placeholder:text-muted ui:focus-visible:outline-transparent"
             @input="syncMentionToken"
             @click="syncMentionToken"
             @keydown="onKeydown"
@@ -1429,7 +1471,7 @@ function openSecrets(): void {
       <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:text-tiny ui:text-muted">
         <template v-if="hasProvider">
           <label
-            class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:py-0.5 ui:ps-1.5 ui:pe-1 ui:focus-within:border-agent/60"
+            class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:py-0.5 ui:ps-1.5 ui:pe-1 ui:has-focus-visible:border-agent/60"
           >
             <span class="ui:visually-hidden">Agent provider</span>
             <ProviderIcon
@@ -1441,7 +1483,7 @@ function openSecrets(): void {
               data-part="agent-provider-select"
               :value="agent.selectedProvider ?? ''"
               :disabled="running"
-              class="ui:max-w-28 ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:text-tiny ui:text-fg"
+              class="ui:max-w-28 ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:text-tiny ui:text-fg ui:focus-visible:outline-transparent"
               @change="onProviderChange"
             >
               <option v-for="p in agent.availableProviders" :key="p.id" :value="p.id">
@@ -1498,6 +1540,53 @@ function openSecrets(): void {
               {{ scopeLabel }}
             </button>
           </Tip>
+          <div
+            role="group"
+            aria-label="Agent tool access"
+            data-part="agent-tools-picker"
+            class="ui:inline-flex ui:items-center ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-0.5"
+          >
+            <Tip
+              label="Safe tools (core): curated 26 notebook tools — avoids destructive delete or secret writes"
+              side="top"
+            >
+              <button
+                type="button"
+                data-part="agent-tools-core"
+                :aria-pressed="agent.selectedTools === 'core'"
+                :disabled="running"
+                :class="[
+                  'ui:cursor-pointer ui:rounded-small ui:border-0 ui:px-1.5 ui:py-0.25 ui:text-tiny ui:disabled:cursor-default ui:disabled:opacity-50',
+                  agent.selectedTools === 'core'
+                    ? 'ui:bg-sheet ui:font-medium ui:text-fg'
+                    : 'ui:bg-transparent ui:text-muted ui:hover:text-fg',
+                ]"
+                @click="void agent.setTools('core')"
+              >
+                Safe tools
+              </button>
+            </Tip>
+            <Tip
+              label="Full tools (all): unrestricted tool registry including notebook delete and secret writes"
+              side="top"
+            >
+              <button
+                type="button"
+                data-part="agent-tools-all"
+                :aria-pressed="agent.selectedTools === 'all'"
+                :disabled="running"
+                :class="[
+                  'ui:cursor-pointer ui:rounded-small ui:border-0 ui:px-1.5 ui:py-0.25 ui:text-tiny ui:disabled:cursor-default ui:disabled:opacity-50',
+                  agent.selectedTools === 'all'
+                    ? 'ui:bg-warn-soft ui:font-medium ui:text-warn-text'
+                    : 'ui:bg-transparent ui:text-muted ui:hover:text-fg',
+                ]"
+                @click="void agent.setTools('all')"
+              >
+                Full tools
+              </button>
+            </Tip>
+          </div>
           <Tip
             v-if="canAutoInstallMcp && agent.selectedProvider !== null"
             label="Configure Nimbo MCP server for this CLI"
@@ -1512,7 +1601,7 @@ function openSecrets(): void {
             >
               <LoaderCircle
                 v-if="agent.installingMcp"
-                class="ui:animate-spin ui:text-agent ui:block-3 ui:inline-3"
+                class="ui:text-agent ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
                 aria-hidden="true"
               />
               <Plug v-else class="ui:text-agent ui:block-3 ui:inline-3" aria-hidden="true" />
@@ -1535,43 +1624,3 @@ function openSecrets(): void {
     </div>
   </div>
 </template>
-
-<style scoped>
-.agent-dot {
-  opacity: 0.28;
-  animation: nimbo-agent-dot 1.4s ease-in-out infinite;
-}
-
-.agent-dot-1 {
-  animation-delay: 0s;
-}
-
-.agent-dot-2 {
-  animation-delay: 0.2s;
-}
-
-.agent-dot-3 {
-  animation-delay: 0.4s;
-}
-
-@keyframes nimbo-agent-dot {
-  0%,
-  80%,
-  100% {
-    opacity: 0.28;
-    transform: scale(0.85);
-  }
-
-  40% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .agent-dot {
-    animation: none;
-    opacity: 0.7;
-  }
-}
-</style>

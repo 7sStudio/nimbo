@@ -1,13 +1,16 @@
 <!-- MarkdownBlock: a markdown cell rendered: the same block as a code cell, its header row saying "rendered", then the sanitized prose on white, its text starting on the same edge as the code. On hover, focus or selection its header row shows Edit, move up, move down and more; its fold arrow is always there, and folded (W) the cell is its header row alone, which says how many lines it holds. Enter, a double click or Edit opens its editor. -->
 <script setup lang="ts">
 import { ChevronDown, ChevronRight } from "@lucide/vue";
-import { computed, nextTick, ref, shallowRef, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
 
 import { loadMarkdown } from "../editor/markdown";
+import { useAgentStore } from "../store/agent";
 import type { CardPage, CardState } from "./card";
 import Tip from "../primitives/tooltip/Tip.vue";
 import CellHead from "./CellHead.vue";
 import type { CellModel } from "./models";
+
+const CellPromptBar = defineAsyncComponent(() => import("../agent/CellPromptBar.vue"));
 
 const props = defineProps<{
   cell: CellModel;
@@ -83,6 +86,8 @@ const folded = computed(() => props.cell.folded);
 /** Folded, the name column says what is inside. */
 const about = computed(() => (folded.value ? props.cell.inside : props.cell.about));
 const collapsed = computed(() => props.cell.meta.headingCollapsed === true);
+const agent = useAgentStore();
+const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
 const toggleSection = () => {
   if (!props.page.off) emit("command", "ui.section.toggle");
 };
@@ -107,6 +112,7 @@ const toggleSection = () => {
       @dblclick.stop
       @command="(id, args) => emit('command', id, args)"
     />
+    <CellPromptBar v-if="showInlinePrompt" :cell="props.cell.id" />
     <div
       v-if="!folded"
       class="ui:relative ui:bg-sheet ui:ps-(--nimbo-cell-inset) ui:pe-6 ui:pbs-3 ui:pbe-3.5"

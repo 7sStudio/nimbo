@@ -1,10 +1,15 @@
 <!-- MarkdownCard: a markdown cell while it is edited: the same block as a code cell, its header row saying "editing" and how to render it back, then the markdown editor on white. Shift Enter, Cmd Enter, Esc or the header's Render renders it. A press on the header leaves the focus in the editor (Safari and Firefox do not focus a clicked button), so the editor stays open under the click; Tab still reaches the buttons. -->
 <script setup lang="ts">
+import { computed, defineAsyncComponent } from "vue";
+
 import type { Leave } from "../editor/keymap";
+import { useAgentStore } from "../store/agent";
 import type { CardPage, CardState } from "./card";
 import CellEditor from "./CellEditor.vue";
 import CellHead from "./CellHead.vue";
 import type { CellModel } from "./models";
+
+const CellPromptBar = defineAsyncComponent(() => import("../agent/CellPromptBar.vue"));
 
 const props = defineProps<{ cell: CellModel; page: CardPage; state: CardState }>();
 const emit = defineEmits<{
@@ -15,6 +20,9 @@ const emit = defineEmits<{
   leave: [edge: Leave];
   caret: [line: number, column: number];
 }>();
+
+const agent = useAgentStore();
+const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
 </script>
 
 <template>
@@ -34,6 +42,7 @@ const emit = defineEmits<{
       @mousedown.prevent
       @command="(id, args) => emit('command', id, args)"
     />
+    <CellPromptBar v-if="showInlinePrompt" :cell="props.cell.id" />
     <CellEditor
       :source="props.state.draft ?? props.cell.source"
       language="markdown"

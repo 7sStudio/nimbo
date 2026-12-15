@@ -535,3 +535,152 @@ describe("AgentView collapsible tool-call steps", () => {
     expect(badgeIcon.attributes("data-provider")).toBe("antigravity");
   });
 });
+
+describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA", () => {
+  it("toggles between Safe tools (core) and Full tools (all) via agent.tools user setting", async () => {
+    const { wrapper, agent } = setupAgentPanel();
+    await flushPromises();
+
+    const coreBtn = wrapper.get('[data-part="agent-tools-core"]');
+    const allBtn = wrapper.get('[data-part="agent-tools-all"]');
+    expect(agent.selectedTools).toBe("core");
+    expect(coreBtn.attributes("aria-pressed")).toBe("true");
+    expect(allBtn.attributes("aria-pressed")).toBe("false");
+
+    await allBtn.trigger("click");
+    await flushPromises();
+    expect(agent.selectedTools).toBe("all");
+    expect(coreBtn.attributes("aria-pressed")).toBe("false");
+    expect(allBtn.attributes("aria-pressed")).toBe("true");
+
+    await coreBtn.trigger("click");
+    await flushPromises();
+    expect(agent.selectedTools).toBe("core");
+    expect(coreBtn.attributes("aria-pressed")).toBe("true");
+  });
+
+  it("keeps @label inline in draft when picking an @mention and wires combobox ARIA attributes", async () => {
+    const { wrapper } = setupAgentPanel();
+    await flushPromises();
+
+    const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
+    expect(textarea.attributes("role")).toBe("combobox");
+    expect(textarea.attributes("aria-expanded")).toBe("false");
+
+    await textarea.setValue("Compare @cel with baseline");
+    textarea.element.setSelectionRange(12, 12);
+    await textarea.trigger("input");
+    await nextTick();
+
+    expect(wrapper.find('[data-part="agent-mention-menu"]').exists()).toBe(true);
+    expect(textarea.attributes("aria-expanded")).toBe("true");
+    expect(textarea.attributes("aria-controls")).toBe("agent-mention-listbox");
+    expect(textarea.attributes("aria-activedescendant")).toBe("agent-mention-option-0");
+    expect(wrapper.get('[data-part="agent-mention-option"]').attributes("tabindex")).toBe("-1");
+
+    await textarea.trigger("keydown", { key: "Enter" });
+    await nextTick();
+
+    expect(textarea.element.value).toBe("Compare @cell-1 with baseline");
+    expect(wrapper.findAll('[data-part="agent-mention-chip"]').map((c) => c.text())).toEqual([
+      "@cell-1",
+    ]);
+    expect(textarea.attributes("aria-expanded")).toBe("false");
+  });
+
+  it("derives Accepted state from notebook.mirror across panel remounts", async () => {
+    const unreviewedCell = cellOf("c_1", "const a = 2;", {
+      meta: {
+        lastEdit: {
+          by: "agent",
+          client: "mcp",
+          at: "2026-01-01T00:00:00.000Z",
+          review: {
+            previousSource: "const a = 1;",
+            previousType: "server",
+            lines: [{ from: 1, to: 1 }],
+          },
+        },
+      },
+    });
+    const turn = makeTurn({ id: "turn_edit", changedCells: ["c_1"] });
+    const { wrapper, notebook } = setupAgentPanel({
+      cells: [unreviewedCell],
+      turns: [turn],
+    });
+    await flushPromises();
+
+    const acceptBtn = wrapper.get('[data-part="agent-accept-turn"]');
+    expect(acceptBtn.text()).toContain("Accept all");
+    expect(acceptBtn.attributes("disabled")).toBeUndefined();
+
+    // Once the cell edit is marked reviewed in notebook.mirror, button shows Accepted even after remounting.
+    const reviewedCell = cellOf("c_1", "const a = 2;", {
+      meta: {
+        lastEdit: {
+          by: "agent",
+          client: "mcp",
+          at: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    });
+    notebook.mirror = {
+      ...notebook.mirror,
+      notebook:
+        notebook.mirror.notebook === null
+          ? null
+          : { ...notebook.mirror.notebook, cells: [reviewedCell] },
+    };
+    await nextTick();
+    expect(acceptBtn.text()).toContain("Accepted");
+
+    // Simulate switching away and back to AgentView.
+    wrapper.unmount();
+    const remounted = mountPanel(AgentView);
+    await flushPromises();
+    expect(remounted.wrapper.get('[data-part="agent-accept-turn"]').text()).toContain("Accepted");
+    expect(
+      remounted.wrapper.get('[data-part="agent-accept-turn"]').attributes("disabled"),
+    ).toBeDefined();
+    remounted.wrapper.unmount();
+  });
+
+  it("does not jump timeline scroll when user scrolled up, but scrolls on explicit submit", async () => {
+    const runningTurn = makeTurn({ id: "turn_stream", status: "running", text: "Hello" });
+    const { wrapper, notebook, agent } = setupAgentPanel({
+      turns: [runningTurn],
+      running: true,
+    });
+    await flushPromises();
+
+    const timelineEl = wrapper.get<HTMLElement>('[data-part="agent-timeline"]').element;
+    Object.defineProperty(timelineEl, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(timelineEl, "clientHeight", { configurable: true, value: 300 });
+    timelineEl.scrollTop = 100;
+    await wrapper.get('[data-part="agent-timeline"]').trigger("scroll");
+
+    // Streamed delta arrives while user is scrolled up -> must keep scrollTop at 100.
+    notebook.setAgentState({
+      ...emptyAgentState,
+      running: true,
+      turns: [makeTurn({ id: "turn_stream", status: "running", text: "Hello world!" })],
+    });
+    await nextTick();
+    await nextTick();
+    expect(timelineEl.scrollTop).toBe(100);
+
+    // Explicit submit resets scroll to bottom.
+    notebook.setAgentState({
+      ...emptyAgentState,
+      running: false,
+      turns: [makeTurn({ id: "turn_stream", status: "ok", text: "Hello world!" })],
+    });
+    await nextTick();
+    vi.spyOn(agent, "send").mockResolvedValue(true);
+    const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
+    await textarea.setValue("Next question");
+    await textarea.trigger("keydown", { key: "Enter" });
+    await nextTick();
+    expect(timelineEl.scrollTop).toBe(1000);
+  });
+});
