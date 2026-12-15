@@ -162,4 +162,19 @@ describe("the graph", () => {
     if (state === null) throw new Error("no state");
     expect([...hydrated(graphed, state, graphed.seq).graph.keys()]).toEqual(["c_m0izya"]);
   });
+
+  it("increments hydrations and drops executions whose fresh cell.lastExecution is null", () => {
+    const state = mirror.notebook;
+    if (state === null) throw new Error("no state");
+    expect(mirror.executions.has("c_m0izya")).toBe(true);
+    const clearedState = {
+      ...state,
+      cells: state.cells.map((cell) =>
+        cell.id === "c_m0izya" ? { ...cell, lastExecution: null, status: "idle" as const } : cell,
+      ),
+    };
+    const rehydrated = hydrated(mirror, clearedState, mirror.seq + 1);
+    expect(rehydrated.hydrations).toBe(mirror.hydrations + 1);
+    expect(rehydrated.executions.has("c_m0izya")).toBe(false);
+  });
 });

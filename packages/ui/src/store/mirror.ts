@@ -52,6 +52,8 @@ export type Mirror = {
   readonly autoRun: { readonly running: CellId | null; readonly pending: readonly CellId[] };
   /** Live in-UI agent state (agent.state events and initial hydration). */
   readonly agent: AgentNotebookState;
+  /** Incremented each time notebook.get hydrates or re-hydrates the mirror. */
+  readonly hydrations: number;
 };
 
 export const emptyMirror: Mirror = {
@@ -69,17 +71,22 @@ export const emptyMirror: Mirror = {
   recovered: null,
   autoRun: { running: null, pending: [] },
   agent: emptyAgentState,
+  hydrations: 0,
 };
 
-/** The mirror after a (re)hydrate: the full state replaces the cells; executions, graph and routes of cells that still
- * exist are kept until their own refresh arrives. */
+/** The mirror after a (re)hydrate: the full state replaces the cells; executions of still-executed cells, graph and
+ * diagnostics of cells that still exist are kept until their own refresh arrives. */
 export function hydrated(mirror: Mirror, state: NotebookState, seq: number): Mirror {
   const ids = new Set(state.cells.map((cell) => cell.id));
+  const executedIds = new Set(
+    state.cells.filter((cell) => cell.lastExecution !== null).map((cell) => cell.id),
+  );
   const keep = <V>(map: ReadonlyMap<CellId, V>) => new Map([...map].filter(([id]) => ids.has(id)));
+  const keepExecutions = new Map([...mirror.executions].filter(([id]) => executedIds.has(id)));
   return {
     ...mirror,
     notebook: state,
-    executions: keep(mirror.executions),
+    executions: keepExecutions,
     graph: keep(mirror.graph),
     diagnostics: keep(mirror.diagnostics),
     seq,
@@ -88,6 +95,7 @@ export function hydrated(mirror: Mirror, state: NotebookState, seq: number): Mir
     saveError: null,
     closed: false,
     autoRun: state.autoRun ?? { running: null, pending: [] },
+    hydrations: mirror.hydrations + 1,
   };
 }
 

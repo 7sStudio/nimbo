@@ -1,27 +1,35 @@
 <!-- AppView: clean App Mode (?app) hiding code editors and workbench chrome to show markdown and live outputs only. -->
 <script setup lang="ts">
+import type { CellId } from "@jsnb/core";
 import { stripNotebookExtension } from "@jsnb/core";
-import { computed, inject, watchEffect } from "vue";
+import { computed, defineAsyncComponent, inject, watchEffect } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
 import { isMac } from "../keyboard/modes";
+import type { MetaPatch } from "../cells/card";
 import CellResult from "../cells/CellResult.vue";
 import MarkdownBlock from "../cells/MarkdownBlock.vue";
+import type { CellModel } from "../cells/models";
 import { outputHostKey } from "../cells/outputHost";
 import { useCells } from "../cells/useCells";
 import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
+import { copyText } from "../store/clipboard";
 import { useContainersStore } from "../store/containers";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import Toasts from "./Toasts.vue";
+import { useAnnouncer } from "./useAnnouncer";
 import { usePageTheme } from "./usePageTheme";
+
+const RunError = defineAsyncComponent(() => import("../cells/RunError.vue"));
 
 const dispatcher = useDispatcher();
 const store = useNotebookStore();
 const ui = useUiStore();
 const settings = useSettingsStore();
 const containers = useContainersStore();
+const announced = useAnnouncer();
 usePageTheme(document.documentElement, globalThis.localStorage);
 
 const host = inject(outputHostKey, {
@@ -64,11 +72,48 @@ const runCommand = (id: string, args?: Record<string, unknown>) => {
   void dispatcher.dispatch(id, args);
 };
 
-const showResult = (cell: (typeof cells.value)[number]): boolean => {
-  const st = stateOf(cell, undefined);
+const runCellCommand = (cell: CellId, id: string, args?: Record<string, unknown>) => {
+  ui.select(cell);
+  void dispatcher.dispatch(id, args);
+};
+
+const updateCellMeta = (cell: CellId, patch: MetaPatch) => {
+  runCommand("cell.update", { cell, meta: patch });
+};
+
+const copyOutput = (event: { readonly what: string }) => {
+  ui.toast({ kind: "success", title: `Copied ${event.what === "json" ? "JSON" : event.what}` });
+};
+
+const copyTextToast = (text: string, what: string) => {
+  void copyText(ui, text, what);
+};
+
+const shownEntries = computed(() =>
+  cells.value
+    .filter((cell) => !store.sections.hiddenBy.has(cell.id))
+    .map((cell) => ({ cell, state: stateOf(cell, undefined) })),
+);
+
+const hiddenCount = (cell: CellId) =>
+  store.byId.get(cell)?.meta.headingCollapsed === true
+    ? (store.sections.heads.get(cell)?.size ?? 0)
+    : 0;
+
+const failedLineOf = (cell: CellModel): number | null => {
+  if (cell.run.kind === "syntax") return cell.run.place.line;
+  return cell.run.kind === "error" ? cell.run.line : null;
+};
+
+const failedColOf = (cell: CellModel): number | null =>
+  cell.run.kind === "syntax" ? cell.run.place.col : null;
+
+const showResult = (entry: (typeof shownEntries.value)[number]): boolean => {
+  const { cell, state } = entry;
+  if (cell.meta.outputsHidden === true) return false;
   return (
-    st.outputs.length > 0 ||
-    st.error !== null ||
+    state.outputs.length > 0 ||
+    state.error !== null ||
     cell.status === "running" ||
     containers.cells.has(cell.id)
   );
@@ -79,7 +124,7 @@ const showResult = (cell: (typeof cells.value)[number]): boolean => {
   <div class="jsnb-ui ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:min-block-dvh">
     <TooltipProvider>
       <header
-        class="ui:backdrop-blur-sm ui:sticky ui:inset-bs-0 ui:z-10 ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-ground/90 ui:px-6 ui:py-2.5"
+        class="ui:sticky ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-ground/90 ui:px-6 ui:py-2.5 ui:backdrop-blur-sm"
       >
         <span class="ui:text-title ui:font-medium ui:text-fg">{{ title }}</span>
         <div class="ui:flex ui:items-center ui:gap-2">
@@ -109,18 +154,44 @@ const showResult = (cell: (typeof cells.value)[number]): boolean => {
         </div>
       </header>
       <main class="ui:mx-auto ui:flex ui:flex-col ui:gap-4 ui:px-6 ui:py-6 ui:max-inline-[60rem]">
-        <template v-for="cell in cells" :key="cell.id">
+        <template v-for="entry in shownEntries" :key="entry.cell.id">
           <MarkdownBlock
-            v-if="cell.type === 'markdown'"
-            :cell="cell"
-            :source="cell.source"
+            v-if="entry.cell.type === 'markdown'"
+            :cell="entry.cell"
+            :source="entry.cell.source"
             :page="page"
-            :menu="stateOf(cell, undefined).menu"
-            :section="false"
-            :hidden="0"
+            :menu="entry.state.menu"
+            :section="store.sections.heads.has(entry.cell.id)"
+            :hidden="hiddenCount(entry.cell.id)"
+            @command="(id, args) => runCellCommand(entry.cell.id, id, args)"
           />
-          <section v-else-if="showResult(cell)" :data-app-cell="cell.id" class="ui:min-inline-0">
-            <CellResult :cell="cell" :page="page" :state="stateOf(cell, undefined)" />
+          <section
+            v-else-if="showResult(entry)"
+            :data-app-cell="entry.cell.id"
+            class="ui:min-inline-0"
+          >
+            <CellResult
+              :cell="entry.cell"
+              :page="page"
+              :state="entry.state"
+              @command="(id, args) => runCellCommand(entry.cell.id, id, args)"
+              @meta="(patch) => updateCellMeta(entry.cell.id, patch)"
+              @copy="copyOutput"
+              @copy-text="copyTextToast"
+            />
+            <RunError
+              v-if="entry.state.error !== null"
+              :cell="entry.cell.id"
+              :error="entry.state.error"
+              :source="entry.cell.source"
+              :line="failedLineOf(entry.cell)"
+              :col="failedColOf(entry.cell)"
+              :in-client="entry.state.inClient"
+              :off="page.off"
+              :can-fix="false"
+              @command="(id, args) => runCellCommand(entry.cell.id, id, args)"
+              @copy-text="copyTextToast"
+            />
           </section>
         </template>
       </main>
@@ -132,5 +203,6 @@ const showResult = (cell: (typeof cells.value)[number]): boolean => {
         @resume="ui.resume"
       />
     </TooltipProvider>
+    <p aria-live="polite" class="ui:visually-hidden" data-testid="announcer">{{ announced }}</p>
   </div>
 </template>

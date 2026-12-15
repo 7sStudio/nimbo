@@ -57,9 +57,9 @@ const summary = computed(() => {
 /** Goes to the cell and puts the caret on the match: a cell folded by its own meta is unfolded (when this tab may
  * write), one Fold All folded opens on the page. */
 async function go(hit: CellHits, line: LineHit): Promise<void> {
-  await dispatcher.dispatch("ui.select", { cell: hit.cell });
-  if (store.byId.get(hit.cell)?.meta.collapsed === true)
-    await dispatcher.dispatch("ui.cell.toggleCollapse");
+  if (store.byId.get(hit.cell)?.meta.collapsed === true) {
+    await dispatcher.dispatch("cell.update", { cell: hit.cell, meta: { collapsed: false } });
+  }
   await dispatcher.dispatch("ui.edit.at", {
     cell: hit.cell,
     line: line.line,

@@ -165,7 +165,7 @@ forwardOutputKeys({
   >
     <div
       v-for="{ output, index } in shown"
-      :key="index"
+      :key="`${props.execution ?? ''}:${String(index)}`"
       :data-index="index"
       class="ui:min-inline-0"
     >

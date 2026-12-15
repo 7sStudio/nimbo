@@ -61,12 +61,14 @@ export function mirrorSync(context: Context) {
     if (value !== undefined) mirror.value = into(mirror.value, value);
   };
   const ref = (cell: CellId) => ({ notebook: notebook(), cell });
+  const refreshOutputs = (cell: CellId) =>
+    fold(
+      () => client().cell.outputs(ref(cell)),
+      (m, { execution }) => (execution === null ? m : withExecution(m, execution)),
+    );
   const refreshRun = (cell: CellId) =>
     Promise.all([
-      fold(
-        () => client().cell.outputs(ref(cell)),
-        (m, { execution }) => (execution === null ? m : withExecution(m, execution)),
-      ),
+      refreshOutputs(cell),
       fold(
         () => client().cell.get(ref(cell)),
         (m, got) => withSummary(m, got.cell),
@@ -86,7 +88,7 @@ export function mirrorSync(context: Context) {
     Promise.all([
       refreshGraph(),
       refreshRoutes(),
-      ...cells.filter((cell) => cell.lastExecution !== null).map((cell) => refreshRun(cell.id)),
+      ...cells.filter((cell) => cell.lastExecution !== null).map((cell) => refreshOutputs(cell.id)),
     ]);
   /** notebook.diagnostics; a failure (the service is off or down) leaves the editors without lists, quietly. */
   const refreshDiagnostics = async (): Promise<void> => {

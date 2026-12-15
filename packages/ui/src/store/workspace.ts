@@ -217,7 +217,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         // the packages.done that ended an install may be among the events missed: an install still running says so
         // again with its next progress line
         installing.value = null;
-        void Promise.all([refreshPackages(), refreshSecrets()]);
+        void Promise.all([refreshInfo(), refreshPackages(), refreshSecrets()]);
       });
       const loaded = readInfo();
       await Promise.all([refreshPackages(), refreshSecrets()]);

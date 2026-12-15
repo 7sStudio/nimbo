@@ -3,6 +3,7 @@
 // editor.wordWrap, and the syntax-error underline follows the cell's last run; each sits in a compartment so a change
 // reconfigures the one view (a Vue re-render never recreates it, so the caret survives an agent's edit).
 import { autocompletion, closeCompletion, completionStatus } from "@codemirror/autocomplete";
+import { historyField } from "@codemirror/commands";
 import {
   bracketMatching,
   indentOnInput,
@@ -81,11 +82,33 @@ export type Compartments = {
 };
 
 let grammars: Promise<typeof Grammars> | undefined;
+let loadedGrammars: typeof Grammars | undefined;
+
+/** The already-loaded grammar for `language`, synchronously available after the first chunk load. */
+function cachedGrammarOf(language: EditorLanguage): Extension | undefined {
+  return loadedGrammars?.[language];
+}
 
 /** The grammar of `language`, from its chunk (loaded once: the page's first load stays small). */
 export async function grammarOf(language: EditorLanguage): Promise<Extension> {
-  grammars ??= import("./grammars.js").then((module) => module.grammars);
+  grammars ??= import("./grammars.js").then((module) => {
+    loadedGrammars = module.grammars;
+    return module.grammars;
+  });
   return (await grammars)[language];
+}
+
+export type EditorStateSnapshot = {
+  readonly doc: string;
+  readonly json: unknown;
+};
+
+const stateFields = { history: historyField };
+
+/** Captures the document, selection, and undo/redo history before destroying a recycled editor view. */
+export function snapshotEditorState(state: EditorState): EditorStateSnapshot {
+  const json: unknown = state.toJSON(stateFields);
+  return { doc: state.doc.toString(), json };
 }
 
 const readOnlyOf = (readOnly: boolean): Extension => EditorState.readOnly.of(readOnly);
@@ -142,7 +165,11 @@ function listeners(options: EditorOptions): Extension {
 
 /** Every extension of a cell's view: the keys, the gutter, the selection and the editor's marks, completion and find,
  * the theme, each compartment at its first value, and the listeners. */
-function extensionsOf(options: EditorOptions, parts: Compartments): Extension[] {
+function extensionsOf(
+  options: EditorOptions,
+  parts: Compartments,
+  initialGrammar: Extension | undefined,
+): Extension[] {
   return [
     editorKeys(options.onLeave),
     lineNumbers(),
@@ -167,7 +194,7 @@ function extensionsOf(options: EditorOptions, parts: Compartments): Extension[] 
     lineValues(options.lineValues ?? new Map(), options.onValue),
     syntaxHighlighting(editorHighlight),
     editorTheme,
-    parts.language.of([]),
+    parts.language.of(initialGrammar ?? []),
     parts.wrap.of(wrapOf(options.wordWrap)),
     parts.label.of(labelOf(options.label)),
     parts.readOnly.of(readOnlyOf(options.readOnly)),
@@ -179,11 +206,17 @@ function extensionsOf(options: EditorOptions, parts: Compartments): Extension[] 
   ];
 }
 
-/** The state a cell's view starts with, and the compartments that change it later. */
+/** The state a cell's view starts with (restoring `snapshot` when its doc still matches), and the compartments that
+ * change it later. */
 export function editorState(
   doc: string,
   options: EditorOptions,
-): { readonly state: EditorState; readonly parts: Compartments } {
+  snapshot?: EditorStateSnapshot,
+): {
+  readonly state: EditorState;
+  readonly parts: Compartments;
+  readonly grammar: EditorLanguage | null;
+} {
   const parts = {
     language: new Compartment(),
     wrap: new Compartment(),
@@ -194,8 +227,18 @@ export function editorState(
     agent: new Compartment(),
     lsp: new Compartment(),
   };
-  const state = EditorState.create({ doc, extensions: extensionsOf(options, parts) });
-  return { state, parts };
+  const initialGrammar = cachedGrammarOf(options.language);
+  const extensions = extensionsOf(options, parts, initialGrammar);
+  let state: EditorState | undefined;
+  if (snapshot?.doc === doc) {
+    try {
+      state = EditorState.fromJSON(snapshot.json, { extensions }, stateFields);
+    } catch {
+      state = undefined;
+    }
+  }
+  state ??= EditorState.create({ doc, extensions });
+  return { state, parts, grammar: initialGrammar === undefined ? null : options.language };
 }
 
 export const reconfigure = {

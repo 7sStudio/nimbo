@@ -113,11 +113,14 @@ function mountNotebook(page: PageAddress): void {
           if (!attached.ok) return;
         }
         const store = useNotebookStore();
-        const needsRun = store.cellsInOrder.some(
-          (cell) =>
-            cell.type === "client" || (cell.type === "server" && cell.lastExecution === null),
-        );
-        if (needsRun) void dispatcher.dispatch("notebook.run", { select: "all" });
+        const toRun = store.cellsInOrder
+          .filter(
+            (cell) =>
+              cell.type === "client" || (cell.type === "server" && cell.lastExecution === null),
+          )
+          .map((cell) => cell.id);
+        if (toRun.length > 0)
+          void dispatcher.dispatch("notebook.run", { select: { cells: toRun } });
       })();
     } else {
       selectLinkedCell();
