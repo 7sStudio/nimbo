@@ -10,6 +10,7 @@ import { mkdir, realpath, rm } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
+import { publicCommands } from "@jsnb/core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { withDaemon } from "@jsnb/test-daemon";
 import type { Workspace } from "@jsnb/test-tools/workspace";
@@ -19,8 +20,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { testEnv } from "./fixtures/mcp.js";
 import { StdioTransport } from "./server/stdio.js";
 
-// One tool per public command, pinned as a number so a tool that silently goes missing fails here.
-const toolCount = 125;
+const coreToolCount = 26;
+const allToolCount = publicCommands().length;
 
 const entry = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 
@@ -32,8 +33,8 @@ type Running = {
 };
 
 /** `node dist/main.js` in the workspace with an environment of its own, an SDK client on its pipes. */
-async function served(ws: Workspace, cwd = ws.dir): Promise<Running> {
-  const child = spawn(process.execPath, [entry], {
+async function served(ws: Workspace, cwd = ws.dir, args: readonly string[] = []): Promise<Running> {
+  const child = spawn(process.execPath, [entry, ...args], {
     cwd,
     env: testEnv(ws.dir),
     stdio: "pipe",
@@ -58,7 +59,13 @@ describe("dist/main.js", () => {
     await withDaemon(async (daemon, ws) => {
       await daemon.client.notebook.create({ path: "a.jsnb" });
       const { child, agent, exited, stderr } = await served(ws);
-      expect((await agent.listTools()).tools).toHaveLength(toolCount);
+      expect((await agent.listTools()).tools).toHaveLength(coreToolCount);
+      await expect(
+        agent.callTool({ name: "notebook_delete", arguments: { path: "a.jsnb" } }),
+      ).rejects.toThrow(/Unknown tool|notebook_delete/u);
+      await expect(
+        agent.callTool({ name: "secrets_set", arguments: { name: "K", value: "v" } }),
+      ).rejects.toThrow(/Unknown tool|secrets_set/u);
       const info = await agent.callTool({ name: "workspace_info", arguments: {} });
       expect(info.structuredContent).toMatchObject({ root: await realpath(ws.dir) });
       const add = await agent.callTool({
@@ -76,9 +83,10 @@ describe("dist/main.js", () => {
 });
 
 describe("dist/main.js", () => {
-  it("starts the daemon from the server's built entry for a mutating tool, and workspace_stop stops it", async () => {
+  it("starts the daemon from the server's built entry for a mutating tool, and workspace_stop stops it with --tools all", async () => {
     await withWorkspace(async (ws) => {
-      const { child, agent, exited } = await served(ws);
+      const { child, agent, exited } = await served(ws, ws.dir, ["--tools", "all"]);
+      expect((await agent.listTools()).tools).toHaveLength(allToolCount);
       const set = await agent.callTool({
         name: "settings_set",
         arguments: { key: "editor.fontSize", value: 15 },
@@ -120,7 +128,7 @@ describe("dist/main.js", () => {
       expect(info.content).toEqual([
         { type: "text", text: expect.stringContaining('"name":"WorkingFolderGone"') as unknown },
       ]);
-      expect((await agent.listTools()).tools).toHaveLength(toolCount);
+      expect((await agent.listTools()).tools).toHaveLength(coreToolCount);
       child.stdin?.end();
       expect(await exited).toBe(0);
     });
@@ -172,7 +180,7 @@ describe("dist/main.js", () => {
       expect(refused.content).toEqual([
         { type: "text", text: expect.stringContaining('"name":"ResultTooLarge"') as unknown },
       ]);
-      expect((await agent.listTools()).tools).toHaveLength(toolCount);
+      expect((await agent.listTools()).tools).toHaveLength(coreToolCount);
       child.stdin?.end();
       expect(await exited).toBe(0);
     });

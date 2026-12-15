@@ -83,13 +83,14 @@ export function createMcpServer(
   server.registerCapabilities({ tools: {}, resources: {} });
   const agent = (): string | undefined => agentName(server.getClientVersion()?.name);
   const resultLimit = options.resultLimit ?? defaultResultLimit;
+  const toolSet = options.tools ?? "core";
   const context = ({ signal }: { readonly signal: AbortSignal }): RequestContext => ({
     world,
     agent,
     signal,
     resultLimit,
+    tools: toolSet,
   });
-  const toolSet = options.tools ?? "core";
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...tools(toolSet)] }));
   server.setRequestHandler(CallToolRequestSchema, ({ params }, extra) =>
     callTool(params.name, params.arguments, context(extra)),
