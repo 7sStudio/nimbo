@@ -73,7 +73,7 @@ export function registerWorkspaceHooks(
       }
       const parentPath = pathFromFileUrl(context.parentURL);
       if (parentPath === undefined) return resolved;
-      const parentIsWorkspace = isWorkspaceModulePath(root, parentPath);
+      const parentIsWorkspace = isWorkspaceModulePath(rawRoot, parentPath);
       const canonicalParent = canonicalPath(parentPath);
       const parentIsLoader =
         canonicalParent === realLoaderPath || resolve(parentPath) === rawLoaderPath;
@@ -82,7 +82,7 @@ export function registerWorkspaceHooks(
       if (resolvedPath !== undefined && parentIsWorkspace) {
         moduleVersions?.recordImport(parentPath, resolvedPath);
       }
-      const busted = cacheBustedUrl(root, resolved.url, moduleVersions);
+      const busted = cacheBustedUrl(rawRoot, resolved.url, moduleVersions);
       return busted === resolved.url ? resolved : { ...resolved, url: busted };
     },
   });
