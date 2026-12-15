@@ -114,3 +114,39 @@ test("rename of a property through a shorthand keeps the local value", async () 
     });
   });
 });
+
+test("refuses renaming symbols defined in an external workspace .ts file", async () => {
+  const source = 'import { double } from "./lib/math.ts";\ndouble(2);';
+  await withProject(
+    [server("c_000001", source)],
+    (p) => {
+      const result = p.rename("c_000001", after(source, "double(2)", 1), "triple");
+      expect(result).toHaveProperty("refused");
+    },
+    { files: { "lib/math.ts": "export function double(n: number) { return n * 2; }\n" } },
+  );
+});
+
+test("renames aliased bridge exports independently of the local server binding", async () => {
+  const cells = [
+    server("c_000001", "const a = async (n: number) => n;\nexport { a as b };"),
+    server("c_000002", "await a(1);"),
+    client("c_000003", "await b(2);"),
+  ];
+  await withProject(cells, (p) => {
+    // Renaming the exported alias `b` from the client renames `as b` and client `b`, keeping server `a` intact.
+    expect(p.rename("c_000003", { line: 0, character: 6 }, "c")).toEqual({
+      edits: [
+        { cell: "c_000001", source: "const a = async (n: number) => n;\nexport { a as c };" },
+        { cell: "c_000003", source: "await c(2);" },
+      ],
+    });
+    // Renaming the local server binding `a` keeps `as b` and client `b` intact.
+    expect(p.rename("c_000001", { line: 0, character: 6 }, "fn")).toEqual({
+      edits: [
+        { cell: "c_000001", source: "const fn = async (n: number) => n;\nexport { fn as b };" },
+        { cell: "c_000002", source: "await fn(1);" },
+      ],
+    });
+  });
+});

@@ -76,20 +76,29 @@ test("a half-typed import marks only itself", async () => {
   });
 });
 
-test("assigning another cell's name is allowed (a free identifier write)", async () => {
-  const cells = [server("c_000001", "let count = 0;"), server("c_000002", "count = 5;")];
-  await withProject(cells, (p) => {
-    expect(messages(p, "c_000002")).toEqual([]);
-  });
-});
-
-test("reading another cell's value of the name a cell redeclares is allowed", async () => {
+test("assigning another cell's let or var name is allowed, while reassigning const or built-ins errors", async () => {
   const cells = [
-    server("c_000001", "const data = [1, 2];\nconst clean = (d: number[]) => d;"),
-    server("c_000002", "const data = clean(data);"),
+    server("c_000001", "let count = 0;\nvar total = 0;\nconst fixed = 1;"),
+    server("c_000002", "count = 5;\ntotal = 6;"),
+    server("c_000003", "fixed = 2;\ndisplay = 1 as never;"),
   ];
   await withProject(cells, (p) => {
     expect(messages(p, "c_000002")).toEqual([]);
+    const codes = p.diagnostics("c_000003")[0]?.diagnostics.map((d) => d.code) ?? [];
+    expect(codes).toEqual([2632, 2632]);
+  });
+});
+
+test("reading another cell's value of the name a cell redeclares is allowed at top level, not inside nested TDZ bugs", async () => {
+  const cells = [
+    server("c_000001", "const data = [1, 2];\nconst clean = (d: number[]) => d;"),
+    server("c_000002", "const data = clean(data);"),
+    server("c_000003", "function f() {\n  console.log(data);\n  const data = 2;\n}"),
+  ];
+  await withProject(cells, (p) => {
+    expect(messages(p, "c_000002")).toEqual([]);
+    const nestedCodes = p.diagnostics("c_000003")[0]?.diagnostics.map((d) => d.code) ?? [];
+    expect(nestedCodes).toContain(2448);
   });
 });
 

@@ -12,6 +12,8 @@ import type { Realm } from "./visibility.js";
 
 export type DiagnosticContext = {
   readonly cell: VirtualCell;
+  /** The parsed virtual source file, for distinguishing top-level cell references from nested-scope TDZ bugs. */
+  readonly file: ts.SourceFile | undefined;
   /** The cell's own top-level names. */
   readonly own: ReadonlySet<string>;
   /** Names another cell of the realm declares. */
@@ -89,10 +91,72 @@ function replaced(context: DiagnosticContext, code: number, text: string): strin
   return wrongRealmGlobal(realm, code, text);
 }
 
+function bindingContains(pattern: ts.BindingName, name: string): boolean {
+  if (ts.isIdentifier(pattern)) return pattern.text === name;
+  return pattern.elements.some(
+    (element) => ts.isBindingElement(element) && bindingContains(element.name, name),
+  );
+}
+
+function identifierAt(file: ts.SourceFile, offset: number): ts.Node | undefined {
+  let found: ts.Node | undefined;
+  const visit = (node: ts.Node): void => {
+    if (offset < node.getStart(file) || offset >= node.end) return;
+    found = node;
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+function blockDeclaresLexical(block: ts.Node, name: string): boolean {
+  const statements = ts.isBlock(block)
+    ? block.statements
+    : ts.isCaseClause(block) || ts.isDefaultClause(block)
+      ? block.statements
+      : undefined;
+  if (!statements) return false;
+  for (const statement of statements) {
+    if (ts.isVariableStatement(statement)) {
+      const flags = statement.declarationList.flags;
+      if ((flags & (ts.NodeFlags.Let | ts.NodeFlags.Const | ts.NodeFlags.Using)) === 0) continue;
+      for (const decl of statement.declarationList.declarations) {
+        if (bindingContains(decl.name, name)) return true;
+      }
+    } else if (ts.isClassDeclaration(statement) && statement.name?.text === name) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** True when `offset` is a top-level cell reference (not inside a nested function or lexical block declaring `name`). */
+function isTopLevelReference(
+  file: ts.SourceFile | undefined,
+  offset: number,
+  name: string,
+): boolean {
+  if (!file) return false;
+  const node = identifierAt(file, offset);
+  if (!node) return false;
+  let current: ts.Node = node.parent;
+  while (!ts.isSourceFile(current)) {
+    if (ts.isFunctionLike(current) || ts.isClassStaticBlockDeclaration(current)) return false;
+    if (blockDeclaresLexical(current, name)) return false;
+    current = current.parent;
+  }
+  return true;
+}
+
 /** True for a diagnostic the scope's semantics make wrong. */
-function dropped(context: DiagnosticContext, code: number, text: string): boolean {
-  if (code === assignToImport) return !context.own.has(text);
-  if (usedBeforeDeclaration.has(code)) return context.sameRealm.has(text);
+function dropped(context: DiagnosticContext, code: number, text: string, start: number): boolean {
+  if (code === assignToImport) {
+    const kind = context.cell.importedKinds.get(text);
+    return !context.own.has(text) && (kind === "let" || kind === "var");
+  }
+  if (usedBeforeDeclaration.has(code)) {
+    return context.sameRealm.has(text) && isTopLevelReference(context.file, start, text);
+  }
   return false;
 }
 
@@ -114,7 +178,7 @@ function mapped(context: DiagnosticContext, diagnostic: ts.Diagnostic): Diagnost
   const base = { severity, code: diagnostic.code, source: "ts" } as const;
   const length = diagnostic.length ?? 0;
   const text = cell.text.slice(start, start + length);
-  if (dropped(context, diagnostic.code, text)) return undefined;
+  if (dropped(context, diagnostic.code, text, start)) return undefined;
   const end = Math.min(start + length, sourceEnd);
   return {
     ...base,

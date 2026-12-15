@@ -34,19 +34,42 @@ function replacementOf(entry: ts.CompletionEntry): Pick<CompletionEntry, "insert
 /** A small list (typical member list) carries each entry's type and documentation eagerly; larger lists resolve on demand. */
 export const detailedListMax = 40;
 
+function entryDetails(
+  service: ts.LanguageService,
+  at: At,
+  label: string,
+  href: Href,
+): Details | null {
+  const details = service.getCompletionEntryDetails(
+    at.cell.fileName,
+    at.offset,
+    label,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  );
+  if (!details) return null;
+  return {
+    signature: cleanSignature(parts(details.displayParts), at.cell.importedKinds),
+    documentation: documentation(details.documentation, details.tags, href),
+  };
+}
+
 export function completions(lookup: Lookup, at: At): CompletionEntry[] {
-  const result = lookup
-    .service(at.cell.realm)
-    .getCompletionsAtPosition(at.cell.fileName, at.offset, {
-      includeCompletionsWithInsertText: true,
-      includeAutomaticOptionalChainCompletions: true,
-      includeCompletionsForModuleExports: false,
-      includeCompletionsForImportStatements: false,
-    });
+  const service = lookup.service(at.cell.realm);
+  const result = service.getCompletionsAtPosition(at.cell.fileName, at.offset, {
+    includeCompletionsWithInsertText: true,
+    includeAutomaticOptionalChainCompletions: true,
+    includeCompletionsForModuleExports: false,
+    includeCompletionsForImportStatements: false,
+  });
   const entries = (result?.entries ?? []).filter((entry) => !hidden(entry.name));
   const detailed = entries.length <= detailedListMax;
+  const href = detailed ? hrefOf(lookup, service) : undefined;
   return entries.map((entry) => {
-    const details = detailed ? completionDetails(lookup, at, entry.name) : null;
+    const details =
+      detailed && href !== undefined ? entryDetails(service, at, entry.name, href) : null;
     return {
       label: entry.name,
       kind:
@@ -61,42 +84,28 @@ export function completions(lookup: Lookup, at: At): CompletionEntry[] {
 }
 
 export function completionDetails(lookup: Lookup, at: At, label: string): Details | null {
-  const details = lookup
-    .service(at.cell.realm)
-    .getCompletionEntryDetails(
-      at.cell.fileName,
-      at.offset,
-      label,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    );
-  if (!details) return null;
-  return {
-    signature: cleanSignature(parts(details.displayParts), at.cell.importedKinds),
-    documentation: documentation(details.documentation, details.tags, hrefOf(lookup, at)),
-  };
+  const service = lookup.service(at.cell.realm);
+  return entryDetails(service, at, label, hrefOf(lookup, service));
 }
 
 export function hover(lookup: Lookup, at: At): Hover | null {
-  const info = lookup.service(at.cell.realm).getQuickInfoAtPosition(at.cell.fileName, at.offset);
+  const service = lookup.service(at.cell.realm);
+  const info = service.getQuickInfoAtPosition(at.cell.fileName, at.offset);
   if (!info) return null;
   const { start, length } = info.textSpan;
   if (!inSource(at.cell, start) || !inSource(at.cell, start + length)) return null;
   return {
     signature: cleanSignature(parts(info.displayParts), at.cell.importedKinds),
-    documentation: documentation(info.documentation, info.tags, hrefOf(lookup, at)),
+    documentation: documentation(info.documentation, info.tags, hrefOf(lookup, service)),
     range: rangeOf(at.cell, start - at.cell.start, start + length - at.cell.start),
   };
 }
 
 export function signature(lookup: Lookup, at: At): SignatureHelp | null {
-  const help = lookup
-    .service(at.cell.realm)
-    .getSignatureHelpItems(at.cell.fileName, at.offset, undefined);
+  const service = lookup.service(at.cell.realm);
+  const help = service.getSignatureHelpItems(at.cell.fileName, at.offset, undefined);
   if (!help) return null;
-  const href = hrefOf(lookup, at);
+  const href = hrefOf(lookup, service);
   return {
     signatures: help.items.map((item) => {
       const separator = parts(item.separatorDisplayParts);
@@ -154,8 +163,7 @@ function resolveTarget(
 
 /** Where a documentation link to a symbol goes, as the page follows it (editor/language/links.ts):
  * `#nimbo-cell=<cell>:<line>:<character>` for a cell, `#nimbo-file=<path>:<line>` for a file outside the cells. */
-function hrefOf(lookup: Lookup, at: At): Href {
-  const service = lookup.service(at.cell.realm);
+function hrefOf(lookup: Lookup, service: ts.LanguageService): Href {
   return (target) => {
     const [place] = resolveTarget(lookup, target, service, 0);
     if (place === undefined) return undefined;

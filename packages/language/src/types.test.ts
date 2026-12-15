@@ -213,3 +213,83 @@ test("an export under another name crosses the bridge under that name", async ()
     );
   });
 });
+
+test("client JSX does not break subsequent declaration scanning", async () => {
+  const cells = [
+    client(
+      "c_000001",
+      "const View = () => <div className='x'><span>hi</span></div>;\nconst afterJsx = 42;",
+    ),
+    client("c_000002", "afterJsx;"),
+  ];
+  expect(await hoverOf(cells, "c_000002", "afterJsx")).toBe("const afterJsx: 42");
+});
+
+test("export type { User } does not break downstream server new User() while keeping client type-only", async () => {
+  const cells = [
+    server("c_000001", "class User { name = 'Ada'; }\nexport type { User };"),
+    server("c_000002", "const u: User = new User();\nu.name;"),
+    client("c_000003", "const u: User = { name: 'Ada' };\nnew User();"),
+  ];
+  await withProject(cells, (p) => {
+    expect(messages(p, "c_000001")).toEqual([]);
+    expect(messages(p, "c_000002")).toEqual([]);
+    expect(messages(p, "c_000003")).toEqual([
+      "'User' only refers to a type, but is being used as a value here.",
+    ]);
+  });
+});
+
+test("cross-cell export { x } and hoisted nested var declarations are visible downstream", async () => {
+  const cells = [
+    server(
+      "c_000001",
+      "if (true) { var hoisted = 7; }\nconst helper = (n: number) => n + hoisted;",
+    ),
+    server("c_000002", "export { helper, helper as inc };\nhoisted;"),
+    client("c_000003", "const a = await helper(1);\nconst b = await inc(2);"),
+  ];
+  await withProject(cells, (p) => {
+    expect(messages(p, "c_000002")).toEqual([]);
+    expect(messages(p, "c_000003")).toEqual([]);
+    expect(p.hover("c_000002", { line: 1, character: 1 })?.signature).toBe("var hoisted: number");
+    expect(p.hover("c_000003", { line: 0, character: 6 })?.signature).toBe("const a: number");
+    expect(p.hover("c_000003", { line: 1, character: 6 })?.signature).toBe("const b: number");
+  });
+});
+
+test("exported server classes expose instance types to client cells without constructible values", async () => {
+  const cells = [
+    server("c_000001", "export class Box { id = 1; }\nexport const BoxCtor = Box;"),
+    client("c_000002", "const b: Box = { id: 2 };\nnew Box();\nnew BoxCtor();"),
+  ];
+  await withProject(cells, (p) => {
+    expect(messages(p, "c_000001")).toEqual([]);
+    const clientErrors = messages(p, "c_000002");
+    expect(clientErrors).toHaveLength(2);
+    expect(clientErrors[0]).toContain("'Box' only refers to a type");
+    expect(clientErrors[1]).toContain("not constructable");
+  });
+});
+
+test("exported generic single-signature server functions preserve type parameters across the bridge", async () => {
+  const cells = [
+    server(
+      "c_000001",
+      [
+        "interface Wrapped<T> { value: T }",
+        "export function identity<T>(x: T): T { return x; }",
+        "export const wrap = <T>(x: T): Wrapped<T> => ({ value: x });",
+      ].join("\n"),
+    ),
+    client("c_000002", 'const s = await identity("hello");\nconst w = await wrap(42);'),
+  ];
+  await withProject(cells, (p) => {
+    expect(messages(p, "c_000001")).toEqual([]);
+    expect(messages(p, "c_000002")).toEqual([]);
+    expect(p.hover("c_000002", { line: 0, character: 6 })?.signature).toBe("const s: string");
+    expect(p.hover("c_000002", { line: 1, character: 6 })?.signature).toBe(
+      "const w: Wrapped<number>",
+    );
+  });
+});
