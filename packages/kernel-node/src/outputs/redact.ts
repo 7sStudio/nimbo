@@ -222,10 +222,12 @@ export function createRedactor(secrets: Iterable<string>, options: RedactorOptio
     }
     return out + text.slice(from);
   };
-  const checkKeyPrefixesInStream = options.reveal !== true && options.matchKeyPrefixes !== false;
+  // Stream flushes keep clear of all secrets, key prefixes, and custom patterns even with `reveal: true`,
+  // because the daemon re-redacts stored stream chunks individually for agents, exports, and saved files.
+  const checkKeyPrefixesInStream = options.matchKeyPrefixes !== false;
   const activeTokenTail = checkKeyPrefixesInStream ? new RegExp(`${keyPrefixPattern}$`) : undefined;
-  const streamCandidates = options.reveal === true ? always : [...hidden, ...prefixHeads];
-  const streamExtra = options.reveal === true ? [] : extra;
+  const streamCandidates = [...hidden, ...kept, ...prefixHeads];
+  const streamExtra = extra;
   const patternMayMatchNewline = streamExtra.some((re) => /\\(?:n|r|s)|\[\^/u.test(re.source));
   const maxPatternHold = 256;
   const streamCut = (text: string): number => {

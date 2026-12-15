@@ -156,6 +156,37 @@ describe("secrets shown in outputs", () => {
       { files: { env: { SECRET_KEY: secret } } },
     );
   });
+
+  it("masks split streaming AWS keys and .env secrets for agents even when secrets.showInOutputs is on", async () => {
+    const awsHead = ["AKIA", "IOSFOD"].join("");
+    const awsTail = "NN7EXAMPLE";
+    const splitSecretHead = secret.slice(0, 8);
+    const splitSecretTail = secret.slice(8);
+    await withDaemon(
+      async (daemon) => {
+        await user(daemon, "secrets.showInOutputs", true);
+        const book = await createNotebook(daemon);
+        const { cell } = await book.ran(
+          [
+            `process.stdout.write("aws=" + ${JSON.stringify(awsHead)});`,
+            `await new Promise((resolve) => setTimeout(resolve, 40));`,
+            `process.stdout.write(${JSON.stringify(awsTail)} + " env=" + ${JSON.stringify(splitSecretHead)});`,
+            `await new Promise((resolve) => setTimeout(resolve, 40));`,
+            `process.stdout.write(${JSON.stringify(splitSecretTail)} + "\\n");`,
+          ].join("\n"),
+        );
+        const text = JSON.stringify(
+          await daemon.client.cell.outputs({ notebook: book.notebook, cell }),
+        );
+        expect(text).not.toContain(awsHead);
+        expect(text).not.toContain(awsTail);
+        expect(text).not.toContain(splitSecretHead);
+        expect(text).not.toContain(splitSecretTail);
+        expect(text).toContain("***");
+      },
+      { files: { env: { SECRET_KEY: secret } } },
+    );
+  });
 });
 
 describe("what no setting shows", () => {

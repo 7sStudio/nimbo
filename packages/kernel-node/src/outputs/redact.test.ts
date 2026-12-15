@@ -120,6 +120,21 @@ describe("createRedactor under the secrets settings", () => {
     expect(custom.streamCut("ok\norder-123")).toBe(3);
     expect(custom.streamCut("order-123")).toBe(0);
     expect(custom.streamCut("line1\n")).toBe(6);
+
+    // Even with reveal: true, streamCut holds back split secrets/prefixes/patterns so daemon redaction for agents/exports sees whole tokens.
+    const revealed = createRedactor(["hidden-secret-99"], {
+      shown: ["shown-secret-77"],
+      reveal: true,
+    });
+    expect(revealed.streamCut(`key=${awsKey.slice(0, 10)}`)).toBe(4);
+    expect(revealed.streamCut("key=shown-secr")).toBe(4);
+    expect(revealed.streamCut("key=hidden-sec")).toBe(4);
+
+    const revealedCustom = createRedactor([], {
+      patterns: [String.raw`order-\d{6}`],
+      reveal: true,
+    });
+    expect(revealedCustom.streamCut("ok\norder-123")).toBe(3);
   });
 });
 
