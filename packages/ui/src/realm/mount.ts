@@ -15,6 +15,8 @@ import { useNotebookStore } from "../store/notebook.js";
 import { notOpen } from "../store/sync.js";
 import { useSessionStore } from "../store/socket.js";
 import { parkedContainers } from "./containers.js";
+import type { ControlScheduler } from "./controlScheduler.js";
+import { createControlScheduler } from "./controlScheduler.js";
 
 type Attach =
   { readonly ok: true; readonly realmId: string } | { readonly ok: false; readonly error: unknown };
@@ -66,9 +68,18 @@ const transportOf = (client: SocketClient, activity: Activity) => ({
 
 /** The daemon's requests to the page (realm.execute, realm.reset, realm.snapshot, realm.interrupt), by the realm; a
  * realm.reset { takenOver } (another tab took the notebook over) also turns this tab view-only. */
-function answerTheDaemon(client: SocketClient, realm: Realm, store: Store): void {
+function answerTheDaemon(
+  client: SocketClient,
+  realm: Realm,
+  store: Store,
+  controls: ControlScheduler,
+): void {
   for (const method of realmRequestMethods) {
     client.handle(method, async (params) => {
+      if (method === "realm.reset") controls.clearAll();
+      if (method === "realm.dispose" && "cell" in params && typeof params.cell === "string") {
+        controls.clearCell(params.cell);
+      }
       const answer = await realm.handle(method, params);
       if (method === "realm.reset" && "takenOver" in params && params.takenOver === true)
         store.setAttach({ state: "viewOnly", takenOver: true });
@@ -151,36 +162,36 @@ export function mountRealm(doc: Document): MountedRealm {
   doc.body.append(host.park);
   containers.connect(host);
   const transport = transportOf(client, useActivityStore());
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  const onControlChange = (cell: string, immediate: boolean): void => {
-    const existing = timers.get(cell);
-    if (existing !== undefined) clearTimeout(existing);
-    const fire = (): void => {
-      timers.delete(cell);
-      const graphCells = store.cellsInOrder.map((each) => {
-        const entry = store.mirror.graph.get(each.id);
-        return {
-          id: each.id,
-          type: each.type,
-          defines: entry?.defines ?? [],
-          uses: entry?.uses ?? [],
-          exports: entry?.exports ?? [],
-          dependsOn: entry?.dependsOn ?? [],
-        };
-      });
-      const dependents = dependentsOf({ cells: graphCells }, cell).filter((id) => id !== cell);
-      if (dependents.length === 0) return;
-      void store.runSelection({ cells: dependents });
-    };
-    if (immediate) {
-      fire();
-      return;
+  const controls = createControlScheduler(async (changedCells) => {
+    const graphCells = store.cellsInOrder.map((each) => {
+      const entry = store.mirror.graph.get(each.id);
+      return {
+        id: each.id,
+        type: each.type,
+        defines: entry?.defines ?? [],
+        uses: entry?.uses ?? [],
+        exports: entry?.exports ?? [],
+        dependsOn: entry?.dependsOn ?? [],
+      };
+    });
+    const targets = new Set<string>();
+    for (const cell of changedCells) {
+      for (const id of dependentsOf({ cells: graphCells }, cell)) {
+        if (!changedCells.has(id)) targets.add(id);
+      }
     }
-    timers.set(cell, setTimeout(fire, 80));
-  };
+    const dependents = store.cellsInOrder.filter((c) => targets.has(c.id)).map((c) => c.id);
+    if (dependents.length === 0) return;
+    await store.runSelection({ cells: dependents });
+  });
 
-  const realm = new Realm({ notebook, transport, mount: host.mount, onControlChange });
-  answerTheDaemon(client, realm, store);
+  const realm = new Realm({
+    notebook,
+    transport,
+    mount: host.mount,
+    onControlChange: controls.schedule,
+  });
+  answerTheDaemon(client, realm, store, controls);
 
   const attach = attacher(realm, store);
   let attached = attach();
@@ -194,5 +205,12 @@ export function mountRealm(doc: Document): MountedRealm {
     return attached;
   };
   store.setTakeOver(takeOver);
-  return { attached: () => attached, detach: () => realm.detach(), takeOver };
+  return {
+    attached: () => attached,
+    detach: () => {
+      controls.dispose();
+      return realm.detach();
+    },
+    takeOver,
+  };
 }
