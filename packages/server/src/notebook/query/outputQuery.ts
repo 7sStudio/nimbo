@@ -44,7 +44,7 @@ function over<T>(
   return runs.held(request.key);
 }
 
-export const timedOutAnswer: QueryAnswer = {
+const timedOutAnswer: QueryAnswer = {
   result: {},
   total: 0,
   truncated: true,
@@ -89,7 +89,7 @@ function filteredNode(mode: QueryMode, at: string | undefined): string {
 }
 
 /** The query text of a mode: Filter's chips compiled to JSONPath on the children of `at`, a string for the others. */
-export function queryText(mode: QueryMode, query: string | readonly Chip[], at?: string): string {
+function queryText(mode: QueryMode, query: string | readonly Chip[], at?: string): string {
   const chips = mode === "filter";
   if (chips !== Array.isArray(query)) {
     const message = chips

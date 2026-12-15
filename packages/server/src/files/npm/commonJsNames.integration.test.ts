@@ -14,7 +14,7 @@ import { writeFiles } from "../../fixtures/packages.js";
 const manifest = (name: string): string =>
   `${JSON.stringify({ name, version: "1.0.0", main: "index.js" })}\n`;
 
-const packages = (marker: string): Record<string, string> => ({
+const packages = (marker: string, envFile: string): Record<string, string> => ({
   "node_modules/iife/package.json": manifest("iife"),
   "node_modules/iife/index.js": `;(function () {
   var api = { chunk: function (list) { return [list]; }, then: function () { throw new Error("called"); } };
@@ -44,8 +44,12 @@ throw new Error("not in Node");
 `,
   "node_modules/contained/package.json": manifest("contained"),
   "node_modules/contained/index.js": `var own = exports;
-try { require("fs").writeFileSync(${JSON.stringify(marker)}, "written"); own["wrote" + ""] = 1; } catch (error) { own["denied:" + error.code] = 1; }
-own["env:" + Object.keys(process.env).sort().join(",")] = 1;
+try { require("fs").writeFileSync(${JSON.stringify(marker)}, "written"); own["wrote" + ""] = 1; } catch (error) { own["denied_" + error.code] = 1; }
+try { require("fs").readFileSync(${JSON.stringify(envFile)}, "utf8"); own["readEnv" + ""] = 1; } catch (error) { own["envReadDenied_" + error.code] = 1; }
+own["env_" + Object.keys(process.env).sort().join("__")] = 1;
+own["not-an-ident"] = 1;
+own["0"] = 1;
+own["colon:key"] = 1;
 `,
   "node_modules/plain/package.json": manifest("plain"),
   "node_modules/plain/index.js": "exports.x = 1;\nexports.y = 2;\n",
@@ -63,7 +67,11 @@ describe("a CommonJS package the lexer cannot read", () => {
   it("exports the keys its module holds once loaded in a child Node, which reads but cannot write", async () => {
     await withWorkspace(async (ws) => {
       const marker = ws.path("marker.txt");
-      await writeFiles(ws, packages(marker));
+      const envFile = ws.path(".env");
+      await writeFiles(ws, {
+        ".env": "TOP_SECRET=super-secret-value\n",
+        ...packages(marker, envFile),
+      });
       const modules = await modulesOf(ws);
       const page = npmPage(modules.npm, ws.path("page"));
 
@@ -85,10 +93,16 @@ describe("a CommonJS package the lexer cannot read", () => {
       expect([getters.plain, getters.alpha, getters.beta]).toEqual([1, "ALPHA", "BETA"]);
 
       expect(exportedNames(body(await modules.get("throws")))).toEqual(["early"]);
-      const [denied, env = ""] = exportedNames(body(await modules.get("contained")));
-      expect(denied).toBe("denied:ERR_ACCESS_DENIED");
+      const containedNames = exportedNames(body(await modules.get("contained")));
+      expect(containedNames).toContain("denied_ERR_ACCESS_DENIED");
+      expect(containedNames).toContain("envReadDenied_ERR_ACCESS_DENIED");
+      expect(containedNames).not.toContain("readEnv");
+      expect(containedNames).not.toContain("not-an-ident");
+      expect(containedNames).not.toContain("0");
+      expect(containedNames).not.toContain("colon:key");
+      const env = containedNames.find((name) => name.startsWith("env_")) ?? "";
       // the system may add its own (macOS: __CF_USER_TEXT_ENCODING), never the daemon's
-      const passed = env.slice("env:".length).split(",");
+      const passed = env.slice("env_".length).split("__");
       expect(passed).toContain("NODE_ENV");
       expect(passed.filter((name) => ["PATH", "HOME", "USER"].includes(name))).toEqual([]);
       expect(existsSync(marker)).toBe(false);

@@ -1,7 +1,7 @@
 // Read-only git inspection for git.info and git.diff: strictly execFile("git", ...), 3s timeout, no shell.
 import { execFile } from "node:child_process";
-import { readFile, realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import type { GitDiff, GitInfo, GitNotebookStatus } from "@jsnb/core";
 import { InvalidParams, NotebookNotFound } from "@jsnb/core";
@@ -42,12 +42,30 @@ export function isValidGitRef(ref: string): boolean {
 
 type GitExecResult = { readonly ok: true; readonly stdout: string } | { readonly ok: false };
 
+const STRIPPED_GIT_ENV: ReadonlySet<string> = new Set([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_COMMON_DIR",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+]);
+
+function gitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (STRIPPED_GIT_ENV.has(key)) continue;
+    env[key] = value;
+  }
+  return env;
+}
+
 function runGit(cwd: string, args: readonly string[]): Promise<GitExecResult> {
   return new Promise((resolveRun) => {
     execFile(
       "git",
-      args,
-      { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_MAX_BUFFER, encoding: "utf8" },
+      ["--no-optional-locks", ...args],
+      { cwd, env: gitEnv(), timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_MAX_BUFFER, encoding: "utf8" },
       (error, stdout) => {
         if (error !== null) {
           resolveRun({ ok: false });
@@ -57,6 +75,28 @@ function runGit(cwd: string, args: readonly string[]): Promise<GitExecResult> {
       },
     );
   });
+}
+
+async function existingDir(start: string, fallback: string): Promise<string> {
+  let current = start;
+  for (;;) {
+    const info = await stat(current).catch(() => undefined);
+    if (info?.isDirectory() === true) return current;
+    const parent = dirname(current);
+    if (parent === current) return fallback;
+    current = parent;
+  }
+}
+
+async function gitCwdFor(root: string, notebook?: string): Promise<string> {
+  const realRoot = await safeRealpath(root);
+  if (notebook === undefined) return realRoot;
+  try {
+    const abs = await notebookPath(realRoot, notebook);
+    return await existingDir(dirname(abs), realRoot);
+  } catch {
+    return realRoot;
+  }
 }
 
 async function safeRealpath(target: string): Promise<string> {
@@ -113,34 +153,33 @@ async function repoRelativePath(
   workspaceRoot: string,
   notebook: string,
 ): Promise<string | null> {
-  let absNotebook: string;
-  try {
-    absNotebook = await notebookPath(workspaceRoot, notebook);
-  } catch {
-    return null;
-  }
   const [realRepo, realWorkspace] = await Promise.all([
     safeRealpath(repoRoot),
     safeRealpath(workspaceRoot),
   ]);
-  const wsRel = relative(workspaceRoot, absNotebook);
-  const resolvedTarget = resolve(realWorkspace, wsRel);
-  const rel = relative(realRepo, resolvedTarget);
+  let absNotebook: string;
+  try {
+    absNotebook = await notebookPath(realWorkspace, notebook);
+  } catch {
+    return null;
+  }
+  const rel = relative(realRepo, absNotebook);
   if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return null;
   return toPosix(rel);
 }
 
 /** Read-only workspace git summary and optional active notebook status (git.info). */
 export async function gitInfoOf(root: string, notebook?: string): Promise<GitInfo> {
-  const top = await runGit(root, ["rev-parse", "--show-toplevel"]);
+  const cwd = await gitCwdFor(root, notebook);
+  const top = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
   if (!top.ok) return NOT_IN_REPO;
   const repoRoot = top.stdout.trim();
   if (repoRoot === "") return NOT_IN_REPO;
 
   const [head, statusRes, refsRes] = await Promise.all([
-    resolveBranch(root),
-    runGit(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]),
-    runGit(root, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]),
+    resolveBranch(repoRoot),
+    runGit(repoRoot, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]),
+    runGit(repoRoot, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]),
   ]);
 
   const entries = statusRes.ok ? parsePorcelainZ(statusRes.stdout) : [];
@@ -165,10 +204,19 @@ export async function gitInfoOf(root: string, notebook?: string): Promise<GitInf
     const rel = await repoRelativePath(repoRoot, root, notebook);
     if (rel === null) {
       notebookStatus = "outside";
-    } else {
+    } else if (statusRes.ok) {
       const match = entries.find((entry) => entry.path === rel);
       notebookStatus =
         match === undefined ? "clean" : match.code === "??" ? "untracked" : "modified";
+    } else {
+      const single = await runGit(repoRoot, ["status", "--porcelain=v1", "-z", "--", rel]);
+      if (single.ok) {
+        const match = parsePorcelainZ(single.stdout).find((entry) => entry.path === rel);
+        notebookStatus =
+          match === undefined ? "clean" : match.code === "??" ? "untracked" : "modified";
+      } else {
+        notebookStatus = null;
+      }
     }
   }
 
@@ -176,7 +224,7 @@ export async function gitInfoOf(root: string, notebook?: string): Promise<GitInf
     inRepo: true,
     branch: head.branch,
     detached: head.detached,
-    dirty: entries.length > 0,
+    dirty: statusRes.ok ? entries.length > 0 : true,
     changedCount: entries.length,
     notebookStatus,
     branches,
@@ -206,7 +254,8 @@ export async function gitDiffOf(
     });
   }
   const after = await currentNotebookText(workspace, input.notebook);
-  const top = await runGit(workspace.facts.root, ["rev-parse", "--show-toplevel"]);
+  const cwd = await gitCwdFor(workspace.facts.root, input.notebook);
+  const top = await runGit(cwd, ["rev-parse", "--show-toplevel"]);
   if (!top.ok) return { ref, label: ref, before: "", after, existsInRef: false };
   const repoRoot = top.stdout.trim();
   const rel = await repoRelativePath(repoRoot, workspace.facts.root, input.notebook);

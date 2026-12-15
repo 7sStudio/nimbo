@@ -1,8 +1,7 @@
 // The CLI's failures to reach its workspace's daemon, each exit 3 but nothingToStop's
 // line: none runs, its server.json cannot be read, it would not start, or the one server.json names serves another
 // folder (a copied workspace).
-export type { StartFailure } from "@jsnb/client/node";
-export { DaemonStartFailed, ServerFileUnreadable } from "@jsnb/client/node";
+export { DaemonStartFailed } from "@jsnb/client/node";
 import { JsnbError } from "@jsnb/core";
 
 import type { Cause } from "./cli.js";

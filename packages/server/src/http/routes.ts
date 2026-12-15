@@ -21,8 +21,11 @@ type RouteCall = {
   readonly rawBody: string;
 };
 
-/** The kernel's answer to a route call; undefined when no open notebook's route is there. */
-export type Routes = (call: RouteCall, signal: AbortSignal) => Promise<RouteResponse | undefined>;
+/** The kernel's answer to a route call, plus a cheap pre-body existence check. */
+export type Routes = {
+  readonly exists: (method: string, pathname: string) => Promise<boolean>;
+  readonly handle: (call: RouteCall, signal: AbortSignal) => Promise<RouteResponse | undefined>;
+};
 
 /** Statuses whose answer has no body and no Content-Length (RFC 9110 §8.6, §15.3.5, §15.4.5). */
 const bodiless = new Set([204, 304]);
@@ -107,6 +110,11 @@ export async function answerRoute({
   routes,
   log,
 }: RouteRequest): Promise<void> {
+  const method = request.method ?? "GET";
+  if (!(await routes.exists(method, url.pathname))) {
+    writeText(response, 404, `No route at ${url.pathname}.`);
+    return;
+  }
   const gone = new AbortController();
   const left = (): void => {
     log.debug({ path: url.pathname }, "a route's sender went away before its answer");
@@ -123,7 +131,7 @@ export async function answerRoute({
   const call = callOf(request, url, token, body);
   let answer: RouteResponse | undefined;
   try {
-    answer = await routes(call, gone.signal);
+    answer = await routes.handle(call, gone.signal);
   } catch (error) {
     if (!gone.signal.aborted) throw error;
   }

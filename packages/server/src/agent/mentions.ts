@@ -172,8 +172,11 @@ function formatErrorBrief(error: ErrorInfo, redact: (text: string) => string): s
     const loc =
       frame.cell !== undefined
         ? `cell ${frame.cell}:${String(frame.line)}:${String(frame.col)}`
-        : `${frame.file ?? "<unknown>"}:${String(frame.line)}:${String(frame.col)}`;
-    lines.push(`  at ${frame.fn ?? "<anonymous>"} (${loc})`);
+        : `${redact(frame.file ?? "<unknown>")}:${String(frame.line)}:${String(frame.col)}`;
+    lines.push(`  at ${redact(frame.fn ?? "<anonymous>")} (${loc})`);
+  }
+  if (error.frames.length === 0 && error.raw.trim() !== "") {
+    lines.push(redact(error.raw.trim().split(/\r?\n/u).slice(0, 6).join("\n")));
   }
   return lines.join("\n");
 }
@@ -285,7 +288,7 @@ export async function hydrateMentions(options: {
       const parts = [
         `Cell ${cell.id} (type=${cell.type}, textHash=${textHash(cell.source)}, status=${cell.status}):`,
         "```ts",
-        cell.source,
+        options.redact(cell.source),
         "```",
       ];
       const diags = diagByCell.get(cell.id) ?? [];
@@ -294,7 +297,7 @@ export async function hydrateMentions(options: {
           "TypeScript diagnostics:",
           ...diags.map(
             (d) =>
-              `  - line ${String(d.range.start.line + 1)}, col ${String(d.range.start.character + 1)} [${d.severity}]: ${d.message}`,
+              `  - line ${String(d.range.start.line + 1)}, col ${String(d.range.start.character + 1)} [${d.severity}]: ${options.redact(d.message)}`,
           ),
         );
       }

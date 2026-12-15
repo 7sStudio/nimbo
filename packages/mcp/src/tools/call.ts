@@ -124,7 +124,7 @@ export async function callTool(
   args: Input | undefined,
   context: RequestContext,
 ): Promise<CallToolResult> {
-  const command = commandOfTool(name);
+  const command = commandOfTool(name, context.tools ?? "core");
   if (command === undefined) throw new UnknownTool({ tool: name });
   try {
     return await invoke(command, args ?? {}, context);

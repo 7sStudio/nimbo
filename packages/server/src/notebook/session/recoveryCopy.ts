@@ -2,7 +2,7 @@
 // file does not and cannot write it (an open conflict, a failing save, a close that could not write), so neither a
 // close, a stop nor a crash drops it; and taken back at the next open as a conflict with that text as the session's.
 import type { CellId, DocumentCell } from "@jsnb/core";
-import { mergeCells, sameJson } from "@jsnb/core";
+import { isPlainTextNotebook, mergeCells, sameJson } from "@jsnb/core";
 
 import type { Recovery } from "../../files/notebooks/recovery.js";
 import {
@@ -11,6 +11,8 @@ import {
   setRecoveryAside,
   writeRecovery,
 } from "../../files/notebooks/recovery.js";
+import type { SidecarCellMap } from "../../files/notebooks/sidecarState.js";
+import { mergeTransientMeta, readSidecarState } from "../../files/notebooks/sidecarState.js";
 import { analysisOf } from "./analysis.js";
 import type { SessionContext } from "./context.js";
 import type { ExternalState } from "./external.js";
@@ -85,10 +87,11 @@ export function recoveryKeeper(dir: string, context: SessionContext, text: () =>
 const parsedCells = (
   context: SessionContext,
   text: string | null,
+  sidecar?: SidecarCellMap,
 ): readonly CellRecord[] | undefined => {
   if (text === null) return undefined;
   try {
-    return loadDocument(text, context.ref, context.ids).records;
+    return loadDocument(text, context.ref, context.ids, sidecar).records;
   } catch {
     return undefined;
   }
@@ -99,6 +102,7 @@ function recoveredRecords(
   context: SessionContext,
   cells: readonly DocumentCell[],
   mine: readonly CellRecord[],
+  plainText: boolean,
 ) {
   const recovered = new Map(mine.map((record) => [record.id, record]));
   return cells.flatMap((cell): CellRecord[] => {
@@ -107,9 +111,15 @@ function recoveredRecords(
       const added = recovered.get(cell.id);
       return added === undefined ? [] : [{ ...added, ...cell }];
     }
+    const meta = plainText ? mergeTransientMeta(cell.meta, old.meta) : cell.meta;
     const code = old.source !== cell.source || old.type !== cell.type;
     return [
-      { ...old, ...cell, analysis: code ? analysisOf(cell.type, cell.source) : old.analysis },
+      {
+        ...old,
+        ...cell,
+        meta,
+        analysis: code ? analysisOf(cell.type, cell.source) : old.analysis,
+      },
     ];
   });
 }
@@ -146,7 +156,11 @@ function sameLineage(
 
 /** The copy left for this notebook with its cells, once it is one to take back; else what was there is removed (the
  * file holds it, or it is empty) or set aside (it cannot be read, or it belongs to another notebook at this path). */
-async function takenCopy(dir: string, context: SessionContext) {
+async function takenCopy(
+  dir: string,
+  context: SessionContext,
+  sidecar: SidecarCellMap | undefined,
+) {
   const read = await readRecovery(dir, context.ref);
   if (read.kind === "none") return undefined;
   if (read.kind === "unusable") {
@@ -155,13 +169,13 @@ async function takenCopy(dir: string, context: SessionContext) {
     return undefined;
   }
   const { copy } = read;
-  const mine = parsedCells(context, copy.mine);
+  const mine = parsedCells(context, copy.mine, sidecar);
   if (mine === undefined) return setAside(dir, context, "unusable", "its text does not parse");
   if (copy.mine === context.autosave.base().text) {
     await removeRecovery(dir, context.ref);
     return undefined;
   }
-  const base = (parsedCells(context, copy.base) ?? []).map(documentCell);
+  const base = (parsedCells(context, copy.base, sidecar) ?? []).map(documentCell);
   if (!sameLineage(context, copy, { base, mine }))
     return setAside(dir, context, "orphaned", "the file keeps none of its cells");
   return { copy, mine, base };
@@ -177,7 +191,9 @@ export async function recoverOnOpen(
   context: SessionContext,
   state: ExternalState,
 ): Promise<boolean> {
-  const taken = await takenCopy(dir, context);
+  const plainText = isPlainTextNotebook(context.ref);
+  const sidecar = plainText ? await readSidecarState(context.root, context.ref) : undefined;
+  const taken = await takenCopy(dir, context, sidecar);
   if (taken === undefined) return false;
   const { copy, mine, base } = taken;
   const file = context.cells.list().map(documentCell);
@@ -192,7 +208,7 @@ export async function recoverOnOpen(
     await removeRecovery(dir, context.ref);
     return false;
   }
-  applyRecords(context, recoveredRecords(context, merged.cells, mine));
+  applyRecords(context, recoveredRecords(context, merged.cells, mine, plainText));
   const baseById = new Map(base.map((cell) => [cell.id, cell]));
   for (const cell of held) state.held.set(cell, baseById.get(cell) ?? onDisk.get(cell) ?? null);
   context.recovered = copy.at;

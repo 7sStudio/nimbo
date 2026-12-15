@@ -4,7 +4,7 @@ import { commandJsonSchema, publicCommands } from "@jsnb/core";
 import type { AnyCommand, Settings } from "@jsnb/core";
 
 import type { Dispatch } from "../commands/dispatch.js";
-import type { DriverCallbacks } from "./cliDriver.js";
+import type { AgentToolMode, DriverCallbacks } from "./cliDriver.js";
 import { extractCellId, summarizeToolCall } from "./steps.js";
 
 const curatedNames: ReadonlySet<string> = new Set([
@@ -38,8 +38,9 @@ const curatedNames: ReadonlySet<string> = new Set([
 
 const toolName = (name: string): string => name.replace(".", "_");
 
-function curatedCommands(): readonly AnyCommand[] {
-  return publicCommands().filter((c) => curatedNames.has(c.name));
+function commandsForMode(toolMode: AgentToolMode): readonly AnyCommand[] {
+  const all = publicCommands();
+  return toolMode === "all" ? all : all.filter((c) => curatedNames.has(c.name));
 }
 
 const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);
@@ -53,11 +54,50 @@ const asStr = (obj: object | null, key: string): string | undefined => {
 
 const maxToolRounds = 20;
 const maxResultChars = 32_000;
+const maxRetainedMessages = 60;
+const maxRetainedChars = 400_000;
 
 function trimResult(value: unknown): string {
   const raw = JSON.stringify(value);
   if (raw.length <= maxResultChars) return raw;
   return `${raw.slice(0, maxResultChars)}... [truncated; use cell_outputValue or cell_outputQuery]`;
+}
+
+function messageSize(msg: unknown): number {
+  try {
+    return JSON.stringify(msg).length;
+  } catch {
+    return 0;
+  }
+}
+
+function isTurnBoundary(msg: unknown, format: "openai" | "anthropic"): boolean {
+  const obj = asObj(msg);
+  if (obj === null || asStr(obj, "role") !== "user") return false;
+  if (format === "anthropic") return typeof prop(obj, "content") === "string";
+  return true;
+}
+
+/** Caps retained conversation history at whole user-turn boundaries so tool calls and results remain balanced. */
+function capMessages(messages: readonly unknown[], format: "openai" | "anthropic"): unknown[] {
+  const hasLeadingSystem = format === "openai" && asStr(asObj(messages[0]), "role") === "system";
+  const prefix = hasLeadingSystem ? [messages[0]] : [];
+  const rest = hasLeadingSystem ? messages.slice(1) : [...messages];
+  const starts: number[] = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    if (isTurnBoundary(rest[i], format)) starts.push(i);
+  }
+  const sizes = rest.map(messageSize);
+  let totalChars = sizes.reduce((acc, n) => acc + n, 0);
+  let startIdx = 0;
+  const maxRest = Math.max(2, maxRetainedMessages - prefix.length);
+  for (const candidate of starts) {
+    if (rest.length - startIdx <= maxRest && totalChars <= maxRetainedChars) break;
+    if (candidate <= startIdx) continue;
+    for (let j = startIdx; j < candidate; j += 1) totalChars -= sizes[j] ?? 0;
+    startIdx = candidate;
+  }
+  return [...prefix, ...rest.slice(startIdx)];
 }
 
 export type HttpConversation = {
@@ -67,12 +107,14 @@ export type HttpConversation = {
 export type HttpRunInput = {
   readonly settings: Settings;
   readonly model?: string | null;
+  readonly toolMode?: AgentToolMode;
   readonly systemPrompt: string;
   readonly turnPrompt: string;
   readonly dispatch: Dispatch;
   readonly conversation: HttpConversation;
   readonly signal: AbortSignal;
   readonly callbacks: DriverCallbacks;
+  readonly fetchImpl?: typeof fetch;
 };
 
 async function runToolCall(
@@ -136,7 +178,7 @@ async function runOpenAiLoop(
       : undefined) ??
     input.settings["agent.model"] ??
     input.settings["agent.http.model"];
-  const cmds = curatedCommands();
+  const cmds = commandsForMode(input.toolMode ?? "core");
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {
     const schema = commandJsonSchema(c);
@@ -150,23 +192,30 @@ async function runOpenAiLoop(
     };
   });
 
-  const history = input.conversation.messages;
-  if (history.length === 0) {
-    history.push({ role: "system", content: input.systemPrompt });
+  // Work on a staged copy so cancels/errors never leave dangling tool_calls in input.conversation.messages.
+  const staged = [...input.conversation.messages];
+  if (staged.length === 0) {
+    staged.push({ role: "system", content: input.systemPrompt });
   } else {
-    history[0] = { role: "system", content: input.systemPrompt };
+    staged[0] = { role: "system", content: input.systemPrompt };
   }
-  history.push({ role: "user", content: input.turnPrompt });
+  staged.push({ role: "user", content: input.turnPrompt });
+
+  const commit = (): void => {
+    const capped = capMessages(staged, "openai");
+    input.conversation.messages.splice(0, input.conversation.messages.length, ...capped);
+  };
 
   const endpoint = `${baseUrl.replace(/\/+$/u, "")}/chat/completions`;
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (apiKey !== undefined && apiKey !== "") headers.authorization = `Bearer ${apiKey}`;
 
+  const fetchFn = input.fetchImpl ?? fetch;
   for (let round = 0; round < maxToolRounds; round++) {
-    const resp = await fetch(endpoint, {
+    const resp = await fetchFn(endpoint, {
       method: "POST",
       headers,
-      body: JSON.stringify({ model, messages: history, tools }),
+      body: JSON.stringify({ model, messages: staged, tools }),
       signal: input.signal,
     });
     if (!resp.ok) {
@@ -182,10 +231,13 @@ async function runOpenAiLoop(
     const content = asStr(msg, "content") ?? "";
     const toolCallsRaw = prop(msg, "tool_calls");
     const toolCalls = Array.isArray(toolCallsRaw) ? toolCallsRaw : [];
-    history.push(msg);
+    staged.push(msg);
 
     if (content !== "") input.callbacks.onText(content, false);
-    if (toolCalls.length === 0) return;
+    if (toolCalls.length === 0) {
+      commit();
+      return;
+    }
 
     for (let i = 0; i < toolCalls.length; i++) {
       const call = asObj(toolCalls[i]);
@@ -203,9 +255,10 @@ async function runOpenAiLoop(
         parseArgsJson(argsStr),
         input.callbacks,
       );
-      history.push({ role: "tool", tool_call_id: id, content: result.content });
+      staged.push({ role: "tool", tool_call_id: id, content: result.content });
     }
   }
+  commit();
 }
 
 async function runAnthropicLoop(
@@ -219,7 +272,7 @@ async function runAnthropicLoop(
       : undefined) ??
     input.settings["agent.model"] ??
     input.settings["agent.http.model"];
-  const cmds = curatedCommands();
+  const cmds = commandsForMode(input.toolMode ?? "core");
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {
     const schema = commandJsonSchema(c);
@@ -230,8 +283,13 @@ async function runAnthropicLoop(
     };
   });
 
-  const history = input.conversation.messages;
-  history.push({ role: "user", content: input.turnPrompt });
+  const staged = [...input.conversation.messages];
+  staged.push({ role: "user", content: input.turnPrompt });
+
+  const commit = (): void => {
+    const capped = capMessages(staged, "anthropic");
+    input.conversation.messages.splice(0, input.conversation.messages.length, ...capped);
+  };
 
   const cleanBase = baseUrl.replace(/\/+$/u, "");
   const endpoint = cleanBase.endsWith("/v1") ? `${cleanBase}/messages` : `${cleanBase}/v1/messages`;
@@ -241,15 +299,16 @@ async function runAnthropicLoop(
   };
   if (apiKey !== undefined && apiKey !== "") headers["x-api-key"] = apiKey;
 
+  const fetchFn = input.fetchImpl ?? fetch;
   for (let round = 0; round < maxToolRounds; round++) {
-    const resp = await fetch(endpoint, {
+    const resp = await fetchFn(endpoint, {
       method: "POST",
       headers,
       body: JSON.stringify({
         model,
         max_tokens: 4096,
         system: input.systemPrompt,
-        messages: history,
+        messages: staged,
         tools,
       }),
       signal: input.signal,
@@ -261,7 +320,7 @@ async function runAnthropicLoop(
     const payload: unknown = await resp.json();
     const contentRaw = asObj(payload) !== null ? prop(asObj(payload) ?? {}, "content") : undefined;
     const blocks = Array.isArray(contentRaw) ? contentRaw : [];
-    history.push({ role: "assistant", content: blocks });
+    staged.push({ role: "assistant", content: blocks });
 
     const textParts: string[] = [];
     const toolUses: { readonly id: string; readonly name: string; readonly input: unknown }[] = [];
@@ -281,7 +340,10 @@ async function runAnthropicLoop(
       }
     }
     if (textParts.length > 0) input.callbacks.onText(textParts.join("\n"), false);
-    if (toolUses.length === 0) return;
+    if (toolUses.length === 0) {
+      commit();
+      return;
+    }
 
     const toolResults: unknown[] = [];
     for (const tu of toolUses) {
@@ -301,8 +363,9 @@ async function runAnthropicLoop(
         ...(result.ok ? {} : { is_error: true }),
       });
     }
-    history.push({ role: "user", content: toolResults });
+    staged.push({ role: "user", content: toolResults });
   }
+  commit();
 }
 
 /** Runs one turn against a configured OpenAI-compatible or Anthropic HTTP endpoint. */

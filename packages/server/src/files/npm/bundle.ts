@@ -5,6 +5,7 @@
 import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { createRequire, isBuiltin } from "node:module";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
@@ -31,6 +32,8 @@ import type { Required } from "./commonJs.js";
 import {
   commonJsMark,
   commonJsNames,
+  enclosingNodeModules,
+  nodeReadPaths,
   packageCommonJsNames,
   requirePrelude,
   withNamedExports,
@@ -124,12 +127,127 @@ function settleVueWorker(worker: VueWorker): void {
   worker.idle.unref();
 }
 
+const tryRealpathSync = (path: string): string | undefined => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return undefined;
+  }
+};
+
+function vueReadPaths(compiler: string): readonly string[] {
+  const paths = new Set<string>(nodeReadPaths());
+  const ownCompiler = requireHere.resolve("@vue/compiler-sfc");
+  for (const target of [vueChildEntry, compiler, ownCompiler]) {
+    paths.add(target);
+    const real = tryRealpathSync(target);
+    if (real !== undefined) paths.add(real);
+    for (const candidate of real === undefined ? [target] : [target, real]) {
+      const nm = enclosingNodeModules(candidate);
+      if (nm !== undefined) paths.add(nm);
+    }
+  }
+  return [...paths];
+}
+
+const vueTypeExtensions = new Set([
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".jsx",
+  ".ts",
+  ".mts",
+  ".cts",
+  ".tsx",
+  ".vue",
+]);
+
+const vueTypeCandidates = (base: string): readonly string[] => {
+  const ext = extname(base).toLowerCase();
+  const stem = ext === "" ? base : base.slice(0, base.length - ext.length);
+  const mapped =
+    ext === ".js"
+      ? [`${stem}.ts`, `${stem}.tsx`, `${stem}.d.ts`]
+      : ext === ".mjs"
+        ? [`${stem}.mts`, `${stem}.d.mts`]
+        : ext === ".cjs"
+          ? [`${stem}.cts`, `${stem}.d.cts`]
+          : [];
+  return [
+    base,
+    ...mapped,
+    `${base}.ts`,
+    `${base}.tsx`,
+    `${base}.d.ts`,
+    `${base}.js`,
+    `${base}.vue`,
+    join(base, "index.ts"),
+    join(base, "index.d.ts"),
+    join(base, "index.js"),
+  ];
+};
+
+const relativeSpecifierPattern = /(?:from|import)\s+["'](\.\.?\/[^"']+)["']/gu;
+
+/** Collects transitive relative type-import sources below `types.root`, enforcing path and symlink boundaries in the parent. */
+async function collectVueTypeSources(
+  entryPath: string,
+  entryText: string,
+  types: VueSource["types"],
+): Promise<{
+  readonly typeSources: Readonly<Record<string, string>>;
+  readonly typeRealpaths: Readonly<Record<string, string>>;
+}> {
+  const typeSources: Record<string, string> = {};
+  const typeRealpaths: Record<string, string> = {};
+  const rootReal = await realpath(types.root).catch(() => types.root);
+  const visited = new Set<string>([entryPath]);
+  const queue: { readonly file: string; readonly text: string }[] = [
+    { file: entryPath, text: entryText },
+  ];
+  const maxFiles = 64;
+  for (
+    let item = queue.shift();
+    item !== undefined && visited.size <= maxFiles;
+    item = queue.shift()
+  ) {
+    const dir = dirname(item.file);
+    for (const match of item.text.matchAll(relativeSpecifierPattern)) {
+      const spec = match[1];
+      if (spec === undefined) continue;
+      const base = resolve(dir, spec);
+      for (const candidate of vueTypeCandidates(base)) {
+        if (visited.has(candidate)) break;
+        const real = await realpath(candidate).catch(() => undefined);
+        if (!real?.startsWith(`${rootReal}${sep}`)) continue;
+        const hidden = relative(rootReal, real)
+          .split(sep)
+          .some((segment) => segment.startsWith("."));
+        if (hidden) continue;
+        if (types.modulesOnly && !vueTypeExtensions.has(extname(real).toLowerCase())) continue;
+        const read = await readRegularFile(real, maxVueSourceBytes);
+        if (read.kind !== "read") continue;
+        visited.add(candidate);
+        visited.add(real);
+        typeSources[candidate] = read.text;
+        typeSources[real] = read.text;
+        typeRealpaths[candidate] = real;
+        typeRealpaths[real] = real;
+        queue.push({ file: candidate, text: read.text });
+        break;
+      }
+    }
+  }
+  return { typeSources, typeRealpaths };
+}
+
 function vueWorkerFor(compiler: string): VueWorker {
   const held = vueWorkers.get(compiler);
   if (held !== undefined) return held;
+  const allowArgs = vueReadPaths(compiler).map((path) => `--allow-fs-read=${path}`);
   const child = spawn(
     process.execPath,
-    ["--permission", "--allow-fs-read=*", "--max-old-space-size=1024", vueChildEntry, compiler],
+    ["--permission", ...allowArgs, "--max-old-space-size=1024", vueChildEntry, compiler],
     { stdio: ["ignore", "ignore", "pipe", "ipc"], env: { NODE_ENV: "development" } },
   );
   const worker: VueWorker = { child, waiting: new Map(), stderr: "" };
@@ -216,7 +334,8 @@ async function loadVueFile(source: VueSource): Promise<OnLoadResult> {
   let compiled: Compiled;
   try {
     const compiler = await compilerFor(dirname(source.path));
-    compiled = await compileVueIn(compiler, { ...source, text: read.text });
+    const preloaded = await collectVueTypeSources(source.path, read.text, source.types);
+    compiled = await compileVueIn(compiler, { ...source, text: read.text, ...preloaded });
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);
     return { errors: [vueMessageOf(source, text, lines)] };
@@ -820,17 +939,26 @@ export async function entryOf(name: string, subpath: string, folder: string): Pr
     : `${name}${subpath}`;
 }
 
+/** Scoped read directories for CJS runtime export probing: never workspace root, `.env`, or `.nimbo`. */
+export function probeReadDirs(root: string, folder: string): readonly string[] {
+  const dirs = [join(root, "node_modules")];
+  if (folder !== root && !root.startsWith(`${folder}${sep}`)) dirs.push(folder);
+  return dirs;
+}
+
 async function standaloneTextOf(
   made: Made,
   seen: Seen,
-  pkg: { readonly name: string; readonly lookup: string },
+  pkg: { readonly name: string; readonly lookup: string; readonly folder: string },
+  root: string,
   signal: AbortSignal,
 ) {
   if (!fromCommonJs(made))
     return `${requirePrelude(seen.requires, pkg.name, made.text)}${made.text}`;
   const entry = Object.values(made.metafile.outputs)[0]?.entryPoint ?? "";
   const file = await realpath(resolve(pkg.lookup, entry));
-  const names = (await packageCommonJsNames([file], signal)).get(file) ?? [];
+  const readDirs = probeReadDirs(root, pkg.folder);
+  const names = (await packageCommonJsNames([file], signal, readDirs)).get(file) ?? [];
   signal.throwIfAborted();
   const text = withNamedExports(made.text, names);
   return `${requirePrelude(seen.requires, pkg.name, text)}${commonJsMark}${text}`;
@@ -900,6 +1028,12 @@ export async function bundlePackage(
   );
   const checked = await checkedInputs(folder, lookup, made.metafile, seen);
   if (!checked.ok) return refusal;
-  const text = await standaloneTextOf(made, seen, { name: pkg.name, lookup }, signal);
+  const text = await standaloneTextOf(
+    made,
+    seen,
+    { name: pkg.name, lookup, folder },
+    resolver.root,
+    signal,
+  );
   return { ok: true, text, inputs: checked.inputs, imports: seen.imports };
 }

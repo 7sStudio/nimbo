@@ -2,7 +2,7 @@
 // rules first, `/rpc` as POST and as the WebSocket upgrade, the page endpoints, and 404 for everything else; no CORS
 // header on any answer. It stops by refusing new work, answering the calls under way (those the
 // stop ended, as an install it stopped, within half a second), then closing every socket and the listener.
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 
 import type { WebSocket } from "ws";
@@ -16,6 +16,7 @@ import { isAllowed } from "./guard.js";
 import type { PageEndpoints } from "./pages.js";
 import { answerPage } from "./pages.js";
 import { maxBodyBytes, sendStatus } from "./respond.js";
+import { routesPrefix } from "./routes.js";
 import { answerRpcPost } from "./rpcPost.js";
 import { serveSocket } from "./socket.js";
 import { onUpgrade } from "./upgrade.js";
@@ -89,26 +90,52 @@ async function closeSockets(wss: WebSocketServer): Promise<void> {
   for (const ws of wss.clients) ws.terminate();
 }
 
+/** Parses the request URL first so dot-segments like `/n/../rpc` cannot bypass the `/n/`-only `Origin: null` allowance. */
+export function parseAllowedRequest(
+  requestUrl: string | undefined,
+  headers: IncomingHttpHeaders,
+  port: number,
+): { readonly ok: true; readonly url: URL } | { readonly ok: false; readonly status: 400 | 403 } {
+  let url: URL;
+  try {
+    url = new URL(requestUrl ?? "/", "http://127.0.0.1");
+  } catch {
+    return { ok: false, status: 400 };
+  }
+  const allowNullOrigin = url.pathname.startsWith(routesPrefix);
+  if (!isAllowed(headers, port, { allowNullOrigin })) {
+    return { ok: false, status: 403 };
+  }
+  return { ok: true, url };
+}
+
 /** Listens on 127.0.0.1 and serves until `close`. */
 export async function startHttp(options: HttpOptions): Promise<DaemonHttp> {
   let port = options.port;
   let accepting = true;
   const inFlight = createInFlight();
   const wss = new WebSocketServer({ noServer: true, maxPayload: maxBodyBytes });
+  const cookie = { name: () => pageCookieName(port), key: options.pageKey };
   const route = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
-    if (!isAllowed(request.headers, port)) {
-      sendStatus(response, 403);
+    const checked = parseAllowedRequest(request.url, request.headers, port);
+    if (!checked.ok) {
+      sendStatus(response, checked.status);
       return;
     }
     if (!accepting) {
       sendStatus(response, 503);
       return;
     }
-    const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    if (url.pathname === "/rpc") await answerRpcPost(request, response, options);
-    else {
+    const { url } = checked;
+    if (url.pathname === "/rpc") {
+      await answerRpcPost(request, response, {
+        token: options.token,
+        cookie,
+        dispatch: options.dispatch,
+        log: options.log,
+      });
+    } else {
       const { token, pages, log } = options;
-      const cookie = { name: () => pageCookieName(port), key: options.pageKey };
       await answerPage({ request, response, url, token, cookie, pages, log });
     }
   };
@@ -133,6 +160,7 @@ export async function startHttp(options: HttpOptions): Promise<DaemonHttp> {
     onUpgrade({
       wss,
       token: options.token,
+      pageKey: options.pageKey,
       port: () => port,
       accepting: () => accepting,
       serve,

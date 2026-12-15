@@ -1,8 +1,7 @@
 // The MCP server's failures to reach its workspace's daemon (as the CLI's): none runs, its server.json
 // cannot be read, it would not start, or the daemon server.json names serves another folder (a copied or moved
 // workspace). Each reaches the agent as the tool's error result; the words name tools, not CLI commands.
-export type { StartFailure } from "@jsnb/client/node";
-export { DaemonStartFailed, ServerFileUnreadable } from "@jsnb/client/node";
+export { DaemonStartFailed } from "@jsnb/client/node";
 import { JsnbError } from "@jsnb/core";
 
 import type { Cause } from "./mcp.js";

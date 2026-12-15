@@ -128,6 +128,67 @@ function following(given: NotebooksOptions, table: Table) {
   return { options, follower };
 }
 
+const DEFAULT_IDLE_SESSION_MS = 5 * 60_000;
+
+function isReapableIdle(options: NotebooksOptions, session: Session): boolean {
+  if (options.bus.hasSubscribers(session.ref)) return false;
+  if (session.context.hooks.pageAttached()) return false;
+  if (session.routes().length > 0) return false;
+  const autosave = session.context.autosave.state();
+  if (autosave.mutated || autosave.conflict) return false;
+  const kernelState = session.kernelStatus().state;
+  if (kernelState === "busy" || kernelState === "paused" || kernelState === "starting") {
+    return false;
+  }
+  return !session.context.cells
+    .list()
+    .some((cell) => cell.status === "running" || cell.status === "queued");
+}
+
+function startIdleReaper(
+  options: NotebooksOptions,
+  table: Table,
+  lastActivity: Map<string, number>,
+  closeIdle: (ref: string) => Promise<void>,
+): () => void {
+  const idleMs = options.idleSessionMs ?? DEFAULT_IDLE_SESSION_MS;
+  if (idleMs <= 0) return () => undefined;
+  const checkMs = Math.max(25, Math.min(idleMs, 30_000));
+  const isStopping = (): boolean => table.stopping;
+  let sweeping = false;
+  const sweep = async (): Promise<void> => {
+    if (sweeping || isStopping()) return;
+    sweeping = true;
+    try {
+      const nowMs = options.now().getTime();
+      for (const [ref, entry] of [...table.entries]) {
+        if (isStopping()) break;
+        const last = lastActivity.get(ref) ?? nowMs;
+        if (nowMs - last < idleMs) continue;
+        const session = await entry.opening.catch(() => undefined);
+        if (isStopping()) break;
+        if (session === undefined || table.entries.get(ref) !== entry) continue;
+        if (!isReapableIdle(options, session)) {
+          lastActivity.set(ref, options.now().getTime());
+          continue;
+        }
+        options.log.info({ notebook: ref, idleMs }, "closing idle unattached notebook session");
+        await closeIdle(ref).catch(() => undefined);
+        lastActivity.delete(ref);
+      }
+    } finally {
+      sweeping = false;
+    }
+  };
+  const timer = setInterval(() => {
+    void sweep();
+  }, checkMs);
+  timer.unref();
+  return () => {
+    clearInterval(timer);
+  };
+}
+
 export function createNotebooks(given: NotebooksOptions): Notebooks {
   const table: Table = {
     entries: new Map(),
@@ -136,9 +197,21 @@ export function createNotebooks(given: NotebooksOptions): Notebooks {
     gate: Promise.resolve(),
   };
   const { options, follower } = following(given, table);
+  const lastActivity = new Map<string, number>();
+  const touch = (ref: string): void => {
+    lastActivity.set(ref, options.now().getTime());
+  };
+  const unlisten = options.bus.listen((event) => {
+    if (event.notebook !== "") touch(event.notebook);
+  });
   const sessions = { values: () => [...table.entries.values()].map((entry) => entry.opening) };
-  const require = (ref: string): Promise<Session> =>
-    table.entries.get(ref)?.opening ?? notOpen(options, ref);
+  const require = (ref: string): Promise<Session> => {
+    const entry = table.entries.get(ref);
+    if (entry) touch(ref);
+    return entry?.opening ?? notOpen(options, ref);
+  };
+  const changes = listChanges(options, table);
+  const stopReaper = startIdleReaper(options, table, lastActivity, (ref) => changes.close(ref));
   // notebooks.changed follows every command that changed the list, once its change is done.
   const changed = async <T>(done: T): Promise<T> => {
     await options.listChanged();
@@ -147,21 +220,41 @@ export function createNotebooks(given: NotebooksOptions): Notebooks {
   return {
     create: async (ref) => {
       await afterClose(options, table, ref);
-      return changed(await (await exclusive(table, () => createNew(options, table, ref))).opening);
+      const created = await (await exclusive(table, () => createNew(options, table, ref))).opening;
+      touch(ref);
+      return changed(created);
     },
     open: async (ref) => {
       await afterClose(options, table, ref);
       const entered = table.entries.get(ref)?.opening;
-      if (entered) return entered;
+      if (entered) {
+        touch(ref);
+        return entered;
+      }
       const { opening, fresh } = await exclusive(table, () =>
         openNew(options, table, ref, follower),
       );
+      touch(ref);
       return fresh ? changed(await opening) : opening;
     },
     require,
-    ...listChanges(options, table),
+    close: async (ref) => {
+      lastActivity.delete(ref);
+      await changes.close(ref);
+    },
+    remove: changes.remove,
+    rename: async (ref, to) => {
+      await changes.rename(ref, to);
+      lastActivity.delete(ref);
+      if (table.entries.has(to)) touch(to);
+    },
     summary: (ref) => summaryOf(options, table.entries.get(ref)?.opening, ref),
-    closeAll: () => closeEvery(table, follower.stop),
+    closeAll: () =>
+      closeEvery(table, () => {
+        stopReaper();
+        unlisten();
+        follower.stop();
+      }),
     openRefs: () => [...table.entries.keys()],
     listChanged: () => options.listChanged(),
     fullValue: (execution, index) => fullValueAmong(sessions.values(), execution, index),

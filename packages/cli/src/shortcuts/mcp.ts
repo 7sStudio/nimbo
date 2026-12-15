@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { productName } from "@jsnb/core";
 
 import { withCliEntry } from "../daemon/entry.js";
+import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import { writeHelp } from "../io/helpPage.js";
@@ -46,7 +47,13 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     return exitCodes.ok;
   }
   const toolMode = stringOf(args.values.tools);
-  const forwardArgs = toolMode === "all" ? ["--tools=all"] : [];
+  if (toolMode !== undefined && toolMode !== "core" && toolMode !== "all") {
+    throw new InvalidArguments(
+      { argument: "--tools", command: "mcp" },
+      `--tools must be "core" or "all", not ${JSON.stringify(toolMode)}.`,
+    );
+  }
+  const forwardArgs = toolMode === undefined ? [] : [`--tools=${toolMode}`];
   const child = io.spawn(io.execPath, [mcpEntry(), ...forwardArgs], {
     cwd: io.cwd,
     env: withCliEntry(io.env),

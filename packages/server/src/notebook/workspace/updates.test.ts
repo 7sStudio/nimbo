@@ -53,6 +53,12 @@ describe("detectInstallMethod and upgradeCommandOf", () => {
     expect(
       detectInstallMethod(String.raw`C:\Users\dev\AppData\Roaming\npm\node_modules\nimbo\main.js`),
     ).toBe("npm");
+    expect(detectInstallMethod("/Users/dev/.npm/_npx/abcdef/node_modules/nimbo/dist/main.js")).toBe(
+      "source",
+    );
+    expect(detectInstallMethod("/Users/dev/my-project/node_modules/nimbo/dist/main.js")).toBe(
+      "source",
+    );
     expect(detectInstallMethod("/Users/dev/jsnotebook/packages/server/dist/main.js")).toBe(
       "source",
     );
@@ -189,16 +195,39 @@ describe("createUpdateChecker", () => {
     const refreshed = await checker.check();
     expect(calls).toBe(3);
     expect(refreshed.latest).toBe("0.6.1");
+    // Concurrent forced checks also share one in-flight request.
+    const forceGate = Promise.withResolvers<undefined>();
+    let forcedCalls = 0;
+    const dedupeChecker = createUpdateChecker({
+      readSettings: () => ({ "updates.mode": "auto" }),
+      currentVersion: "0.5.2",
+      modulePath: "/Users/dev/jsnotebook/packages/server/src/main.ts",
+      releaseApiUrl: "https://example.test/releases/latest",
+      now: () => new Date(clockMs),
+      fetchImpl: async () => {
+        forcedCalls += 1;
+        await forceGate.promise;
+        return jsonResponse({ tag_name: "v0.6.2" });
+      },
+    });
+    const f1 = dedupeChecker.check({ force: true });
+    const f2 = dedupeChecker.check({ force: true });
+    expect(forcedCalls).toBe(1);
+    forceGate.resolve(undefined);
+    const [fr1, fr2] = await Promise.all([f1, f2]);
+    expect(fr1.latest).toBe("0.6.2");
+    expect(fr2).toEqual(fr1);
   });
 
-  it("never throws on HTTP errors, bad payloads, network failures or timeouts and recovers on retry", async () => {
+  it("caches errors briefly, bypasses on force, and recovers after TTL", async () => {
+    let clockMs = Date.parse("2026-12-12T00:00:00.000Z");
     let step = 0;
     const checker = createUpdateChecker({
       readSettings: () => ({ "updates.mode": "auto" }),
       currentVersion: "0.5.2",
       modulePath: "/usr/local/lib/node_modules/nimbo/dist/main.js",
       releaseApiUrl: "https://example.test/releases/latest",
-      now: () => new Date("2026-12-12T00:00:00.000Z"),
+      now: () => new Date(clockMs),
       fetchImpl: () => {
         step += 1;
         if (step === 1) return Promise.resolve(new Response("rate limited", { status: 403 }));
@@ -218,23 +247,35 @@ describe("createUpdateChecker", () => {
     expect(httpErr.status).toBe("error");
     expect(httpErr.error).toContain("HTTP 403");
 
-    const badPayload = await checker.check();
+    // Within 60s, the error is cached to avoid hammering a rate-limited endpoint.
+    clockMs += 30_000;
+    const cachedErr = await checker.check();
+    expect(cachedErr).toEqual(httpErr);
+    expect(step).toBe(1);
+
+    // force: true bypasses the error cache.
+    const badPayload = await checker.check({ force: true });
     expect(badPayload.status).toBe("error");
     expect(badPayload.error).toContain("unexpected release payload");
 
+    // Advancing past the 60s error TTL retries automatically.
+    clockMs += 60_001;
     const badTag = await checker.check();
     expect(badTag.status).toBe("error");
     expect(badTag.error).toContain("invalid version tag");
 
+    clockMs += 60_001;
     const timedOut = await checker.check();
     expect(timedOut.status).toBe("error");
     expect(timedOut.error).toContain("timed out");
 
+    clockMs += 60_001;
     const offline = await checker.check();
     expect(offline.status).toBe("error");
     expect(offline.error).toContain("fetch failed");
 
-    // Errors are not cached for 6 hours, so recovery works immediately.
+    // Once the short error TTL expires, recovery succeeds.
+    clockMs += 60_001;
     const recovered = await checker.check();
     expect(recovered.status).toBe("available");
     expect(recovered.latest).toBe("0.5.3");

@@ -27,6 +27,8 @@ export type PromptContext = {
   readonly priorTurns?: readonly AgentTurn[];
   /** Hydrated user `@cell`, `@variable`, and `@file` mentions attached to this turn. */
   readonly mentions?: readonly HydratedMention[];
+  /** Agent-level secret redactor applied to notebook sources, diagnostics, errors, and carried turns. */
+  readonly redact?: (text: string) => string;
 };
 
 function firstLine(source: string): string {
@@ -35,8 +37,8 @@ function firstLine(source: string): string {
   return trimmed.length > 80 ? `${trimmed.slice(0, 77)}...` : trimmed;
 }
 
-function formatError(error: ErrorInfo): string {
-  const lines = [`${error.name}: ${error.message}`];
+function formatError(error: ErrorInfo, redact: (text: string) => string): string {
+  const lines = [`${redact(error.name)}: ${redact(error.message)}`];
   const userFrames = error.frames
     .filter((f) => f.cell !== undefined || (f.file !== undefined && !f.file.startsWith("node:")))
     .slice(0, 6);
@@ -44,11 +46,11 @@ function formatError(error: ErrorInfo): string {
     const loc =
       frame.cell !== undefined
         ? `cell ${frame.cell}:${String(frame.line)}:${String(frame.col)}`
-        : `${frame.file ?? "<unknown>"}:${String(frame.line)}:${String(frame.col)}`;
-    lines.push(`  at ${frame.fn ?? "<anonymous>"} (${loc})`);
+        : `${redact(frame.file ?? "<unknown>")}:${String(frame.line)}:${String(frame.col)}`;
+    lines.push(`  at ${redact(frame.fn ?? "<anonymous>")} (${loc})`);
   }
   if (userFrames.length === 0 && error.raw.trim() !== "") {
-    lines.push(error.raw.trim().split(/\r?\n/u).slice(0, 8).join("\n"));
+    lines.push(redact(error.raw.trim().split(/\r?\n/u).slice(0, 8).join("\n")));
   }
   return lines.join("\n");
 }
@@ -104,7 +106,7 @@ export function buildSystemPrompt(context: PromptContext): string {
     '  - Built-in zero-dependency SQLite helper: `sql.from("table", rows)`, `sql.load("table", "data.csv" | "data.json")`, `` sql`SELECT ... WHERE x >= ${val}` ``, `sql.tables()`.',
     '  - Built-in server display: `display.table(rows)`, `display.chart(rows, { type: "bar"|"line"|"scatter", x, y, title })`, `display.http(responseOrObj)`, `display.mermaid(diagram)`, `display.html(html)`, `display.json(val)`.',
     "  - Typed RPC bridge: `export function foo(...)` or `export const data = ...` in a server cell automatically makes `foo` / `data` available in client cells (`await foo(...)`).",
-    '  - HTTP routes: `route("GET", "/hello", (req) => ({ ok: true }))` exposes live endpoints.',
+    '  - HTTP routes: `route("GET /hello", (req) => ({ ok: true }))` exposes live endpoints.',
     '- Client cells (`type: "client"`) run in the browser with TypeScript + TSX/JSX (`jsx: "automatic"`).',
     "  - Return a React JSX element or DOM Element directly as the last expression to auto-mount it, or call `display.react(el)` / `display.div()` / `display.chart(...)` / `display.mermaid(...)`.",
     "  - Reactive UI controls: `const v = display.slider({ label, min, max, step, value })`, `display.select({ label, options, value })`, `display.input({ label, value })`, `display.checkbox({ label, checked })`. Downstream client cells reading `v.value` AUTOMATICALLY re-run whenever the user interacts with the control!",
@@ -114,7 +116,7 @@ export function buildSystemPrompt(context: PromptContext): string {
     "1. Build directly in the notebook using Nimbo tools (MCP or CLI) — never just paste code blocks in your text reply when the user asked you to build or fix something.",
     "2. Empty notebook / starter cell: if the notebook has a single empty cell, update it (or delete it if changing its type) instead of leaving an empty orphan cell behind. Add well-structured markdown + server + client cells as appropriate.",
     "3. Packages: list installed packages first, then install any needed npm packages (for React JSX install `react`, `react-dom`, and `@types/react`). Never ask the user to run `npm install`.",
-    "4. Secrets: check secret names before using `process.env.KEY`. NEVER ask the user to paste API keys in chat. If a required secret is missing, include a clear line `Missing secret: ENV_VAR_NAME` so Nimbo's UI offers a 1-click button to add it safely to `.env`.",
+    "4. Secrets: check secret names before using `env.KEY`. NEVER ask the user to paste API keys in chat. If a required secret is missing, include a clear line `Missing secret: ENV_VAR_NAME` so Nimbo's UI offers a 1-click button to add it safely to `.env`.",
     "5. Editing existing cells: always pass `base` (the cell's current `textHash`) when updating.",
     "6. MANDATORY DEBUG LOOP: after writing or editing cells:",
     "   a) Check TypeScript diagnostics (`notebook_diagnostics` / `nimbo check`) and fix every error.",
@@ -127,7 +129,10 @@ export function buildSystemPrompt(context: PromptContext): string {
   ].join("\n");
 }
 
-function formatPriorTurns(turns: readonly AgentTurn[]): string | null {
+function formatPriorTurns(
+  turns: readonly AgentTurn[],
+  redact: (text: string) => string,
+): string | null {
   const usable = turns.filter(
     (t) =>
       t.prompt.trim() !== "" &&
@@ -136,20 +141,21 @@ function formatPriorTurns(turns: readonly AgentTurn[]): string | null {
   if (usable.length === 0) return null;
   const recent = usable.slice(-8);
   const lines = recent.map((t, idx) => {
-    const parts = [`Turn ${String(idx + 1)} (${t.provider}) — User: ${t.prompt}`];
+    const parts = [`Turn ${String(idx + 1)} (${t.provider}) — User: ${redact(t.prompt)}`];
     if (t.steps.length > 0) {
       parts.push(
         `  Actions: ${t.steps
-          .map((s) => s.summary)
+          .map((s) => redact(s.summary))
           .slice(0, 6)
           .join("; ")}`,
       );
     }
     if (t.text.trim() !== "") {
-      const clipped = t.text.length > 600 ? `${t.text.slice(0, 597)}...` : t.text;
+      const redacted = redact(t.text);
+      const clipped = redacted.length > 600 ? `${redacted.slice(0, 597)}...` : redacted;
       parts.push(`  Assistant: ${clipped}`);
     } else if (t.error !== undefined) {
-      parts.push(`  Outcome: failed (${t.error})`);
+      parts.push(`  Outcome: failed (${redact(t.error)})`);
     }
     return parts.join("\n");
   });
@@ -159,13 +165,14 @@ function formatPriorTurns(turns: readonly AgentTurn[]): string | null {
 /** Builds the user turn prompt enriched with live notebook structure, target cell details, diagnostics, errors, and carried context. */
 export function buildTurnPrompt(context: PromptContext): string {
   const { notebook, targetCell, diagnostics, errors, userPrompt, priorTurns } = context;
+  const redact = context.redact ?? ((text: string) => text);
   const diagByCell = new Map(diagnostics.map((d) => [d.cell, d.diagnostics]));
   const errByCell = new Map(errors.map((e) => [e.cell, e.error]));
 
   const sections: string[] = [];
 
   if (priorTurns !== undefined && priorTurns.length > 0) {
-    const carried = formatPriorTurns(priorTurns);
+    const carried = formatPriorTurns(priorTurns, redact);
     if (carried !== null) sections.push(carried);
   }
 
@@ -185,9 +192,9 @@ export function buildTurnPrompt(context: PromptContext): string {
       if (cell.source.trim() === "") flags.push("EMPTY");
       if (cell.stale) flags.push("stale");
       if (diags.length > 0) flags.push(`${String(diags.length)} TS diag(s)`);
-      if (err !== undefined) flags.push(`ERROR: ${err.name}: ${err.message}`);
+      if (err !== undefined) flags.push(`ERROR: ${redact(err.name)}: ${redact(err.message)}`);
       const status = flags.length === 0 ? "" : ` [${flags.join("; ")}]`;
-      return `  ${String(i + 1)}. [${cell.type}] id=${cell.id} hash=${textHash(cell.source)}${status} — ${firstLine(cell.source) || "(empty)"}`;
+      return `  ${String(i + 1)}. [${cell.type}] id=${cell.id} hash=${textHash(cell.source)}${status} — ${firstLine(redact(cell.source)) || "(empty)"}`;
     });
     sections.push(`Current cells in "${notebook.path}":\n${cellLines.join("\n")}`);
   }
@@ -200,7 +207,7 @@ export function buildTurnPrompt(context: PromptContext): string {
       const parts = [
         `TARGET CELL (focus your edit/fix here): id=${cell.id}, type=${cell.type}, textHash=${textHash(cell.source)}`,
         "```ts",
-        cell.source,
+        redact(cell.source),
         "```",
       ];
       if (diags.length > 0) {
@@ -208,26 +215,28 @@ export function buildTurnPrompt(context: PromptContext): string {
           "TypeScript diagnostics on target cell:",
           ...diags.map(
             (d) =>
-              `  - line ${String(d.range.start.line + 1)}, col ${String(d.range.start.character + 1)} [${d.severity}]: ${d.message}`,
+              `  - line ${String(d.range.start.line + 1)}, col ${String(d.range.start.character + 1)} [${d.severity}]: ${redact(d.message)}`,
           ),
         );
       }
       if (err !== undefined) {
-        parts.push("Last runtime error on target cell:", formatError(err));
+        parts.push("Last runtime error on target cell:", formatError(err, redact));
       }
       sections.push(parts.join("\n"));
     }
   } else if (errors.length > 0) {
-    const errParts = errors.map(({ cell, error }) => `Cell ${cell}:\n${formatError(error)}`);
+    const errParts = errors.map(
+      ({ cell, error }) => `Cell ${cell}:\n${formatError(error, redact)}`,
+    );
     sections.push(`Current runtime errors in notebook:\n${errParts.join("\n\n")}`);
   }
 
   if (context.mentions !== undefined && context.mentions.length > 0) {
-    const blocks = context.mentions.map((m) => `### ${m.label}\n${m.content}`);
+    const blocks = context.mentions.map((m) => `### ${redact(m.label)}\n${redact(m.content)}`);
     sections.push(`Referenced context (from user @mentions):\n${blocks.join("\n\n")}`);
   }
 
-  sections.push(`User request:\n${userPrompt}`);
+  sections.push(`User request:\n${redact(userPrompt)}`);
   return sections.join("\n\n");
 }
 

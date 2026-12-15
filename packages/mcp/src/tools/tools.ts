@@ -1,12 +1,12 @@
 // The MCP tools, generated from core's registry: named with `_` for `.` (MCP tool names are `[A-Za-z0-9_-]`),
 // with core's description, inputSchema (outputSchema is omitted from tools/list to keep agent context lean),
-// and annotations from the tags. Defaults to a curated 24-tool core set; `tools("all")` exposes every public command.
+// and annotations from the tags. Defaults to a curated 26-tool core set; `tools("all")` exposes every public command.
 import type { AnyCommand } from "@jsnb/core";
 import { commandJsonSchema, publicCommands } from "@jsnb/core";
 import type { Tool, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { ToolSchema } from "@modelcontextprotocol/sdk/types.js";
 
-/** Which tool set `tools/list` advertises: the curated 24-tool core set (default) or every public command. */
+/** Which tool set `tools/list` advertises: the curated 26-tool core set (default) or every public command. */
 export type ToolSet = "core" | "all";
 
 /** The curated core tools for coding agents: notebook/cell CRUD+run, outputs/query/snapshot, diagnostics, kernel, packages, secrets names. */
@@ -76,5 +76,9 @@ export const tools = (set: ToolSet = "core"): readonly Tool[] =>
 
 const byName = new Map(publicCommands().map((command) => [toolName(command), command]));
 
-/** The command a tool name stands for; undefined for a name no public command has (an internal one included). */
-export const commandOfTool = (name: string): AnyCommand | undefined => byName.get(name);
+/** The command a tool name stands for within `set`; undefined for internal, unknown, or out-of-set names. */
+export const commandOfTool = (name: string, set: ToolSet = "core"): AnyCommand | undefined => {
+  const command = byName.get(name);
+  if (command === undefined) return undefined;
+  return set === "all" || coreToolCommands.has(command.name) ? command : undefined;
+};

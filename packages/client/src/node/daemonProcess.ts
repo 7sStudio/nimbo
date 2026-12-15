@@ -31,6 +31,20 @@ async function folders(workspace: string): Promise<readonly string[]> {
   return [...new Set([workspace, real])];
 }
 
+/** Whether a `ps` command line carries `--workspace <folder>` as a complete token (not a prefix of another path). */
+export function matchesWorkspaceArg(args: string, folder: string): boolean {
+  const flag = `--workspace ${folder}`;
+  let offset = 0;
+  for (;;) {
+    const index = args.indexOf(flag, offset);
+    if (index === -1) return false;
+    const before = index === 0 ? " " : args[index - 1];
+    const after = index + flag.length === args.length ? " " : args[index + flag.length];
+    if (/\s/u.test(before ?? "") && /\s/u.test(after ?? "")) return true;
+    offset = index + 1;
+  }
+}
+
 /** Whether `file.pid` is the daemon `file` describes for `workspace`, not a process that took its pid since. */
 export async function isOwnDaemon(
   file: Pick<ServerFile, "pid" | "startedAt">,
@@ -41,7 +55,7 @@ export async function isOwnDaemon(
     psField(file.pid, "lstart"),
   ]);
   if (args === undefined || started === undefined) return false;
-  const named = (await folders(workspace)).some((folder) => args.includes(`--workspace ${folder}`));
+  const named = (await folders(workspace)).some((folder) => matchesWorkspaceArg(args, folder));
   const startedAt = Date.parse(started);
   const wrote = Date.parse(file.startedAt);
   if (!named || Number.isNaN(startedAt) || Number.isNaN(wrote)) return false;

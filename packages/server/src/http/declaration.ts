@@ -11,13 +11,16 @@ const kinds: readonly ClientKind[] = ["ui", "cli", "mcp", "file"];
 const kindOf = (value: string | undefined | null): ClientKind =>
   kinds.find((kind) => kind === value) ?? "cli";
 
-/** The declaration from a `client` and an `agent` value, as the transport carried them. */
+/** The declaration from a `client` and an `agent` value; `"ui"` is granted only when proven (`allowUi`). */
 export function declarationOf(
   client: string | undefined | null,
   agent: string | undefined | null,
+  options: { readonly allowUi?: boolean } = {},
 ): Declaration {
+  const raw = kindOf(client);
+  const resolved: ClientKind = raw === "ui" && options.allowUi !== true ? "cli" : raw;
   const name = agentName(agent);
-  return name === undefined ? { client: kindOf(client) } : { client: kindOf(client), agent: name };
+  return name === undefined ? { client: resolved } : { client: resolved, agent: name };
 }
 
 /** A header's single value (a repeated header counts as absent). */

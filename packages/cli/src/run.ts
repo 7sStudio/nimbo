@@ -62,8 +62,8 @@ const noWorkspaceHint =
  * No command named: bare nimbo on a terminal inside a workspace opens the Home page; anywhere else, and for
  * global flags alone (`nimbo --yes`), the root help on stderr with exit 2, which outside a workspace says how to make one.
  */
-async function noCommand(argv: readonly string[], io: Io): Promise<ExitCode> {
-  const typed = argv.length === 0 && interactive(io);
+async function noCommand(argv: readonly string[], io: Io, hadFlags: boolean): Promise<ExitCode> {
+  const typed = !hadFlags && argv.length === 0 && interactive(io);
   // only inside a workspace: a nimbo typed in a folder that is none (the home folder) starts no daemon there
   if (typed && (await markedWorkspace(io.cwd)) !== undefined) return openHome(io);
   const hint = typed ? `\n${noWorkspaceHint}\n` : "";
@@ -72,14 +72,26 @@ async function noCommand(argv: readonly string[], io: Io): Promise<ExitCode> {
   return exitCodes.usage;
 }
 
-async function dispatch(argv: readonly string[], io: Io): Promise<ExitCode> {
-  if (argv.every((arg) => leading.has(arg))) return noCommand(argv, io);
+async function dispatch(argv: readonly string[], io: Io, hadFlags: boolean): Promise<ExitCode> {
+  if (argv.every((arg) => leading.has(arg))) return noCommand(argv, io, hadFlags);
   const [first = "", ...rest] = argv;
   if (isHelp(first)) {
+    if (rest.length > 0) {
+      throw new InvalidArguments(
+        { argument: rest[0] ?? "", command: first },
+        `${first} takes no extra arguments (${rest[0] ?? ""}).`,
+      );
+    }
     await writeHelp(io, "stdout", rootHelp());
     return exitCodes.ok;
   }
   if (first === "--version") {
+    if (rest.length > 0) {
+      throw new InvalidArguments(
+        { argument: rest[0] ?? "", command: first },
+        `--version takes no extra arguments (${rest[0] ?? ""}).`,
+      );
+    }
     await write(io.stdout, await versionText());
     return exitCodes.ok;
   }
@@ -130,12 +142,14 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
   let world = io;
   try {
     const named = takeAgentFlag(args);
-    args = reordered(named.argv);
+    args = named.argv;
     if (named.agent !== undefined) world = { ...world, agent: named.agent };
     const taken = takeColourFlag(args);
     args = taken.argv;
     if (taken.colour !== undefined) world = { ...world, colour: taken.colour };
-    return await dispatch(args, world);
+    const hadFlags = args.length !== argv.length;
+    args = reordered(args);
+    return await dispatch(args, world, hadFlags);
   } catch (error) {
     await report(world, error, args.includes("--json"));
     return exitCodeOf(error);

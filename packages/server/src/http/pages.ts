@@ -71,7 +71,15 @@ export function answerPage({
   }
   if (url.pathname.startsWith(outputsPrefix)) {
     const { fullValue } = pages;
-    return answerOutput({ request, response, pathname: url.pathname, token, fullValue, log });
+    return answerOutput({
+      request,
+      response,
+      pathname: url.pathname,
+      token,
+      cookie,
+      fullValue,
+      log,
+    });
   }
   if (url.pathname !== "/schema/settings.json") {
     sendStatus(response, 404);

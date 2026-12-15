@@ -1,15 +1,89 @@
-// Atomic, symlink-safe, secret-redacted persistence of per-notebook agent chat state under `.nimbo/state/`.
+// Atomic, symlink-safe, secret-redacted persistence of per-notebook agent chat state & checkpoints under `.nimbo/state/`.
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { AgentNotebookState, AgentStep, AgentTurn } from "@jsnb/core";
-import { AgentNotebookState as AgentNotebookStateSchema, emptyAgentState } from "@jsnb/core";
+import type {
+  AgentNotebookState,
+  AgentStep,
+  AgentTurn,
+  CellId,
+  CellMeta,
+  CellType,
+} from "@jsnb/core";
+import {
+  AgentNotebookState as AgentNotebookStateSchema,
+  CellId as CellIdSchema,
+  CellMeta as CellMetaSchema,
+  CellType as CellTypeSchema,
+  emptyAgentState,
+} from "@jsnb/core";
+import { z } from "zod";
 
 import { isSymlink, writeFileAtomically } from "./atomicFile.js";
 
+function redactJsonValue(value: unknown, redact: (text: string) => string): unknown {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map((item) => redactJsonValue(item, redact));
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = redactJsonValue(v, redact);
+    return out;
+  }
+  return value;
+}
+
 const maxPersistedTurns = 30;
+const maxPersistedCheckpoints = 12;
+const maxCheckpointBytes = 512 * 1024;
+
+const CellSnapshotEntrySchema = z.object({
+  id: CellIdSchema,
+  type: CellTypeSchema,
+  source: z.string(),
+  meta: CellMetaSchema,
+});
+
+const AfterCellStampSchema = z.object({
+  hash: z.string(),
+  type: CellTypeSchema,
+});
+
+const TurnCheckpointSchema = z.object({
+  beforeCells: z.array(CellSnapshotEntrySchema),
+  addedIds: z.array(CellIdSchema),
+  editedIds: z.array(CellIdSchema),
+  deletedIds: z.array(CellIdSchema),
+  afterStamps: z.record(CellIdSchema, AfterCellStampSchema).optional(),
+});
+
+export type CellSnapshotEntry = {
+  readonly id: CellId;
+  readonly type: CellType;
+  readonly source: string;
+  readonly meta: CellMeta;
+};
+
+export type AfterCellStamp = {
+  readonly hash: string;
+  readonly type: CellType;
+};
+
+export type TurnCheckpoint = {
+  readonly beforeCells: readonly CellSnapshotEntry[];
+  readonly addedIds: readonly CellId[];
+  readonly editedIds: readonly CellId[];
+  readonly deletedIds: readonly CellId[];
+  readonly afterStamps?: Readonly<Record<CellId, AfterCellStamp>> | undefined;
+};
+
+export type PersistedAgentBundle = {
+  readonly state: AgentNotebookState;
+  readonly checkpoints: ReadonlyMap<string, TurnCheckpoint>;
+};
+
+const StoredCheckpointsSchema = z.record(z.string(), TurnCheckpointSchema);
 
 /** Path of the persisted agent chat state file for `notebook` inside `<workspaceRoot>/.nimbo/state/`. */
 export function agentStateFile(workspaceRoot: string, notebook: string): string {
@@ -37,6 +111,51 @@ function redactTurn(turn: AgentTurn, redact: (text: string) => string): AgentTur
   };
 }
 
+function redactCheckpoint(
+  checkpoint: TurnCheckpoint,
+  redact: (text: string) => string,
+): TurnCheckpoint {
+  return {
+    beforeCells: checkpoint.beforeCells.map((entry) => {
+      const metaParsed = CellMetaSchema.safeParse(redactJsonValue(entry.meta, redact));
+      return {
+        id: entry.id,
+        type: entry.type,
+        source: redact(entry.source),
+        meta: metaParsed.success ? metaParsed.data : {},
+      };
+    }),
+    addedIds: [...checkpoint.addedIds],
+    editedIds: [...checkpoint.editedIds],
+    deletedIds: [...checkpoint.deletedIds],
+    ...(checkpoint.afterStamps === undefined ? {} : { afterStamps: { ...checkpoint.afterStamps } }),
+  };
+}
+
+function capCheckpoints(
+  turns: readonly AgentTurn[],
+  checkpoints: ReadonlyMap<string, TurnCheckpoint> | undefined,
+  redact: (text: string) => string,
+): Record<string, TurnCheckpoint> {
+  if (checkpoints === undefined || checkpoints.size === 0) return {};
+  const kept: Record<string, TurnCheckpoint> = {};
+  let count = 0;
+  let totalBytes = 0;
+  for (let i = turns.length - 1; i >= 0 && count < maxPersistedCheckpoints; i -= 1) {
+    const turn = turns[i];
+    if (turn === undefined || turn.reverted === true) continue;
+    const raw = checkpoints.get(turn.id);
+    if (raw === undefined) continue;
+    const clean = redactCheckpoint(raw, redact);
+    const bytes = Buffer.byteLength(JSON.stringify(clean), "utf8");
+    if (totalBytes + bytes > maxCheckpointBytes && count > 0) break;
+    kept[turn.id] = clean;
+    totalBytes += bytes;
+    count += 1;
+  }
+  return kept;
+}
+
 function isSymlinkSync(path: string): boolean {
   try {
     return lstatSync(path).isSymbolicLink();
@@ -45,11 +164,11 @@ function isSymlinkSync(path: string): boolean {
   }
 }
 
-/** Loads persisted agent chat state for a notebook synchronously (returning null if absent, symlink, or invalid). */
-export function loadPersistedAgentStateSync(
+/** Loads persisted agent chat state and turn checkpoints synchronously (null if absent, symlink, or invalid). */
+export function loadPersistedAgentBundleSync(
   workspaceRoot: string,
   notebook: string,
-): AgentNotebookState | null {
+): PersistedAgentBundle | null {
   const nimboDir = join(workspaceRoot, ".nimbo");
   const stateDir = join(nimboDir, "state");
   const filePath = agentStateFile(workspaceRoot, notebook);
@@ -65,14 +184,15 @@ export function loadPersistedAgentStateSync(
     return null;
   }
   try {
-    const parsed = AgentNotebookStateSchema.safeParse(JSON.parse(text));
+    const raw: unknown = JSON.parse(text);
+    const parsed = AgentNotebookStateSchema.safeParse(raw);
     if (!parsed.success) return null;
     const turns = parsed.data.turns
       .slice(-maxPersistedTurns)
       .map((turn) =>
         turn.status === "running" ? { ...turn, status: "cancelled" as const } : turn,
       );
-    return {
+    const state: AgentNotebookState = {
       running: false,
       activeRunId: null,
       activeCell: null,
@@ -80,17 +200,38 @@ export function loadPersistedAgentStateSync(
       sessionProvider: parsed.data.sessionProvider,
       turns,
     };
+    const checkpoints = new Map<string, TurnCheckpoint>();
+    if (raw !== null && typeof raw === "object") {
+      const rawCp: unknown = Reflect.get(raw, "checkpoints");
+      const parsedCp = StoredCheckpointsSchema.safeParse(rawCp);
+      if (parsedCp.success) {
+        const liveIds = new Set(turns.map((t) => t.id));
+        for (const [runId, cp] of Object.entries(parsedCp.data)) {
+          if (liveIds.has(runId)) checkpoints.set(runId, cp);
+        }
+      }
+    }
+    return { state, checkpoints };
   } catch {
     return null;
   }
 }
 
-/** Saves redacted, quiescent agent state atomically under `.nimbo/state/agent-<hash>.json`, refusing symlinks. */
+/** Loads persisted agent chat state for a notebook synchronously (returning null if absent, symlink, or invalid). */
+export function loadPersistedAgentStateSync(
+  workspaceRoot: string,
+  notebook: string,
+): AgentNotebookState | null {
+  return loadPersistedAgentBundleSync(workspaceRoot, notebook)?.state ?? null;
+}
+
+/** Saves redacted, quiescent agent state (and capped checkpoints) atomically, refusing symlinks. */
 export async function savePersistedAgentState(
   workspaceRoot: string,
   notebook: string,
   state: AgentNotebookState,
   redact: (text: string) => string,
+  checkpoints?: ReadonlyMap<string, TurnCheckpoint>,
 ): Promise<void> {
   const nimboDir = join(workspaceRoot, ".nimbo");
   const stateDir = join(nimboDir, "state");
@@ -105,14 +246,40 @@ export async function savePersistedAgentState(
     return;
   }
 
-  const stored: AgentNotebookState = {
+  const storedCheckpoints = capCheckpoints(turns, checkpoints, redact);
+  const stored: AgentNotebookState & {
+    readonly checkpoints?: Readonly<Record<string, TurnCheckpoint>>;
+  } = {
     ...emptyAgentState,
     sessionId: state.sessionId,
     sessionProvider: state.sessionProvider,
     turns,
+    ...(Object.keys(storedCheckpoints).length > 0 ? { checkpoints: storedCheckpoints } : {}),
   };
   await mkdir(stateDir, { recursive: true });
   await writeFileAtomically(filePath, `${JSON.stringify(stored, null, 2)}\n`, 0o600);
+}
+
+/** Moves the persisted agent chat state file when a notebook is renamed (refusing symlinks). */
+export async function movePersistedAgentState(
+  workspaceRoot: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  if (from === to) return;
+  const nimboDir = join(workspaceRoot, ".nimbo");
+  const stateDir = join(nimboDir, "state");
+  const src = agentStateFile(workspaceRoot, from);
+  const dst = agentStateFile(workspaceRoot, to);
+  if (
+    (await isSymlink(nimboDir)) ||
+    (await isSymlink(stateDir)) ||
+    (await isSymlink(src)) ||
+    (await isSymlink(dst))
+  ) {
+    return;
+  }
+  await rename(src, dst).catch(() => undefined);
 }
 
 /** Deletes the persisted agent chat state file for `notebook` (refusing to follow symlinks). */

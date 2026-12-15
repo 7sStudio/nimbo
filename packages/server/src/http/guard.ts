@@ -12,10 +12,22 @@ const hostsOf = (port: number): readonly string[] => [
 const originsOf = (port: number): readonly string[] =>
   hostsOf(port).map((host) => `http://${host}`);
 
+/** Whether `headers` carry an explicit `Origin` naming this daemon. */
+export function hasOwnOrigin(headers: IncomingHttpHeaders, port: number): boolean {
+  const origin = headers.origin;
+  return origin !== undefined && originsOf(port).includes(origin.toLowerCase());
+}
+
 /** Whether a request's headers may reach the daemon listening on `port`. */
-export function isAllowed(headers: IncomingHttpHeaders, port: number): boolean {
+export function isAllowed(
+  headers: IncomingHttpHeaders,
+  port: number,
+  options: { readonly allowNullOrigin?: boolean } = {},
+): boolean {
   const host = headers.host?.toLowerCase();
   if (host === undefined || !hostsOf(port).includes(host)) return false;
   const origin = headers.origin;
-  return origin === undefined || originsOf(port).includes(origin.toLowerCase());
+  if (origin === undefined) return true;
+  if (options.allowNullOrigin === true && origin === "null") return true;
+  return originsOf(port).includes(origin.toLowerCase());
 }

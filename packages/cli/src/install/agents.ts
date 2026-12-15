@@ -3,8 +3,8 @@
 // for an installer install, so `uninstall` can take exactly those entries out again. The config files are edited in
 // place, never rewritten from a parse: through a symbolic link, with their mode, comments and layout kept.
 import { randomUUID } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { mkdir, open, readFile, readlink, rename, rm, stat, writeFile } from "node:fs/promises";
+import { accessSync, constants, existsSync, statSync } from "node:fs";
+import { mkdir, open, readFile, readlink, rename, rm, stat } from "node:fs/promises";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 
 import { productName, xdgDir } from "@jsnb/core";
@@ -12,19 +12,37 @@ import type { FormattingOptions, ParseError } from "jsonc-parser";
 import { applyEdits, modify, parse } from "jsonc-parser";
 import { z } from "zod";
 
-export type AgentId = "claude-code" | "vscode" | "cursor" | "claude-desktop";
-export const agentIds: readonly AgentId[] = ["claude-code", "vscode", "cursor", "claude-desktop"];
+export type AgentId =
+  "claude-code" | "vscode" | "cursor" | "claude-desktop" | "antigravity" | "opencode";
+export const agentIds: readonly AgentId[] = [
+  "claude-code",
+  "vscode",
+  "cursor",
+  "claude-desktop",
+  "antigravity",
+  "opencode",
+];
 
 export type Launch = { readonly command: string; readonly args: readonly string[] };
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+function isExecutableFile(file: string): boolean {
+  try {
+    if (!statSync(file).isFile()) return false;
+    if (process.platform !== "win32") accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const onPath = (name: string, path: string): string | undefined =>
   path
     .split(delimiter)
     .filter((folder) => folder !== "")
     .map((folder) => join(folder, name))
-    .find((file) => existsSync(file) && statSync(file).isFile());
+    .find((file) => isExecutableFile(file));
 
 const home = (env: Env): string => env.HOME ?? "";
 const configHome = (env: Env): string => xdgDir(env, "XDG_CONFIG_HOME", home(env));
@@ -40,7 +58,8 @@ export type Agent = {
   readonly command?: string;
   /** The JSON file holding the entry, and the key of its server map. */
   readonly file?: string;
-  readonly key?: "mcpServers" | "servers";
+  readonly key?: "mcpServers" | "servers" | "mcp";
+  readonly format?: "standard" | "vscode" | "opencode";
   readonly found: boolean;
 };
 
@@ -51,6 +70,8 @@ export function agents(env: Env, platform: NodeJS.Platform): Agent[] {
   const code = onPath("code", path);
   const cursorDir = join(home(env), ".cursor");
   const desktopDir = appSupport(env, platform, "Claude");
+  const geminiDir = join(home(env), ".gemini");
+  const opencodeDir = join(configHome(env), "opencode");
   return [
     {
       id: "claude-code",
@@ -64,6 +85,7 @@ export function agents(env: Env, platform: NodeJS.Platform): Agent[] {
       ...(code ? { command: code } : {}),
       file: join(appSupport(env, platform, "Code"), "User", "mcp.json"),
       key: "servers",
+      format: "vscode",
       found: code !== undefined,
     },
     {
@@ -71,6 +93,7 @@ export function agents(env: Env, platform: NodeJS.Platform): Agent[] {
       label: "Cursor",
       file: join(cursorDir, "mcp.json"),
       key: "mcpServers",
+      format: "standard",
       found: existsSync(cursorDir) || onPath("cursor", path) !== undefined,
     },
     {
@@ -78,7 +101,24 @@ export function agents(env: Env, platform: NodeJS.Platform): Agent[] {
       label: "Claude Desktop",
       file: join(desktopDir, "claude_desktop_config.json"),
       key: "mcpServers",
+      format: "standard",
       found: existsSync(desktopDir),
+    },
+    {
+      id: "antigravity",
+      label: "Antigravity",
+      file: join(geminiDir, "config", "mcp_config.json"),
+      key: "mcpServers",
+      format: "standard",
+      found: existsSync(geminiDir) || onPath("agy", path) !== undefined,
+    },
+    {
+      id: "opencode",
+      label: "OpenCode",
+      file: join(opencodeDir, "opencode.json"),
+      key: "mcp",
+      format: "opencode",
+      found: existsSync(opencodeDir) || onPath("opencode", path) !== undefined,
     },
   ];
 }
@@ -217,52 +257,22 @@ export async function writeEntry(file: string, key: string, entry: unknown): Pro
 }
 
 /** The entry this install writes for `agent`. */
-export const entryFor = (agent: Agent, server: Launch): Record<string, unknown> =>
-  agent.key === "servers"
+export const entryFor = (agent: Agent, server: Launch): Record<string, unknown> => {
+  if (agent.format === "opencode") {
+    return { type: "local", command: [server.command, ...server.args], enabled: true };
+  }
+  return agent.key === "servers"
     ? { type: "stdio", command: server.command, args: [...server.args] }
     : { command: server.command, args: [...server.args] };
+};
 
 /** The same server as `server`: the same command and arguments. */
 export function sameEntry(entry: unknown, server: Launch): boolean {
   if (typeof entry !== "object" || entry === null) return false;
   const command: unknown = Reflect.get(entry, "command");
+  if (Array.isArray(command)) {
+    return JSON.stringify(command) === JSON.stringify([server.command, ...server.args]);
+  }
   const args: unknown = Reflect.get(entry, "args");
   return command === server.command && JSON.stringify(args ?? []) === JSON.stringify(server.args);
-}
-
-const Registration = z.object({
-  agent: z.enum(["claude-code", "vscode", "cursor", "claude-desktop"]),
-  scope: z.string().optional(),
-  file: z.string().optional(),
-  command: z.string(),
-});
-export type Registration = z.infer<typeof Registration>;
-const Registrations = z.object({ registrations: z.array(Registration) });
-
-const registrationsFile = (dataDir: string): string => join(dataDir, "mcp.json");
-
-export async function readRegistrations(dataDir: string): Promise<Registration[]> {
-  try {
-    const parsed = Registrations.safeParse(
-      JSON.parse(await readFile(registrationsFile(dataDir), "utf8")),
-    );
-    return parsed.success ? parsed.data.registrations : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Adds `added` to the record, one entry per agent and scope. */
-export async function recordRegistrations(
-  dataDir: string,
-  added: readonly Registration[],
-): Promise<void> {
-  if (added.length === 0) return;
-  const same = (a: Registration, b: Registration) => a.agent === b.agent && a.scope === b.scope;
-  const kept = (await readRegistrations(dataDir)).filter((old) => !added.some((n) => same(old, n)));
-  await mkdir(dataDir, { recursive: true });
-  await writeFile(
-    registrationsFile(dataDir),
-    `${JSON.stringify({ registrations: [...kept, ...added] }, null, 2)}\n`,
-  );
 }

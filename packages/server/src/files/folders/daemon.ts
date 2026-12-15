@@ -99,19 +99,19 @@ async function keepStderr(file: string, workspace: string): Promise<boolean> {
 }
 
 /** How a daemon process is started: the Node, its arguments (the entry first) and its environment. */
-export type DaemonProcess = {
+type DaemonProcess = {
   readonly node: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
 };
 
 /** How a start ended: listening (or another start won), else the daemon's own words. */
-export type Launched =
+type Launched =
   | { readonly listening: true }
   | { readonly listening: false; readonly name: string; readonly message: string };
 
 /** Starts a daemon of `workspace` detached; resolves once it listens or has ended. */
-export async function launchDaemon(workspace: string, how: DaemonProcess): Promise<Launched> {
+async function launchDaemon(workspace: string, how: DaemonProcess): Promise<Launched> {
   const dir = await mkdtemp(join(tmpdir(), "nimbo-open-"));
   const file = join(dir, "stderr.log");
   const handle = await open(file, "w", 0o600);

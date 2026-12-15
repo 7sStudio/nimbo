@@ -1,6 +1,6 @@
 // `doctor`: check this nimbo installation (runtime, components, PATH, workspace package manager).
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -112,12 +112,22 @@ async function daemonSide(io: Io): Promise<Check[]> {
   }
 }
 
+function isExecutableFile(file: string): boolean {
+  try {
+    if (!statSync(file).isFile()) return false;
+    if (process.platform !== "win32") accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function onPath(name: string, path: string): string | undefined {
   return path
     .split(delimiter)
     .filter((folder) => folder !== "")
     .map((folder) => join(folder, name))
-    .find((file) => existsSync(file));
+    .find((file) => isExecutableFile(file));
 }
 
 async function cliSide(io: Io): Promise<Check[]> {
@@ -213,10 +223,12 @@ async function runDoctor(argv: readonly string[], io: Io): Promise<ExitCode> {
   const checks = [...(await cliSide(io)), ...(await daemonSide(io))];
   const ok = checks.every((check) => check.level !== "fail");
   if (args.json) {
-    const plain = checks.map(({ name, level: checked, detail }) => ({
+    const plain = checks.map(({ group, name, level: checked, detail, fix }) => ({
+      group,
       name,
       level: checked,
       detail,
+      ...(fix === undefined ? {} : { fix }),
     }));
     await write(io.stdout, `${JSON.stringify({ ok, checks: plain })}\n`);
   } else {

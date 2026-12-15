@@ -24,10 +24,15 @@ describe("MCP tools curation", () => {
     for (const tool of all) expect(tool.outputSchema).toBeUndefined();
   });
 
-  it("resolves public commands by tool name and refuses internal or unknown names", () => {
+  it("resolves only core commands in core mode, all public commands in all mode, and refuses internal/unknown names", () => {
     expect(commandOfTool("cell_run")?.name).toBe("cell.run");
-    expect(commandOfTool("settings_set")?.name).toBe("settings.set");
+    expect(commandOfTool("settings_set")).toBeUndefined();
+    expect(commandOfTool("notebook_delete")).toBeUndefined();
+    expect(commandOfTool("secrets_set")).toBeUndefined();
+    expect(commandOfTool("settings_set", "all")?.name).toBe("settings.set");
+    expect(commandOfTool("notebook_delete", "all")?.name).toBe("notebook.delete");
     expect(commandOfTool("bridge_call")).toBeUndefined();
-    expect(commandOfTool("nonexistent_tool")).toBeUndefined();
+    expect(commandOfTool("bridge_call", "all")).toBeUndefined();
+    expect(commandOfTool("nonexistent_tool", "all")).toBeUndefined();
   });
 });

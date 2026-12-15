@@ -15,6 +15,8 @@ type RetainedValue = {
   readonly json: unknown;
   /** The JSON text's UTF-8 length, what the budget counts; undefined while it is being measured. */
   bytes: number | undefined;
+  /** Lower-bound bytes walked so far while `bytes` is undefined, used to bound pending memory. */
+  seenBytes: number;
 };
 
 /**
@@ -71,6 +73,7 @@ type Store = {
   readonly sliceMs: number;
   readonly defer: (slice: () => void) => void;
   total: number;
+  pendingBytes: number;
 };
 
 function measureOf(): Measure {
@@ -92,23 +95,33 @@ function remove(store: Store, key: string): void {
   if (!value) return;
   store.values.delete(key);
   ended(store, value);
-  store.total -= value.bytes ?? 0;
+  if (value.bytes !== undefined) store.total -= value.bytes;
+  else store.pendingBytes -= value.seenBytes;
   for (const listener of store.listeners) listener(value);
+}
+
+/** Evicts oldest entries (measured or still measuring) until `needed` bytes fit within `budget`. */
+function evictToFit(store: Store, keepKey: string, needed: number, budget: number): void {
+  for (const [other] of store.values) {
+    if (store.total + store.pendingBytes + needed <= budget) break;
+    if (other !== keepKey) remove(store, other);
+  }
 }
 
 /** The size of `value` is known: counted, or refused when larger than the budget; the oldest go beyond it. */
 function sized(store: Store, key: string, value: RetainedValue, bytes: number): void {
   ended(store, value);
+  if (value.bytes === undefined) {
+    store.pendingBytes -= value.seenBytes;
+    value.seenBytes = 0;
+  }
   const budget = store.maxBytes();
   if (bytes > budget) {
     remove(store, key);
     store.refused.set(key, { why: "tooLarge", budget, byKernel: false });
     return;
   }
-  for (const [other, kept] of store.values) {
-    if (store.total + bytes <= budget) break;
-    if (other !== key && kept.bytes !== undefined) remove(store, other);
-  }
+  evictToFit(store, key, bytes, budget);
   value.bytes = bytes;
   store.total += bytes;
 }
@@ -116,6 +129,7 @@ function sized(store: Store, key: string, value: RetainedValue, bytes: number): 
 /** Measures `value` in slices: the first now, the rest after the event loop's other work; never rejects. */
 function measure(store: Store, key: string, value: RetainedValue): void {
   const sizer = jsonSizer(value.json);
+  let slices = 0;
   const slice = (): void => {
     if (store.values.get(key) !== value) return; // dropped or replaced meanwhile: the walk and the value go
     let done: boolean;
@@ -126,10 +140,27 @@ function measure(store: Store, key: string, value: RetainedValue): void {
       sized(store, key, value, Number.POSITIVE_INFINITY);
       return;
     }
+    const walked = sizer.bytes();
     if (done) {
-      sized(store, key, value, sizer.bytes());
+      sized(store, key, value, walked);
       return;
     }
+    const budget = store.maxBytes();
+    if (slices > 0 && walked > budget) {
+      sized(store, key, value, walked);
+      return;
+    }
+    // A value already larger than the budget can never fit and must not evict valid entries;
+    // otherwise account for its walked bytes so bursts of pending values still enforce the budget.
+    if (walked <= budget) {
+      const delta = walked - value.seenBytes;
+      value.seenBytes = walked;
+      store.pendingBytes += delta;
+      if (store.total + store.pendingBytes > budget) {
+        evictToFit(store, key, 0, budget);
+      }
+    }
+    slices += 1;
     if (!store.measuring.has(value)) store.measuring.set(value, measureOf());
     store.defer(slice);
   };
@@ -148,6 +179,7 @@ export function createRetained(maxBytes: () => number, options: RetainedOptions 
     sliceMs,
     defer,
     total: 0,
+    pendingBytes: 0,
   };
   const forget = (key: string): void => {
     store.refused.delete(key);
@@ -157,7 +189,7 @@ export function createRetained(maxBytes: () => number, options: RetainedOptions 
     keep: (execution, index, json) => {
       const key = keyOf(execution, index);
       forget(key);
-      const value: RetainedValue = { execution, index, json, bytes: undefined };
+      const value: RetainedValue = { execution, index, json, bytes: undefined, seenBytes: 0 };
       store.values.set(key, value);
       measure(store, key, value);
     },

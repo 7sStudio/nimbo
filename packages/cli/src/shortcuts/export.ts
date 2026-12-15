@@ -1,6 +1,7 @@
 // `nimbo export`: notebook.export as HTML, Markdown (.md), or a standalone TypeScript script,
 // written to a file named from the working folder or printed; outputs included unless --no-outputs, redacted by the daemon.
-import { rename, rm, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { notebookExport } from "@jsnb/core";
@@ -65,6 +66,17 @@ export function parseExportFormat(
   flags: { readonly html?: boolean; readonly markdown?: boolean; readonly ts?: boolean },
   file: string | undefined,
 ): ExportFormat {
+  const chosen: string[] = [];
+  if (raw !== undefined) chosen.push("--format");
+  if (flags.html === true) chosen.push("--html");
+  if (flags.markdown === true) chosen.push("--markdown");
+  if (flags.ts === true) chosen.push("--ts");
+  if (chosen.length > 1) {
+    throw new InvalidArguments(
+      { argument: chosen[1] ?? "--format", command: "export" },
+      `conflicting export format flags: ${chosen.join(" and ")}.`,
+    );
+  }
   if (raw !== undefined) {
     if (raw === "md") return "markdown";
     if (
@@ -91,9 +103,19 @@ export function parseExportFormat(
 
 /** The page written beside its target, then moved over it: a reader never sees half a page. */
 async function writePage(target: string, content: string): Promise<void> {
-  const temporary = join(dirname(target), `.${basename(target)}.${String(process.pid)}.tmp`);
+  const existing = await lstat(target).catch(() => undefined);
+  if (existing?.isSymbolicLink() === true || existing?.isDirectory() === true) {
+    throw new InvalidArguments(
+      { argument: target, command: "export" },
+      `cannot overwrite ${target}: it is a symbolic link or directory.`,
+    );
+  }
+  const folder = dirname(target);
+  await mkdir(folder, { recursive: true });
+  const suffix = `${String(process.pid)}-${randomBytes(6).toString("hex")}`;
+  const temporary = join(folder, `.${basename(target)}.${suffix}.tmp`);
   try {
-    await writeFile(temporary, content);
+    await writeFile(temporary, content, { flag: "wx" });
     await rename(temporary, target);
   } finally {
     await rm(temporary, { force: true });
@@ -123,6 +145,24 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     },
     file,
   );
+  if (args.values.app === true && args.values.outputs === false) {
+    throw new InvalidArguments(
+      { argument: "--no-outputs", command: "export" },
+      "--app and --no-outputs cannot be combined.",
+    );
+  }
+  if (args.values.app === true && requested !== "html" && requested !== "htmlApp") {
+    throw new InvalidArguments(
+      { argument: "--app", command: "export" },
+      `--app is only supported for HTML export, not ${requested}.`,
+    );
+  }
+  if (requested === "htmlApp" && args.values.outputs === false) {
+    throw new InvalidArguments(
+      { argument: "--no-outputs", command: "export" },
+      "--format htmlApp and --no-outputs cannot be combined.",
+    );
+  }
   const format: ExportFormat =
     requested === "html" && args.values.app === true
       ? "htmlApp"
@@ -142,23 +182,27 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
         ...(theme === undefined ? {} : { theme }),
       }),
   );
-  if (args.json) {
-    await write(io.stdout, `${JSON.stringify(output)}\n`);
-    return exitCodes.ok;
-  }
   const body =
     format === "ts"
       ? (output.ts ?? "")
       : format === "markdown"
         ? (output.markdown ?? "")
         : output.html;
-  if (file === undefined) {
-    await write(io.stdout, body);
+  if (file !== undefined) {
+    const target = resolve(io.cwd, file);
+    await writePage(target, body);
+    if (args.json) {
+      await write(io.stdout, `${JSON.stringify({ ...output, path: target })}\n`);
+      return exitCodes.ok;
+    }
+    await write(io.stdout, `Exported ${file}\n`);
     return exitCodes.ok;
   }
-  const target = resolve(io.cwd, file);
-  await writePage(target, body);
-  await write(io.stdout, `Exported ${file}\n`);
+  if (args.json) {
+    await write(io.stdout, `${JSON.stringify(output)}\n`);
+    return exitCodes.ok;
+  }
+  await write(io.stdout, body);
   return exitCodes.ok;
 }
 

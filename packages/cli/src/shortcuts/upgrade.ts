@@ -12,7 +12,7 @@ import { write } from "../io/io.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut } from "./shortcut.js";
 
-export type InstallMethod = "homebrew" | "pnpm" | "yarn" | "bun" | "npm" | "source";
+type InstallMethod = "homebrew" | "pnpm" | "yarn" | "bun" | "npm" | "source";
 
 export type UpgradePlan = {
   readonly method: InstallMethod;
@@ -34,6 +34,17 @@ Examples:
   ${productName} update --dry-run
 `;
 
+const isGlobalNpmPath = (normalized: string): boolean => {
+  if (normalized.includes("/_npx/")) return false;
+  return (
+    normalized.includes("/lib/node_modules/nimbo/") ||
+    normalized.includes("/AppData/Roaming/npm/node_modules/nimbo/") ||
+    normalized.includes("/nodejs/node_modules/nimbo/") ||
+    normalized.includes("/.volta/tools/image/packages/nimbo/") ||
+    normalized.includes("/.volta/tools/shared/nimbo/")
+  );
+};
+
 /** Detects how this CLI binary was installed from its resolved file path. */
 export function detectInstallMethod(modulePath: string): UpgradePlan {
   const normalized = modulePath.replaceAll("\\", "/");
@@ -49,7 +60,7 @@ export function detectInstallMethod(modulePath: string): UpgradePlan {
   if (normalized.includes("/.bun/install/global/")) {
     return { method: "bun", command: "bun", args: ["add", "-g", "nimbo@latest"] };
   }
-  if (normalized.includes("/node_modules/nimbo/")) {
+  if (isGlobalNpmPath(normalized)) {
     return { method: "npm", command: "npm", args: ["install", "-g", "nimbo@latest"] };
   }
   return { method: "source", command: "", args: [] };

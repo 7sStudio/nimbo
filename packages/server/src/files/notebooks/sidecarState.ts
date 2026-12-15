@@ -8,6 +8,7 @@ import type { CellId, FileCellMeta } from "@jsnb/core";
 import { FileCellMeta as FileCellMetaSchema, splitCellMeta } from "@jsnb/core";
 
 import { writeAtomically } from "../atomicWrite.js";
+import { inOrder } from "../writeQueue.js";
 
 const stateFile = (root: string, ref: string): string => {
   const digest = createHash("sha256").update(ref).digest("hex").slice(0, 16);
@@ -58,13 +59,18 @@ export async function writeSidecarState(
     const { transient } = splitCellMeta(cell.meta);
     if (Object.keys(transient).length > 0) stored[cell.id] = transient;
   }
-  if (Object.keys(stored).length === 0) {
-    await rm(path, { force: true }).catch(() => undefined);
-    return;
-  }
-  await mkdir(join(root, ".nimbo", "state"), { recursive: true });
-  const payload = `${JSON.stringify({ version: 1, notebook: ref, cells: stored }, null, 2)}\n`;
-  await writeAtomically(path, payload);
+  const hasEntries = Object.keys(stored).length > 0;
+  const payload = hasEntries
+    ? `${JSON.stringify({ version: 1, notebook: ref, cells: stored }, null, 2)}\n`
+    : undefined;
+  await inOrder(path, async () => {
+    if (payload === undefined) {
+      await rm(path, { force: true }).catch(() => undefined);
+      return;
+    }
+    await mkdir(join(root, ".nimbo", "state"), { recursive: true });
+    await writeAtomically(path, payload);
+  });
 }
 
 /** Moves a notebook's sidecar state file when the notebook is renamed. */
@@ -72,10 +78,42 @@ export async function moveSidecarState(root: string, from: string, to: string): 
   const src = stateFile(root, from);
   const dst = stateFile(root, to);
   if (src === dst) return;
-  await rename(src, dst).catch(() => undefined);
+  const [first, second] = src < dst ? [src, dst] : [dst, src];
+  await inOrder(first, () =>
+    inOrder(second, async () => {
+      await rename(src, dst).catch(() => undefined);
+    }),
+  );
 }
 
 /** Deletes a notebook's sidecar state file when the notebook is removed. */
 export async function removeSidecarState(root: string, ref: string): Promise<void> {
-  await rm(stateFile(root, ref), { force: true }).catch(() => undefined);
+  const path = stateFile(root, ref);
+  await inOrder(path, async () => {
+    await rm(path, { force: true }).catch(() => undefined);
+  });
+}
+
+/** Waits for any queued sidecar state writes for `ref` to settle. */
+export async function flushSidecarState(root: string, ref: string): Promise<void> {
+  await inOrder(stateFile(root, ref), () => Promise.resolve());
+}
+
+/** Strips transient metadata keys while preserving durable and unknown keys. */
+export function stripTransientMeta(meta: FileCellMeta): FileCellMeta {
+  const { transient } = splitCellMeta(meta);
+  const transientKeys = new Set(Object.keys(transient));
+  if (transientKeys.size === 0) return meta;
+  const kept = Object.fromEntries(Object.entries(meta).filter(([key]) => !transientKeys.has(key)));
+  const parsed = FileCellMetaSchema.safeParse(kept);
+  return parsed.success ? parsed.data : meta;
+}
+
+/** Copies transient metadata keys from `from` onto `base`. */
+export function mergeTransientMeta(base: FileCellMeta, from: FileCellMeta): FileCellMeta {
+  const { transient } = splitCellMeta(from);
+  if (Object.keys(transient).length === 0) return base;
+  const merged = { ...base, ...transient };
+  const parsed = FileCellMetaSchema.safeParse(merged);
+  return parsed.success ? parsed.data : base;
 }

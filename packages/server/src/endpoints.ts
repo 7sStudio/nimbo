@@ -9,7 +9,7 @@ import { redactDeep } from "./files/secrets/deep.js";
 import type { JsnbDir } from "./files/workspaceDir.js";
 import type { PageEndpoints } from "./http/pages.js";
 import type { Workspace } from "./notebook/workspace/workspace.js";
-import { serveRoute } from "./notebook/routes/serveRoute.js";
+import { hasMatchingRoute, serveRoute } from "./notebook/routes/serveRoute.js";
 
 export type EndpointOptions = {
   /** The built UI, when there is one. */
@@ -53,14 +53,18 @@ export const pageEndpoints = (
     const value = await workspace.notebooks.fullValue(execution, index);
     const { redactor } = workspace;
     const policy = redactor.policy();
-    if (!policy.pageHoldsSecrets) return value;
     const agent = client.client !== "ui" && !policy.reveals("agent");
+    if (!agent && !policy.pageHoldsSecrets) return value;
     return { json: redactDeep(value.json, agent ? redactor.redact : redactor.view("file")) };
   },
   ui: (rest) => uiFile(options.uiDir, rest),
-  routes: async (call, signal) =>
-    serveRoute(await workspace.notebooks.sessions(), call, {
-      signal,
-      timeoutMs: options.routeTimeoutMs,
-    }),
+  routes: {
+    exists: async (method, pathname) =>
+      hasMatchingRoute(await workspace.notebooks.sessions(), method, pathname),
+    handle: async (call, signal) =>
+      serveRoute(await workspace.notebooks.sessions(), call, {
+        signal,
+        timeoutMs: options.routeTimeoutMs,
+      }),
+  },
 });

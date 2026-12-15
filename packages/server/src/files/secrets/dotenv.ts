@@ -21,9 +21,13 @@ class EnvUnusable extends JsnbError {
   }
 }
 
-/** `NAME="value"`, the value with `\`, `"` and newlines escaped, so parseDotenv reads back exactly `value`. */
+/** `NAME="value"`, the value with `\`, `"`, `\r` and `\n` escaped, so no raw CR/LF breaks a `.env` line. */
 export function envLine(name: string, value: string): string {
-  const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+  const escaped = value
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n");
   return `${name}="${escaped}"`;
 }
 

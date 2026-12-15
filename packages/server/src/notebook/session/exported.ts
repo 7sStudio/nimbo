@@ -110,7 +110,10 @@ async function realAncestor(path: string): Promise<string> {
   return up === path ? path : realAncestor(up);
 }
 
-/** Where an export goes: a relative `.html`, `.ts`, or `.md` path inside the workspace, never through a symbolic link. */
+const hasProtectedSegment = (relPath: string): boolean =>
+  relPath.split(/[\\/]+/u).some((segment) => segment === ".nimbo" || segment === ".git");
+
+/** Where an export goes: a relative `.html`, `.ts`, or `.md` path inside the workspace, never overwriting a notebook or writing into `.nimbo/`/`.git/`. */
 async function exportTarget(
   root: string,
   path: string,
@@ -118,13 +121,24 @@ async function exportTarget(
 ): Promise<string> {
   if (isAbsolute(path) || !path.endsWith(ext))
     throw outside(path, `expected a relative ${ext} path`);
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".nimbo.ts") || lower.endsWith(".jsnb"))
+    throw outside(path, "cannot overwrite a notebook file");
   const target = resolve(root, path);
   const realRoot = await realpath(root);
-  if (!inside(root, target) || !inside(realRoot, await realAncestor(dirname(target))))
+  const ancestor = await realAncestor(dirname(target));
+  if (!inside(root, target) || !inside(realRoot, ancestor))
     throw outside(path, "leads outside the workspace");
+  if (
+    hasProtectedSegment(relative(root, target)) ||
+    hasProtectedSegment(relative(realRoot, ancestor))
+  )
+    throw outside(path, "cannot write into .nimbo or .git");
   await mkdir(dirname(target), { recursive: true });
-  if (!inside(realRoot, await realpath(dirname(target))))
-    throw outside(path, "leads outside the workspace");
+  const realDir = await realpath(dirname(target));
+  if (!inside(realRoot, realDir)) throw outside(path, "leads outside the workspace");
+  if (hasProtectedSegment(relative(realRoot, realDir)))
+    throw outside(path, "cannot write into .nimbo or .git");
   const stats = await lstat(target).catch(() => undefined);
   if (stats?.isSymbolicLink() === true || stats?.isDirectory() === true)
     throw outside(path, "is a link or a folder");

@@ -6,14 +6,16 @@ import type { Bound } from "../bind.js";
 import { bind } from "../bind.js";
 import type { Services } from "../services.js";
 
-export function notebookFileHandlers({ workspace }: Services): readonly Bound[] {
+export function notebookFileHandlers({ workspace, agent }: Services): readonly Bound[] {
   return [
     bind(notebookDelete, async ({ path }) => {
       await workspace.notebooks.remove(path);
+      await agent.removeNotebook(path);
       return {};
     }),
     bind(notebookRename, async ({ path, to }) => {
       await workspace.notebooks.rename(path, to);
+      await agent.moveNotebook(path, to);
       return {};
     }),
     bind(notebookSummary, async ({ path }) => ({
