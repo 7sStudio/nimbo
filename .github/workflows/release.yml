@@ -6,14 +6,15 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  verify-static:
+    name: verify static, format, knip & contract
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -22,7 +23,6 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: "https://registry.npmjs.org"
       - run: pnpm install --frozen-lockfile
       - name: Restore ESLint cache
         uses: actions/cache@v6
@@ -32,14 +32,75 @@ jobs:
           restore-keys: |
             eslint-${{ runner.os }}-${{ hashFiles('eslint.config.*', 'pnpm-lock.yaml') }}-
       - run: pnpm build
-      - name: Verify types, lint, boundaries, and bundle size in parallel
+      - name: Verify types, lint, format, knip, boundaries, and bundle size in parallel
         run: |
           set -euo pipefail
           pnpm typecheck & p1=$!
           pnpm lint & p2=$!
-          pnpm depcruise & p3=$!
-          pnpm size & p4=$!
-          wait $p1 && wait $p2 && wait $p3 && wait $p4
+          pnpm format:check & p3=$!
+          pnpm knip & p4=$!
+          pnpm depcruise & p5=$!
+          pnpm size & p6=$!
+          wait $p1 && wait $p2 && wait $p3 && wait $p4 && wait $p5 && wait $p6
+      - run: pnpm test:contract
+
+  verify-node:
+    name: verify node, dom & integration tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: ./node_modules/.bin/vitest run --project core --project tokens --project transform --project language --project query-json --project client --project cli --project mcp --project output-view-model --project output-view --project output-view-tests --project ui --project test-tools --project style-gate --project eslint-rules --project kernel-node
+      - run: pnpm test:integration
+
+  verify-browser:
+    name: verify server & browser tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v6
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+      - run: pnpm exec playwright install-deps chromium
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+      - run: pnpm build
+      - run: ./node_modules/.bin/vitest run --project server --project runtime-web --project query-json-browser --project output-view-browser --project ui-browser
+
+  release:
+    name: pack & publish release
+    needs: [verify-static, verify-node, verify-browser]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:contract
+      - run: pnpm size
       - run: pnpm pack:npm
       - name: Verify release tag, formula, and global install
         env:
