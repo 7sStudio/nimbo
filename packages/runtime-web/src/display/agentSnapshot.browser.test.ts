@@ -74,7 +74,10 @@ describe("agentSnapshot's text", () => {
 
 /** Parses `html` as a page would, in a same-origin frame's document (scripts run there) and through innerHTML;
  * answers how many payloads ran and the frame's document. */
-async function reparse(html: string): Promise<{ readonly ran: number; readonly doc: Document }> {
+async function reparse(
+  html: string,
+  expectedHits = 0,
+): Promise<{ readonly ran: number; readonly doc: Document }> {
   let ran = 0;
   setHit(() => (ran += 1));
   const frame = document.createElement("iframe");
@@ -87,7 +90,11 @@ async function reparse(html: string): Promise<{ readonly ran: number; readonly d
   await loaded;
   const holder = document.createElement("div");
   holder.innerHTML = html;
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  const deadline = Date.now() + (expectedHits > 0 ? 2000 : 200);
+  while (Date.now() < deadline) {
+    if (expectedHits > 0 && ran >= expectedHits) break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
   const doc = frame.contentDocument;
   if (!doc) throw new Error("no frame document");
   return { ran, doc };
@@ -169,7 +176,7 @@ describe("agentSnapshot's HTML", () => {
         if (name.startsWith("on")) element.removeAttribute(name);
     const { ran, doc } = await reparse(shot.html ?? "");
     expect(ran).toBe(0);
-    expect((await reparse('<img src="x" onerror="top.__hit()">')).ran).toBe(2);
+    expect((await reparse('<img src="x" onerror="top.__hit()">', 2)).ran).toBe(2);
     expect(executable(doc)).toEqual([]);
     expect(shot.text).not.toContain("@import");
     expect(shot.html).toContain("<text>chart</text>");

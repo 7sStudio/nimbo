@@ -81,7 +81,8 @@ jobs:
       - run: pnpm exec playwright install-deps chromium
         if: steps.pw-cache.outputs.cache-hit == 'true'
       - run: pnpm build
-      - run: ./node_modules/.bin/vitest run --project server --project runtime-web --project query-json-browser --project output-view-browser --project ui-browser
+      - run: ./node_modules/.bin/vitest run --project runtime-web --project query-json-browser --project output-view-browser --project ui-browser
+      - run: ./node_modules/.bin/vitest run --project server
 
   release:
     name: pack & publish release
