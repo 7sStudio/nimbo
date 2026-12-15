@@ -8,6 +8,7 @@ import type {
   Declaration,
   SocketDeclaration,
 } from "@jsnb/test-tools/daemon";
+import type { EventEnvelope, EventOf, EventType } from "@jsnb/core";
 import { connectDaemon as connectBase, daemonHarness } from "@jsnb/test-tools/daemon";
 import { WebSocket as WsSocket } from "ws";
 
@@ -123,6 +124,47 @@ function wrapUiSocket(
   };
 }
 
+function uiEventRecorder(): Connected["events"] & {
+  readonly push: (event: EventEnvelope) => void;
+} {
+  const seen: EventEnvelope[] = [];
+  let waiters: {
+    readonly accept: (event: EventEnvelope) => boolean;
+    readonly resolve: (event: EventEnvelope) => void;
+  }[] = [];
+  const isOf = <T extends EventType>(type: T, event: EventEnvelope): event is EventOf<T> =>
+    event.type === type;
+  return {
+    push: (event) => {
+      seen.push(event);
+      const ready = waiters.filter((waiter) => waiter.accept(event));
+      waiters = waiters.filter((waiter) => !ready.includes(waiter));
+      for (const waiter of ready) waiter.resolve(event);
+    },
+    all: () => seen,
+    until: (type, accept = () => true, timeoutMs = 10_000) =>
+      new Promise((resolve, reject) => {
+        const matches = (event: EventEnvelope): event is EventOf<typeof type> =>
+          isOf(type, event) && accept(event);
+        const found = seen.find(matches);
+        if (found) {
+          resolve(found);
+          return;
+        }
+        const timer = setTimeout(() => {
+          reject(new Error(`no ${type} event within ${String(timeoutMs)} ms`));
+        }, timeoutMs);
+        waiters.push({
+          accept: matches,
+          resolve: (event) => {
+            clearTimeout(timer);
+            if (matches(event)) resolve(event);
+          },
+        });
+      }),
+  };
+}
+
 /** Connects to the daemon at `url` with `token`; authenticates `client: "ui"` with the page cookie. */
 export async function connectDaemon(
   daemon: { readonly url: string; readonly token: string },
@@ -131,12 +173,16 @@ export async function connectDaemon(
   const uiHeaders = await uiHeadersFor(daemon);
   if (declaration.client === "ui") {
     const base = await connectBase(daemon, { ...declaration, client: "cli" });
+    base.client.close();
     const socket = wrapUiSocket(base.socket, uiHeaders);
     const uiClient = socket({
       client: "ui",
       ...(declaration.agent === undefined ? {} : { agent: declaration.agent }),
     });
-    return { ...base, client: uiClient, socket };
+    const events = uiEventRecorder();
+    const ignore = (): undefined => undefined;
+    await uiClient.subscribeWorkspace({ onEvent: events.push, onGap: ignore, onError: ignore });
+    return { ...base, client: uiClient, events, socket };
   }
   const base = await connectBase(daemon, declaration);
   return { ...base, socket: wrapUiSocket(base.socket, uiHeaders) };
