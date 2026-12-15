@@ -21,21 +21,39 @@ export function importUrl(specifier: string): string {
   return `/npm/${specifier}`;
 }
 
+const VERSION_CACHE_TTL_MS = 250;
+const versionCache = new Map<string, { readonly target: string; readonly expiresAt: number }>();
+const versionInFlight = new Map<string, Promise<string>>();
+
 /**
  * Resolves a workspace module URL to a content-hashed `?v=<hash>` URL via a lightweight `HEAD` request so
  * unchanged modules reuse the browser's existing ES module record (zero memory leak across re-runs) while
- * edited modules load fresh immediately.
+ * edited modules load fresh immediately. Results are cached briefly to avoid repeated HEAD storms inside loops.
  */
 async function versionedUrl(url: string): Promise<string> {
   if (!url.startsWith("/npm/.")) return url;
-  try {
-    const head = await fetch(`${url}?latest=1`, { method: "HEAD" });
-    const version = head.headers.get("x-nimbo-version");
-    if (head.ok && version !== null && version !== "") return `${url}?v=${version}`;
-  } catch {
-    // fall through to direct import so failureOf reports the real error
-  }
-  return url;
+  const now = Date.now();
+  const cached = versionCache.get(url);
+  if (cached !== undefined && cached.expiresAt > now) return cached.target;
+  const existing = versionInFlight.get(url);
+  if (existing !== undefined) return existing;
+
+  const request = (async (): Promise<string> => {
+    try {
+      const head = await fetch(`${url}?latest=1`, { method: "HEAD" });
+      const version = head.headers.get("x-nimbo-version");
+      const target = head.ok && version !== null && version !== "" ? `${url}?v=${version}` : url;
+      versionCache.set(url, { target, expiresAt: Date.now() + VERSION_CACHE_TTL_MS });
+      return target;
+    } catch {
+      // fall through to direct import so failureOf reports the real error
+      return url;
+    } finally {
+      versionInFlight.delete(url);
+    }
+  })();
+  versionInFlight.set(url, request);
+  return request;
 }
 
 const WireError = z.object({

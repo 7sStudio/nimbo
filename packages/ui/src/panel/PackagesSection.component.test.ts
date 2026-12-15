@@ -141,7 +141,7 @@ describe("PackagesSection debounced search", () => {
     const status = wrapper.get('[data-part="packages-searching"]');
     expect(status.attributes("role")).toBe("status");
     expect(status.text()).toContain("Searching");
-    expect(status.findAll(".search-dot")).toHaveLength(3);
+    expect(status.findAll('[data-part="search-dot"]')).toHaveLength(3);
 
     // Still visible while in flight
     await vi.advanceTimersByTimeAsync(300);

@@ -46,25 +46,58 @@ const rowStyle =
   "display:inline-flex;align-items:center;gap:0.5rem;margin:0.25rem 0.5rem 0.25rem 0;font-family:var(--nimbo-font,system-ui,sans-serif);font-size:0.875rem;color:var(--nimbo-fg,inherit);";
 
 const fieldStyle =
-  "font:inherit;padding:0.25rem 0.5rem;border-radius:0.25rem;border:1px solid var(--nimbo-border,#999);background:var(--nimbo-sheet,transparent);color:inherit;";
+  "font:inherit;padding:0.25rem 0.5rem;border-radius:0.25rem;border:1px solid var(--nimbo-border,#999);background:var(--nimbo-code,transparent);color:inherit;color-scheme:inherit;";
+
+const optionStyle = "background:var(--nimbo-code,canvas);color:var(--nimbo-fg,canvastext);";
+
+export type ControlHooks = {
+  readonly onReactive?: (immediate: boolean) => void;
+  readonly guardCallback?: <T>(callback: (value: T) => void) => (value: T) => void;
+  readonly onError?: (error: unknown) => void;
+};
+
+function invokeListener<T>(listener: (value: T) => unknown, value: T): unknown {
+  return listener(value);
+}
 
 function makeControl<T>(
   element: HTMLElement,
   initial: T,
   initialListener?: (value: T) => void,
+  hooks: ControlHooks = {},
 ): { readonly control: Control<T>; readonly emit: (next: T) => void } {
   let current = initial;
   const listeners = new Set<(value: T) => void>();
-  if (initialListener !== undefined) listeners.add(initialListener);
+  const wrap = (listener: (value: T) => void): ((value: T) => void) => {
+    if (hooks.guardCallback !== undefined) return hooks.guardCallback(listener);
+    return (value: T) => {
+      try {
+        const result = invokeListener(listener, value);
+        if (
+          typeof result === "object" &&
+          result !== null &&
+          typeof Reflect.get(result, "then") === "function"
+        ) {
+          void Promise.resolve(result).catch((error: unknown) => {
+            hooks.onError?.(error);
+          });
+        }
+      } catch (error) {
+        hooks.onError?.(error);
+      }
+    };
+  };
+  if (initialListener !== undefined) listeners.add(wrap(initialListener));
   const control: Control<T> = {
     get value() {
       return current;
     },
     element,
     onChange: (listener) => {
-      listeners.add(listener);
+      const wrapped = wrap(listener);
+      listeners.add(wrapped);
       return () => {
-        listeners.delete(listener);
+        listeners.delete(wrapped);
       };
     },
     valueOf: () => current,
@@ -91,7 +124,7 @@ function wrapLabel(text: string | undefined, children: readonly Node[]): HTMLLab
 export function createSlider(
   container: HTMLElement,
   options: SliderOptions = {},
-  onReactive?: (immediate: boolean) => void,
+  hooks: ControlHooks = {},
 ): Control<number> {
   const min = options.min ?? 0;
   const max = options.max ?? 100;
@@ -107,12 +140,12 @@ export function createSlider(
   readout.textContent = String(initial);
   readout.setAttribute("style", "font-variant-numeric:tabular-nums;min-width:2.5ch;");
   const wrapper = wrapLabel(options.label, [input, readout]);
-  const { control, emit } = makeControl(wrapper, initial, options.onChange);
+  const { control, emit } = makeControl(wrapper, initial, options.onChange, hooks);
   input.addEventListener("input", () => {
     const next = Number(input.value);
     readout.textContent = String(next);
     emit(next);
-    if (options.reactive !== false) onReactive?.(false);
+    if (options.reactive !== false) hooks.onReactive?.(false);
   });
   container.append(wrapper);
   return control;
@@ -121,7 +154,7 @@ export function createSlider(
 export function createInput(
   container: HTMLElement,
   options: InputOptions = {},
-  onReactive?: (immediate: boolean) => void,
+  hooks: ControlHooks = {},
 ): Control<string> {
   const initial = options.value ?? "";
   const input = document.createElement("input");
@@ -130,10 +163,10 @@ export function createInput(
   if (options.placeholder !== undefined) input.placeholder = options.placeholder;
   input.setAttribute("style", fieldStyle);
   const wrapper = wrapLabel(options.label, [input]);
-  const { control, emit } = makeControl(wrapper, initial, options.onChange);
+  const { control, emit } = makeControl(wrapper, initial, options.onChange, hooks);
   input.addEventListener("input", () => {
     emit(input.value);
-    if (options.reactive !== false) onReactive?.(false);
+    if (options.reactive !== false) hooks.onReactive?.(false);
   });
   container.append(wrapper);
   return control;
@@ -142,7 +175,7 @@ export function createInput(
 export function createSelect(
   container: HTMLElement,
   options: SelectOptions,
-  onReactive?: (immediate: boolean) => void,
+  hooks: ControlHooks = {},
 ): Control<string> {
   const initial = options.value ?? options.options[0] ?? "";
   const select = document.createElement("select");
@@ -151,14 +184,15 @@ export function createSelect(
     const opt = document.createElement("option");
     opt.value = item;
     opt.textContent = item;
+    opt.setAttribute("style", optionStyle);
     if (item === initial) opt.selected = true;
     select.append(opt);
   }
   const wrapper = wrapLabel(options.label, [select]);
-  const { control, emit } = makeControl(wrapper, initial, options.onChange);
+  const { control, emit } = makeControl(wrapper, initial, options.onChange, hooks);
   select.addEventListener("change", () => {
     emit(select.value);
-    if (options.reactive !== false) onReactive?.(true);
+    if (options.reactive !== false) hooks.onReactive?.(true);
   });
   container.append(wrapper);
   return control;
@@ -167,7 +201,7 @@ export function createSelect(
 export function createCheckbox(
   container: HTMLElement,
   options: CheckboxOptions = {},
-  onReactive?: (immediate: boolean) => void,
+  hooks: ControlHooks = {},
 ): Control<boolean> {
   const initial = options.checked ?? false;
   const input = document.createElement("input");
@@ -178,10 +212,10 @@ export function createCheckbox(
   const wrapper = document.createElement("label");
   wrapper.setAttribute("style", rowStyle);
   wrapper.append(input, ...(options.label ? [caption] : []));
-  const { control, emit } = makeControl(wrapper, initial, options.onChange);
+  const { control, emit } = makeControl(wrapper, initial, options.onChange, hooks);
   input.addEventListener("change", () => {
     emit(input.checked);
-    if (options.reactive !== false) onReactive?.(true);
+    if (options.reactive !== false) hooks.onReactive?.(true);
   });
   container.append(wrapper);
   return control;

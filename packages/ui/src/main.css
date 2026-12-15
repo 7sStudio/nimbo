@@ -132,9 +132,17 @@
   --text-h2: 1.375rem;
   --text-h1: 1.75rem;
   --leading-tight: 1.2;
+  --leading-snug: 1.35;
   --leading-ui: 1.45;
   --leading-code: 1.6;
   --leading-row: 1;
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.025em;
+  --tracking-widest: 0.06em;
+  --blur-sm: 0.25rem;
+  --breakpoint-sm: 40rem;
+  --container-3xl: 48rem;
   --radius-small: 0.25rem;
   --radius-control: var(--nimbo-radius-control);
   --radius-card: var(--nimbo-radius-card);
@@ -147,6 +155,12 @@
   --animate-enter: jsnb-ui-enter var(--nimbo-dur) var(--nimbo-ease-out);
   --animate-spin: jsnb-ui-spin 1s linear infinite;
   --animate-blink: jsnb-ui-blink 1.1s steps(1) infinite;
+  --animate-agent-dot-1: jsnb-ui-agent-dot 1.4s ease-in-out infinite;
+  --animate-agent-dot-2: jsnb-ui-agent-dot 1.4s ease-in-out 0.2s infinite;
+  --animate-agent-dot-3: jsnb-ui-agent-dot 1.4s ease-in-out 0.4s infinite;
+  --animate-search-dot-1: jsnb-ui-search-dot-1 1.2s steps(1, end) infinite;
+  --animate-search-dot-2: jsnb-ui-search-dot-2 1.2s steps(1, end) infinite;
+  --animate-search-dot-3: jsnb-ui-search-dot-3 1.2s steps(1, end) infinite;
 }
 
 /* A button's or a field's font from its context, which the browser's defaults do not give (output-view's twin). */

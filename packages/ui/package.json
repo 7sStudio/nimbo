@@ -48,6 +48,7 @@
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
     "marked": "~18.4.1",
+    "pele": "^1.13.0",
     "pinia": "^4.1.0",
     "postcss": "^8.5.35",
     "reka-ui": "~2.11.0",
@@ -57,8 +58,5 @@
     "vite": "^8.4.2",
     "vue": "^3.5.47"
   },
-  "// devDependencies": "Everything here is a build input: the page ships as dist/, which bundles it, so a deployed app installs none of it.",
-  "dependencies": {
-    "pele": "^1.13.0"
-  }
+  "// devDependencies": "Everything here is a build input: the page ships as dist/, which bundles it, so a deployed app installs none of it."
 }

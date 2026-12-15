@@ -16,8 +16,15 @@ function attribute(state: RealmState, event: Event, error: unknown, stack: strin
 export function listenForStrayErrors(state: RealmState): () => void {
   const onError = (event: ErrorEvent): void => {
     const error: unknown = event.error;
+    const errorStack = stackOf(error);
+    const locationFrame =
+      event.filename !== ""
+        ? `    at ${event.filename}:${String(event.lineno)}:${String(event.colno)}`
+        : "";
     const stack =
-      stackOf(error) || `    at ${event.filename}:${String(event.lineno)}:${String(event.colno)}`;
+      errorStack !== "" && locationFrame !== ""
+        ? `${errorStack}\n${locationFrame}`
+        : errorStack || locationFrame;
     attribute(state, event, error ?? event.message, stack);
   };
   const onRejection = (event: PromiseRejectionEvent): void => {

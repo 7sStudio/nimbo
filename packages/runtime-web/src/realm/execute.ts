@@ -92,9 +92,15 @@ async function tryAutoMount(state: RealmState, run: Run, value: unknown): Promis
     const container = state.containers.ensure(run.cell);
     const slot = document.createElement("div");
     container.append(slot);
-    await mountReactElement(value, slot, state.context.importModule, (cleanup) => {
-      run.disposers.add(cleanup);
-    });
+    await mountReactElement(
+      value,
+      slot,
+      state.context.importModule,
+      (cleanup) => {
+        run.disposers.add(cleanup);
+      },
+      () => run.flags.stale,
+    );
     return true;
   }
   if (isMountableDom(value)) {
@@ -105,9 +111,11 @@ async function tryAutoMount(state: RealmState, run: Run, value: unknown): Promis
   return false;
 }
 
+const isStaleRun = (run: Run): boolean => run.flags.stale;
+
 /** Pending stream text, the value, the container's DOM, then the status. */
 async function settle(state: RealmState, run: Run, outcome: Outcome): Promise<void> {
-  if (run.flags.stale) return;
+  if (isStaleRun(run)) return;
   run.streams.flush();
   let finalOutcome = outcome;
   if (outcome.ok && outcome.value !== undefined) {
@@ -118,6 +126,8 @@ async function settle(state: RealmState, run: Run, outcome: Outcome): Promise<vo
       finalOutcome = { ok: false, error, durationMs: outcome.durationMs };
     }
   }
+  await run.awaitRenders();
+  if (isStaleRun(run)) return;
   const container = run.flags.usedContainer ? state.containers.get(run.cell) : undefined;
   if (container) run.report({ kind: "dom", ...domSnapshot(container) });
   await state.reports.status({

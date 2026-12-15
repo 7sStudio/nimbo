@@ -38,6 +38,10 @@ export function useFocusFollow(
         scroll.release();
         return;
       }
+      if (ui.mode === "edit" && ui.caret !== null && typeof ui.caret === "object") {
+        scroll.release();
+        return;
+      }
       scroll.show(cell, item);
       const inList =
         active === null || active === document.body || active.closest("[data-cell]") !== null;

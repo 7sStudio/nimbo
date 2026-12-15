@@ -10,12 +10,24 @@ import type { Leave } from "../editor/keymap";
 import type { NamedValue } from "../editor/lineValues";
 import { setLineValues } from "../editor/lineValues";
 import type { SyntaxPlace } from "../editor/lint";
-import type { AgentLines, Compartments, EditorLanguage } from "../editor/setup";
+import type {
+  AgentLines,
+  Compartments,
+  EditorLanguage,
+  EditorStateSnapshot,
+} from "../editor/setup";
 import { markDiagnostics } from "../editor/lint";
-import { editorState, grammarOf, reconfigure, replaceWith } from "../editor/setup";
+import {
+  editorState,
+  grammarOf,
+  reconfigure,
+  replaceWith,
+  snapshotEditorState,
+} from "../editor/setup";
 import { editorActions } from "../editor/comments";
 import type { EditorAction } from "../commands/command";
 import { addTypedEditor } from "../store/typed";
+import { stopReveal } from "./reveal";
 import { useEditorLanguage } from "./useEditorLanguage";
 import { placeholderMinBlockSize, useEditorRecycling } from "./useEditorRecycling";
 import type { Caret } from "../store/ui";
@@ -66,6 +78,22 @@ const grammar = ref<EditorLanguage | null>(null);
 let view: View | undefined;
 let parts: Compartments | undefined;
 let unregister: (() => void) | undefined;
+const snapshotsByCell = new Map<string, EditorStateSnapshot>();
+let localSnapshot: EditorStateSnapshot | undefined;
+
+function readSnapshot(): EditorStateSnapshot | undefined {
+  return props.cell === undefined ? localSnapshot : snapshotsByCell.get(props.cell);
+}
+
+function saveSnapshot(snapshot: EditorStateSnapshot): void {
+  if (props.cell === undefined) localSnapshot = snapshot;
+  else snapshotsByCell.set(props.cell, snapshot);
+}
+
+function clearSnapshot(): void {
+  if (props.cell === undefined) localSnapshot = undefined;
+  else snapshotsByCell.delete(props.cell);
+}
 const language = useEditorLanguage(
   props,
   () => view,
@@ -110,8 +138,10 @@ function selectionOf(caret: NonNullable<Caret>, doc: View["state"]["doc"]) {
 function focusAt(caret: Caret): void {
   ensureMounted();
   if (view === undefined) return;
-  if (caret !== null)
+  if (caret !== null) {
+    stopReveal();
     view.dispatch({ selection: selectionOf(caret, view.state.doc), scrollIntoView: true });
+  }
   if (!view.hasFocus) view.focus();
 }
 
@@ -142,31 +172,40 @@ const handlers = {
 
 function ensureMounted(): void {
   if (view !== undefined || cmHost.value === null) return;
-  const made = editorState(props.source, {
-    language: props.language,
-    wordWrap: props.wordWrap,
-    label: props.label,
-    readOnly: props.readOnly,
-    tabSize: props.tabSize,
-    failedLine: props.failedLine ?? null,
-    lineValues: props.lineValues ?? new Map(),
-    onValue,
-    agentLines: props.agentLines ?? null,
-    words: props.words,
-    suggest: props.suggest,
-    ...handlers,
-  });
+  const saved = readSnapshot();
+  if (saved !== undefined && saved.doc !== props.source) clearSnapshot();
+  const made = editorState(
+    props.source,
+    {
+      language: props.language,
+      wordWrap: props.wordWrap,
+      label: props.label,
+      readOnly: props.readOnly,
+      tabSize: props.tabSize,
+      failedLine: props.failedLine ?? null,
+      lineValues: props.lineValues ?? new Map(),
+      onValue,
+      agentLines: props.agentLines ?? null,
+      words: props.words,
+      suggest: props.suggest,
+      ...handlers,
+    },
+    saved?.doc === props.source ? saved : undefined,
+  );
   parts = made.parts;
+  grammar.value = made.grammar;
   ready.value = true;
   view = new EditorView({ parent: cmHost.value, state: made.state });
   language.mounted(view, parts.lsp);
   underlined = props.syntax !== null;
   marked = (props.failedLine ?? null) !== null;
-  void applyGrammar(props.language);
+  if (made.grammar !== props.language) void applyGrammar(props.language);
 }
 
-function unmountView(): void {
+function unmountView(preserveState = false): void {
   if (view === undefined) return;
+  if (preserveState) saveSnapshot(snapshotEditorState(view.state));
+  else clearSnapshot();
   language.unmounted();
   view.destroy();
   view = undefined;
@@ -192,12 +231,19 @@ const recycling = useEditorRecycling({
     ensureMounted();
     if (props.editing) focusAt(props.caret);
   },
-  unmount: unmountView,
+  unmount: () => {
+    unmountView(true);
+  },
 });
 
 const hostStyle = computed(() =>
   placeholderMinBlockSize(ready.value, recycling.cachedHeightRem.value),
 );
+
+const placeholderText = computed(() => {
+  if (props.source === "") return " ";
+  return props.source.endsWith("\n") ? `${props.source} ` : props.source;
+});
 
 onMounted(() => {
   if (props.cell !== undefined)
@@ -246,7 +292,10 @@ watch(
   () => [props.source, props.pending] as const,
   ([source, pending], [previousSource]) => {
     if (view === undefined) {
-      if (source !== previousSource) recycling.clearCachedHeight();
+      if (source !== previousSource) {
+        recycling.clearCachedHeight();
+        clearSnapshot();
+      }
       return;
     }
     if (pending) return;
@@ -316,7 +365,8 @@ watch(
 onBeforeUnmount(() => {
   recycling.disconnect();
   unregister?.();
-  unmountView();
+  unmountView(false);
+  clearSnapshot();
 });
 </script>
 
@@ -333,7 +383,10 @@ onBeforeUnmount(() => {
     <pre
       v-if="!ready"
       data-part="editor-placeholder"
-      class="ui:m-0 ui:overflow-hidden ui:ps-10 ui:font-mono ui:text-code ui:leading-code ui:whitespace-pre ui:text-fg-2"
-      >{{ props.source || " " }}</pre>
+      :class="[
+        'ui:m-0 ui:overflow-hidden ui:ps-10 ui:font-mono ui:text-code ui:leading-code ui:text-fg-2',
+        props.wordWrap ? 'ui:wrap-break-word ui:whitespace-pre-wrap' : 'ui:whitespace-pre',
+      ]"
+      >{{ placeholderText }}</pre>
   </div>
 </template>

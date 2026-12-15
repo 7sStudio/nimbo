@@ -4,6 +4,27 @@
   <head>
     <meta charset="UTF-8" />
     <title>nimbo headless realm</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --nimbo-font: system-ui, -apple-system, sans-serif;
+        --nimbo-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+        --nimbo-code: light-dark(oklch(100% 0 0), oklch(25.62% 0.0098 268.3));
+        --nimbo-bg: var(--nimbo-code);
+        --nimbo-head: light-dark(oklch(93.75% 0.0058 84.6), oklch(28.09% 0.0096 268.3));
+        --nimbo-well: light-dark(oklch(90.66% 0.0084 91.5), oklch(30.96% 0.0111 271));
+        --nimbo-grip: light-dark(oklch(81.13% 0.0103 87.5), oklch(37.93% 0.0142 269.3));
+        --nimbo-border: var(--nimbo-well);
+        --nimbo-fg: light-dark(oklch(20.09% 0.0081 274.5), oklch(94.37% 0.0027 286.3));
+        --nimbo-fg-2: light-dark(oklch(39.81% 0.014 269.3), oklch(80.44% 0.0104 267.3));
+        --nimbo-muted: light-dark(oklch(49.9% 0.0136 264.4), oklch(69.48% 0.0143 262.4));
+        --nimbo-client: light-dark(oklch(50.32% 0.204 264.1), oklch(74.73% 0.1293 264.5));
+        --nimbo-ok: light-dark(oklch(46.75% 0.104 157.2), oklch(77.73% 0.1305 160.3));
+        --nimbo-warn: light-dark(oklch(52.99% 0.1713 37.7), oklch(72.61% 0.1773 42.5));
+        --nimbo-err: light-dark(oklch(50.13% 0.1783 28.7), oklch(76.81% 0.137 26.1));
+        --nimbo-radius-control: 0.25rem;
+      }
+    </style>
   </head>
   <body>
     <script type="module" src="/src/realm/headless.ts"></script>

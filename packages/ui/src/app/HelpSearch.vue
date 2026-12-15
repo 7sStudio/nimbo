@@ -185,7 +185,7 @@ function onKeydown(event: KeyboardEvent): void {
         data-testid="help-search"
         aria-label="Search settings, commands, and shortcuts"
         placeholder="Search settings, commands…"
-        class="ui:rounded-small ui:border ui:border-border ui:bg-ground ui:ps-7 ui:pe-2 ui:font-inherit ui:text-small ui:text-fg ui:outline-none ui:block-7 ui:inline-full ui:focus:border-accent"
+        class="ui:rounded-small ui:border ui:border-border ui:bg-ground ui:ps-7 ui:pe-2 ui:font-inherit ui:text-small ui:text-fg ui:block-7 ui:inline-full ui:focus-visible:border-accent"
         @keydown="onKeydown"
       />
     </label>

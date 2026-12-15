@@ -50,17 +50,20 @@ const kindLabel: Readonly<Record<MentionCandidate["kind"], string>> = {
 <template>
   <div
     v-if="props.open"
+    id="agent-mention-listbox"
     ref="list"
     role="listbox"
     aria-label="Mention context"
     data-part="agent-mention-menu"
-    class="ui:absolute ui:inset-x-0 ui:inset-be-full ui:z-20 ui:mbe-1 ui:flex ui:flex-col ui:gap-0.5 ui:overflow-y-auto ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:p-1 ui:shadow-pop ui:max-block-48"
+    class="ui:absolute ui:inset-x-0 ui:inset-be-full ui:z-(--nimbo-z-overlay) ui:mbe-1 ui:flex ui:flex-col ui:gap-0.5 ui:overflow-y-auto ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:p-1 ui:shadow-pop ui:max-block-48"
   >
     <button
       v-for="(item, index) in props.items"
+      :id="`agent-mention-option-${String(index)}`"
       :key="item.key"
       type="button"
       role="option"
+      tabindex="-1"
       data-part="agent-mention-option"
       :data-kind="item.kind"
       :data-mention-index="index"

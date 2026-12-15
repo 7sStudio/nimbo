@@ -14,7 +14,11 @@ import { createMermaid } from "./mermaid.js";
 
 export type DisplayHooks = {
   readonly onControlChange?: (immediate: boolean) => void;
+  readonly guardCallback?: <T>(callback: (value: T) => void) => (value: T) => void;
+  readonly onError?: (error: unknown) => void;
   readonly mountReact?: (element: unknown, target: HTMLElement) => Promise<void>;
+  readonly trackRender?: (promise: Promise<unknown>) => void;
+  readonly isStale?: () => boolean;
 };
 
 export type Display = {
@@ -42,6 +46,15 @@ export type Display = {
 
 /** `container` returns the cell's container and marks it used by the run, so the run reports a `dom` output. */
 export function createDisplay(container: () => HTMLElement, hooks: DisplayHooks = {}): Display {
+  const controlHooks = {
+    ...(hooks.onControlChange === undefined ? {} : { onReactive: hooks.onControlChange }),
+    ...(hooks.guardCallback === undefined ? {} : { guardCallback: hooks.guardCallback }),
+    ...(hooks.onError === undefined ? {} : { onError: hooks.onError }),
+  };
+  const mermaidHooks = {
+    ...(hooks.trackRender === undefined ? {} : { trackRender: hooks.trackRender }),
+    ...(hooks.isStale === undefined ? {} : { isStale: hooks.isStale }),
+  };
   return {
     div: () => container(),
     html: (html) => {
@@ -58,16 +71,19 @@ export function createDisplay(container: () => HTMLElement, hooks: DisplayHooks 
       container().append(svg);
       return svg;
     },
-    slider: (options) => createSlider(container(), options, hooks.onControlChange),
-    input: (options) => createInput(container(), options, hooks.onControlChange),
-    select: (options) => createSelect(container(), options, hooks.onControlChange),
-    checkbox: (options) => createCheckbox(container(), options, hooks.onControlChange),
-    mermaid: (source) => createMermaid(container(), source),
-    react: async (element) => {
+    slider: (options) => createSlider(container(), options, controlHooks),
+    input: (options) => createInput(container(), options, controlHooks),
+    select: (options) => createSelect(container(), options, controlHooks),
+    checkbox: (options) => createCheckbox(container(), options, controlHooks),
+    mermaid: (source) => createMermaid(container(), source, mermaidHooks),
+    react: (element) => {
       const slot = document.createElement("div");
       container().append(slot);
-      if (hooks.mountReact !== undefined) await hooks.mountReact(element, slot);
-      return slot;
+      const mounted = (
+        hooks.mountReact !== undefined ? hooks.mountReact(element, slot) : Promise.resolve()
+      ).then(() => slot);
+      hooks.trackRender?.(mounted);
+      return mounted;
     },
   };
 }

@@ -1,5 +1,6 @@
 // CellEditor off-screen CodeMirror recycling: mounts inside the 1200px band, caches rendered height in rem before
 // destroying off-screen views, refuses to recycle active/focused/pending/divergent editors, and remounts cleanly.
+import { undo } from "@codemirror/commands";
 import type { Diagnostic } from "@jsnb/core";
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -429,6 +430,77 @@ describe("CellEditor off-screen recycling", () => {
     expect(wrapper.find(".cm-failedLine").exists()).toBe(true);
     expect(wrapper.find('[data-agent-line="1"]').exists()).toBe(true);
 
+    wrapper.unmount();
+  });
+
+  it("preserves undo history and cursor selection across off-screen recycle, and invalidates snapshot on external source change", async () => {
+    const cell = "c_recycle_history";
+    const { wrapper, state, host } = mountEditor({ cell, source: "const a = 1;" });
+    const observer = observers[0];
+
+    observer?.trigger(host, true);
+    await nextTick();
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-part="editor"]').attributes("data-grammar")).toBe("code");
+    });
+
+    const firstView = viewOf(cell);
+    expect(firstView).toBeDefined();
+    if (firstView === undefined) return;
+    // User edits text and places selection at offset 12, then props.source catches up.
+    firstView.dispatch({
+      changes: { from: 10, to: 11, insert: "42" },
+      selection: { anchor: 12 },
+    });
+    state.source = "const a = 42;";
+    await nextTick();
+
+    // Recycle off-screen, then remount back into view.
+    observer?.trigger(host, false);
+    await nextTick();
+    expect(viewOf(cell)).toBeUndefined();
+
+    observer?.trigger(host, true);
+    await nextTick();
+    const secondView = viewOf(cell);
+    expect(secondView).toBeDefined();
+    if (secondView === undefined) return;
+    // Cached grammar applied synchronously on remount (zero unhighlighted flash).
+    expect(wrapper.find('[data-part="editor"]').attributes("data-grammar")).toBe("code");
+    // Selection survived recycle.
+    expect(secondView.state.selection.main.head).toBe(12);
+    // Cmd+Z undo history survived recycle!
+    expect(undo(secondView)).toBe(true);
+    expect(secondView.state.doc.toString()).toBe("const a = 1;");
+
+    // External source change while recycled invalidates the saved snapshot cleanly.
+    state.source = "const a = 1;";
+    await nextTick();
+    observer?.trigger(host, false);
+    await nextTick();
+    state.source = "const external = 99;";
+    await nextTick();
+    observer?.trigger(host, true);
+    await nextTick();
+    const thirdView = viewOf(cell);
+    expect(thirdView?.state.doc.toString()).toBe("const external = 99;");
+    expect(thirdView !== undefined && undo(thirdView)).toBe(false);
+
+    wrapper.unmount();
+  });
+
+  it("matches wordWrap and trailing-newline blank line height on the editor placeholder", async () => {
+    const { wrapper } = mountEditor({
+      cell: "c_recycle_placeholder",
+      source: "const line = 1;\n",
+      wordWrap: true,
+    });
+    await nextTick();
+
+    const pre = wrapper.get('[data-part="editor-placeholder"]');
+    expect(pre.classes()).toContain("ui:whitespace-pre-wrap");
+    expect(pre.classes()).toContain("ui:wrap-break-word");
+    expect(pre.element.textContent).toBe("const line = 1;\n ");
     wrapper.unmount();
   });
 });

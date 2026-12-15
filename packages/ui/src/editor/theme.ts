@@ -1,6 +1,6 @@
 // The editor's look: a HighlightStyle that paints CodeMirror's tags with the page's syntax tokens and an editor theme
 // on the cell's white, with quiet line numbers, the orange caret and a neutral band on the current line. Both read CSS custom properties, so the theme follows data-theme with
-// no rebuild; the code size is --editor-size (editor.fontSize), --text-code by default. The extras of a cell's editor
+// no rebuild; the code size is --nimbo-editor-size (editor.fontSize), --nimbo-text-code by default. The extras of a cell's editor
 // have their rules too: the brackets' three colours and the indent guides, the caret's scope, the find row under the
 // header, the completion list under the caret and the values at the lines' ends. Every colour is a page token.
 import { HighlightStyle } from "@codemirror/language";
@@ -267,7 +267,7 @@ export const editorTheme = EditorView.theme({
   "&": {
     backgroundColor: "transparent",
     color: "var(--nimbo-fg)",
-    fontSize: "var(--editor-size, var(--nimbo-text-code))",
+    fontSize: "var(--nimbo-editor-size, var(--nimbo-text-code))",
     "--nimbo-guide-1": "color-mix(in oklch, var(--nimbo-bracket-1) 24%, transparent)",
     "--nimbo-guide-2": "color-mix(in oklch, var(--nimbo-bracket-2) 24%, transparent)",
     "--nimbo-guide-3": "color-mix(in oklch, var(--nimbo-bracket-3) 24%, transparent)",

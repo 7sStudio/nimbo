@@ -201,7 +201,7 @@ const fileDrop = useFileDrop({
 
 <template>
   <div
-    class="ui:min-bs-full ui:relative"
+    class="ui:relative ui:min-block-full"
     data-testid="notebook-dropzone"
     @dragenter="fileDrop.onDragEnter"
     @dragover="fileDrop.onDragOver"

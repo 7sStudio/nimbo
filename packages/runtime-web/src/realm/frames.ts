@@ -18,16 +18,33 @@ type RawFrame = {
 };
 
 /** `    at fn (url:line:col)`, `    at url:line:col`, `    at async fn (url:line:col)`. */
-const framePattern = /^\s*at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
+const v8FramePattern = /^\s*at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
+/** SpiderMonkey (Firefox) & JavaScriptCore (Safari): `fn@url:line:col`, `async*fn@url:line:col`, `@url:line:col`. */
+const webKitFramePattern = /^\s*(?:async\*)?([^\n@]*?)@([^\s]+):(\d+):(\d+)\s*$/;
+/** Native frames in Firefox/Safari (`forEach@[native code]`, `@[native code]`). */
+const webKitNativeLine = /^\s*[^\n@]*@\[native code\]\s*$/;
+
+function parseFrameLine(text: string): RawFrame | undefined {
+  const v8 = v8FramePattern.exec(text);
+  if (v8) {
+    const [, fn, url = "", line = "", col = ""] = v8;
+    if (url.includes(" ")) return undefined; // an eval without a sourceURL (`eval at …`) names no file
+    return { url, line: Number(line), col: Number(col), ...(fn === undefined ? {} : { fn }) };
+  }
+  const wk = webKitFramePattern.exec(text);
+  if (wk) {
+    const [, rawFn = "", url = "", line = "", col = ""] = wk;
+    const fn = rawFn.trim();
+    return { url, line: Number(line), col: Number(col), ...(fn === "" ? {} : { fn }) };
+  }
+  return undefined;
+}
 
 function parseStack(stack: string): RawFrame[] {
   const frames: RawFrame[] = [];
   for (const text of stack.split("\n")) {
-    const match = framePattern.exec(text);
-    if (!match) continue;
-    const [, fn, url = "", line = "", col = ""] = match;
-    if (url.includes(" ")) continue; // an eval without a sourceURL (`eval at …`) names no file
-    frames.push({ url, line: Number(line), col: Number(col), ...(fn === undefined ? {} : { fn }) });
+    const frame = parseFrameLine(text);
+    if (frame !== undefined) frames.push(frame);
   }
   return frames;
 }
@@ -63,10 +80,12 @@ function original(tracer: TraceMap | undefined, frame: RawFrame): Position | und
   return undefined;
 }
 
+const anonymousCellFrames = new Set(["eval", "eval code", "global code", "anonymous"]);
+
 /** A frame in a cell: mapped to the TypeScript source, or kept at its generated position when it cannot be. */
 function cellFrame(file: CellFile, frame: RawFrame): Frame {
-  // The cell function itself shows as `eval` (the indirect eval): no name of the user's.
-  const fn = frame.fn === undefined || frame.fn === "eval" ? {} : { fn: frame.fn };
+  // The cell wrapper itself shows as `eval` (V8) or `eval code`/`global code` (Safari/Firefox): no name of the user's.
+  const fn = frame.fn === undefined || anonymousCellFrames.has(frame.fn) ? {} : { fn: frame.fn };
   const position = original(file.tracer(), frame) ?? { line: frame.line, col: frame.col };
   return { cell: file.cell, ...position, ...fn };
 }
@@ -98,8 +117,10 @@ export function cellOfStack(stack: string, files: CellFiles): string | undefined
   return undefined;
 }
 
-/** `    at …` with or without a location: a frame line of Chromium's stack. */
+/** `    at …` (V8), `fn@url:line:col`, `@url:line:col`, or `fn@[native code]` (Safari/Firefox). */
 const atLine = /^\s*at /u;
+const isFrameLine = (text: string): boolean =>
+  atLine.test(text) || webKitFramePattern.test(text) || webKitNativeLine.test(text);
 
 /**
  * `stack` without the frames `framesOf` drops (runtime-web's own modules, frames with no location), as Jupyter hides
@@ -109,8 +130,8 @@ export function userStackOf(stack: string, files: CellFiles): string {
   return stack
     .split("\n")
     .filter((text) => {
-      if (!atLine.test(text)) return true;
-      const [frame] = parseStack(text);
+      if (!isFrameLine(text)) return true;
+      const frame = parseFrameLine(text);
       return frame !== undefined && (files.find(frame.url) !== undefined || !isInternal(frame.url));
     })
     .join("\n");
