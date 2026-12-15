@@ -31,19 +31,20 @@ function resolveHomeDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** Resolves the MCP stdio command: sibling built @jsnb/mcp (monorepo or bundled npm tarball), else `nimbo mcp`. */
-export function resolveMcpCommand(): McpCommand {
+export function resolveMcpCommand(toolMode?: "core" | "all"): McpCommand {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     resolve(here, "../../../mcp/dist/main.js"),
     resolve(here, "../../../../mcp/dist/main.js"),
     resolve(here, "../../../../@jsnb/mcp/dist/main.js"),
   ];
+  const toolArg = toolMode === undefined ? [] : [`--tools=${toolMode}`];
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
-      return { command: process.execPath, args: [candidate] };
+      return { command: process.execPath, args: [candidate, ...toolArg] };
     }
   }
-  return { command: "nimbo", args: ["mcp"] };
+  return { command: "nimbo", args: ["mcp", ...toolArg] };
 }
 
 function targetFor(provider: AgentProviderId, env: NodeJS.ProcessEnv): McpConfigTarget | null {

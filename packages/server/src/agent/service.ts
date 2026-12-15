@@ -13,15 +13,14 @@ import type {
   AgentTurn,
   Cell,
   CellId,
-  CellMeta,
-  CellType,
 } from "@jsnb/core";
-import { JsnbError, emptyAgentState } from "@jsnb/core";
+import { JsnbError, emptyAgentState, textHash } from "@jsnb/core";
 
 import type { Dispatch } from "../commands/dispatch.js";
 import type { EventBus } from "../events/bus.js";
 import type { Log } from "../events/log.js";
 import type { Workspace } from "../notebook/workspace/workspace.js";
+import type { AgentToolMode } from "./cliDriver.js";
 import { resolveNimboCliCommand, runCliAgent } from "./cliDriver.js";
 import { detectProviders, resetProviderCache } from "./detect.js";
 import type { HttpConversation } from "./httpDriver.js";
@@ -29,9 +28,11 @@ import { runHttpAgent } from "./httpDriver.js";
 import { installProviderMcp } from "./mcpConfig.js";
 import { hydrateMentions } from "./mentions.js";
 import { listProviderModels, resolveModelAndEffort } from "./models.js";
+import type { AfterCellStamp, CellSnapshotEntry, TurnCheckpoint } from "./persist.js";
 import {
   deletePersistedAgentState,
-  loadPersistedAgentStateSync,
+  loadPersistedAgentBundleSync,
+  movePersistedAgentState,
   savePersistedAgentState,
 } from "./persist.js";
 import { buildSystemPrompt, buildTurnPrompt, extractMissingSecrets } from "./prompt.js";
@@ -45,6 +46,7 @@ type PromptRequest = {
   readonly effort?: string;
   readonly mentions?: readonly AgentMention[];
   readonly scope?: AgentScope;
+  readonly tools?: AgentToolMode;
 };
 
 export type AgentService = {
@@ -69,26 +71,16 @@ export type AgentService = {
   readonly installMcp: (
     provider: AgentProviderId,
   ) => Promise<{ readonly ok: boolean; readonly detail: string }>;
-  readonly close: () => void;
-};
-
-type CellSnapshotEntry = {
-  readonly id: CellId;
-  readonly type: CellType;
-  readonly source: string;
-  readonly meta: CellMeta;
-};
-
-type TurnCheckpoint = {
-  readonly beforeCells: readonly CellSnapshotEntry[];
-  readonly addedIds: readonly CellId[];
-  readonly editedIds: readonly CellId[];
-  readonly deletedIds: readonly CellId[];
+  readonly moveNotebook: (from: string, to: string) => Promise<void>;
+  readonly removeNotebook: (notebook: string) => Promise<void>;
+  readonly close: () => Promise<void>;
 };
 
 type NotebookSlot = {
+  notebook: string;
   state: AgentNotebookState;
   abort: AbortController | null;
+  runningPromise: Promise<void> | null;
   httpConversation: HttpConversation;
   checkpoints: Map<string, TurnCheckpoint>;
   saveGen: number;
@@ -127,13 +119,16 @@ function diffTurnCells(
   const addedIds: CellId[] = [];
   const editedIds: CellId[] = [];
   const deletedIds: CellId[] = [];
+  const afterStamps: Record<CellId, AfterCellStamp> = {};
 
   for (const cell of afterCells) {
     const prev = beforeById.get(cell.id);
     if (prev === undefined) {
       addedIds.push(cell.id);
+      afterStamps[cell.id] = { hash: textHash(cell.source), type: cell.type };
     } else if (prev.source !== cell.source || prev.type !== cell.type) {
       editedIds.push(cell.id);
+      afterStamps[cell.id] = { hash: textHash(cell.source), type: cell.type };
     }
   }
   for (const prev of beforeCells) {
@@ -144,7 +139,7 @@ function diffTurnCells(
 
   return {
     changedCells: [...addedIds, ...editedIds, ...deletedIds],
-    checkpoint: { beforeCells, addedIds, editedIds, deletedIds },
+    checkpoint: { beforeCells, addedIds, editedIds, deletedIds, afterStamps },
   };
 }
 
@@ -206,12 +201,14 @@ export function createAgentService(options: {
   const slotOf = (notebook: string): NotebookSlot => {
     const existing = slots.get(notebook);
     if (existing !== undefined) return existing;
-    const restored = loadPersistedAgentStateSync(options.workspace.facts.root, notebook);
+    const restored = loadPersistedAgentBundleSync(options.workspace.facts.root, notebook);
     const created: NotebookSlot = {
-      state: restored ?? emptyAgentState,
+      notebook,
+      state: restored?.state ?? emptyAgentState,
       abort: null,
+      runningPromise: null,
       httpConversation: { messages: [] },
-      checkpoints: new Map(),
+      checkpoints: new Map(restored?.checkpoints ?? []),
       saveGen: 0,
       saveQueue: Promise.resolve(),
     };
@@ -219,26 +216,30 @@ export function createAgentService(options: {
     return created;
   };
 
-  const persistState = (
-    notebook: string,
-    slot: NotebookSlot,
-    snapshot: AgentNotebookState,
-  ): Promise<void> => {
+  const persistState = (slot: NotebookSlot, snapshot: AgentNotebookState): Promise<void> => {
     const gen = ++slot.saveGen;
     const redact = options.workspace.redactor.view("file");
+    const targetRef = slot.notebook;
+    const checkpointsSnapshot = new Map(slot.checkpoints);
     slot.saveQueue = slot.saveQueue
       .then(async () => {
         if (slot.saveGen !== gen) return;
-        await savePersistedAgentState(options.workspace.facts.root, notebook, snapshot, redact);
+        await savePersistedAgentState(
+          options.workspace.facts.root,
+          targetRef,
+          snapshot,
+          redact,
+          checkpointsSnapshot,
+        );
       })
       .catch((error: unknown) => {
-        options.log.warn({ err: error, notebook }, "could not persist agent state");
+        options.log.warn({ err: error, notebook: targetRef }, "could not persist agent state");
       });
     return slot.saveQueue;
   };
 
-  const publish = (notebook: string, slot: NotebookSlot): void => {
-    options.bus.emit(notebook, "agent.state", slot.state);
+  const publish = (slot: NotebookSlot): void => {
+    options.bus.emit(slot.notebook, "agent.state", slot.state);
   };
 
   const pruneCheckpoints = (slot: NotebookSlot): void => {
@@ -249,15 +250,37 @@ export function createAgentService(options: {
   };
 
   const updateTurn = (
-    notebook: string,
     slot: NotebookSlot,
     runId: string,
     patch: (turn: AgentTurn) => AgentTurn,
   ): void => {
     const turns = slot.state.turns.map((t) => (t.id === runId ? patch(t) : t));
     slot.state = { ...slot.state, turns };
-    publish(notebook, slot);
+    publish(slot);
   };
+
+  const migrateNotebook = async (from: string, to: string): Promise<void> => {
+    if (from === to) return;
+    const existing = slots.get(from);
+    if (existing !== undefined) {
+      slots.delete(from);
+      existing.notebook = to;
+      slots.set(to, existing);
+      existing.saveQueue = existing.saveQueue
+        .then(() => movePersistedAgentState(options.workspace.facts.root, from, to))
+        .catch(() => undefined);
+      await existing.saveQueue;
+      publish(existing);
+    } else {
+      await movePersistedAgentState(options.workspace.facts.root, from, to);
+    }
+  };
+
+  const stopBusListen = options.bus.listen((event) => {
+    if (event.type === "notebook.moved") {
+      void migrateNotebook(event.data.path, event.data.to);
+    }
+  });
 
   return {
     providers: async () => {
@@ -285,18 +308,20 @@ export function createAgentService(options: {
     state: (notebook) => {
       const existing = slots.get(notebook);
       if (existing !== undefined) return existing.state;
-      const restored = loadPersistedAgentStateSync(options.workspace.facts.root, notebook);
+      const restored = loadPersistedAgentBundleSync(options.workspace.facts.root, notebook);
       if (restored === null) return emptyAgentState;
       const created: NotebookSlot = {
-        state: restored,
+        notebook,
+        state: restored.state,
         abort: null,
+        runningPromise: null,
         httpConversation: { messages: [] },
-        checkpoints: new Map(),
+        checkpoints: new Map(restored.checkpoints),
         saveGen: 0,
         saveQueue: Promise.resolve(),
       };
       slots.set(notebook, created);
-      return restored;
+      return restored.state;
     },
 
     prompt: async (request) => {
@@ -332,6 +357,8 @@ export function createAgentService(options: {
       }
 
       const scope = request.scope ?? settings["agent.scope"];
+      const settingToolMode: unknown = Reflect.get(settings, "agent.tools");
+      const toolMode: AgentToolMode = request.tools ?? (settingToolMode === "all" ? "all" : "core");
       const requestedModel = request.model?.trim();
       const configuredModel = settings["agent.model"]?.trim();
       const overrideModel =
@@ -360,6 +387,9 @@ export function createAgentService(options: {
       const preTurnCells = snapshotCells(notebookState.cells);
       const diagnostics = await options.workspace.language.diagnostics(nbRef).catch(() => []);
       const { errors } = session.errors();
+      const redactor = options.workspace.redactor;
+      const agentRedact = (text: string): string =>
+        !redactor.policy().reveals("agent") ? redactor.redact(text) : redactor.view("agent")(text);
       const hydratedMentions =
         request.mentions !== undefined && request.mentions.length > 0
           ? await hydrateMentions({
@@ -369,7 +399,7 @@ export function createAgentService(options: {
               diagnostics,
               errors: errors.map((e) => ({ cell: e.cell, error: e.error })),
               workspaceRoot: options.workspace.facts.root,
-              redact: options.workspace.redactor.view("agent"),
+              redact: agentRedact,
             })
           : [];
       const cliCommand = provider === "http" ? undefined : resolveNimboCliCommand();
@@ -384,6 +414,7 @@ export function createAgentService(options: {
           errors: errors.map((e) => ({ cell: e.cell, error: e.error })),
           scope,
           provider,
+          redact: agentRedact,
           ...(cliCommand === undefined ? {} : { cliCommand }),
           ...(priorTurns.length === 0 ? {} : { priorTurns }),
           ...(hydratedMentions.length === 0 ? {} : { mentions: hydratedMentions }),
@@ -420,7 +451,7 @@ export function createAgentService(options: {
         turns: [...slot.state.turns.slice(-(maxTurnsPerNotebook - 1)), newTurn],
       };
       pruneCheckpoints(slot);
-      publish(nbRef, slot);
+      publish(slot);
 
       let capturedSessionId: string | null = sessionPlan.resumeSessionId;
       const isActiveRun = (): boolean => slot.state.activeRunId === runId && slot.abort === abort;
@@ -431,7 +462,7 @@ export function createAgentService(options: {
         },
         onStepStart: (step: AgentStep): void => {
           if (!isActiveRun()) return;
-          updateTurn(nbRef, slot, runId, (turn) => {
+          updateTurn(slot, runId, (turn) => {
             const exists = turn.steps.some((s) => s.id === step.id);
             const steps = exists
               ? turn.steps.map((s) => (s.id === step.id ? step : s))
@@ -441,7 +472,7 @@ export function createAgentService(options: {
         },
         onStepDone: (id: string, status: "ok" | "error", detail?: string): void => {
           if (!isActiveRun()) return;
-          updateTurn(nbRef, slot, runId, (turn) => ({
+          updateTurn(slot, runId, (turn) => ({
             ...turn,
             steps: turn.steps.map((s) =>
               s.id === id ? { ...s, status, ...(detail === undefined ? {} : { detail }) } : s,
@@ -450,7 +481,7 @@ export function createAgentService(options: {
         },
         onText: (text: string, append: boolean): void => {
           if (!isActiveRun()) return;
-          updateTurn(nbRef, slot, runId, (turn) => ({
+          updateTurn(slot, runId, (turn) => ({
             ...turn,
             text: append ? `${turn.text}${text}` : text,
           }));
@@ -459,7 +490,7 @@ export function createAgentService(options: {
           if (!isActiveRun()) return;
           if (slot.state.activeCell !== cell) {
             slot.state = { ...slot.state, activeCell: cell };
-            publish(nbRef, slot);
+            publish(slot);
           }
         },
       };
@@ -485,6 +516,7 @@ export function createAgentService(options: {
           await runHttpAgent({
             settings,
             model: resolved.cliModel ?? null,
+            toolMode,
             systemPrompt,
             turnPrompt,
             dispatch: options.dispatch(),
@@ -501,10 +533,11 @@ export function createAgentService(options: {
             provider,
             binary,
             workspaceRoot: options.workspace.facts.root,
-            notebookPath: nbRef,
+            notebookPath: slot.notebook,
             systemPrompt,
             turnPrompt,
             scope,
+            toolMode,
             mcpConfigured,
             model: resolved.cliModel ?? null,
             effort: resolved.cliEffort ?? null,
@@ -525,10 +558,11 @@ export function createAgentService(options: {
               provider,
               binary,
               workspaceRoot: options.workspace.facts.root,
-              notebookPath: nbRef,
+              notebookPath: slot.notebook,
               systemPrompt: retryPrompts.systemPrompt,
               turnPrompt: retryPrompts.turnPrompt,
               scope,
+              toolMode,
               mcpConfigured,
               model: resolved.cliModel ?? null,
               effort: resolved.cliEffort ?? null,
@@ -542,82 +576,90 @@ export function createAgentService(options: {
         }
       };
 
-      void execute().then(
-        async () => {
-          if (!isActiveRun()) return;
-          const finishedAt = options.now().toISOString();
-          const changedCells = recordCheckpoint();
-          const turns = slot.state.turns.map((t) => {
-            if (t.id !== runId) return t;
-            const missing = extractMissingSecrets(t.text);
-            const steps = t.steps.map((s) =>
-              s.status === "running" ? { ...s, status: "ok" as const } : s,
-            );
-            return {
-              ...t,
-              status: "ok" as const,
-              endedAt: finishedAt,
-              steps,
-              ...(missing.length > 0 ? { missingSecrets: missing } : {}),
-              ...(changedCells.length > 0 ? { changedCells } : {}),
+      const runPromise = execute()
+        .then(
+          async () => {
+            if (!isActiveRun()) return;
+            const finishedAt = options.now().toISOString();
+            const changedCells = recordCheckpoint();
+            const turns = slot.state.turns.map((t) => {
+              if (t.id !== runId) return t;
+              const missing = extractMissingSecrets(t.text);
+              const steps = t.steps.map((s) =>
+                s.status === "running" ? { ...s, status: "ok" as const } : s,
+              );
+              return {
+                ...t,
+                status: "ok" as const,
+                endedAt: finishedAt,
+                steps,
+                ...(missing.length > 0 ? { missingSecrets: missing } : {}),
+                ...(changedCells.length > 0 ? { changedCells } : {}),
+              };
+            });
+            const nextState: AgentNotebookState = {
+              ...slot.state,
+              running: false,
+              activeRunId: null,
+              activeCell: null,
+              sessionId: capturedSessionId,
+              sessionProvider: capturedSessionId !== null || provider === "http" ? provider : null,
+              turns,
             };
-          });
-          const nextState: AgentNotebookState = {
-            ...slot.state,
-            running: false,
-            activeRunId: null,
-            activeCell: null,
-            sessionId: capturedSessionId,
-            sessionProvider: capturedSessionId !== null || provider === "http" ? provider : null,
-            turns,
-          };
-          await persistState(nbRef, slot, nextState);
-          if (!isActiveRun()) return;
-          slot.abort = null;
-          slot.state = nextState;
-          publish(nbRef, slot);
-        },
-        async (error: unknown) => {
-          if (!isActiveRun()) return;
-          const cancelled = abort.signal.aborted;
-          const message = error instanceof Error ? error.message : String(error);
-          if (!cancelled)
-            options.log.warn({ err: error, notebook: nbRef, provider }, "agent run failed");
-          const finishedAt = options.now().toISOString();
-          const changedCells = recordCheckpoint();
-          const finalStepStatus: "ok" | "error" = cancelled ? "ok" : "error";
-          const finalTurnStatus: "cancelled" | "error" = cancelled ? "cancelled" : "error";
-          const clearStaleSession =
-            !cancelled && sessionPlan.resumeSessionId !== null && isStaleSessionError(error);
-          const turns = slot.state.turns.map((t) => {
-            if (t.id !== runId) return t;
-            const steps = t.steps.map((s) =>
-              s.status === "running" ? { ...s, status: finalStepStatus } : s,
-            );
-            return {
-              ...t,
-              status: finalTurnStatus,
-              endedAt: finishedAt,
-              steps,
-              ...(cancelled ? {} : { error: message }),
-              ...(changedCells.length > 0 ? { changedCells } : {}),
+            await persistState(slot, nextState);
+            if (!isActiveRun()) return;
+            slot.abort = null;
+            slot.state = nextState;
+            publish(slot);
+          },
+          async (error: unknown) => {
+            if (!isActiveRun()) return;
+            const cancelled = abort.signal.aborted;
+            const message = error instanceof Error ? error.message : String(error);
+            if (!cancelled)
+              options.log.warn(
+                { err: error, notebook: slot.notebook, provider },
+                "agent run failed",
+              );
+            const finishedAt = options.now().toISOString();
+            const changedCells = recordCheckpoint();
+            const finalStepStatus: "ok" | "error" = cancelled ? "ok" : "error";
+            const finalTurnStatus: "cancelled" | "error" = cancelled ? "cancelled" : "error";
+            const clearStaleSession =
+              !cancelled && sessionPlan.resumeSessionId !== null && isStaleSessionError(error);
+            const turns = slot.state.turns.map((t) => {
+              if (t.id !== runId) return t;
+              const steps = t.steps.map((s) =>
+                s.status === "running" ? { ...s, status: finalStepStatus } : s,
+              );
+              return {
+                ...t,
+                status: finalTurnStatus,
+                endedAt: finishedAt,
+                steps,
+                ...(cancelled ? {} : { error: message }),
+                ...(changedCells.length > 0 ? { changedCells } : {}),
+              };
+            });
+            const nextState: AgentNotebookState = {
+              ...slot.state,
+              running: false,
+              activeRunId: null,
+              activeCell: null,
+              ...(clearStaleSession ? { sessionId: null, sessionProvider: null } : {}),
+              turns,
             };
-          });
-          const nextState: AgentNotebookState = {
-            ...slot.state,
-            running: false,
-            activeRunId: null,
-            activeCell: null,
-            ...(clearStaleSession ? { sessionId: null, sessionProvider: null } : {}),
-            turns,
-          };
-          await persistState(nbRef, slot, nextState);
-          if (!isActiveRun()) return;
-          slot.abort = null;
-          slot.state = nextState;
-          publish(nbRef, slot);
-        },
-      );
+            await persistState(slot, nextState);
+            if (!isActiveRun()) return;
+            slot.abort = null;
+            slot.state = nextState;
+            publish(slot);
+          },
+        )
+        .finally(() => {
+          if (slot.runningPromise === runPromise) slot.runningPromise = null;
+        });
+      slot.runningPromise = runPromise;
 
       return { runId, provider, scope };
     },
@@ -638,9 +680,9 @@ export function createAgentService(options: {
         slot.checkpoints.clear();
         slot.saveGen += 1;
         slot.state = emptyAgentState;
-        publish(notebook, slot);
+        publish(slot);
         slot.saveQueue = slot.saveQueue
-          .then(() => deletePersistedAgentState(options.workspace.facts.root, notebook))
+          .then(() => deletePersistedAgentState(options.workspace.facts.root, slot.notebook))
           .catch(() => undefined);
         await slot.saveQueue;
       } else {
@@ -652,9 +694,9 @@ export function createAgentService(options: {
     revertTurn: async (notebook, runId) => {
       const session = await options.workspace.notebooks.require(notebook);
       const nbRef = session.ref;
-      const slot = slots.get(nbRef);
-      const turn = slot?.state.turns.find((t) => t.id === runId);
-      if (slot === undefined || turn === undefined) {
+      const slot = slotOf(nbRef);
+      const turn = slot.state.turns.find((t) => t.id === runId);
+      if (turn === undefined) {
         throw new JsnbError({
           name: "NotFound",
           message: `Agent turn "${runId}" was not found for this notebook.`,
@@ -677,9 +719,11 @@ export function createAgentService(options: {
       const currentIds = new Set(session.state().cells.map((c) => c.id));
       const beforeById = new Map(checkpoint.beforeCells.map((c) => [c.id, c]));
       const deletedSet = new Set(checkpoint.deletedIds);
+      const afterStamps = checkpoint.afterStamps;
+      const skipped: CellId[] = [];
       let reverted = 0;
 
-      // 1. Re-add cells deleted during this turn in their original order.
+      // 1. Re-add cells deleted during this turn in their original order, preserving all non-lastEdit metadata.
       for (let i = 0; i < checkpoint.beforeCells.length; i++) {
         const entry = checkpoint.beforeCells[i];
         if (entry === undefined || !deletedSet.has(entry.id) || currentIds.has(entry.id)) continue;
@@ -692,47 +736,73 @@ export function createAgentService(options: {
           }
         }
         session.add({ id: entry.id, type: entry.type, source: entry.source, after }, editor);
-        const metaRestore: Record<string, unknown> = {};
-        if (entry.meta.title !== undefined) metaRestore.title = entry.meta.title;
-        if (entry.meta.manual !== undefined) metaRestore.manual = entry.meta.manual;
-        if (Object.keys(metaRestore).length > 0) {
-          session.update({ cell: entry.id, meta: metaRestore }, editor);
+        const restMeta = Object.fromEntries(
+          Object.entries(entry.meta).filter(([key]) => key !== "lastEdit"),
+        );
+        if (Object.keys(restMeta).length > 0) {
+          session.update({ cell: entry.id, meta: restMeta }, editor);
         }
         currentIds.add(entry.id);
         reverted += 1;
       }
 
-      // 2. Restore cells edited during this turn to their pre-turn source and type.
+      // 2. Restore cells edited during this turn only if unmodified since the turn ended.
       const currentById = new Map(session.state().cells.map((c) => [c.id, c]));
       for (const id of checkpoint.editedIds) {
         const before = beforeById.get(id);
         const current = currentById.get(id);
         if (before === undefined || current === undefined) continue;
+        const stamp = afterStamps?.[id];
+        if (
+          stamp !== undefined &&
+          (textHash(current.source) !== stamp.hash || current.type !== stamp.type)
+        ) {
+          skipped.push(id);
+          continue;
+        }
         if (current.source !== before.source || current.type !== before.type) {
           session.update({ cell: id, source: before.source, type: before.type }, editor);
           reverted += 1;
         }
       }
 
-      // 3. Delete cells added during this turn.
+      // 3. Delete cells added during this turn only if unmodified since the turn ended.
       for (const id of checkpoint.addedIds) {
-        if (!currentIds.has(id)) continue;
+        const current = currentById.get(id);
+        if (!currentIds.has(id) || current === undefined) continue;
+        const stamp = afterStamps?.[id];
+        if (
+          stamp !== undefined &&
+          (textHash(current.source) !== stamp.hash || current.type !== stamp.type)
+        ) {
+          skipped.push(id);
+          continue;
+        }
         session.remove(id);
         currentIds.delete(id);
         reverted += 1;
       }
 
-      updateTurn(nbRef, slot, runId, (t) => ({ ...t, reverted: true }));
-      await persistState(nbRef, slot, slot.state);
+      if (skipped.length > 0) {
+        options.log.warn(
+          { notebook: nbRef, runId, skipped },
+          "revertTurn skipped cells modified after the turn finished",
+        );
+      }
+
+      if (reverted > 0 || skipped.length === 0) {
+        updateTurn(slot, runId, (t) => ({ ...t, reverted: true }));
+        await persistState(slot, slot.state);
+      }
       return { reverted };
     },
 
     acceptTurn: async (notebook, runId) => {
       const session = await options.workspace.notebooks.require(notebook);
       const nbRef = session.ref;
-      const slot = slots.get(nbRef);
-      const turn = slot?.state.turns.find((t) => t.id === runId);
-      if (slot === undefined || turn === undefined) {
+      const slot = slotOf(nbRef);
+      const turn = slot.state.turns.find((t) => t.id === runId);
+      if (turn === undefined) {
         throw new JsnbError({
           name: "NotFound",
           message: `Agent turn "${runId}" was not found for this notebook.`,
@@ -749,7 +819,7 @@ export function createAgentService(options: {
         }
       }
       if (accepted > 0) {
-        await persistState(nbRef, slot, slot.state);
+        await persistState(slot, slot.state);
       }
       return { accepted };
     },
@@ -760,12 +830,36 @@ export function createAgentService(options: {
       return result;
     },
 
-    close: () => {
-      for (const slot of slots.values()) {
+    moveNotebook: (from, to) => migrateNotebook(from, to),
+
+    removeNotebook: async (notebook) => {
+      const slot = slots.get(notebook);
+      if (slot !== undefined) {
         slot.abort?.abort();
         slot.abort = null;
         slot.checkpoints.clear();
+        slots.delete(notebook);
+        await slot.saveQueue.catch(() => undefined);
       }
+      await deletePersistedAgentState(options.workspace.facts.root, notebook);
+    },
+
+    close: async () => {
+      stopBusListen();
+      const pending: Promise<void>[] = [];
+      for (const slot of slots.values()) {
+        slot.abort?.abort();
+        slot.abort = null;
+        if (slot.runningPromise !== null) pending.push(slot.runningPromise);
+        pending.push(slot.saveQueue);
+      }
+      if (pending.length > 0) {
+        await Promise.race([
+          Promise.allSettled(pending),
+          new Promise<void>((resolve) => setTimeout(resolve, 4000).unref()),
+        ]);
+      }
+      for (const slot of slots.values()) slot.checkpoints.clear();
       slots.clear();
     },
   };

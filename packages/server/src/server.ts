@@ -193,13 +193,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     // the stop sequence; each step runs even when an earlier one failed, which is logged
     const shutdown = async (): Promise<void> => {
       const steps: readonly (readonly [string, () => Promise<void>])[] = [
-        [
-          "stop running agent turns",
-          () => {
-            agent.close();
-            return Promise.resolve();
-          },
-        ],
+        ["stop running agent turns", () => agent.close()],
         ["close the notebooks", () => workspace.close()],
         ["write the tutorial's progress", () => tutorial.close()],
         ["close the sockets and the listener", () => http.close()],

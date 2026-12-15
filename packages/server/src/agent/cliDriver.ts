@@ -1,5 +1,6 @@
 // Local authenticated CLI agent driver (Claude Code, Antigravity CLI, Cursor, Codex, Gemini CLI, Grok, OpenCode)
 // wired to Nimbo's MCP server and/or live Nimbo CLI.
+import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -21,6 +22,8 @@ export type DriverCallbacks = {
   readonly onActiveCell: (cell: CellId | null) => void;
 };
 
+export type AgentToolMode = "core" | "all";
+
 export type CliRunInput = {
   readonly provider: Exclude<AgentProviderId, "http">;
   readonly binary: string;
@@ -29,6 +32,7 @@ export type CliRunInput = {
   readonly systemPrompt: string;
   readonly turnPrompt: string;
   readonly scope: AgentScope;
+  readonly toolMode?: AgentToolMode;
   readonly mcpConfigured?: boolean;
   readonly model?: string | null;
   readonly effort?: string | null;
@@ -515,14 +519,32 @@ export function buildCliArgs(
   }
 }
 
+function signalTree(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (process.platform !== "win32" && child.pid !== undefined) {
+    try {
+      process.kill(-child.pid, signal);
+      return;
+    } catch {
+      // Process group already exited; fall through to direct kill.
+    }
+  }
+  try {
+    child.kill(signal);
+  } catch {
+    // Child already gone.
+  }
+}
+
 /** Runs a local authenticated CLI agent against this workspace's Nimbo daemon / MCP server. */
 export async function runCliAgent(input: CliRunInput): Promise<void> {
-  const mcp = resolveMcpCommand();
+  const toolMode: AgentToolMode = input.toolMode ?? "core";
+  const mcp = resolveMcpCommand(toolMode);
   const tempDir = await mkdtemp(join(tmpdir(), "nimbo-agent-"));
   const mcpConfigPath = join(tempDir, "mcp-config.json");
   const mcpEnv: Record<string, string> = {
     NIMBO_NOTEBOOK: input.notebookPath,
     NIMBO_AGENT: input.provider,
+    NIMBO_MCP_TOOLS: toolMode,
   };
   const mcpJson = {
     mcpServers: {
@@ -546,10 +568,12 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
       }
       const child = spawn(input.binary, args, {
         cwd: input.workspaceRoot,
+        detached: process.platform !== "win32",
         env: {
           ...process.env,
           NIMBO_NOTEBOOK: input.notebookPath,
           NIMBO_AGENT: input.provider,
+          NIMBO_MCP_TOOLS: toolMode,
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -561,16 +585,19 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
       let killTimer: ReturnType<typeof setTimeout> | undefined;
 
       const onAbort = (): void => {
-        child.kill("SIGTERM");
+        signalTree(child, "SIGTERM");
         killTimer = setTimeout(() => {
-          child.kill("SIGKILL");
+          signalTree(child, "SIGKILL");
         }, 2000);
+        killTimer.unref();
       };
       input.signal.addEventListener("abort", onAbort, { once: true });
 
       const cleanup = (): void => {
         input.signal.removeEventListener("abort", onAbort);
         if (killTimer !== undefined) clearTimeout(killTimer);
+        // Clean up any surviving grandchild processes (e.g. spawned `nimbo mcp`) in this process group.
+        signalTree(child, "SIGTERM");
       };
 
       const dispatchLine = (line: string): void => {
