@@ -1,0 +1,164 @@
+# Changelog
+
+All notable changes to **nimbo** are documented in this file.
+
+## [0.7.0]
+
+### New
+
+- **UI Agent tool mode toggle**: Switch between **Safe tools** (curated 26-tool allowlist) and **Full tools** (all notebook commands) directly in the Agent chat panel, backed by the user-only `agent.tools` setting.
+- **Strict MCP `--tools=core` enforcement**: MCP `tools/call` now strictly rejects commands outside the 26-tool core allowlist when running in default safe mode, and rejects invalid `--tools` values with exit code 2.
+- **Redesigned notebook tabs & aligned workbench chrome**: Seamless tonal notebook tabs flush with the toolbar below, crisp top ink indicator and notebook icons, and unified top alignment across the left activity bar, Explorer/Inspector headers, tab bar, Settings/Diff tabs, and collapsed Inspector rail.
+
+### Security
+
+- **Hardened `createJsExprEngine` worker isolation**: Isolated JSON JS expression evaluation inside terminating dual workers (`node:vm` on Node + locked Web Worker in the browser) with strict lexical validation, timeout/abort termination + respawn, sandbox-escape blocking, and non-mutating input guarantees.
+- **UI anti-spoofing & `Origin: null` boundary**: `X-Jsnb-Client: ui` now requires both the daemon page cookie and same-origin headers on `/rpc` and `/outputs/`; URL normalization runs before the `Origin: null` guard so traversal paths like `/n/../rpc` are blocked with 403 while webhook routes under `/n/` remain reachable.
+- **Scoped `/npm/` permissions & secret redaction**: Scoped `--allow-fs-read` and identifier validation for `/npm/` CJS/Vue probe workers; streaming `streamCut` holds back partial AWS `AKIA...` keys, key prefixes, `.env` secrets, and custom patterns even when `secrets.showInOutputs` is enabled so split chunks stay masked for agents, CLI, and exports; fixed secret-pattern ReDoS, binary redaction, `.env` `\r` escaping, and Live Agent secret redaction.
+
+### Performance
+
+- **Output Viewer scaling for large datasets**: Virtualized `ValueRaw` with bounded iterative serialization, iterative 5k-depth tree flattening/search with a 25k Expand All cap, lazy CSV serialization with sampled eligibility checks, lazy ECharts payload preparation with `zoomOnMouseWheel: "shift"`, `Set`-based grid selection, and cached date parsing during grid sorts.
+- **Runtime & UI responsiveness**: Coalesced reactive control scheduling (`createControlScheduler`), reduced reconnect RPC traffic via `notebook.get` sequence hydration, cached language service `activeConfig()`, and singleton Prettier formatting.
+
+### Fixed
+
+- **Kernel, Transform & Language**: Fixed Node 24 static `.json` imports (`with { type: "json" }`), SQLite queries starting with `--` comments, CSV leading-zero strings / >53-bit integers / quoted whitespace / duplicate header deduplication, streaming UTF-8 `stdio` decoding, superseded run byte budgets, `disposeCell` RPC cleanup, symlinked workspace hooks, `export { fn }` dependency tracking, trailing type declarations preserving return values, TSX/hoisted `var`/aliased-bridge language scans, and external-file rename.
+- **Server, Client & CLI**: Preserved sidecar state across reloads and external edits, added pre-body route existence checks, hardened `git.ts` with `--no-optional-locks` and timeouts, added POSIX process-group cleanup and persisted checkpoints for Live Agent runs, capped retained outputs and reaped idle sessions, fixed CLI `--color` + `--json` flag ordering, `export <file> --json` file writes, and `doctor` executable checks.
+- **UI & Runtime-Web**: Consolidated UI styles into a single `index-*.css` bundle and restored Tailwind v4 `@theme` scales, fixed `display.div()` listener leaks on re-runs, awaited `display.mermaid()`/`display.react()` snapshots, fixed Firefox/Safari stack parsing, fixed App Mode error display and warm-server skips, and fixed CodeMirror recycling undo/selection and pinned query re-runs on `source.json` updates.
+
+## [0.6.0]
+
+### New
+
+- **Update checker & `updates.mode` setting**: Background version check against GitHub Releases with configurable `updates.mode` (`notify` or `off`), compact About dialog, and dismissible update notice.
+- **Read-only Git info & diff view**: Inspect repository branch/status and open read-only diffs directly inside the workbench.
+- **Long-cell scroll jump & inline tab rename**: Jump back to the top of long cells while scrolling, double-click notebook tabs to rename inline, subtle muted dirty-dot indicator, and case-sensitivity icon in Search.
+
+### Improved
+
+- **Live Agent polish**: Refined live step display, 3-dot working pulse, clearer tooltips, and provider icons across Claude Code, Codex, Gemini CLI, Cursor, and Antigravity.
+
+### Fixed
+
+- Fixed positional arguments in `nimbo check` and `nimbo errors`, agent step detail rendering, and stuck dirty-state indicators.
+
+## [0.5.2]
+
+### Fixed
+
+- Removed tooltip pointer arrows app-wide and switched Result Footer actions to compact icon buttons.
+- Prevented light/dark theme flash across page navigations and aligned `nimbo` local storage keys.
+
+## [0.5.1]
+
+### New
+
+- **Split Packages and Secrets panels**: Separated Packages and Secrets into dedicated sidebar views with a debounced package search loader.
+- **Center-column notebook tabs & Quick Switcher**: Moved notebook tabs above the notebook toolbar with a unified search-or-create Quick Switcher.
+- **Streamlined Agent panel**: Compact Agent header with grouped model effort picker, `/` slash command menu, collapsible execution steps, and concise app-context prompts.
+
+### Fixed
+
+- Rendered continuous depth-colored indent guides across multi-line code cells.
+
+## [0.5.0]
+
+### New
+
+- **Interactive Agent chat panel**: Replaced the floating composer with a full sidebar Agent chat panel supporting provider-aware sessions, live model lists, `@` mentions, turn undo, persisted chat history, and scoped MCP configuration.
+- **Multi-notebook tabs & Quick Switcher**: Open, switch, and manage multiple notebooks concurrently without stopping kernels.
+- **Lazy ECharts charts & 1-click table charts**: Added `display.chart()` powered by lazy-loaded ECharts plus 1-click charting from tabular outputs.
+- **Parameterized runs & data file drag-and-drop**: Pass parameters to `nimbo run` and drag-and-drop data files directly into notebooks.
+- **Local server module hot-reload**: Hot-reload local workspace server modules with transitive cell invalidation.
+- **Workspace `tsconfig.json` & Markdown export**: Language service honors workspace `tsconfig.json`; added rendered Markdown export.
+- **1-click Copy Node Inspector URL**: Toolbar button to copy the active Node inspector URL for DevTools/VS Code/Cursor.
+
+### Performance & Refactors
+
+- Recycled off-screen CodeMirror editors to keep large notebooks fast and memory-light.
+- Simplified `/npm/` bundler modules and hardened corporate Artifactory / registry support.
+
+## [0.4.4]
+
+### New
+
+- Added `nimbo upgrade` (alias `nimbo update`) CLI command to upgrade nimbo cleanly from the terminal.
+
+### Fixed
+
+- Broke an infinite `agent.state` reactive watcher loop in the UI and added UI responsiveness Playwright regression checks.
+- Ignored `.nimbo.ts` files in Prettier and fixed command summary and release metadata handling.
+
+## [0.4.3]
+
+### New
+
+- Added top-bar App Mode toggle, fixed App Mode auto-run on open, and exposed all 4 export formats (`html`, `htmlApp`, `ts`, `markdown`).
+
+### Changed
+
+- Converted all shipped examples to the `.nimbo.ts` plain-text notebook format and removed user-facing `.jsnb` references.
+
+## [0.4.2]
+
+### New
+
+- Added skills.sh-style CLI auto-detection and Antigravity CLI (`agy`) support in the Live In-UI Agent.
+- Minimized floating AI chat to a corner toggle and added Help / Command Palette settings search.
+
+### Improved
+
+- Modernized runtime baseline for Node 24+ LTS and parallelized CI and Vitest execution.
+
+## [0.4.1]
+
+### Fixed
+
+- Fixed global `npm install` of `bundleDependencies` in the published `nimbo` tarball and updated CI/Release tarball smoke checks.
+- Supported Node 22/24 in CI with Playwright Chromium installed for client realm tests.
+- Updated README bento grid and documentation for v0.4.
+
+## [0.4.0]
+
+### New
+
+- **Plain-text `.nimbo.ts` format & `.nimbo/` sidecar**: Notebooks are stored as clean TypeScript files with execution state kept in gitignored `.nimbo/state` (migrated metadata folder from `.jsnb` to `.nimbo`).
+- **Live In-UI Agent**: Chat with local coding CLIs (auto-detected) or HTTP providers directly inside the notebook UI, plus inline cell prompt bar.
+- **App Mode, `display.chart`, reactive controls & JS expression queries**: Present notebooks as interactive apps without code chrome, mount JSX/React elements automatically, wire cross-cell reactive controls, and query JSON outputs with JS expressions.
+- **Built-in SQLite (`sql`) & `display.http` inspector**: Query in-memory/CSV/workspace data with Node's built-in `node:sqlite` and inspect HTTP requests/responses visually.
+- **First-class TSX/JSX, `.css` imports & Pele Mermaid rendering**: Import `.tsx`/`.jsx`/`.css` directly, render Mermaid diagrams with Pele in live cells and static HTML exports, and export via `--app` and `--ts`.
+- **Zero-dependency cell formatting**: Added built-in TS/TSX formatting with `editor.formatOnRun`.
+- **Standalone npm & Homebrew distribution**: Added `tools/pack-npm.mjs` and automated GitHub Release / npm / Homebrew tap publishing.
+
+### Improved
+
+- Curated default MCP tools to the core set and deduplicated the daemon client.
+- Prefixed all CSS custom properties with `--nimbo-` and optimized transform, dependency graph, language service, and UI scaling.
+- Hot-reloaded transitive workspace modules and marked dependent cells stale automatically.
+- Streamlined the codebase by removing DuckDB/jq-wasm engines, vendored DAP/js-debug UI, in-browser Git GUI, custom Node version manager, and custom binary updater in favor of Node built-ins and standard npm/Homebrew distribution.
+
+### Fixed
+
+- Resolved atomic write races, route XSS, token leaks, secret redaction gaps, browser layout/focus issues, and App Mode tooltips.
+
+## [0.1.1]
+
+### New
+
+- **MCP Bundle (`.mcpb`) & MCP Registry listing**: Added cross-platform MCPB packaging (`nimbo-mcp-<version>.mcpb`) and automated `io.github.7sStudio/nimbo` publishing to the official MCP Registry, with matching `serverInfo` metadata in `nimbo mcp`.
+
+### Docs & Tooling
+
+- Added README bento feature overview, Jupyter comparison, Homebrew tap install instructions, table of contents, release/CI badges, and `llms.txt`.
+- Updated release workflow GitHub Actions to Node 24-compatible major versions.
+
+## [0.1.0]
+
+### New
+
+- **Initial public release of nimbo**: Local JavaScript/TypeScript notebook with a Node.js server kernel, browser client realm, typed server↔client RPC bridge, HTTP `route()` handlers, interactive Output Viewer, `.env` secret redaction, TypeScript IntelliSense across cells, `nimbo` CLI, and `nimbo mcp` server.
+
+### Fixed
+
+- Left `F5` to the browser unless paused in the debugger, aligned virtual module and internal names to `nimbo`, and fixed release workflow caching and build setup.
