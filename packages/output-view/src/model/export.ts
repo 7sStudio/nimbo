@@ -3,14 +3,13 @@
 import type { Path } from "@jsnb/core";
 
 import { stripAnsi } from "./ansi.js";
-import { jsonText, toCSV } from "./csv.js";
+import { canExportCsv, jsonText, toCSV } from "./csv.js";
 import { displayJson } from "./detect.js";
 import type { HtmlOptions } from "./html.js";
 import { toHTML } from "./html.js";
 import { toLiteral } from "./literal.js";
 import type { ViewInput } from "./output.js";
 import { toPlain } from "./plain.js";
-import { gridOf } from "./records.js";
 import { resolve } from "./wire.js";
 
 export type ExportFormat = "json" | "ndjson" | "csv" | "text" | "html" | "js";
@@ -51,7 +50,7 @@ export function exportFormats(input: ViewInput): readonly ExportFormat[] {
   const value = valueOf(input);
   if (input.kind === "error") return ["json", "text", "html"];
   if (value === undefined) return ["text", "html"];
-  const csv: ExportFormat[] = gridOf(value.json) ? ["csv"] : [];
+  const csv: ExportFormat[] = canExportCsv(value.json) ? ["csv"] : [];
   return input.kind === "event"
     ? ["json", "js", "text", "html"]
     : ["json", "ndjson", ...csv, "js", "text", "html"];
