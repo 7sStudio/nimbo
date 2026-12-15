@@ -28,7 +28,7 @@ export function unicodeOn(env: Readonly<Record<string, string | undefined>>): bo
 type Choice = { readonly label: string; readonly hint?: string };
 type Toggle = Choice & { readonly checked: boolean };
 
-export type Progress = {
+type Progress = {
   /** `done` bytes (or steps) out of the total given at the start. */
   readonly update: (done: number) => void;
   /** Ends the line with its final state. */
@@ -76,16 +76,8 @@ export type Screen = {
 
 export type ScreenOptions = { readonly yes?: boolean; readonly json?: boolean };
 
-/** `path` as a word to paste in a shell: from `~` when under the home folder and plain, else single-quoted. */
-export function shellWord(path: string, home: string): string {
-  const plain = /^[\w@%+=:,./-]+$/u.test(path);
-  if (plain && home !== "" && path.startsWith(`${home}/`))
-    return `~/${path.slice(home.length + 1)}`;
-  return plain ? path : `'${path.replaceAll("'", "'\\''")}'`;
-}
-
 /** Megabytes with one decimal under 10, else whole: `4.2 MB`, `45 MB`. */
-export function megabytes(bytes: number): string {
+function megabytes(bytes: number): string {
   const mb = bytes / 1_000_000;
   return `${mb < 10 ? mb.toFixed(1) : String(Math.round(mb))} MB`;
 }

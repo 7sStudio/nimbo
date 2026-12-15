@@ -33,6 +33,16 @@ describe("parseExportFormat", () => {
   it("rejects unknown --format values with InvalidArguments", () => {
     expect(() => parseExportFormat("pdf", {}, undefined)).toThrow(InvalidArguments);
   });
+
+  it("rejects conflicting format flags with InvalidArguments", () => {
+    expect(() => parseExportFormat(undefined, { markdown: true, ts: true }, undefined)).toThrow(
+      InvalidArguments,
+    );
+    expect(() => parseExportFormat("ts", { markdown: true }, undefined)).toThrow(InvalidArguments);
+    expect(() => parseExportFormat(undefined, { html: true, ts: true }, undefined)).toThrow(
+      InvalidArguments,
+    );
+  });
 });
 
 describe("exportShortcut", () => {
@@ -47,5 +57,17 @@ describe("exportShortcut", () => {
   it("rejects an invalid --format argument at runtime", async () => {
     const io = testIo({ cwd: "/" });
     await expect(exportShortcut.run(["--format", "docx"], io)).rejects.toThrow(InvalidArguments);
+  });
+
+  it("rejects conflicting --app / --no-outputs / --ts / --markdown combinations", async () => {
+    const io = testIo({ cwd: "/" });
+    await expect(exportShortcut.run(["--app", "--no-outputs"], io)).rejects.toThrow(
+      InvalidArguments,
+    );
+    await expect(exportShortcut.run(["--app", "--ts"], io)).rejects.toThrow(InvalidArguments);
+    await expect(exportShortcut.run(["--markdown", "--ts"], io)).rejects.toThrow(InvalidArguments);
+    await expect(exportShortcut.run(["--format", "htmlApp", "--no-outputs"], io)).rejects.toThrow(
+      InvalidArguments,
+    );
   });
 });

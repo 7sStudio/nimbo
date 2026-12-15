@@ -56,14 +56,6 @@ export class Cancelled extends JsnbError {
   }
 }
 
-/** A no at a question whose answer the command has already said what it means ("Nothing was removed."): exit 0. */
-export class Declined extends JsnbError {
-  declare readonly data: { readonly command: string };
-  constructor(data: { readonly command: string }, options: Cause = {}) {
-    super({ name: "Declined", message: "Declined.", data, ...options });
-  }
-}
-
 /** Ctrl-C at a question the CLI asked with the terminal in raw mode: nothing was sent (exit 130, as for SIGINT). */
 export class Interrupted extends JsnbError {
   declare readonly data: { readonly command: string };

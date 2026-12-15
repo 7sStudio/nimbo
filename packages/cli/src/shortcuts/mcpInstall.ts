@@ -12,7 +12,7 @@ import { productName } from "@jsnb/core";
 import { InvalidArguments } from "../errors/cli.js";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
-import type { Agent, AgentId, Launch, Registration } from "../install/agents.js";
+import type { Agent, AgentId, Launch } from "../install/agents.js";
 import {
   agentIds,
   agents,
@@ -35,13 +35,13 @@ const run = promisify(execFile);
 
 const help = `${productName} mcp install: register the MCP server with your agents
 
-Finds Claude Code, VS Code, Cursor and Claude Desktop, asks which to register "${productName} mcp" with (those
+Finds Claude Code, VS Code, Cursor, Claude Desktop, Antigravity and OpenCode, asks which to register "${productName} mcp" with (those
 found are chosen), and for Claude Code in which scope; shows what it will run or write, then does it. An entry
 already there with another command is kept unless you agree to replace it (--replace). It prints the JSON entry
 for any other client. The server finds the workspace from the folder the agent runs it in.
 
 Flags:
-  --agent <ids>      only these, comma-separated: claude-code, vscode, cursor, claude-desktop
+  --agent <ids>      only these, comma-separated: claude-code, vscode, cursor, claude-desktop, antigravity, opencode
   --scope <scope>    Claude Code's scope: user (default), project or local
   --replace          replace an entry that runs another command
   --print            only print the commands and the JSON, change nothing
@@ -143,12 +143,33 @@ const mayReplace = (context: Context, label: string): Promise<boolean> =>
     { default: false, fallback: context.replace },
   );
 
+/** Checks whether `claude mcp get` output matches the exact command and arguments of `server`. */
+export function claudeEntryMatches(output: string, server: Launch): boolean {
+  const commandMatch = /^\s*Command:\s*(.+?)\s*$/imu.exec(output);
+  if (commandMatch !== null) {
+    if (commandMatch[1] !== server.command) return false;
+    const argsMatch = /^\s*Args:\s*(.*?)\s*$/imu.exec(output);
+    const actualArgs = argsMatch?.[1]?.trim() ?? "";
+    return actualArgs === server.args.join(" ");
+  }
+  const needle = [server.command, ...server.args].join(" ");
+  let offset = 0;
+  for (;;) {
+    const index = output.indexOf(needle, offset);
+    if (index === -1) return false;
+    const before = index === 0 ? " " : output[index - 1];
+    const after = index + needle.length === output.length ? " " : output[index + needle.length];
+    if (/\s/u.test(before ?? "") && /\s/u.test(after ?? "")) return true;
+    offset = index + 1;
+  }
+}
+
 async function registerClaude(context: Context, agent: Agent): Promise<Result> {
   const { io, server, scope } = context;
   const claude = agent.command ?? "claude";
   const existing = await tryRun(claude, ["mcp", "get", productName], io);
   if (existing.ok) {
-    if (existing.output.includes(server.command)) return already;
+    if (claudeEntryMatches(existing.output, server)) return already;
     if (!(await mayReplace(context, "Claude Code"))) return kept;
     await tryRun(claude, ["mcp", "remove", "--scope", scope, productName], io);
   }
@@ -223,38 +244,6 @@ async function register(context: Context, agent: Agent): Promise<Result> {
   return agent.id === "claude-code" ? registerClaude(context, agent) : registerFile(context, agent);
 }
 
-async function unregisterClaude(io: Io, agent: Agent, registration: Registration): Promise<string> {
-  if (agent.command === undefined) return `${agent.label}: claude is not on PATH any more`;
-  const scope = registration.scope ?? "user";
-  const removed = await tryRun(agent.command, ["mcp", "remove", "--scope", scope, productName], io);
-  return removed.ok
-    ? `${agent.label}: removed (${scope} scope)`
-    : `${agent.label}: not there any more`;
-}
-
-/** Takes the product's entry out of what `registration` made; a line saying what was done. */
-export async function unregister(io: Io, registration: Registration): Promise<string> {
-  const agent = agents(io.env, io.platform).find((known) => known.id === registration.agent);
-  if (agent === undefined) return "";
-  if (registration.agent === "claude-code") return unregisterClaude(io, agent, registration);
-  const file = registration.file ?? agent.file ?? "";
-  const key = agent.key ?? "mcpServers";
-  const config = await readConfig(file);
-  const leftAlone = `${agent.label}: ${file} is not valid JSON, left alone: remove "${productName}" from "${key}" by hand`;
-  if (config === undefined) return leftAlone;
-  const entry = entryIn(config, key);
-  if (entry === undefined) return `${agent.label}: not there any more`;
-  if (!sameEntry(entry, { command: registration.command, args: ["mcp"] }))
-    return `${agent.label}: the entry runs another command now, left alone`;
-  const outcome = await writeEntry(file, key, undefined).catch(() => "unwritable" as const);
-  return {
-    unparsable: leftAlone,
-    unwritable: `${agent.label}: ${file} could not be written: remove "${productName}" from "${key}" by hand`,
-    changed: `${agent.label}: removed`,
-    unchanged: `${agent.label}: removed`,
-  }[outcome];
-}
-
 function chosenIds(value: string | undefined): readonly AgentId[] | undefined {
   if (value === undefined) return undefined;
   const ids = value.split(",").map((id) => id.trim());
@@ -284,8 +273,22 @@ async function printOnly(io: Io, server: Launch, scope: string, json: boolean): 
     `  claude ${claudeArgs(scope, server).map(quoted).join(" ")}`,
     "VS Code:",
     `  code --add-mcp '${vscodeArg(server)}'`,
-    "Claude Desktop (claude_desktop_config.json), Cursor (~/.cursor/mcp.json) and other clients:",
+    "Claude Desktop (claude_desktop_config.json), Cursor (~/.cursor/mcp.json), Antigravity (~/.gemini/config/mcp_config.json) and other clients:",
     snippet(server),
+    "OpenCode (~/.config/opencode/opencode.json):",
+    JSON.stringify(
+      {
+        mcp: {
+          [productName]: {
+            type: "local",
+            command: [server.command, ...server.args],
+            enabled: true,
+          },
+        },
+      },
+      null,
+      2,
+    ),
   ];
   await write(io.stdout, `${lines.join("\n")}\n`);
 }

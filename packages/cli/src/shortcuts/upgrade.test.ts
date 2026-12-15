@@ -55,10 +55,18 @@ describe("detectInstallMethod", () => {
     ).toEqual({ method: "npm", command: "npm", args: ["install", "-g", "nimbo@latest"] });
   });
 
-  it("identifies a local source checkout", () => {
+  it("identifies a local source checkout and does not misclassify npx or project-local installs as global npm", () => {
     expect(
       detectInstallMethod("/Users/dev/Developer/jsnotebook/packages/cli/dist/shortcuts/upgrade.js"),
     ).toEqual({ method: "source", command: "", args: [] });
+    expect(
+      detectInstallMethod("/Users/dev/.npm/_npx/1234abcd/node_modules/nimbo/dist/main.js"),
+    ).toEqual({ method: "source", command: "", args: [] });
+    expect(detectInstallMethod("/Users/dev/my-app/node_modules/nimbo/dist/main.js")).toEqual({
+      method: "source",
+      command: "",
+      args: [],
+    });
   });
 });
 
