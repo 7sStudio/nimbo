@@ -105,7 +105,9 @@ function outcomeOf(
     const { cell, index } = definer;
     return { kind: "error", error: new NotExported({ name, cell, index }) };
   }
-  if (live.has(name)) return { kind: "error", error: new NotExported({ name }) };
+  if (live.has(name) || state.removed.has(name)) {
+    return { kind: "error", error: new NotExported({ name }) };
+  }
   return { kind: "page" };
 }
 

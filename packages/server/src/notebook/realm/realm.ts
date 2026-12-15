@@ -79,6 +79,11 @@ const without = (entries: readonly ExportEntry[], names: readonly ExportEntry[])
 /** Keeps the kernel's exports, and those a kernel had when it went until a kernel makes them again. */
 function hookExports(context: SessionContext, state: RealmState): void {
   context.hooks.exports = (names) => {
+    const nextNames = new Set(names.map((entry) => entry.name));
+    for (const prev of state.exports) {
+      if (!nextNames.has(prev.name)) state.removed.add(prev.name);
+    }
+    for (const name of nextNames) state.removed.delete(name);
     state.exports = names;
     // a name the kernel made again is no longer one a restart lost: losing it now is its cell's run (ExportNotRun)
     state.former = without(state.former, names);
@@ -87,6 +92,7 @@ function hookExports(context: SessionContext, state: RealmState): void {
   context.hooks.kernelEnded = () => {
     state.former = [...without(state.former, state.exports), ...state.exports];
     state.exports = [];
+    state.removed.clear();
     exportsArrived(context.runs.exports);
     context.hooks.realmEnded("server");
   };

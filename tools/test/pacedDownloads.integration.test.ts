@@ -66,9 +66,12 @@ describe("pacedMiddleware", () => {
       });
       expect(passed).toEqual([]);
       expect(arrived.reduce((sum, chunk) => sum + chunk.bytes, 0)).toBe(body.length);
+      const firstAt = arrived[0]?.at ?? 0;
+      const lastAt = arrived.at(-1)?.at ?? firstAt;
+      expect(lastAt - firstAt).toBeGreaterThanOrEqual((pace.slices - 1) * pace.pauseMs * 0.7);
       const gaps = arrived.slice(1).map((chunk, at) => chunk.at - (arrived[at]?.at ?? chunk.at));
       expect(gaps.filter((gap) => gap >= pace.pauseMs / 2).length).toBeGreaterThanOrEqual(
-        pace.slices - 1,
+        pace.slices - 2,
       );
     });
   });

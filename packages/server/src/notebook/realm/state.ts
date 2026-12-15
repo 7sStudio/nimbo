@@ -51,6 +51,9 @@ export type RealmState = {
   readonly record: Map<string, CellId>;
   /** The server's current exports, from the kernel's `exports` messages. */
   exports: readonly ExportEntry[];
+  /** Names exported earlier in this kernel generation that were cleared (e.g. when their exporting cell was deleted),
+   * so client runs still fail with NotExported rather than ReferenceError regardless of dispose message timing. */
+  readonly removed: Set<string>;
   /** The exports a kernel had when it went (died or restarted) and no kernel made since: a call to one, and a client run
    * using one, is KernelRestarted. */
   former: readonly ExportEntry[];
@@ -80,6 +83,7 @@ export const createRealmState = (): RealmState => ({
   attachment: undefined,
   record: new Map(),
   exports: [],
+  removed: new Set(),
   former: [],
   held: new Map(),
   running: new Map(),
