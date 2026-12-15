@@ -93,8 +93,129 @@ export const notHeld = (key: string): Result<never> =>
     `The query worker does not hold ${key}. Hold the value again, then run the query.`,
   );
 
-/** JSON.stringify as the spec types it: undefined for undefined, functions and symbols. */
-const stringify = (value: unknown): string | undefined => JSON.stringify(value);
+type SerializeFrame =
+  | {
+      readonly kind: "array";
+      readonly obj: readonly unknown[];
+      index: number;
+    }
+  | {
+      readonly kind: "object";
+      readonly raw: object;
+      readonly entries: readonly (readonly [string, unknown])[];
+      index: number;
+      wrote: boolean;
+    };
+
+function unwrapToJson(value: unknown, key: string): unknown {
+  if (typeof value === "object" && value !== null && "toJSON" in value) {
+    const toJson = Reflect.get(value, "toJSON");
+    if (typeof toJson === "function") return Reflect.apply(toJson, value, [key]);
+  }
+  return value;
+}
+
+function serializePrimitive(value: unknown): string | undefined {
+  if (value === null) return "null";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "null";
+  if (typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "bigint") throw new TypeError("Do not know how to serialize a BigInt");
+  return undefined;
+}
+
+/** Iterative JSON serializer used only when native JSON.stringify overflows V8's stack on deep trees (Node 24). */
+function stringifyIterative(root: unknown): string | undefined {
+  const top = unwrapToJson(root, "");
+  if (typeof top !== "object" || top === null) return serializePrimitive(top);
+
+  const chunks: string[] = [];
+  const ancestors = new Set<object>([top]);
+  const stack: SerializeFrame[] = [];
+
+  const pushContainer = (obj: object): void => {
+    if (Array.isArray(obj)) {
+      chunks.push("[");
+      stack.push({ kind: "array", obj, index: 0 });
+    } else {
+      chunks.push("{");
+      stack.push({
+        kind: "object",
+        raw: obj,
+        entries: Object.entries(obj),
+        index: 0,
+        wrote: false,
+      });
+    }
+  };
+
+  pushContainer(top);
+
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1];
+    if (frame === undefined) break;
+
+    if (frame.kind === "array") {
+      if (frame.index >= frame.obj.length) {
+        chunks.push("]");
+        ancestors.delete(frame.obj);
+        stack.pop();
+        continue;
+      }
+      const idx = frame.index;
+      frame.index += 1;
+      if (idx > 0) chunks.push(",");
+      const item = unwrapToJson(frame.obj[idx], String(idx));
+      if (typeof item === "object" && item !== null) {
+        if (ancestors.has(item)) throw new TypeError("Converting circular structure to JSON");
+        ancestors.add(item);
+        pushContainer(item);
+      } else {
+        chunks.push(serializePrimitive(item) ?? "null");
+      }
+      continue;
+    }
+
+    if (frame.index >= frame.entries.length) {
+      chunks.push("}");
+      ancestors.delete(frame.raw);
+      stack.pop();
+      continue;
+    }
+    const entry = frame.entries[frame.index];
+    frame.index += 1;
+    if (entry === undefined) continue;
+    const [key, raw] = entry;
+    const item = unwrapToJson(raw, key);
+    if (typeof item === "object" && item !== null) {
+      if (ancestors.has(item)) throw new TypeError("Converting circular structure to JSON");
+      if (frame.wrote) chunks.push(",");
+      frame.wrote = true;
+      chunks.push(`${JSON.stringify(key)}:`);
+      ancestors.add(item);
+      pushContainer(item);
+    } else {
+      const encoded = serializePrimitive(item);
+      if (encoded !== undefined) {
+        if (frame.wrote) chunks.push(",");
+        frame.wrote = true;
+        chunks.push(`${JSON.stringify(key)}:${encoded}`);
+      }
+    }
+  }
+
+  return chunks.join("");
+}
+
+/** JSON.stringify as the spec types it: undefined for undefined, functions and symbols; falls back iteratively on stack overflow. */
+const stringify = (value: unknown): string | undefined => {
+  try {
+    return JSON.stringify(value);
+  } catch (cause) {
+    if (cause instanceof RangeError) return stringifyIterative(value);
+    throw cause;
+  }
+};
 
 /** The JSON text a task carries for a value (`null` for undefined); BigInt and cycles cannot be sent. */
 export const toJsonText = (value: unknown): Result<string> => {

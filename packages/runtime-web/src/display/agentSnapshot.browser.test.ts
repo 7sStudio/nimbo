@@ -55,8 +55,15 @@ describe("agentSnapshot's text", () => {
     const template = root.children[1];
     if (!(template instanceof HTMLTemplateElement)) throw new Error("no template");
     for (const top of [root.children[0], template.content]) {
+      // Build 50,000 levels in 50 chunks of 1,000 so Blink's per-appendChild cycle check runs 50x instead of 50,000x.
       let at: Node | undefined = top;
-      for (let i = 0; i < 50_000 && at; i++) at = at.appendChild(document.createElement("div"));
+      for (let chunk = 0; chunk < 50 && at; chunk++) {
+        const head = document.createElement("div");
+        let tail: Node = head;
+        for (let i = 1; i < 1000; i++) tail = tail.appendChild(document.createElement("div"));
+        at.appendChild(head);
+        at = tail;
+      }
       at?.appendChild(document.createTextNode("deep"));
     }
     const shot = await read(root);
