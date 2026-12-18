@@ -102,6 +102,12 @@ test("typing while the daemon is stalled sends drafts that chain, never a confli
   page,
   world,
 }) => {
+  let cellUpdateFrames = 0;
+  page.on("websocket", (ws) => {
+    ws.on("framesent", (frame) => {
+      if (String(frame.payload).includes('"cell.update"')) cellUpdateFrames += 1;
+    });
+  });
   await world.open(page);
   const added = await world.jsnb(
     "cell",
@@ -118,10 +124,12 @@ test("typing while the daemon is stalled sends drafts that chain, never a confli
   await cell(page, 1).getByRole("textbox", { name: "Cell 1 source" }).click();
   await page.keyboard.press("ControlOrMeta+End");
   await stalled(world, async () => {
-    // each key past the draft delay: a draft each, all in flight
+    // Wait for each keystroke's debounced cell.update frame to dispatch while the daemon is stalled
+    // so all 12 drafts are genuinely in flight and chained on the previous draft's base hash.
     for (let key = 0; key < 12; key += 1) {
+      const sentBefore = cellUpdateFrames;
       await page.keyboard.type("0");
-      await page.waitForTimeout(450);
+      await expect.poll(() => cellUpdateFrames, { timeout: 5000 }).toBeGreaterThan(sentBefore);
     }
   });
   await expect

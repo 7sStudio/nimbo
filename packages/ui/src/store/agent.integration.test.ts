@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { SocketDeclaration } from "@jsnb/test-daemon";
 import { withDaemon } from "@jsnb/test-daemon";
 import { describe, expect, it } from "vitest";
+import { nextTick } from "vue";
 
 import { useAgentStore } from "./agent.js";
 import { useSettingsStore } from "./settings.js";
@@ -43,18 +44,30 @@ function countingSocket(sent: string[]): OpenSocket {
 const countMethod = (sent: readonly string[], method: string): number =>
   sent.filter((frame) => frame.includes(`"method":"${method}"`)).length;
 
+/** Flushes Vue reactive watchers and completes real WebSocket RPC round-trips on the page's socket
+ * so any accidental reactive RPC loop would have been dispatched before asserting frame counts. */
+async function flushAndRoundTrip(
+  client: Awaited<ReturnType<typeof startPage>>["client"],
+  notebook: string,
+): Promise<void> {
+  await nextTick();
+  await client.notebook.get({ notebook });
+  await nextTick();
+  await client.workspace.info({});
+  await nextTick();
+}
+
 describe("the agent store", () => {
   it("hydrates providers and state once without looping when notebook.mirror updates", async () => {
     await withDaemon(async (daemon) => {
       const sent: string[] = [];
-      const { store } = await startPage(daemon, "agent-loop.nimbo.ts", {
+      const { store, client } = await startPage(daemon, "agent-loop.nimbo.ts", {
         openSocket: countingSocket(sent),
       });
 
       const agent = useAgentStore();
       await whenTrue(() => !agent.loadingProviders && agent.providers.length > 0);
-      // Give any accidental reactive feedback loop time to manifest.
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await flushAndRoundTrip(client, "agent-loop.nimbo.ts");
 
       expect(countMethod(sent, "agent.providers")).toBe(1);
       expect(countMethod(sent, "agent.state")).toBe(1);
@@ -67,7 +80,7 @@ describe("the agent store", () => {
         source: "const x = [1, 2, 3];",
       });
       await whenTrue(() => store.cellsInOrder.length === 1);
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await flushAndRoundTrip(client, "agent-loop.nimbo.ts");
 
       expect(countMethod(sent, "agent.providers")).toBe(1);
       expect(countMethod(sent, "agent.state")).toBe(1);
@@ -152,14 +165,14 @@ describe("the agent store", () => {
       );
 
       const sent: string[] = [];
-      await startPage(daemon, notebook, { openSocket: countingSocket(sent) });
+      const { client } = await startPage(daemon, notebook, { openSocket: countingSocket(sent) });
 
       const agent = useAgentStore();
       await whenTrue(
         () =>
           !agent.loadingProviders && agent.providers.length > 0 && agent.state.turns.length === 1,
       );
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await flushAndRoundTrip(client, notebook);
 
       expect(agent.state.turns[0]?.prompt).toBe("hello from before restart");
       expect(agent.state.turns[0]?.text).toBe("restored answer");
