@@ -169,6 +169,10 @@ async function readSettled(context: SessionContext): Promise<Read | undefined> {
     context.identity = (await identityOf(context.path)) ?? context.identity; // editors and git replace the inode
     const theirs = parsed(context, read.text);
     if (!(theirs instanceof Error) || attempt > 0) return { ...read, theirs };
+    context.log.debug(
+      { notebook: context.ref },
+      "the notebook's file did not parse; retrying once",
+    );
     await new Promise((resolve) => setTimeout(resolve, settleMs));
   }
 }

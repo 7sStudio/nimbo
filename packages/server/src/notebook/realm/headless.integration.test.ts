@@ -287,20 +287,26 @@ suite(`a headless browser that hangs at start${skipped}`, { timeout: 150_000 }, 
   });
 });
 
-/** The CPU seconds each renderer of the headless browsers of `workspace` has used. */
-function rendererTimes(workspace: string): Map<number, number> {
-  const profile = join(workspace, ".nimbo", "headless", "profile-");
-  const lines = execFileSync("ps", ["-axww", "-o", "pid=,time=,args="], { encoding: "utf8" }).split(
-    "\n",
-  );
-  const times = new Map<number, number>();
-  for (const line of lines.filter((each) => each.includes("--type=renderer"))) {
-    const [pid, time] = line.trim().split(/\s+/u);
-    if (!line.includes(profile) && !line.includes(workspace)) continue;
-    const [minutes, seconds] = (time ?? "0:0").split(":").map(Number);
-    times.set(Number(pid), (minutes ?? 0) * 60 + (seconds ?? 0));
+/** The pids of renderer children belonging to any browser in `browserPids`. */
+function renderersOf(browserPids: readonly number[]): number[] {
+  if (browserPids.length === 0) return [];
+  const parents = new Set(browserPids);
+  return execFileSync("ps", ["-axww", "-o", "pid=,ppid=,args="], { encoding: "utf8" })
+    .split("\n")
+    .flatMap((line) => {
+      if (!line.includes("--type=renderer")) return [];
+      const [pid, ppid] = line.trim().split(/\s+/u);
+      return parents.has(Number(ppid)) ? [Number(pid)] : [];
+    });
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
   }
-  return times;
 }
 
 suite(`a headless page a client cell keeps busy${skipped}`, { timeout: 60_000 }, () => {
@@ -314,18 +320,19 @@ suite(`a headless page a client cell keeps busy${skipped}`, { timeout: 60_000 },
         const spin = await book.add("while (true) {}", "client");
         await daemon.client.cell.run({ notebook, cell: spin, wait: false });
         await book.cellReaches(spin, "running");
+        const beforeBrowsers = browsersOf(daemon.server.workspace);
+        const beforeRenderers = renderersOf(beforeBrowsers);
+        expect(beforeBrowsers).toHaveLength(1);
+        expect(beforeRenderers.length).toBeGreaterThan(0);
         await daemon.client.realm.restart({ notebook });
+        await until(
+          () => [...beforeBrowsers, ...beforeRenderers].every((pid) => !processAlive(pid)),
+          "the stuck browser and its renderer to exit",
+        );
         const { execution } = await daemon.client.cell.run({ notebook, cell });
         expect(execution).toMatchObject({ status: "ok" });
         const after = await daemon.client.realm.status({ notebook });
         expect(after.attachedAt).not.toBe(before.attachedAt);
-        const first = rendererTimes(daemon.server.workspace);
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        const second = rendererTimes(daemon.server.workspace);
-        const spinning = [...second].filter(
-          ([pid, used]) => used - (first.get(pid) ?? used) >= 1.5,
-        );
-        expect(spinning).toEqual([]);
       },
       { uiDir },
     );

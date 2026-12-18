@@ -137,23 +137,33 @@ describe("local server module hot-reload", () => {
 
         const book = await createNotebook(daemon);
         const { notebook } = book;
+        const escapedOnly = await book.ran('import { secret } from "./lib/escape.ts"\nsecret');
         const ran = await book.ran(
           'import { value } from "./lib/local.ts"\nimport { secret } from "./lib/escape.ts"\nvoid secret\nvalue',
         );
+        expect(valueOf(escapedOnly.execution)).toBe(1);
         expect(valueOf(ran.execution)).toBe(7);
 
-        // Editing the escaped target outside the workspace does not crash or mark the cell stale.
-        await writeWorkspaceFile(join(outside, "ext.ts"), "export const secret = 99;\n");
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        const stateAfterOutside = await daemon.client.notebook.get({ notebook });
-        expect(stateAfterOutside.notebook.cells.find((c) => c.id === ran.cell)?.stale).toBe(false);
-
-        // Editing the legitimate workspace file still marks the cell stale and reloads cleanly.
-        const stale = daemon.events.until("cells.stale", (event) =>
-          event.data.cells.includes(ran.cell),
+        // Edit the escaped target first, then edit the legitimate workspace file as the ordering
+        // barrier: once `cells.stale` arrives for `ran`, `escapedOnly` must have received zero stale events.
+        const beforeSeq = daemon.events.all().at(-1)?.seq ?? 0;
+        const stale = daemon.events.until(
+          "cells.stale",
+          (event) => event.seq > beforeSeq && event.data.cells.includes(ran.cell),
         );
+        await writeWorkspaceFile(join(outside, "ext.ts"), "export const secret = 99;\n");
         await writeWorkspaceFile(ws.path("lib/local.ts"), "export const value = 42;\n");
         await stale;
+
+        const staleCells = daemon.events
+          .all()
+          .flatMap((event) =>
+            event.type === "cells.stale" && event.seq > beforeSeq ? event.data.cells : [],
+          );
+        expect(staleCells).not.toContain(escapedOnly.cell);
+        const state = await daemon.client.notebook.get({ notebook });
+        expect(state.notebook.cells.find((c) => c.id === escapedOnly.cell)?.stale).toBe(false);
+        expect(state.notebook.cells.find((c) => c.id === ran.cell)?.stale).toBe(true);
 
         const rerun = await daemon.client.cell.run({ notebook, cell: ran.cell, wait: true });
         expect(valueOf(rerun.execution)).toBe(42);

@@ -3,11 +3,11 @@
 // outlives later edits of other cells, a write of another program landing during the daemon's, an explicit save, the
 // saved state after a merge, a move after an atomic rewrite, the review trail of an agent's edit the file undid, a
 // file caught mid-write, and the list's announcements.
-import { readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 
 import { textHash } from "@jsnb/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Daemon } from "../../fixtures/daemon.js";
 import { connectDaemon, withDaemon } from "../../fixtures/daemon.js";
@@ -384,21 +384,41 @@ describe("an agent's new cell the file rewrites", () => {
 
 describe("a file caught mid-write", () => {
   it("is merged once complete, without saying it does not parse", async () => {
-    await withDaemon(async (daemon, ws) => {
-      const { ids } = await threeSaved(daemon);
-      const path = ws.path(notebook);
-      const doc = docOf(await readFile(path, "utf8"));
-      cellOf(doc, ids[2]).source = ["b - a"];
-      const text = `${JSON.stringify(doc, null, 2)}\n`;
-      await writeFile(path, text.slice(0, 40));
-      await new Promise((resolve) => setTimeout(resolve, 150)); // the half the program wrote first, seen by the watch
-      await writeFile(path, text);
-      await reconciled(daemon, (d) => d.outcome === "merged");
-      const outcomes = daemon.events
-        .all()
-        .flatMap((e) => (e.type === "notebook.reconciled" ? [e.data.outcome] : []));
-      expect(outcomes).toEqual(["merged"]);
-    });
+    await withDaemon(
+      async (daemon, ws) => {
+        const { ids } = await threeSaved(daemon);
+        const path = ws.path(notebook);
+        const doc = docOf(await readFile(path, "utf8"));
+        cellOf(doc, ids[2]).source = ["b - a"];
+        const text = `${JSON.stringify(doc, null, 2)}\n`;
+        const logFile = ws.path(".nimbo", "logs", "daemon.log");
+        const sawRetry = () =>
+          existsSync(logFile) && readFileSync(logFile, "utf8").includes("retrying once");
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+          const baseTimers = vi.getTimerCount();
+          await writeFile(path, text.slice(0, 40));
+          // Let libuv deliver the watch event and drive its debounce until readSettled records
+          // attempt 0 on the truncated file and parks on its retry timer.
+          while (!sawRetry()) {
+            await new Promise((resolve) => setImmediate(resolve));
+            if (!sawRetry() && vi.getTimerCount() > baseTimers) {
+              await vi.advanceTimersByTimeAsync(50);
+            }
+          }
+          await writeFile(path, text);
+          await vi.advanceTimersByTimeAsync(250);
+        } finally {
+          vi.useRealTimers();
+        }
+        await reconciled(daemon, (d) => d.outcome === "merged");
+        const outcomes = daemon.events
+          .all()
+          .flatMap((e) => (e.type === "notebook.reconciled" ? [e.data.outcome] : []));
+        expect(outcomes).toEqual(["merged"]);
+      },
+      { logLevel: "debug", rootCheckMs: 100 },
+    );
   });
 });
 
