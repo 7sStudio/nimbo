@@ -1,9 +1,11 @@
 // Floating jump-pill geometry and scroll tracking for very long code cells: detects when the user
-// is actively scrolling down inside a tall code block whose result (or end) lies well below the
-// viewport, suppresses re-triggering while a click-initiated smooth scroll animates, and re-arms
-// once the user leaves the cell or scrolls back up.
+// is actively scrolling down toward a cell's result/end OR actively scrolling up toward the cell's
+// top, jumps via fast quartic ease-out scrolling, suppresses re-triggering while the jump animates,
+// and re-arms cleanly once the user arrives, reverses direction, or leaves the cell.
 import type { Ref } from "vue";
 import { onBeforeUnmount, ref, watch } from "vue";
+
+import { cancelFastScroll, fastScrollTo, findScrollContainer } from "../composables/fastScroll.js";
 
 /** Minimum code region height (px) to qualify as a very long code cell. */
 export const MIN_LONG_CODE_PX = 480;
@@ -17,23 +19,29 @@ export const MIN_SCROLLED_PAST_TOP_PX = 140;
 /** Minimum px remaining below the viewport bottom to the result top or cell bottom. */
 export const MIN_REMAINING_BELOW_PX = 140;
 
-/** Accumulated downward scroll distance (px) inside a long cell required to trigger the pill. */
+/** Accumulated downward scroll distance (px) inside a long cell required to trigger the down pill. */
 export const DOWNWARD_SCROLL_TRIGGER_PX = 120;
 
-/** Accumulated upward scroll distance (px) while visible before hiding the pill. */
-const UPWARD_SCROLL_HIDE_PX = 80;
+/** Accumulated upward scroll distance (px) inside a long cell required to trigger the up pill. */
+export const UPWARD_SCROLL_TRIGGER_PX = 120;
 
-/** Top breathing room (px) above the result block when jumping to a cell's result. */
+/** Accumulated opposite-direction scroll distance (px) while visible before hiding the pill. */
+const DIRECTION_HIDE_PX = 80;
+
+/** Top breathing room (px) above the result block or cell top when jumping. */
 export const RESULT_TOP_MARGIN_PX = 16;
+
+/** Top breathing room (px) above the cell header when jumping up to a long cell's top. */
+export const CELL_TOP_MARGIN_PX = 16;
 
 /** Bottom breathing room (px) below the cell card when jumping to a cell's end. */
 export const END_BOTTOM_MARGIN_PX = 48;
 
-/** Pixel tolerance when checking whether a smooth jump scroll has arrived at its target. */
+/** Pixel tolerance when checking whether an animated jump scroll has arrived at its target. */
 const JUMP_ARRIVAL_TOLERANCE_PX = 4;
 
-/** Safety timeout (ms) for clearing the smooth-scroll jump guard if scroll settles early. */
-const JUMP_GUARD_TIMEOUT_MS = 900;
+/** Safety timeout (ms) for clearing the jump guard if scroll settles early without a final event. */
+const JUMP_GUARD_TIMEOUT_MS = 350;
 
 const RESULT_SELECTOR =
   '[data-part="outputs"], [data-part="run-error"], [data-part="result"], [data-testid="run-error"], .jsnb-ov';
@@ -46,18 +54,21 @@ export type ViewportMetrics = {
 
 export type CellScrollGeometry = {
   readonly id: string;
+  readonly cellTop?: number;
   readonly codeTop: number;
   readonly codeBottom: number;
   readonly cellBottom: number;
   readonly resultTop: number | null;
 };
 
-type ScrollJumpKind = "result" | "end";
+type ScrollJumpKind = "result" | "end" | "top";
+type ScrollJumpDirection = "down" | "up";
 
 export type ScrollJumpTarget = {
   readonly cellId: string;
   readonly kind: ScrollJumpKind;
-  readonly label: "Scroll to result" | "Scroll to end";
+  readonly direction: ScrollJumpDirection;
+  readonly label: "Scroll to result" | "Scroll to end" | "Scroll to top";
   readonly targetScrollTop: number;
 };
 
@@ -67,13 +78,16 @@ export type ScrollJumpState = {
   readonly downwardScrollPx: number;
   readonly upwardScrollPx: number;
   readonly suppressedCellId: string | null;
+  readonly suppressedDirection: ScrollJumpDirection | null;
   readonly jumpingTargetScrollTop: number | null;
+  readonly jumpingDirection: ScrollJumpDirection | null;
   readonly target: ScrollJumpTarget | null;
 };
 
-type SpanningLongCell = {
+type ActiveLongCell = {
   readonly id: string;
   readonly scrolledPastTop: number;
+  readonly remainingCellHeight: number;
 };
 
 function isLongCodeHeight(codeHeight: number, viewportHeight: number): boolean {
@@ -84,8 +98,8 @@ function isLongCodeHeight(codeHeight: number, viewportHeight: number): boolean {
 }
 
 /**
- * Finds the very long code cell currently spanning the viewport that qualifies for a jump pill,
- * or null when no cell meets the tall-code, scrolled-in, and remaining-below thresholds.
+ * Finds the very long code cell currently spanning the viewport that qualifies for a downward jump
+ * pill, or null when no cell meets the tall-code, scrolled-in, and remaining-below thresholds.
  */
 export function findLongCellJump(
   cells: readonly CellScrollGeometry[],
@@ -113,6 +127,7 @@ export function findLongCellJump(
     return {
       cellId: cell.id,
       kind: hasResult ? "result" : "end",
+      direction: "down",
       label: hasResult ? "Scroll to result" : "Scroll to end",
       targetScrollTop,
     };
@@ -121,22 +136,56 @@ export function findLongCellJump(
   return null;
 }
 
-function findSpanningLongCell(
+/**
+ * Finds the very long code cell currently overlapping the viewport whose top lies well above the
+ * viewport, qualifying for an upward "Scroll to top" jump pill.
+ */
+export function findLongCellTopJump(
   cells: readonly CellScrollGeometry[],
   viewport: ViewportMetrics,
-): SpanningLongCell | null {
+): ScrollJumpTarget | null {
   if (viewport.height <= 0) return null;
-  const viewportBottom = viewport.top + viewport.height;
 
   for (const cell of cells) {
     const codeHeight = cell.codeBottom - cell.codeTop;
     if (!isLongCodeHeight(codeHeight, viewport.height)) continue;
 
     const scrolledPastTop = viewport.top - cell.codeTop;
-    const targetEdge = cell.resultTop ?? cell.cellBottom;
-    const remainingBelow = targetEdge - viewportBottom;
-    if (scrolledPastTop > 0 && remainingBelow > 0) {
-      return { id: cell.id, scrolledPastTop };
+    if (scrolledPastTop < MIN_SCROLLED_PAST_TOP_PX) continue;
+    if (cell.cellBottom <= viewport.top) continue;
+
+    const topEdge = cell.cellTop ?? cell.codeTop;
+    const targetScrollTop = Math.max(
+      0,
+      viewport.scrollTop + (topEdge - viewport.top) - CELL_TOP_MARGIN_PX,
+    );
+
+    return {
+      cellId: cell.id,
+      kind: "top",
+      direction: "up",
+      label: "Scroll to top",
+      targetScrollTop,
+    };
+  }
+
+  return null;
+}
+
+function findActiveLongCell(
+  cells: readonly CellScrollGeometry[],
+  viewport: ViewportMetrics,
+): ActiveLongCell | null {
+  if (viewport.height <= 0) return null;
+
+  for (const cell of cells) {
+    const codeHeight = cell.codeBottom - cell.codeTop;
+    if (!isLongCodeHeight(codeHeight, viewport.height)) continue;
+
+    const scrolledPastTop = viewport.top - cell.codeTop;
+    const remainingCellHeight = cell.cellBottom - viewport.top;
+    if (scrolledPastTop > 0 && remainingCellHeight > 0) {
+      return { id: cell.id, scrolledPastTop, remainingCellHeight };
     }
   }
 
@@ -150,7 +199,9 @@ export function initialScrollJumpState(scrollTop: number | null = null): ScrollJ
     downwardScrollPx: 0,
     upwardScrollPx: 0,
     suppressedCellId: null,
+    suppressedDirection: null,
     jumpingTargetScrollTop: null,
+    jumpingDirection: null,
     target: null,
   };
 }
@@ -162,7 +213,9 @@ export function beginScrollJump(state: ScrollJumpState, target: ScrollJumpTarget
     downwardScrollPx: 0,
     upwardScrollPx: 0,
     suppressedCellId: target.cellId,
+    suppressedDirection: target.direction,
     jumpingTargetScrollTop: target.targetScrollTop,
+    jumpingDirection: target.direction,
     target: null,
   };
 }
@@ -175,32 +228,49 @@ export function stepScrollJump(
 ): ScrollJumpState {
   const { scrollTop } = viewport;
   const delta = state.lastScrollTop === null ? 0 : scrollTop - state.lastScrollTop;
-  const spanning = findSpanningLongCell(cells, viewport);
-  const candidate = findLongCellJump(cells, viewport);
+  const active = findActiveLongCell(cells, viewport);
+  const downCandidate = findLongCellJump(cells, viewport);
+  const upCandidate = findLongCellTopJump(cells, viewport);
 
-  let { trackedCellId, downwardScrollPx, upwardScrollPx, suppressedCellId, target } = state;
+  let {
+    trackedCellId,
+    downwardScrollPx,
+    upwardScrollPx,
+    suppressedCellId,
+    suppressedDirection,
+    target,
+  } = state;
 
-  if (state.jumpingTargetScrollTop !== null) {
-    if (delta < 0) {
+  if (state.jumpingTargetScrollTop !== null && state.jumpingDirection !== null) {
+    const reversed =
+      (state.jumpingDirection === "down" && delta < 0) ||
+      (state.jumpingDirection === "up" && delta > 0);
+    if (reversed) {
       suppressedCellId = null;
-    } else if (
-      spanning === null ||
-      scrollTop >= state.jumpingTargetScrollTop - JUMP_ARRIVAL_TOLERANCE_PX
-    ) {
-      const nextSuppressed =
-        spanning === null || (suppressedCellId !== null && spanning.id !== suppressedCellId)
-          ? null
-          : suppressedCellId;
-      return {
-        lastScrollTop: scrollTop,
-        trackedCellId: spanning?.id ?? null,
-        downwardScrollPx: 0,
-        upwardScrollPx: 0,
-        suppressedCellId: nextSuppressed,
-        jumpingTargetScrollTop: null,
-        target: null,
-      };
+      suppressedDirection = null;
     } else {
+      const arrived =
+        state.jumpingDirection === "down"
+          ? scrollTop >= state.jumpingTargetScrollTop - JUMP_ARRIVAL_TOLERANCE_PX
+          : scrollTop <= state.jumpingTargetScrollTop + JUMP_ARRIVAL_TOLERANCE_PX;
+      if (active === null || arrived) {
+        const keepSuppression =
+          active !== null &&
+          suppressedCellId === active.id &&
+          ((state.jumpingDirection === "down" && downCandidate?.cellId === active.id) ||
+            (state.jumpingDirection === "up" && upCandidate?.cellId === active.id));
+        return {
+          lastScrollTop: scrollTop,
+          trackedCellId: active?.id ?? null,
+          downwardScrollPx: 0,
+          upwardScrollPx: 0,
+          suppressedCellId: keepSuppression ? suppressedCellId : null,
+          suppressedDirection: keepSuppression ? suppressedDirection : null,
+          jumpingTargetScrollTop: null,
+          jumpingDirection: null,
+          target: null,
+        };
+      }
       return {
         ...state,
         lastScrollTop: scrollTop,
@@ -209,69 +279,68 @@ export function stepScrollJump(
     }
   }
 
-  if (spanning === null) {
+  if (active === null) {
     return {
       lastScrollTop: scrollTop,
       trackedCellId: null,
       downwardScrollPx: 0,
       upwardScrollPx: 0,
       suppressedCellId: null,
+      suppressedDirection: null,
       jumpingTargetScrollTop: null,
+      jumpingDirection: null,
       target: null,
     };
   }
 
-  if (spanning.id !== trackedCellId) {
-    trackedCellId = spanning.id;
-    downwardScrollPx = delta > 0 ? Math.min(delta, spanning.scrolledPastTop) : 0;
-    upwardScrollPx = 0;
-    if (suppressedCellId !== null && suppressedCellId !== spanning.id) {
+  if (active.id !== trackedCellId) {
+    trackedCellId = active.id;
+    downwardScrollPx = delta > 0 ? Math.min(delta, active.scrolledPastTop) : 0;
+    upwardScrollPx = delta < 0 ? Math.min(-delta, active.remainingCellHeight) : 0;
+    if (suppressedCellId !== null && suppressedCellId !== active.id) {
       suppressedCellId = null;
+      suppressedDirection = null;
     }
     target = null;
   } else if (delta > 0) {
     downwardScrollPx += delta;
     upwardScrollPx = 0;
-  } else if (delta < 0) {
-    downwardScrollPx = 0;
-    if (suppressedCellId === spanning.id) {
+    if (suppressedCellId === active.id && suppressedDirection === "up") {
       suppressedCellId = null;
+      suppressedDirection = null;
     }
-    if (target !== null) {
-      upwardScrollPx += -delta;
-      if (upwardScrollPx >= UPWARD_SCROLL_HIDE_PX) {
-        target = null;
-        upwardScrollPx = 0;
-      }
+    if (target?.direction === "up" && downwardScrollPx >= DIRECTION_HIDE_PX) {
+      target = null;
+    }
+  } else if (delta < 0) {
+    upwardScrollPx += -delta;
+    downwardScrollPx = 0;
+    if (suppressedCellId === active.id && suppressedDirection === "down") {
+      suppressedCellId = null;
+      suppressedDirection = null;
+    }
+    if (target?.direction === "down" && upwardScrollPx >= DIRECTION_HIDE_PX) {
+      target = null;
     }
   }
 
-  if (suppressedCellId === spanning.id) {
-    return {
-      lastScrollTop: scrollTop,
-      trackedCellId,
-      downwardScrollPx: 0,
-      upwardScrollPx: 0,
-      suppressedCellId,
-      jumpingTargetScrollTop: null,
-      target: null,
-    };
+  const downSuppressed = suppressedCellId === active.id && suppressedDirection === "down";
+  const upSuppressed = suppressedCellId === active.id && suppressedDirection === "up";
+  const validDown = !downSuppressed && downCandidate?.cellId === active.id ? downCandidate : null;
+  const validUp = !upSuppressed && upCandidate?.cellId === active.id ? upCandidate : null;
+
+  let nextTarget: ScrollJumpTarget | null = null;
+  if (target?.cellId === active.id) {
+    nextTarget = target.direction === "down" ? validDown : validUp;
   }
 
-  if (candidate?.cellId !== spanning.id) {
-    return {
-      lastScrollTop: scrollTop,
-      trackedCellId,
-      downwardScrollPx,
-      upwardScrollPx: 0,
-      suppressedCellId,
-      jumpingTargetScrollTop: null,
-      target: null,
-    };
+  if (nextTarget === null) {
+    if (validDown !== null && downwardScrollPx >= DOWNWARD_SCROLL_TRIGGER_PX) {
+      nextTarget = validDown;
+    } else if (validUp !== null && upwardScrollPx >= UPWARD_SCROLL_TRIGGER_PX) {
+      nextTarget = validUp;
+    }
   }
-
-  const shouldShow =
-    target?.cellId === candidate.cellId || downwardScrollPx >= DOWNWARD_SCROLL_TRIGGER_PX;
 
   return {
     lastScrollTop: scrollTop,
@@ -279,8 +348,10 @@ export function stepScrollJump(
     downwardScrollPx,
     upwardScrollPx,
     suppressedCellId,
+    suppressedDirection,
     jumpingTargetScrollTop: null,
-    target: shouldShow ? candidate : null,
+    jumpingDirection: null,
+    target: nextTarget,
   };
 }
 
@@ -300,6 +371,7 @@ function readCellGeometries(list: HTMLElement): CellScrollGeometry[] {
     const resultTop = resultEl === null ? null : resultEl.getBoundingClientRect().top;
     result.push({
       id,
+      cellTop: cardRect.top,
       codeTop: editorRect.top,
       codeBottom: editorRect.bottom,
       cellBottom: cardRect.bottom,
@@ -309,32 +381,21 @@ function readCellGeometries(list: HTMLElement): CellScrollGeometry[] {
   return result;
 }
 
-function findScrollContainer(list: HTMLElement): HTMLElement | null {
-  const closestPage = list.closest<HTMLElement>("#page");
-  if (closestPage !== null) return closestPage;
-  let current = list.parentElement;
-  while (current !== null) {
-    const overflowY = globalThis.getComputedStyle(current).overflowY;
-    if (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") return current;
-    current = current.parentElement;
-  }
-  return document.getElementById("page");
-}
-
 function sameTarget(a: ScrollJumpTarget | null, b: ScrollJumpTarget | null): boolean {
   if (a === b) return true;
   if (a === null || b === null) return false;
   return (
     a.cellId === b.cellId &&
     a.kind === b.kind &&
+    a.direction === b.direction &&
     a.label === b.label &&
     Math.round(a.targetScrollTop) === Math.round(b.targetScrollTop)
   );
 }
 
 /**
- * Tracks active downward scrolling through very long code cells inside `#page` (or the nearest
- * scrollable ancestor) and exposes the current floating jump pill target plus its `jump()` action.
+ * Tracks active downward and upward scrolling through very long code cells inside `#page` (or the
+ * nearest scrollable ancestor) and exposes the current floating jump pill target plus its `jump()`.
  */
 export function useScrollJump(listRef: Readonly<Ref<HTMLElement | null>>) {
   const target = ref<ScrollJumpTarget | null>(null);
@@ -352,6 +413,19 @@ export function useScrollJump(listRef: Readonly<Ref<HTMLElement | null>>) {
 
   const syncTarget = (next: ScrollJumpTarget | null) => {
     if (!sameTarget(target.value, next)) target.value = next;
+  };
+
+  const finishJumpGuard = (clearSuppression: boolean) => {
+    clearGuardTimer();
+    if (state.jumpingTargetScrollTop === null) return;
+    state = {
+      ...state,
+      lastScrollTop: page?.scrollTop ?? state.lastScrollTop,
+      jumpingTargetScrollTop: null,
+      jumpingDirection: null,
+      suppressedCellId: clearSuppression ? null : state.suppressedCellId,
+      suppressedDirection: clearSuppression ? null : state.suppressedDirection,
+    };
   };
 
   const measure = () => {
@@ -388,7 +462,10 @@ export function useScrollJump(listRef: Readonly<Ref<HTMLElement | null>>) {
       frame = 0;
     }
     clearGuardTimer();
-    page?.removeEventListener("scroll", scheduleMeasure);
+    if (page !== null) {
+      cancelFastScroll(page);
+      page.removeEventListener("scroll", scheduleMeasure);
+    }
     globalThis.removeEventListener("resize", scheduleMeasure);
     page = null;
   };
@@ -424,23 +501,17 @@ export function useScrollJump(listRef: Readonly<Ref<HTMLElement | null>>) {
     syncTarget(null);
 
     guardTimer = setTimeout(() => {
-      guardTimer = null;
-      if (state.jumpingTargetScrollTop !== null) {
-        state = { ...state, jumpingTargetScrollTop: null };
-      }
+      finishJumpGuard(false);
     }, JUMP_GUARD_TIMEOUT_MS);
 
-    const reduced =
-      typeof globalThis.matchMedia === "function" &&
-      globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (typeof page.scrollTo === "function") {
-      page.scrollTo({
-        top: current.targetScrollTop,
-        behavior: reduced ? "auto" : "smooth",
-      });
-    } else {
-      page.scrollTop = current.targetScrollTop;
-    }
+    fastScrollTo(page, current.targetScrollTop, {
+      onComplete: () => {
+        finishJumpGuard(false);
+      },
+      onCancel: () => {
+        finishJumpGuard(true);
+      },
+    });
   };
 
   // Side effect: keep a single passive scroll listener on `#page` while the cell list is mounted.

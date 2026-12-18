@@ -1,6 +1,6 @@
-<!-- ScrollJumpButton: floating pill anchored at the bottom-right of the notebook scroll viewport when scrolling down through a very long code cell, jumping cleanly to its result or end without shifting layout. -->
+<!-- ScrollJumpButton: floating pill anchored at the bottom-right of the notebook scroll viewport when scrolling down or up through a very long code cell, jumping cleanly to its result, end, or top without shifting layout. -->
 <script setup lang="ts">
-import { ArrowDown } from "@lucide/vue";
+import { ArrowDown, ArrowUp } from "@lucide/vue";
 
 import type { ScrollJumpTarget } from "./useScrollJump";
 
@@ -28,10 +28,20 @@ const emit = defineEmits<{
         type="button"
         data-testid="scroll-jump"
         :data-jump-kind="props.target.kind"
+        :data-jump-direction="props.target.direction"
         class="ui:pointer-events-auto ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-bg/95 ui:px-2.5 ui:py-1.25 ui:text-tiny ui:font-medium ui:text-fg ui:shadow-pop ui:backdrop-blur-sm ui:hover:bg-surface-2 ui:motion-safe:transition"
         @click="emit('jump')"
       >
-        <ArrowDown class="ui:shrink-0 ui:text-hot ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        <ArrowUp
+          v-if="props.target.direction === 'up'"
+          class="ui:shrink-0 ui:text-hot ui:block-3.5 ui:inline-3.5"
+          aria-hidden="true"
+        />
+        <ArrowDown
+          v-else
+          class="ui:shrink-0 ui:text-hot ui:block-3.5 ui:inline-3.5"
+          aria-hidden="true"
+        />
         <span>{{ props.target.label }}</span>
       </button>
     </Transition>

@@ -1,5 +1,6 @@
 // The one way a selection move scrolls the notebook. The scroller's scroll-padding-block-start stands for any sticky bar
 // over the cells, so a revealed cell never lands under one.
+import { cancelFastScroll, fastScrollTo } from "../composables/fastScroll.js";
 import { remPx } from "../composables/useResize.js";
 
 export type Span = { readonly top: number; readonly bottom: number };
@@ -34,12 +35,13 @@ export function roomOf(): Room {
   return { above: roomRem.above * rem, below: roomRem.below * rem };
 }
 
-const motionMs = 150;
-let frame = 0;
+let activeScroller: HTMLElement | null = null;
 
 export function stopReveal(): void {
-  if (frame !== 0) cancelAnimationFrame(frame);
-  frame = 0;
+  if (activeScroller !== null) {
+    cancelFastScroll(activeScroller);
+    activeScroller = null;
+  }
 }
 
 export function reveal(scroller: HTMLElement, item: HTMLElement, smooth: boolean): void {
@@ -49,15 +51,14 @@ export function reveal(scroller: HTMLElement, item: HTMLElement, smooth: boolean
   if (Math.abs(delta) < 1) return;
   const from = scroller.scrollTop;
   const to = Math.max(0, Math.min(from + delta, scroller.scrollHeight - scroller.clientHeight));
-  if (!smooth || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    scroller.scrollTop = to;
-    return;
-  }
-  const start = performance.now();
-  const step = (now: number) => {
-    const t = Math.min(1, (now - start) / motionMs);
-    scroller.scrollTop = from + (to - from) * (1 - (1 - t) ** 3);
-    frame = t < 1 ? requestAnimationFrame(step) : 0;
-  };
-  frame = requestAnimationFrame(step);
+  activeScroller = scroller;
+  fastScrollTo(scroller, to, {
+    instant: !smooth,
+    onComplete: () => {
+      if (activeScroller === scroller) activeScroller = null;
+    },
+    onCancel: () => {
+      if (activeScroller === scroller) activeScroller = null;
+    },
+  });
 }

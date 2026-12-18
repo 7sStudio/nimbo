@@ -5,6 +5,7 @@ import { computed, nextTick } from "vue";
 
 import { runsOff } from "../app/useShell";
 import { useDispatcher } from "../commands/dispatch";
+import { fastScrollIntoView } from "../composables/fastScroll";
 import { viewOf } from "../editor/language/host";
 import { useNotebookStore } from "../store/notebook";
 import { useUiStore } from "../store/ui";
@@ -71,7 +72,7 @@ async function open(cell: Cell): Promise<void> {
   await nextTick();
   const item = document.querySelector(`[data-cell="${cell.id}"]`);
   const error = item?.querySelector('[data-part="outputs"] > :last-child') ?? item;
-  error?.scrollIntoView({ block: "nearest" });
+  if (error instanceof HTMLElement) fastScrollIntoView(error, { block: "nearest" });
 }
 </script>
 

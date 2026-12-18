@@ -4,6 +4,7 @@ import { FileJson, Search, Settings } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import PageTab from "../app/PageTab.vue";
+import { fastScrollIntoView } from "../composables/fastScroll";
 import type { Scope } from "../store/settings";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
@@ -51,7 +52,8 @@ const current = ref<string | null>(null);
 const groupId = (name: string) => `settings-group-${name.toLowerCase()}`;
 function reveal(name: string): void {
   current.value = name;
-  document.getElementById(groupId(name))?.scrollIntoView({ block: "start" });
+  const heading = document.getElementById(groupId(name));
+  if (heading !== null) fastScrollIntoView(heading, { scroller: list.value, block: "start" });
 }
 /** The group whose heading is nearest the list's top, for the table of contents. */
 function track(): void {

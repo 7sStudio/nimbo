@@ -4,6 +4,7 @@ import type { CellId, CellMeta, CellType } from "@jsnb/core";
 import { computed, inject, nextTick, ref, watch } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
+import { fastScrollIntoView } from "../composables/fastScroll";
 import { isMac } from "../keyboard/modes";
 import { useAgentStore } from "../store/agent";
 import { useContainersStore } from "../store/containers";
@@ -138,8 +139,7 @@ function scrollCellIntoView(id: CellId): void {
   void nextTick(() => {
     const item = list.value?.querySelector(`[data-cell="${id}"]`);
     if (!(item instanceof HTMLElement)) return;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    item.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    fastScrollIntoView(item, { block: "nearest" });
   });
 }
 

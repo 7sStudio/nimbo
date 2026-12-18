@@ -1,6 +1,7 @@
 // Unit and DOM tests for the long code cell floating jump pill: pure geometry thresholds,
-// downward-scroll activation, smooth-scroll click suppression + re-arming, and DOM/component
-// integration with `#page`, `[data-cell]`, `[data-part="outputs"]`, and `[data-part="run-error"]`.
+// downward & upward scroll activation, fast ease-out jump animation, click suppression + re-arming,
+// and DOM/component integration with `#page`, `[data-cell]`, `[data-part="outputs"]`, and
+// `[data-part="run-error"]`.
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
@@ -9,9 +10,11 @@ import ScrollJumpButton from "./ScrollJumpButton.vue";
 import type { CellScrollGeometry, ViewportMetrics } from "./useScrollJump.js";
 import {
   beginScrollJump,
+  CELL_TOP_MARGIN_PX,
   DOWNWARD_SCROLL_TRIGGER_PX,
   END_BOTTOM_MARGIN_PX,
   findLongCellJump,
+  findLongCellTopJump,
   initialScrollJumpState,
   MIN_LONG_CODE_PX,
   MIN_LONG_VIEWPORT_RATIO,
@@ -19,6 +22,7 @@ import {
   MIN_SCROLLED_PAST_TOP_PX,
   RESULT_TOP_MARGIN_PX,
   stepScrollJump,
+  UPWARD_SCROLL_TRIGGER_PX,
   useScrollJump,
 } from "./useScrollJump.js";
 
@@ -37,6 +41,7 @@ function cellAtScroll(
   const hasResult = spec.resultHeight !== undefined;
   return {
     id: spec.id,
+    cellTop: codeTop,
     codeTop,
     codeBottom,
     cellBottom: codeBottom + (spec.resultHeight ?? 0),
@@ -51,7 +56,7 @@ const flushFrame = () =>
     });
   });
 
-describe("findLongCellJump", () => {
+describe("findLongCellJump & findLongCellTopJump", () => {
   const viewport = (scrollTop = 0, height = 800, top = 0): ViewportMetrics => ({
     top,
     height,
@@ -68,6 +73,7 @@ describe("findLongCellJump", () => {
       resultTop: null,
     };
     expect(findLongCellJump([smallViewportCell], viewport(150, 120))).toBeNull();
+    expect(findLongCellTopJump([smallViewportCell], viewport(150, 120))).toBeNull();
 
     // Below viewportHeight * MIN_LONG_VIEWPORT_RATIO on a tall viewport
     const tallViewport = 1000;
@@ -80,9 +86,10 @@ describe("findLongCellJump", () => {
       resultTop: null,
     };
     expect(findLongCellJump([underRatioCell], viewport(200, tallViewport))).toBeNull();
+    expect(findLongCellTopJump([underRatioCell], viewport(200, tallViewport))).toBeNull();
   });
 
-  it("requires both scrolledPastTop >= 140px and remainingBelow >= 140px", () => {
+  it("requires both scrolledPastTop >= 140px and remainingBelow >= 140px for downward jump", () => {
     const spec = { id: "c_long", codeStart: 0, codeHeight: 1600, resultHeight: 200 };
 
     // Just barely under MIN_SCROLLED_PAST_TOP_PX
@@ -102,6 +109,7 @@ describe("findLongCellJump", () => {
     ).toEqual({
       cellId: "c_long",
       kind: "result",
+      direction: "down",
       label: "Scroll to result",
       targetScrollTop: 1600 - RESULT_TOP_MARGIN_PX,
     });
@@ -113,6 +121,31 @@ describe("findLongCellJump", () => {
     ).toBeNull();
   });
 
+  it("returns 'Scroll to top' when scrolled past top inside a long cell (including its result)", () => {
+    const spec = { id: "c_long", codeStart: 200, codeHeight: 1600, resultHeight: 240 };
+
+    // Under threshold -> null
+    expect(findLongCellTopJump([cellAtScroll(spec, 300)], viewport(300, 800))).toBeNull();
+
+    // Deep inside code -> targets cell top with CELL_TOP_MARGIN_PX breathing room
+    expect(findLongCellTopJump([cellAtScroll(spec, 900)], viewport(900, 800))).toEqual({
+      cellId: "c_long",
+      kind: "top",
+      direction: "up",
+      label: "Scroll to top",
+      targetScrollTop: 200 - CELL_TOP_MARGIN_PX,
+    });
+
+    // Viewing the result at the bottom of the long cell -> still offers Scroll to top
+    expect(findLongCellTopJump([cellAtScroll(spec, 1784)], viewport(1784, 800))).toEqual({
+      cellId: "c_long",
+      kind: "top",
+      direction: "up",
+      label: "Scroll to top",
+      targetScrollTop: 200 - CELL_TOP_MARGIN_PX,
+    });
+  });
+
   it("returns 'Scroll to end' with cell-bottom alignment when the cell has no result", () => {
     const spec = { id: "c_no_res", codeStart: 100, codeHeight: 1800 };
     const scrollTop = 300;
@@ -120,6 +153,7 @@ describe("findLongCellJump", () => {
     expect(target).toEqual({
       cellId: "c_no_res",
       kind: "end",
+      direction: "down",
       label: "Scroll to end",
       targetScrollTop: 1900 - 800 + END_BOTTOM_MARGIN_PX,
     });
@@ -136,6 +170,7 @@ describe("findLongCellJump", () => {
     expect(target).toEqual({
       cellId: "c_offset",
       kind: "result",
+      direction: "down",
       label: "Scroll to result",
       targetScrollTop: 1600 - RESULT_TOP_MARGIN_PX,
     });
@@ -147,7 +182,7 @@ describe("stepScrollJump state machine", () => {
   const secondLongNoResult = { id: "c_second", codeStart: 2300, codeHeight: 1900 };
   const vp = (scrollTop: number): ViewportMetrics => ({ top: 0, height: 800, scrollTop });
 
-  it("does not trigger statically before downward scrolling, then triggers past 120px downward", () => {
+  it("does not trigger statically before scrolling, then triggers past 120px downward or upward", () => {
     // Open already deep inside the long cell: zero delta must stay hidden.
     let state = initialScrollJumpState(400);
     state = stepScrollJump(state, [cellAtScroll(longWithResult, 400)], vp(400));
@@ -162,54 +197,82 @@ describe("stepScrollJump state machine", () => {
     const pastThreshold = smallStep + 30;
     state = stepScrollJump(state, [cellAtScroll(longWithResult, pastThreshold)], vp(pastThreshold));
     expect(state.target?.label).toBe("Scroll to result");
+    expect(state.target?.direction).toBe("down");
+    expect(state.target?.cellId).toBe("c_long");
+
+    // Scroll up past UPWARD_SCROLL_TRIGGER_PX -> switches to "Scroll to top".
+    const backUp = pastThreshold - (UPWARD_SCROLL_TRIGGER_PX + 20);
+    state = stepScrollJump(state, [cellAtScroll(longWithResult, backUp)], vp(backUp));
+    expect(state.target?.label).toBe("Scroll to top");
+    expect(state.target?.direction).toBe("up");
     expect(state.target?.cellId).toBe("c_long");
   });
 
-  it("hides immediately on jump click, ignores smooth-scroll events, and re-triggers after scroll up + down", () => {
+  it("hides immediately on down and up jump clicks, ignores animation frames, and re-arms cleanly", () => {
     let state = initialScrollJumpState(0);
     state = stepScrollJump(state, [cellAtScroll(longWithResult, 200)], vp(200));
     expect(state.target).toEqual({
       cellId: "c_long",
       kind: "result",
+      direction: "down",
       label: "Scroll to result",
       targetScrollTop: 2000 - RESULT_TOP_MARGIN_PX,
     });
 
-    const clickedTarget = state.target;
-    expect(clickedTarget).not.toBeNull();
-    if (clickedTarget === null) return;
+    const clickedDown = state.target;
+    expect(clickedDown).not.toBeNull();
+    if (clickedDown === null) return;
 
-    // Click immediately hides and arms jump guard + cell suppression.
-    state = beginScrollJump(state, clickedTarget);
+    // Click immediately hides and arms downward jump guard.
+    state = beginScrollJump(state, clickedDown);
     expect(state.target).toBeNull();
 
-    // Intermediate smooth-scroll events moving downward never re-show the pill.
-    for (const pos of [600, 1000, 1400]) {
+    // Intermediate animation frames moving downward never re-show the pill.
+    for (const pos of [600, 1200, 1700]) {
       state = stepScrollJump(state, [cellAtScroll(longWithResult, pos)], vp(pos));
       expect(state.target).toBeNull();
     }
 
-    // Smooth scroll arrives at the result.
-    const arrived = clickedTarget.targetScrollTop;
+    // Arrival at the result clears the jump guard cleanly.
+    const arrived = clickedDown.targetScrollTop;
     state = stepScrollJump(state, [cellAtScroll(longWithResult, arrived)], vp(arrived));
     expect(state.target).toBeNull();
     expect(state.jumpingTargetScrollTop).toBeNull();
-    expect(state.suppressedCellId).toBeNull();
 
-    // User scrolls back up into the cell -> stays hidden while going up.
-    state = stepScrollJump(state, [cellAtScroll(longWithResult, 500)], vp(500));
+    // User scrolls back up from result -> shows "Scroll to top" once >= 120px upward.
+    state = stepScrollJump(state, [cellAtScroll(longWithResult, arrived - 60)], vp(arrived - 60));
+    expect(state.target).toBeNull();
+    state = stepScrollJump(state, [cellAtScroll(longWithResult, arrived - 160)], vp(arrived - 160));
+    expect(state.target).toEqual({
+      cellId: "c_long",
+      kind: "top",
+      direction: "up",
+      label: "Scroll to top",
+      targetScrollTop: 0,
+    });
+
+    // Click "Scroll to top" -> hides immediately and suppresses during upward animation.
+    const clickedUp = state.target;
+    if (clickedUp === null) return;
+    state = beginScrollJump(state, clickedUp);
     expect(state.target).toBeNull();
 
-    // User scrolls down again inside the same cell -> re-triggers cleanly once >= 120px.
-    state = stepScrollJump(state, [cellAtScroll(longWithResult, 560)], vp(560));
-    expect(state.target).toBeNull();
+    for (const pos of [1100, 400]) {
+      state = stepScrollJump(state, [cellAtScroll(longWithResult, pos)], vp(pos));
+      expect(state.target).toBeNull();
+    }
 
-    state = stepScrollJump(state, [cellAtScroll(longWithResult, 640)], vp(640));
+    // Arrival at cell top clears state.
+    state = stepScrollJump(state, [cellAtScroll(longWithResult, 0)], vp(0));
+    expect(state.target).toBeNull();
+    expect(state.jumpingTargetScrollTop).toBeNull();
+
+    // Scrolling down again inside the same cell re-triggers "Scroll to result".
+    state = stepScrollJump(state, [cellAtScroll(longWithResult, 220)], vp(220));
     expect(state.target?.label).toBe("Scroll to result");
-    expect(state.target?.cellId).toBe("c_long");
   });
 
-  it("hides when scrolling manually to the result or scrolling up out of the cell, and switches cleanly to another long cell", () => {
+  it("hides when scrolling manually to the result or top, and switches cleanly to another long cell", () => {
     const specs = [longWithResult, secondLongNoResult];
     const at = (scrollTop: number) => specs.map((spec) => cellAtScroll(spec, scrollTop));
 
@@ -217,11 +280,11 @@ describe("stepScrollJump state machine", () => {
     state = stepScrollJump(state, at(220), vp(220));
     expect(state.target?.cellId).toBe("c_long");
 
-    // Scrolling manually up out of the cell hides it.
+    // Scrolling manually up to the top of the cell hides it.
     state = stepScrollJump(state, at(40), vp(40));
     expect(state.target).toBeNull();
 
-    // Re-enter cell 1, then manually reach its result -> hides automatically.
+    // Re-enter cell 1, then manually reach its result -> hides downward pill automatically.
     state = stepScrollJump(state, at(260), vp(260));
     expect(state.target?.cellId).toBe("c_long");
     state = stepScrollJump(state, at(1300), vp(1300));
@@ -232,6 +295,7 @@ describe("stepScrollJump state machine", () => {
     expect(state.target).toEqual({
       cellId: "c_second",
       kind: "end",
+      direction: "down",
       label: "Scroll to end",
       targetScrollTop: 4200 - 800 + END_BOTTOM_MARGIN_PX,
     });
@@ -242,6 +306,7 @@ describe("useScrollJump composable & ScrollJumpButton DOM integration", () => {
   const mountedContainers: HTMLElement[] = [];
 
   afterEach(() => {
+    vi.restoreAllMocks();
     for (const el of mountedContainers.splice(0)) el.remove();
   });
 
@@ -257,12 +322,16 @@ describe("useScrollJump composable & ScrollJumpButton DOM integration", () => {
 
   function setupPage(specs: readonly DomCellSpec[], viewportHeight = 800) {
     let scrollTop = 0;
-    const scrollToCalls: ScrollToOptions[] = [];
+    const totalScrollHeight = Math.max(
+      viewportHeight + 1000,
+      ...specs.map((s) => s.codeStart + s.codeHeight + (s.resultHeight ?? 0) + viewportHeight),
+    );
 
     const page = document.createElement("main");
     page.id = "page";
     Object.defineProperties(page, {
       clientHeight: { configurable: true, get: () => viewportHeight },
+      scrollHeight: { configurable: true, get: () => totalScrollHeight },
       scrollTop: {
         configurable: true,
         get: () => scrollTop,
@@ -272,10 +341,6 @@ describe("useScrollJump composable & ScrollJumpButton DOM integration", () => {
       },
     });
     page.getBoundingClientRect = () => new DOMRect(0, 0, 900, viewportHeight);
-    page.scrollTo = ((arg: ScrollToOptions | number, y?: number) => {
-      const options: ScrollToOptions = typeof arg === "number" ? { left: arg, top: y ?? 0 } : arg;
-      scrollToCalls.push(options);
-    }) as HTMLElement["scrollTo"];
 
     const list = document.createElement("ol");
     list.dataset.testid = "cell-list";
@@ -347,14 +412,13 @@ describe("useScrollJump composable & ScrollJumpButton DOM integration", () => {
     return {
       page,
       wrapper,
-      scrollToCalls,
       scrollTo,
       getScrollTop: () => scrollTop,
     };
   }
 
-  it("shows 'Scroll to result' for a long code cell with outputs, hides on click, ignores smooth-scroll events, and re-triggers after scrolling up and down", async () => {
-    const { wrapper, scrollTo, scrollToCalls } = setupPage([
+  it("jumps fast to result, then shows 'Scroll to top' on upward scroll and jumps back to cell top", async () => {
+    const { wrapper, scrollTo, getScrollTop } = setupPage([
       { id: "c_short", codeStart: 0, codeHeight: 200, resultKind: "outputs", resultHeight: 80 },
       {
         id: "c_long",
@@ -374,33 +438,41 @@ describe("useScrollJump composable & ScrollJumpButton DOM integration", () => {
 
     // Scrolling past 140px into the long cell with >= 120px downward scroll activates the pill.
     await scrollTo(500);
-    const button = wrapper.find('[data-testid="scroll-jump"]');
-    expect(button.exists()).toBe(true);
-    expect(button.text()).toBe("Scroll to result");
-    expect(button.attributes("data-jump-kind")).toBe("result");
+    const downBtn = wrapper.find('[data-testid="scroll-jump"]');
+    expect(downBtn.exists()).toBe(true);
+    expect(downBtn.text()).toBe("Scroll to result");
+    expect(downBtn.attributes("data-jump-kind")).toBe("result");
+    expect(downBtn.attributes("data-jump-direction")).toBe("down");
 
-    // Clicking scrolls cleanly to result top (16px top margin) and immediately hides the pill.
-    await button.trigger("click");
+    // Clicking hides the pill immediately and fast-scrolls to result top (16px top margin).
+    await downBtn.trigger("click");
     expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(false);
-    expect(scrollToCalls).toHaveLength(1);
-    expect(scrollToCalls[0]?.top).toBe(2300 - RESULT_TOP_MARGIN_PX);
+    await vi.waitFor(() => {
+      expect(getScrollTop()).toBe(2300 - RESULT_TOP_MARGIN_PX);
+    });
 
-    // Simulated smooth-scroll frames during the animation must not re-show the pill.
-    await scrollTo(900);
-    expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(false);
-    await scrollTo(1500);
-    expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(false);
-
-    // Smooth scroll reaches the result.
+    // Notify scroll observer at arrived position -> remains hidden.
     await scrollTo(2300 - RESULT_TOP_MARGIN_PX);
     expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(false);
 
-    // User scrolls back up into the cell, then scrolls down again -> re-triggers cleanly.
-    await scrollTo(700);
+    // User scrolls back up past 120px inside the long cell -> shows "Scroll to top".
+    await scrollTo(1800);
+    const upBtn = wrapper.find('[data-testid="scroll-jump"]');
+    expect(upBtn.exists()).toBe(true);
+    expect(upBtn.text()).toBe("Scroll to top");
+    expect(upBtn.attributes("data-jump-kind")).toBe("top");
+    expect(upBtn.attributes("data-jump-direction")).toBe("up");
+
+    // Clicking "Scroll to top" hides the pill and fast-scrolls to the cell's top.
+    await upBtn.trigger("click");
     expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(false);
-    await scrollTo(760);
-    expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(false);
-    await scrollTo(840);
+    await vi.waitFor(() => {
+      expect(getScrollTop()).toBe(300 - CELL_TOP_MARGIN_PX);
+    });
+
+    // Scrolling down again inside the cell re-triggers "Scroll to result".
+    await scrollTo(300 - CELL_TOP_MARGIN_PX);
+    await scrollTo(650);
     expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="scroll-jump"]').text()).toBe("Scroll to result");
 
@@ -408,7 +480,7 @@ describe("useScrollJump composable & ScrollJumpButton DOM integration", () => {
   });
 
   it("shows 'Scroll to result' for a long code cell with a run-error block and 'Scroll to end' when there is no result", async () => {
-    const { wrapper, scrollTo, scrollToCalls } = setupPage([
+    const { wrapper, scrollTo, getScrollTop } = setupPage([
       {
         id: "c_error",
         codeStart: 0,
@@ -430,8 +502,9 @@ describe("useScrollJump composable & ScrollJumpButton DOM integration", () => {
 
     await endButton.trigger("click");
     expect(wrapper.find('[data-testid="scroll-jump"]').exists()).toBe(false);
-    expect(scrollToCalls).toHaveLength(1);
-    expect(scrollToCalls[0]?.top).toBe(3500 - 800 + END_BOTTOM_MARGIN_PX);
+    await vi.waitFor(() => {
+      expect(getScrollTop()).toBe(3500 - 800 + END_BOTTOM_MARGIN_PX);
+    });
 
     wrapper.unmount();
   });

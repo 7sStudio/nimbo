@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, Columns2, GitBranch, GitCompare, Rows2 } from "@luc
 import { computed, ref, shallowRef, watch } from "vue";
 
 import PageTab from "../app/PageTab.vue";
+import { fastScrollIntoView } from "../composables/fastScroll";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import { useGitStore } from "../store/git";
 import { useNotebookStore } from "../store/notebook";
@@ -111,8 +112,11 @@ function step(by: 1 | -1): void {
   const changes = [...(body.value?.querySelectorAll<HTMLElement>("[data-change]") ?? [])];
   if (changes.length === 0) return;
   at = (at + by + changes.length) % changes.length;
-  changes[at]?.scrollIntoView({ block: "start", behavior: "smooth" });
-  changes[at]?.focus({ preventScroll: true });
+  const change = changes[at];
+  if (change !== undefined) {
+    fastScrollIntoView(change, { scroller: body.value, block: "start" });
+    change.focus({ preventScroll: true });
+  }
 }
 watch(
   () => ui.diffStep,
