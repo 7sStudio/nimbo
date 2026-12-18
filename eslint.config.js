@@ -159,6 +159,15 @@ export default defineConfig([
     },
   },
 
+  // Anti-flake guardrails on test files: no blind Playwright sleeps or wall-clock upper-bound assertions.
+  {
+    files: ["**/*.{test,spec,e2e}.{ts,tsx,js,mjs}"],
+    plugins: { jsnb },
+    rules: {
+      "jsnb/no-flaky-timing": "error",
+    },
+  },
+
   // Default exports exist for Vue SFCs and config files, nowhere else.
   {
     files: ["**/*.vue", "**/*.d.ts", "**/*.config.{ts,js,mjs,cjs}", "eslint.config.js"],
