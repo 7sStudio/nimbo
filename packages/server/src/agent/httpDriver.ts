@@ -1,7 +1,7 @@
 // Built-in HTTP agent driver (OpenAI-compatible / Ollama / corporate gateways & Anthropic Messages API)
 // executing Nimbo's curated commands in-process through the daemon dispatcher.
 import { commandJsonSchema, publicCommands } from "@jsnb/core";
-import type { AnyCommand, Settings } from "@jsnb/core";
+import type { AgentMode, AnyCommand, Settings } from "@jsnb/core";
 
 import type { Dispatch } from "../commands/dispatch.js";
 import type { AgentToolMode, DriverCallbacks } from "./cliDriver.js";
@@ -38,9 +38,17 @@ const curatedNames: ReadonlySet<string> = new Set([
 
 const toolName = (name: string): string => name.replace(".", "_");
 
-function commandsForMode(toolMode: AgentToolMode): readonly AnyCommand[] {
+/** Filters public commands by tool access (`core`/`all`) and enforces read-only tools outside `agent` mode. */
+export function commandsForMode(
+  toolMode: AgentToolMode,
+  mode: AgentMode = "agent",
+): readonly AnyCommand[] {
   const all = publicCommands();
-  return toolMode === "all" ? all : all.filter((c) => curatedNames.has(c.name));
+  const scoped = toolMode === "all" ? all : all.filter((c) => curatedNames.has(c.name));
+  if (mode !== "agent") {
+    return scoped.filter((c) => !c.tags.mutating && !c.tags.destructive);
+  }
+  return scoped;
 }
 
 const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);
@@ -108,6 +116,7 @@ export type HttpRunInput = {
   readonly settings: Settings;
   readonly model?: string | null;
   readonly toolMode?: AgentToolMode;
+  readonly mode?: AgentMode;
   readonly systemPrompt: string;
   readonly turnPrompt: string;
   readonly dispatch: Dispatch;
@@ -178,7 +187,7 @@ async function runOpenAiLoop(
       : undefined) ??
     input.settings["agent.model"] ??
     input.settings["agent.http.model"];
-  const cmds = commandsForMode(input.toolMode ?? "core");
+  const cmds = commandsForMode(input.toolMode ?? "core", input.mode ?? "agent");
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {
     const schema = commandJsonSchema(c);
@@ -272,7 +281,7 @@ async function runAnthropicLoop(
       : undefined) ??
     input.settings["agent.model"] ??
     input.settings["agent.http.model"];
-  const cmds = commandsForMode(input.toolMode ?? "core");
+  const cmds = commandsForMode(input.toolMode ?? "core", input.mode ?? "agent");
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {
     const schema = commandJsonSchema(c);

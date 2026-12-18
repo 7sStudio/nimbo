@@ -28,17 +28,31 @@ export function agentHandlers({ agent }: Services): readonly Bound[] {
     }),
     bind(
       agentPrompt,
-      ({ notebook, prompt, cell, provider, model, effort, mentions, scope, tools }) =>
+      ({
+        notebook,
+        prompt,
+        cell,
+        selection,
+        provider,
+        model,
+        effort,
+        mentions,
+        scope,
+        tools,
+        mode,
+      }) =>
         agent.prompt({
           notebook,
           prompt,
           ...(cell === undefined ? {} : { cell }),
+          ...(selection === undefined ? {} : { selection }),
           ...(provider === undefined ? {} : { provider }),
           ...(model === undefined ? {} : { model }),
           ...(effort === undefined ? {} : { effort }),
           ...(mentions === undefined ? {} : { mentions }),
           ...(scope === undefined ? {} : { scope }),
           ...(tools === undefined ? {} : { tools }),
+          ...(mode === undefined ? {} : { mode }),
         }),
     ),
     bind(agentCancel, ({ notebook }) => agent.cancel(notebook)),

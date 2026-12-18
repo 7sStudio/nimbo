@@ -1,7 +1,9 @@
 // Builds precise system and turn prompts with full notebook context, empty-notebook guidance,
 // cell-scoped diagnostics/error stacks, CLI fallback instructions, prior-turn carryover, and secret-safe handoff.
 import type {
+  AgentMode,
   AgentProviderId,
+  AgentSelection,
   AgentTurn,
   Cell,
   CellDiagnostics,
@@ -9,7 +11,7 @@ import type {
   ErrorInfo,
   NotebookState,
 } from "@jsnb/core";
-import { textHash } from "@jsnb/core";
+import { cellName, textHash } from "@jsnb/core";
 
 import type { HydratedMention } from "./mentions.js";
 
@@ -18,6 +20,8 @@ export type PromptContext = {
   readonly workspaceRoot: string;
   readonly userPrompt: string;
   readonly targetCell?: CellId;
+  readonly selection?: AgentSelection;
+  readonly mode?: AgentMode;
   readonly diagnostics: readonly CellDiagnostics[];
   readonly errors: readonly { readonly cell: CellId; readonly error: ErrorInfo }[];
   readonly scope: "notebook" | "workspace";
@@ -25,7 +29,7 @@ export type PromptContext = {
   readonly cliCommand?: string;
   /** Prior completed turns carried over when switching providers (`agent.onProviderSwitch: "carryContext"`). */
   readonly priorTurns?: readonly AgentTurn[];
-  /** Hydrated user `@cell`, `@variable`, and `@file` mentions attached to this turn. */
+  /** Hydrated user `@cell`, `@variable`, `@file`, and `@errors` mentions attached to this turn. */
   readonly mentions?: readonly HydratedMention[];
   /** Agent-level secret redactor applied to notebook sources, diagnostics, errors, and carried turns. */
   readonly redact?: (text: string) => string;
@@ -87,30 +91,42 @@ function cliFallbackSection(context: PromptContext): readonly string[] {
   ];
 }
 
-/** System instructions appended to the agent so it writes idiomatic Nimbo code and debugs systematically. */
-export function buildSystemPrompt(context: PromptContext): string {
-  const scopeNote =
-    context.scope === "notebook"
-      ? "Focus strictly on this notebook and its workspace dependencies."
-      : "You have full workspace access in addition to Nimbo notebook tools.";
-
+function selectionDirectiveSection(mode: AgentMode, hasSelection: boolean): readonly string[] {
+  if (!hasSelection) return [];
+  if (mode === "agent") {
+    return [
+      "",
+      "SELECTION FOCUS:",
+      "- The user highlighted a specific code range (see `SELECTED CODE RANGE` in the turn prompt). Edit strictly within the selected range unless wider changes are necessary to keep the cell valid or satisfy the request.",
+    ];
+  }
   return [
-    "You are Nimbo Live Agent, running live inside the Nimbo notebook app right in front of the user.",
-    "The user already sees every cell edit, code diff, and execution result live on the notebook canvas as you work.",
-    `Active notebook path: ${context.notebook.path} (workspace root: ${context.workspaceRoot}).`,
-    scopeNote,
-    ...cliFallbackSection(context),
     "",
-    "NIMBO RUNTIME & BUILT-INS (use these idiomatically):",
-    '- Server cells (`type: "server"`) run in Node 24+ with TypeScript and top-level `await`.',
-    '  - Built-in zero-dependency SQLite helper: `sql.from("table", rows)`, `sql.load("table", "data.csv" | "data.json")`, `` sql`SELECT ... WHERE x >= ${val}` ``, `sql.tables()`.',
-    '  - Built-in server display: `display.table(rows)`, `display.chart(rows, { type: "bar"|"line"|"scatter", x, y, title })`, `display.http(responseOrObj)`, `display.mermaid(diagram)`, `display.html(html)`, `display.json(val)`.',
-    "  - Typed RPC bridge: `export function foo(...)` or `export const data = ...` in a server cell automatically makes `foo` / `data` available in client cells (`await foo(...)`).",
-    '  - HTTP routes: `route("GET /hello", (req) => ({ ok: true }))` exposes live endpoints.',
-    '- Client cells (`type: "client"`) run in the browser with TypeScript + TSX/JSX (`jsx: "automatic"`).',
-    "  - Return a React JSX element or DOM Element directly as the last expression to auto-mount it, or call `display.react(el)` / `display.div()` / `display.chart(...)` / `display.mermaid(...)`.",
-    "  - Reactive UI controls: `const v = display.slider({ label, min, max, step, value })`, `display.select({ label, options, value })`, `display.input({ label, value })`, `display.checkbox({ label, checked })`. Downstream client cells reading `v.value` AUTOMATICALLY re-run whenever the user interacts with the control!",
-    '- Markdown cells (`type: "markdown"`) support GitHub Markdown and ```mermaid fenced diagrams rendered natively via Pele.',
+    "SELECTION FOCUS:",
+    "- The user highlighted a specific code range (see `SELECTED CODE RANGE` in the turn prompt). Focus your analysis primarily on that selected range.",
+  ];
+}
+
+function modeWorkflowSection(mode: AgentMode): readonly string[] {
+  if (mode === "ask") {
+    return [
+      "",
+      "OPERATING MODE: ASK (STRICTLY READ-ONLY):",
+      "- You are in Ask mode for read-only analysis and Q&A.",
+      "- NEVER create, edit, delete, move, format, or run notebook cells, and never modify workspace files, packages, secrets, or settings.",
+      "- Use only read-only inspection when needed, and answer the user's question clearly and concisely (referencing cell IDs like `c_...` and line numbers when helpful).",
+    ];
+  }
+  if (mode === "plan") {
+    return [
+      "",
+      "OPERATING MODE: PLAN (READ-ONLY PLANNING):",
+      "- You are in Plan mode. Inspect the notebook, diagnostics, errors, and relevant workspace context without mutating anything.",
+      "- NEVER create, edit, delete, move, format, or run notebook cells, and never modify workspace files, packages, secrets, or settings until the user approves the plan.",
+      "- Reply with a concise, numbered step-by-step plan specifying which existing cells (by cell # / ID) or new cells will be updated/added, any packages or secrets needed, and how you will verify the result.",
+    ];
+  }
+  return [
     "",
     "MANDATORY WORKFLOW (BE AUTONOMOUS AND THOROUGH):",
     "1. Build directly in the notebook using Nimbo tools (MCP or CLI) — never just paste code blocks in your text reply when the user asked you to build or fix something.",
@@ -126,6 +142,36 @@ export function buildSystemPrompt(context: PromptContext): string {
     "   - When creating, editing, or running cells, do NOT paste the full code or repeat raw execution outputs back into the chat — the user already sees them live on the notebook canvas.",
     "   - Reply with a crisp 1–2 sentence confirmation of what you changed/ran (referencing cell IDs like `c_...` when helpful).",
     "   - ONLY provide detailed prose, code walkthroughs, or explanations when the user explicitly asks a question, requests an explanation/analysis, or needs debugging diagnosis or a decision.",
+  ];
+}
+
+/** System instructions appended to the agent so it writes idiomatic Nimbo code and debugs systematically. */
+export function buildSystemPrompt(context: PromptContext): string {
+  const mode: AgentMode = context.mode ?? "agent";
+  const scopeNote =
+    context.scope === "notebook"
+      ? "Focus strictly on this notebook and its workspace dependencies."
+      : "You have full workspace access in addition to Nimbo notebook tools.";
+
+  return [
+    "You are Nimbo Live Agent, running live inside the Nimbo notebook app right in front of the user.",
+    "The user already sees every cell edit, code diff, and execution result live on the notebook canvas as you work.",
+    `Active notebook path: ${context.notebook.path} (workspace root: ${context.workspaceRoot}).`,
+    scopeNote,
+    ...(mode === "agent" ? cliFallbackSection(context) : []),
+    ...selectionDirectiveSection(mode, context.selection !== undefined),
+    "",
+    "NIMBO RUNTIME & BUILT-INS (use these idiomatically):",
+    '- Server cells (`type: "server"`) run in Node 24+ with TypeScript and top-level `await`.',
+    '  - Built-in zero-dependency SQLite helper: `sql.from("table", rows)`, `sql.load("table", "data.csv" | "data.json")`, `` sql`SELECT ... WHERE x >= ${val}` ``, `sql.tables()`.',
+    '  - Built-in server display: `display.table(rows)`, `display.chart(rows, { type: "bar"|"line"|"scatter", x, y, title })`, `display.http(responseOrObj)`, `display.mermaid(diagram)`, `display.html(html)`, `display.json(val)`.',
+    "  - Typed RPC bridge: `export function foo(...)` or `export const data = ...` in a server cell automatically makes `foo` / `data` available in client cells (`await foo(...)`).",
+    '  - HTTP routes: `route("GET /hello", (req) => ({ ok: true }))` exposes live endpoints.',
+    '- Client cells (`type: "client"`) run in the browser with TypeScript + TSX/JSX (`jsx: "automatic"`).',
+    "  - Return a React JSX element or DOM Element directly as the last expression to auto-mount it, or call `display.react(el)` / `display.div()` / `display.chart(...)` / `display.mermaid(...)`.",
+    "  - Reactive UI controls: `const v = display.slider({ label, min, max, step, value })`, `display.select({ label, options, value })`, `display.input({ label, value })`, `display.checkbox({ label, checked })`. Downstream client cells reading `v.value` AUTOMATICALLY re-run whenever the user interacts with the control!",
+    '- Markdown cells (`type: "markdown"`) support GitHub Markdown and ```mermaid fenced diagrams rendered natively via Pele.',
+    ...modeWorkflowSection(mode),
   ].join("\n");
 }
 
@@ -162,9 +208,89 @@ function formatPriorTurns(
   return `Prior conversation in this notebook (carried over from previous session/provider):\n${lines.join("\n")}`;
 }
 
-/** Builds the user turn prompt enriched with live notebook structure, target cell details, diagnostics, errors, and carried context. */
+const maxFullSelectionCellLines = 200;
+const selectionContextWindow = 25;
+
+function formatSelectionSection(
+  selection: AgentSelection,
+  notebook: NotebookState,
+  diagByCell: ReadonlyMap<CellId, CellDiagnostics["diagnostics"]>,
+  errByCell: ReadonlyMap<CellId, ErrorInfo>,
+  redact: (text: string) => string,
+): string {
+  const lineRange =
+    selection.startLine === selection.endLine
+      ? `L${String(selection.startLine)}`
+      : `L${String(selection.startLine)}–L${String(selection.endLine)}`;
+  const idx = notebook.cells.findIndex((c) => c.id === selection.cell);
+  const cell = idx >= 0 ? notebook.cells[idx] : undefined;
+
+  if (cell === undefined) {
+    return [
+      "SELECTED CODE RANGE:",
+      `Cell id=${selection.cell}`,
+      `Lines: ${lineRange}`,
+      "```ts",
+      redact(selection.text),
+      "```",
+    ].join("\n");
+  }
+
+  const fence = cell.type === "markdown" ? "md" : "ts";
+  const title = redact(cellName(cell, undefined, []));
+  const sourceLines = redact(cell.source).split(/\r?\n/u);
+  const totalLines = sourceLines.length;
+  const winStart =
+    totalLines > maxFullSelectionCellLines
+      ? Math.max(1, selection.startLine - selectionContextWindow)
+      : 1;
+  const winEnd =
+    totalLines > maxFullSelectionCellLines
+      ? Math.min(totalLines, selection.endLine + selectionContextWindow)
+      : totalLines;
+  const numberedSource = sourceLines
+    .slice(winStart - 1, winEnd)
+    .map((line, offset) => `${String(winStart + offset)} | ${line}`)
+    .join("\n");
+  const sourceLabel =
+    totalLines > maxFullSelectionCellLines
+      ? `Cell source (lines ${String(winStart)}–${String(winEnd)} of ${String(totalLines)}):`
+      : `Cell source (lines 1–${String(totalLines)}):`;
+
+  const parts = [
+    "SELECTED CODE RANGE:",
+    `Cell #${String(idx + 1)} (id=${cell.id}, type=${cell.type}, title=${JSON.stringify(title)}, textHash=${textHash(cell.source)})`,
+    `Lines: ${lineRange}`,
+    "Selected snippet:",
+    `\`\`\`${fence}`,
+    redact(selection.text),
+    "```",
+    sourceLabel,
+    `\`\`\`${fence}`,
+    numberedSource,
+    "```",
+  ];
+
+  const diags = diagByCell.get(cell.id) ?? [];
+  if (diags.length > 0) {
+    parts.push(
+      "TypeScript diagnostics on selected cell:",
+      ...diags.map(
+        (d) =>
+          `  - line ${String(d.range.start.line + 1)}, col ${String(d.range.start.character + 1)} [${d.severity}]: ${redact(d.message)}`,
+      ),
+    );
+  }
+  const err = errByCell.get(cell.id);
+  if (err !== undefined) {
+    parts.push("Last runtime error on selected cell:", formatError(err, redact));
+  }
+  return parts.join("\n");
+}
+
+/** Builds the user turn prompt enriched with live notebook structure, selection/target cell details, diagnostics, errors, and carried context. */
 export function buildTurnPrompt(context: PromptContext): string {
-  const { notebook, targetCell, diagnostics, errors, userPrompt, priorTurns } = context;
+  const { notebook, targetCell, selection, diagnostics, errors, userPrompt, priorTurns } = context;
   const redact = context.redact ?? ((text: string) => text);
   const diagByCell = new Map(diagnostics.map((d) => [d.cell, d.diagnostics]));
   const errByCell = new Map(errors.map((e) => [e.cell, e.error]));
@@ -199,14 +325,19 @@ export function buildTurnPrompt(context: PromptContext): string {
     sections.push(`Current cells in "${notebook.path}":\n${cellLines.join("\n")}`);
   }
 
-  if (targetCell !== undefined) {
+  if (selection !== undefined) {
+    sections.push(formatSelectionSection(selection, notebook, diagByCell, errByCell, redact));
+  }
+
+  if (targetCell !== undefined && targetCell !== selection?.cell) {
     const cell = notebook.cells.find((c) => c.id === targetCell);
     if (cell !== undefined) {
       const diags = diagByCell.get(cell.id) ?? [];
       const err = errByCell.get(cell.id);
+      const fence = cell.type === "markdown" ? "md" : "ts";
       const parts = [
         `TARGET CELL (focus your edit/fix here): id=${cell.id}, type=${cell.type}, textHash=${textHash(cell.source)}`,
-        "```ts",
+        `\`\`\`${fence}`,
         redact(cell.source),
         "```",
       ];
@@ -224,7 +355,7 @@ export function buildTurnPrompt(context: PromptContext): string {
       }
       sections.push(parts.join("\n"));
     }
-  } else if (errors.length > 0) {
+  } else if (targetCell === undefined && selection === undefined && errors.length > 0) {
     const errParts = errors.map(
       ({ cell, error }) => `Cell ${cell}:\n${formatError(error, redact)}`,
     );

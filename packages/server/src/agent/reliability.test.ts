@@ -1,19 +1,20 @@
 // Live Agent security and reliability tests: prompt redaction, valid route/env guidance,
 // staged HTTP conversation updates, core vs all tool modes, and checkpoint persistence.
-import { mkdtemp, rm } from "node:fs/promises";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Cell, NotebookState, Settings } from "@jsnb/core";
+import type { Cell, Execution, NotebookState, Settings } from "@jsnb/core";
 import { emptyAgentState, settingsDefaults } from "@jsnb/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Session } from "../notebook/session/session.js";
 import type { DriverCallbacks } from "./cliDriver.js";
-import { runHttpAgent, type HttpConversation } from "./httpDriver.js";
+import { commandsForMode, runHttpAgent, type HttpConversation } from "./httpDriver.js";
 import { resolveMcpCommand } from "./mcpConfig.js";
 import { hydrateMentions } from "./mentions.js";
 import {
+  agentStateFile,
   loadPersistedAgentBundleSync,
   movePersistedAgentState,
   savePersistedAgentState,
@@ -143,24 +144,23 @@ describe("agent prompt security and accuracy", () => {
     expect(prompt).toContain("[REDACTED]");
   });
 
-  it("redacts @cell mention sources, diagnostics, and execution errors", async () => {
-    const cell = sampleCell();
+  it("redacts @cell mention sources, diagnostics, execution errors, and keeps runtime outputs alongside errors", async () => {
+    const cell = sampleCell({ meta: { title: "Secret loader" } });
+    const execution: Execution = {
+      id: "ex_1",
+      cell: "c_aaaaaa",
+      status: "error",
+      startedAt: "2026-01-01T00:00:00.000Z",
+      outputs: [{ kind: "stream", stream: "stdout", text: `loaded ${SECRET}\n` }],
+      error: {
+        name: "Error",
+        message: `leaked ${SECRET}`,
+        raw: `Error: leaked ${SECRET}`,
+        frames: [],
+      },
+    };
     const fakeSession = {
-      outputs: () => ({
-        execution: {
-          id: "ex_1",
-          cell: "c_aaaaaa",
-          status: "error",
-          startedAt: "2026-01-01T00:00:00.000Z",
-          outputs: [],
-          error: {
-            name: "Error",
-            message: `leaked ${SECRET}`,
-            raw: `Error: leaked ${SECRET}`,
-            frames: [],
-          },
-        },
-      }),
+      outputs: () => execution,
     } as unknown as Session;
     const hydrated = await hydrateMentions({
       mentions: [{ kind: "cell", cell: "c_aaaaaa" }],
@@ -195,8 +195,158 @@ describe("agent prompt security and accuracy", () => {
       redact,
     });
     expect(hydrated).toHaveLength(1);
-    expect(hydrated[0]?.content).not.toContain(SECRET);
-    expect(hydrated[0]?.content).toContain("[REDACTED]");
+    const content = hydrated[0]?.content ?? "";
+    expect(content).not.toContain(SECRET);
+    expect(content).toContain("[REDACTED]");
+    expect(content).toContain('Cell #1 (id=c_aaaaaa, type=server, title="Secret loader"');
+    expect(content).toContain("lines=1..2");
+    expect(content).toContain("1 | const key =");
+    expect(content).toContain("Last runtime error:");
+    expect(content).toContain("Last runtime outputs:");
+    expect(content).toContain("[stdout] loaded [REDACTED]");
+  });
+
+  it("hydrates markdown @cell with md fence and hydrates @errors across notebook or clean state", async () => {
+    const mdCell = sampleCell({
+      id: "c_md0001",
+      type: "markdown",
+      source: "# Overview\nDetails here",
+      status: "idle",
+    });
+    const fakeSession = { outputs: () => null } as unknown as Session;
+    const clean = await hydrateMentions({
+      mentions: [{ kind: "cell", cell: "c_md0001" }, { kind: "errors" }],
+      session: fakeSession,
+      notebook: sampleNotebook([mdCell]),
+      workspaceRoot: "/tmp/ws",
+      diagnostics: [],
+      errors: [],
+      redact,
+    });
+    expect(clean).toHaveLength(2);
+    expect(clean[0]?.content).toContain("```md\n1 | # Overview\n2 | Details here\n```");
+    expect(clean[1]?.label).toBe("@errors");
+    expect(clean[1]?.content).toContain("No current errors");
+
+    const errCell = sampleCell({ id: "c_err001", index: 1 });
+    const withErrors = await hydrateMentions({
+      mentions: [{ kind: "errors" }],
+      session: fakeSession,
+      notebook: sampleNotebook([mdCell, errCell]),
+      workspaceRoot: "/tmp/ws",
+      diagnostics: [
+        {
+          cell: "c_err001",
+          diagnostics: [
+            {
+              range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+              severity: "error",
+              message: `TS fail ${SECRET}`,
+              code: 2304,
+              source: "ts",
+            },
+          ],
+        },
+      ],
+      errors: [
+        {
+          cell: "c_err001",
+          error: {
+            name: "TypeError",
+            message: `Boom ${SECRET}`,
+            raw: `TypeError: Boom ${SECRET}`,
+            frames: [],
+          },
+        },
+      ],
+      redact,
+    });
+    expect(withErrors).toHaveLength(1);
+    expect(withErrors[0]?.content).toContain("Cell #2 (id=c_err001");
+    expect(withErrors[0]?.content).toContain("TS fail [REDACTED]");
+    expect(withErrors[0]?.content).toContain("TypeError: Boom [REDACTED]");
+    expect(withErrors[0]?.content).not.toContain(SECRET);
+  });
+
+  it("emits SELECTED CODE RANGE with redacted snippet, clipped numbered context for large cells, and mode directives", () => {
+    const bigLines = Array.from(
+      { length: 240 },
+      (_, i) => `const v${String(i + 1)} = ${String(i + 1)};`,
+    );
+    const bigCell = sampleCell({
+      id: "c_big001",
+      type: "server",
+      source: bigLines.join("\n"),
+      meta: { title: "Big calculation" },
+      status: "idle",
+    });
+
+    const turnPrompt = buildTurnPrompt({
+      notebook: sampleNotebook([bigCell]),
+      workspaceRoot: "/tmp/ws",
+      scope: "notebook",
+      targetCell: "c_big001",
+      selection: {
+        cell: "c_big001",
+        startLine: 100,
+        endLine: 102,
+        text: `const secret = "${SECRET}";\nconst v101 = 101;`,
+      },
+      diagnostics: [],
+      errors: [],
+      userPrompt: "optimize this",
+      redact,
+    });
+    expect(turnPrompt).toContain("SELECTED CODE RANGE:");
+    expect(turnPrompt).toContain('Cell #1 (id=c_big001, type=server, title="Big calculation"');
+    expect(turnPrompt).toContain("Lines: L100–L102");
+    expect(turnPrompt).toContain("Cell source (lines 75–127 of 240):");
+    expect(turnPrompt).toContain("75 | const v75 = 75;");
+    expect(turnPrompt).toContain("127 | const v127 = 127;");
+    expect(turnPrompt).not.toContain("1 | const v1 = 1;");
+    expect(turnPrompt).not.toContain("TARGET CELL");
+    expect(turnPrompt).not.toContain(SECRET);
+    expect(turnPrompt).toContain("[REDACTED]");
+
+    const sysAgentSel = buildSystemPrompt({
+      notebook: sampleNotebook([bigCell]),
+      workspaceRoot: "/tmp/ws",
+      scope: "notebook",
+      mode: "agent",
+      selection: { cell: "c_big001", startLine: 10, endLine: 10, text: "const v10 = 10;" },
+      diagnostics: [],
+      errors: [],
+      userPrompt: "rename",
+    });
+    expect(sysAgentSel).toContain("Edit strictly within the selected range");
+
+    const sysAsk = buildSystemPrompt({
+      notebook: sampleNotebook([bigCell]),
+      workspaceRoot: "/tmp/ws",
+      scope: "notebook",
+      mode: "ask",
+      cliCommand: "nimbo",
+      diagnostics: [],
+      errors: [],
+      userPrompt: "explain",
+    });
+    expect(sysAsk).toContain("OPERATING MODE: ASK");
+    expect(sysAsk).toContain("NEVER create, edit, delete, move, format, or run notebook cells");
+    expect(sysAsk).not.toContain("MANDATORY DEBUG LOOP");
+
+    const sysPlan = buildSystemPrompt({
+      notebook: sampleNotebook([bigCell]),
+      workspaceRoot: "/tmp/ws",
+      scope: "notebook",
+      mode: "plan",
+      cliCommand: "nimbo",
+      diagnostics: [],
+      errors: [],
+      userPrompt: "plan refactor",
+    });
+    expect(sysPlan).toContain("OPERATING MODE: PLAN");
+    expect(sysPlan).toContain("numbered step-by-step plan");
+    expect(sysPlan).not.toContain("MANDATORY DEBUG LOOP");
   });
 });
 
@@ -237,6 +387,56 @@ describe("httpDriver staging and toolMode", () => {
     await runOnce("all");
     expect(seenToolCounts.core).toBe(26);
     expect((seenToolCounts.all ?? 0) > 26).toBe(true);
+  });
+
+  it("mechanically excludes mutating and destructive commands in plan and ask modes even with tools=all", async () => {
+    for (const mode of ["plan", "ask"] as const) {
+      for (const toolMode of ["core", "all"] as const) {
+        const cmds = commandsForMode(toolMode, mode);
+        expect(cmds.length).toBeGreaterThan(0);
+        expect(cmds.every((c) => !c.tags.mutating && !c.tags.destructive)).toBe(true);
+        const names = cmds.map((c) => c.name);
+        expect(names).toContain("notebook.get");
+        expect(names).toContain("notebook.diagnostics");
+        expect(names).not.toContain("cell.update");
+        expect(names).not.toContain("cell.add");
+        expect(names).not.toContain("cell.delete");
+        expect(names).not.toContain("cell.run");
+        expect(names).not.toContain("notebook.run");
+        expect(names).not.toContain("secrets.set");
+      }
+    }
+
+    const seenInPlan: string[] = [];
+    const fetchMock: typeof fetch = (_url, init) => {
+      const body = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as {
+        tools?: { function?: { name?: string } }[];
+      };
+      seenInPlan.push(...(body.tools ?? []).map((t) => t.function?.name ?? ""));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ choices: [{ message: { role: "assistant", content: "1. Step one" } }] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    };
+    await runHttpAgent({
+      settings: httpSettings,
+      model: "test-model",
+      systemPrompt: "sys",
+      turnPrompt: "plan it",
+      toolMode: "all",
+      mode: "plan",
+      conversation: { messages: [] },
+      dispatch: () => Promise.resolve({ ok: true, result: {} }),
+      signal: new AbortController().signal,
+      callbacks: noopCallbacks,
+      fetchImpl: fetchMock,
+    });
+    expect(seenInPlan).toContain("notebook_get");
+    expect(seenInPlan).not.toContain("cell_update");
+    expect(seenInPlan).not.toContain("cell_delete");
+    expect(seenInPlan).not.toContain("notebook_run");
   });
 
   it("does not corrupt conversation.messages when aborted mid-turn after a tool call", async () => {
@@ -336,6 +536,15 @@ describe("agent state and checkpoint persistence", () => {
           {
             id: "ag_1",
             prompt: `use ${SECRET}`,
+            cell: "c_aaaaaa",
+            selection: {
+              cell: "c_aaaaaa",
+              startLine: 1,
+              endLine: 2,
+              text: `const leaked = "${SECRET}";`,
+            },
+            mentions: [{ kind: "errors" }],
+            mode: "plan",
             provider: "claude",
             scope: "notebook",
             status: "ok",
@@ -351,10 +560,16 @@ describe("agent state and checkpoint persistence", () => {
       new Map([["ag_1", checkpoint]]),
     );
 
+    const rawOnDisk = await readFile(agentStateFile(root, "old.nimbo.ts"), "utf8");
+    expect(rawOnDisk).not.toContain(SECRET);
+
     const loaded = loadPersistedAgentBundleSync(root, "old.nimbo.ts");
     expect(loaded).not.toBeNull();
     expect(loaded?.state.turns).toHaveLength(1);
     expect(loaded?.state.turns[0]?.prompt).not.toContain(SECRET);
+    expect(loaded?.state.turns[0]?.selection?.text).toBe('const leaked = "[REDACTED]";');
+    expect(loaded?.state.turns[0]?.mentions).toEqual([{ kind: "errors" }]);
+    expect(loaded?.state.turns[0]?.mode).toBe("plan");
     expect(loaded?.checkpoints.size).toBe(1);
     expect(loaded?.checkpoints.get("ag_1")?.beforeCells[0]?.source).not.toContain(SECRET);
     expect(loaded?.checkpoints.get("ag_1")?.afterStamps?.c_aaaaaa?.hash).toBe("abc123");

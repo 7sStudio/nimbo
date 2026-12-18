@@ -108,6 +108,9 @@ function redactTurn(turn: AgentTurn, redact: (text: string) => string): AgentTur
     steps: turn.steps.map((step) => redactStep(step, redact)),
     text: redact(turn.text),
     ...(turn.error === undefined ? {} : { error: redact(turn.error) }),
+    ...(turn.selection === undefined
+      ? {}
+      : { selection: { ...turn.selection, text: redact(turn.selection.text) } }),
   };
 }
 

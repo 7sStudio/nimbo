@@ -14,7 +14,7 @@ import {
   textHash,
 } from "@jsnb/core";
 import { withWorkspace } from "@jsnb/test-tools/workspace";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { startDaemon } from "../fixtures/daemon.js";
 import { resetProviderCache } from "./detect.js";
@@ -863,6 +863,123 @@ describe("live HTTP agent driver", () => {
         expect(receivedModels).toEqual(["corp-reason-low"]);
         expect(st.turns[0]?.model).toBe("corp-reason");
         expect(st.turns[0]?.effort).toBe("low");
+        await daemon.stop();
+      });
+    } finally {
+      await new Promise<void>((resolve) => {
+        mockLlm.close(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  it("threads selection, @errors mention, and read-only plan mode through RPC, prompt, tools, and persisted turn", async () => {
+    let seenSystem = "";
+    let seenTurn = "";
+    let seenTools: string[] = [];
+
+    const mockLlm = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+          messages?: { role?: string; content?: string }[];
+          tools?: { function?: { name?: string } }[];
+        };
+        seenSystem = body.messages?.find((m) => m.role === "system")?.content ?? "";
+        seenTurn = body.messages?.find((m) => m.role === "user")?.content ?? "";
+        seenTools = (body.tools ?? []).map((t) => t.function?.name ?? "");
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  role: "assistant",
+                  content: "1. Replace the throwing line with a valid return value.",
+                },
+              },
+            ],
+          }),
+        );
+      });
+    });
+
+    await new Promise<void>((resolve) => {
+      mockLlm.listen(0, "127.0.0.1", () => {
+        resolve();
+      });
+    });
+    const addr = mockLlm.address();
+    const port = addr !== null && typeof addr === "object" ? addr.port : 0;
+
+    try {
+      await withWorkspace(async (ws) => {
+        const daemon = await startDaemon(ws);
+        await daemon.client.settings.set({
+          key: "agent.http.baseUrl",
+          value: `http://127.0.0.1:${String(port)}/v1`,
+          scope: "user",
+        });
+        await daemon.client.notebook.create({ path: "plan-selection.nimbo.ts" });
+        const { cell } = await daemon.client.cell.add({
+          notebook: "plan-selection.nimbo.ts",
+          type: "server",
+          source: 'const x = 1;\nthrow new Error("selection boom");',
+          run: true,
+        });
+
+        await daemon.client.call(agentPrompt, {
+          notebook: "plan-selection.nimbo.ts",
+          prompt: "Plan how to fix the selected throw",
+          provider: "http",
+          tools: "all",
+          mode: "plan",
+          selection: {
+            cell: cell.id,
+            startLine: 2,
+            endLine: 2,
+            startCol: 1,
+            endCol: 34,
+            text: 'throw new Error("selection boom");',
+          },
+          mentions: [{ kind: "errors" }],
+        });
+
+        const finalState = await vi.waitFor(
+          async () => {
+            const st = await daemon.client.call(agentState, {
+              notebook: "plan-selection.nimbo.ts",
+            });
+            expect(st.running).toBe(false);
+            return st;
+          },
+          { timeout: 10_000, interval: 25 },
+        );
+
+        expect(seenSystem).toContain("OPERATING MODE: PLAN");
+        expect(seenSystem).toContain("SELECTION FOCUS");
+        expect(seenTurn).toContain("SELECTED CODE RANGE:");
+        expect(seenTurn).toContain("Lines: L2");
+        expect(seenTurn).toContain('throw new Error("selection boom");');
+        expect(seenTurn).toContain("### @errors");
+        expect(seenTurn).toContain("selection boom");
+
+        // Even with tools: "all", plan mode exposes only read-only tools
+        expect(seenTools).toContain("notebook_get");
+        expect(seenTools).not.toContain("cell_update");
+        expect(seenTools).not.toContain("cell_add");
+        expect(seenTools).not.toContain("cell_delete");
+        expect(seenTools).not.toContain("notebook_run");
+
+        const turn = finalState.turns[0];
+        expect(turn?.status).toBe("ok");
+        expect(turn?.cell).toBe(cell.id);
+        expect(turn?.mode).toBe("plan");
+        expect(turn?.selection?.cell).toBe(cell.id);
+        expect(turn?.selection?.startLine).toBe(2);
+        expect(turn?.mentions).toEqual([{ kind: "errors" }]);
         await daemon.stop();
       });
     } finally {

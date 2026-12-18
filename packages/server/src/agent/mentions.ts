@@ -1,4 +1,4 @@
-// Safe hydration of user `@cell`, `@variable`, and `@file` mentions into prompt context.
+// Safe hydration of user `@cell`, `@variable`, `@file`, and `@errors` mentions into prompt context.
 import { open, realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 
@@ -12,7 +12,7 @@ import type {
   Execution,
   NotebookState,
 } from "@jsnb/core";
-import { textHash } from "@jsnb/core";
+import { cellName, textHash } from "@jsnb/core";
 
 import type { Session } from "../notebook/session/session.js";
 
@@ -250,7 +250,15 @@ async function hydrateVariable(
   return { label: `@variable ${name}`, content: lines.join("\n") };
 }
 
-/** Hydrates `@cell`, `@variable`, and `@file` mentions into prompt-ready context blocks. */
+function numberLines(source: string): { readonly lineCount: number; readonly numbered: string } {
+  const lines = source.split(/\r?\n/u);
+  return {
+    lineCount: lines.length,
+    numbered: lines.map((line, i) => `${String(i + 1)} | ${line}`).join("\n"),
+  };
+}
+
+/** Hydrates `@cell`, `@variable`, `@file`, and `@errors` mentions into prompt-ready context blocks. */
 export async function hydrateMentions(options: {
   readonly mentions: readonly AgentMention[];
   readonly session: Session;
@@ -272,12 +280,71 @@ export async function hydrateMentions(options: {
         ? `cell:${mention.cell}`
         : mention.kind === "variable"
           ? `variable:${mention.name}`
-          : `file:${mention.path}`;
+          : mention.kind === "errors"
+            ? "errors"
+            : `file:${mention.path}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
+    if (mention.kind === "errors") {
+      const blocks: string[] = [];
+      const covered = new Set<CellId>();
+      for (let i = 0; i < options.notebook.cells.length; i += 1) {
+        const cell = options.notebook.cells[i];
+        if (cell === undefined) continue;
+        const diags = diagByCell.get(cell.id) ?? [];
+        const err = errByCell.get(cell.id);
+        if (diags.length === 0 && err === undefined) continue;
+        covered.add(cell.id);
+        const title = options.redact(cellName(cell, undefined, []));
+        const cellParts = [
+          `Cell #${String(i + 1)} (id=${cell.id}, type=${cell.type}, title=${JSON.stringify(title)}, status=${cell.status}):`,
+        ];
+        if (diags.length > 0) {
+          cellParts.push(
+            "TypeScript diagnostics:",
+            ...diags.map(
+              (d) =>
+                `  - line ${String(d.range.start.line + 1)}, col ${String(d.range.start.character + 1)} [${d.severity}]: ${options.redact(d.message)}`,
+            ),
+          );
+        }
+        if (err !== undefined) {
+          cellParts.push("Runtime error:", formatErrorBrief(err, options.redact));
+        }
+        blocks.push(cellParts.join("\n"));
+      }
+      for (const { cell, error } of options.errors) {
+        if (covered.has(cell)) continue;
+        covered.add(cell);
+        blocks.push(`Cell ${cell}:\nRuntime error:\n${formatErrorBrief(error, options.redact)}`);
+      }
+      for (const { cell, diagnostics } of options.diagnostics) {
+        if (covered.has(cell) || diagnostics.length === 0) continue;
+        blocks.push(
+          [
+            `Cell ${cell}:`,
+            "TypeScript diagnostics:",
+            ...diagnostics.map(
+              (d) =>
+                `  - line ${String(d.range.start.line + 1)}, col ${String(d.range.start.character + 1)} [${d.severity}]: ${options.redact(d.message)}`,
+            ),
+          ].join("\n"),
+        );
+      }
+      hydrated.push({
+        label: "@errors",
+        content:
+          blocks.length === 0
+            ? "No current errors or TypeScript diagnostics in this notebook."
+            : blocks.join("\n\n"),
+      });
+      continue;
+    }
+
     if (mention.kind === "cell") {
-      const cell = options.notebook.cells.find((c) => c.id === mention.cell);
+      const idx = options.notebook.cells.findIndex((c) => c.id === mention.cell);
+      const cell = idx >= 0 ? options.notebook.cells[idx] : undefined;
       if (cell === undefined) {
         hydrated.push({
           label: `@cell ${mention.cell}`,
@@ -285,10 +352,13 @@ export async function hydrateMentions(options: {
         });
         continue;
       }
+      const title = options.redact(cellName(cell, undefined, []));
+      const { lineCount, numbered } = numberLines(options.redact(cell.source));
+      const fence = cell.type === "markdown" ? "md" : "ts";
       const parts = [
-        `Cell ${cell.id} (type=${cell.type}, textHash=${textHash(cell.source)}, status=${cell.status}):`,
-        "```ts",
-        options.redact(cell.source),
+        `Cell #${String(idx + 1)} (id=${cell.id}, type=${cell.type}, title=${JSON.stringify(title)}, textHash=${textHash(cell.source)}, status=${cell.status}, lines=1..${String(lineCount)}):`,
+        `\`\`\`${fence}`,
+        numbered,
         "```",
       ];
       const diags = diagByCell.get(cell.id) ?? [];
@@ -304,18 +374,17 @@ export async function hydrateMentions(options: {
       const err = errByCell.get(cell.id);
       if (err !== undefined) {
         parts.push("Last runtime error:", formatErrorBrief(err, options.redact));
-      } else {
-        const exec = (() => {
-          try {
-            return options.session.outputs(cell.id);
-          } catch {
-            return null;
-          }
-        })();
-        const outSummary = summarizeOutputs(exec, options.redact);
-        if (outSummary !== "") {
-          parts.push("Last runtime outputs:", outSummary);
+      }
+      const exec = (() => {
+        try {
+          return options.session.outputs(cell.id);
+        } catch {
+          return null;
         }
+      })();
+      const outSummary = summarizeOutputs(exec, options.redact);
+      if (outSummary !== "") {
+        parts.push("Last runtime outputs:", outSummary);
       }
       hydrated.push({ label: `@cell ${cell.id}`, content: parts.join("\n") });
       continue;

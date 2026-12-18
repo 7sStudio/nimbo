@@ -4,11 +4,13 @@ import { randomBytes } from "node:crypto";
 
 import type {
   AgentMention,
+  AgentMode,
   AgentModelInfo,
   AgentNotebookState,
   AgentProviderId,
   AgentProviderInfo,
   AgentScope,
+  AgentSelection,
   AgentStep,
   AgentTurn,
   Cell,
@@ -41,12 +43,14 @@ type PromptRequest = {
   readonly notebook: string;
   readonly prompt: string;
   readonly cell?: CellId;
+  readonly selection?: AgentSelection;
   readonly provider?: AgentProviderId;
   readonly model?: string;
   readonly effort?: string;
   readonly mentions?: readonly AgentMention[];
   readonly scope?: AgentScope;
   readonly tools?: AgentToolMode;
+  readonly mode?: AgentMode;
 };
 
 export type AgentService = {
@@ -358,6 +362,8 @@ export function createAgentService(options: {
 
       const scope = request.scope ?? settings["agent.scope"];
       const toolMode: AgentToolMode = request.tools ?? settings["agent.tools"];
+      const mode: AgentMode = request.mode ?? "agent";
+      const effectiveCell = request.cell ?? request.selection?.cell;
       const requestedModel = request.model?.trim();
       const configuredModel = settings["agent.model"]?.trim();
       const overrideModel =
@@ -408,7 +414,9 @@ export function createAgentService(options: {
           notebook: notebookState,
           workspaceRoot: options.workspace.facts.root,
           userPrompt: request.prompt,
-          ...(request.cell === undefined ? {} : { targetCell: request.cell }),
+          ...(effectiveCell === undefined ? {} : { targetCell: effectiveCell }),
+          ...(request.selection === undefined ? {} : { selection: request.selection }),
+          mode,
           diagnostics,
           errors: errors.map((e) => ({ cell: e.cell, error: e.error })),
           scope,
@@ -429,7 +437,12 @@ export function createAgentService(options: {
       const newTurn: AgentTurn = {
         id: runId,
         prompt: request.prompt,
-        ...(request.cell === undefined ? {} : { cell: request.cell }),
+        ...(effectiveCell === undefined ? {} : { cell: effectiveCell }),
+        ...(request.selection === undefined ? {} : { selection: request.selection }),
+        ...(request.mentions !== undefined && request.mentions.length > 0
+          ? { mentions: [...request.mentions] }
+          : {}),
+        mode,
         provider,
         ...(resolved.turnModel === undefined ? {} : { model: resolved.turnModel }),
         ...(resolved.turnEffort === undefined ? {} : { effort: resolved.turnEffort }),
@@ -446,7 +459,7 @@ export function createAgentService(options: {
         ...slot.state,
         running: true,
         activeRunId: runId,
-        activeCell: request.cell ?? null,
+        activeCell: effectiveCell ?? null,
         turns: [...slot.state.turns.slice(-(maxTurnsPerNotebook - 1)), newTurn],
       };
       pruneCheckpoints(slot);
@@ -516,6 +529,7 @@ export function createAgentService(options: {
             settings,
             model: resolved.cliModel ?? null,
             toolMode,
+            mode,
             systemPrompt,
             turnPrompt,
             dispatch: options.dispatch(),
