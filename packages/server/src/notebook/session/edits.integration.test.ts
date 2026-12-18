@@ -3,6 +3,7 @@
 import { withDaemon } from "../../fixtures/daemon.js";
 import { describe, expect, it } from "vitest";
 
+import { withGate } from "../../fixtures/gate.js";
 import { createNotebook, valueOf } from "../../fixtures/notebook.js";
 import { bodyOf, postRpc } from "../../fixtures/raw.js";
 
@@ -243,12 +244,19 @@ describe("an edited cell's own stale flag", () => {
       await daemon.client.cell.update({ notebook, cell: fresh, source: "2" });
       expect((await get(fresh)).stale).toBe(false);
 
-      const slow = await book.add("await new Promise((r) => setTimeout(r, 300));\n1");
-      const answer = daemon.client.cell.run({ notebook, cell: slow });
-      await book.cellReaches(slow, "running");
-      await daemon.client.cell.update({ notebook, cell: slow, source: "2" });
-      expect((await answer).execution.status).toBe("ok");
-      expect(await get(slow)).toMatchObject({ stale: true, staleWhy: "edited since its last run" });
+      await withGate(async (gate) => {
+        const slow = await book.add(`await fetch(${JSON.stringify(gate.url)});\n1`);
+        const answer = daemon.client.cell.run({ notebook, cell: slow });
+        await book.cellReaches(slow, "running");
+        await gate.entered;
+        await daemon.client.cell.update({ notebook, cell: slow, source: "2" });
+        gate.release();
+        expect((await answer).execution.status).toBe("ok");
+        expect(await get(slow)).toMatchObject({
+          stale: true,
+          staleWhy: "edited since its last run",
+        });
+      });
     });
   });
 });
@@ -256,12 +264,16 @@ describe("an edited cell's own stale flag", () => {
 describe("a server cell retyped while it runs", () => {
   it("finishes its run with its old code before the kernel disposes it", async () => {
     await withDaemon(async (daemon) => {
-      const book = await createNotebook(daemon);
-      const cell = await book.add("await new Promise((r) => setTimeout(r, 300))\nconst s = 1");
-      const answer = daemon.client.cell.run({ notebook: book.notebook, cell });
-      await book.cellReaches(cell, "running");
-      await daemon.client.cell.update({ notebook: book.notebook, cell, type: "markdown" });
-      expect((await answer).execution.status).toBe("ok");
+      await withGate(async (gate) => {
+        const book = await createNotebook(daemon);
+        const cell = await book.add(`await fetch(${JSON.stringify(gate.url)})\nconst s = 1`);
+        const answer = daemon.client.cell.run({ notebook: book.notebook, cell });
+        await book.cellReaches(cell, "running");
+        await gate.entered;
+        await daemon.client.cell.update({ notebook: book.notebook, cell, type: "markdown" });
+        gate.release();
+        expect((await answer).execution.status).toBe("ok");
+      });
     });
   });
 });

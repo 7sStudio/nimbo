@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TestNotebook } from "../../../fixtures/notebook.js";
 import { createNotebook, valueOf } from "../../../fixtures/notebook.js";
+import { withGate } from "../../../fixtures/gate.js";
 
 const on = (daemon: Daemon) =>
   daemon.client.settings.set({ key: "execution.autoRunDependents", value: true });
@@ -135,7 +136,7 @@ describe("execution.autoRunDependents", () => {
       const { notebook } = book;
       const [a, slow, after] = await ranCells(daemon, book, [
         "let a = 1",
-        "const s = a\nif (a > 1) await new Promise((r) => setTimeout(r, 20_000))",
+        "const s = a\nif (a > 1) await new Promise(() => {})",
         "const t = s + 1",
       ]);
       await on(daemon);
@@ -157,28 +158,36 @@ describe("execution.autoRunDependents", () => {
 describe("execution.autoRunDependents", () => {
   it("runs what anyone asks for before the rest of a cascade, and drops a cell edited meanwhile", async () => {
     await withDaemon(async (daemon) => {
-      const book = await createNotebook(daemon);
-      const { notebook } = book;
-      const [a, slow, later, edited, other] = await ranCells(daemon, book, [
-        "let a = 1",
-        "const s = a\nif (a > 1) await new Promise((r) => setTimeout(r, 300))",
-        "const l = a + 1",
-        "const e = a + 2",
-        "globalThis.other = (globalThis.other ?? 0) + 1",
-      ]);
-      await on(daemon);
-      const before = started(daemon).length;
-      const answer = daemon.client.cell.run({ notebook, cell: a ?? "", source: "let a = 2" });
-      await daemon.events.until("cells.autoRun", (e) => e.data.running === slow);
-      await book.start(other ?? "");
-      await daemon.client.cell.update({ notebook, cell: edited ?? "", source: "const e = a + 3" });
-      const ran = await answer;
-      expect(started(daemon).slice(before)).toEqual([a, slow, other, later]);
-      expect(statuses(ran.autoRun)).toEqual([
-        [slow, "ok"],
-        [later, "ok"],
-      ]);
-      expect(ran.autoRun?.skipped).toEqual([{ cell: edited, reason: "edited" }]);
+      await withGate(async (gate) => {
+        const book = await createNotebook(daemon);
+        const { notebook } = book;
+        const [a, slow, later, edited, other] = await ranCells(daemon, book, [
+          "let a = 1",
+          `const s = a\nif (a > 1) await fetch(${JSON.stringify(gate.url)})`,
+          "const l = a + 1",
+          "const e = a + 2",
+          "globalThis.other = (globalThis.other ?? 0) + 1",
+        ]);
+        await on(daemon);
+        const before = started(daemon).length;
+        const answer = daemon.client.cell.run({ notebook, cell: a ?? "", source: "let a = 2" });
+        await daemon.events.until("cells.autoRun", (e) => e.data.running === slow);
+        await gate.entered;
+        await book.start(other ?? "");
+        await daemon.client.cell.update({
+          notebook,
+          cell: edited ?? "",
+          source: "const e = a + 3",
+        });
+        gate.release();
+        const ran = await answer;
+        expect(started(daemon).slice(before)).toEqual([a, slow, other, later]);
+        expect(statuses(ran.autoRun)).toEqual([
+          [slow, "ok"],
+          [later, "ok"],
+        ]);
+        expect(ran.autoRun?.skipped).toEqual([{ cell: edited, reason: "edited" }]);
+      });
     });
   });
 });
@@ -275,30 +284,34 @@ describe("execution.autoRunDependents", () => {
 describe("execution.autoRunDependents", () => {
   it("names a waiting cell deleted meanwhile as deleted, and the page hydrates the cascade from notebook.get", async () => {
     await withDaemon(async (daemon) => {
-      const book = await createNotebook(daemon);
-      const { notebook } = book;
-      const [a, slow, gone, after, orphan] = await ranCells(daemon, book, [
-        "let a = 1",
-        "const s = a\nif (a > 1) await new Promise((r) => setTimeout(r, 300))",
-        "const g = a + 1",
-        "const h = s + 1",
-        "const k = g + 1",
-      ]);
-      await on(daemon);
-      const answer = daemon.client.cell.run({ notebook, cell: a ?? "", source: "let a = 2" });
-      await daemon.events.until("cells.autoRun", (e) => e.data.running === slow);
-      const { notebook: state } = await daemon.client.notebook.get({ notebook });
-      expect(state.autoRun).toEqual({ running: slow, pending: [gone, after, orphan] });
-      await daemon.client.cell.delete({ notebook, cell: gone ?? "" });
-      const ran = await answer;
-      expect(statuses(ran.autoRun)).toEqual([
-        [slow, "ok"],
-        [after, "ok"],
-      ]);
-      expect(ran.autoRun?.skipped).toEqual([
-        { cell: gone, reason: "deleted" },
-        { cell: orphan, reason: "upstream", by: gone },
-      ]);
+      await withGate(async (gate) => {
+        const book = await createNotebook(daemon);
+        const { notebook } = book;
+        const [a, slow, gone, after, orphan] = await ranCells(daemon, book, [
+          "let a = 1",
+          `const s = a\nif (a > 1) await fetch(${JSON.stringify(gate.url)})`,
+          "const g = a + 1",
+          "const h = s + 1",
+          "const k = g + 1",
+        ]);
+        await on(daemon);
+        const answer = daemon.client.cell.run({ notebook, cell: a ?? "", source: "let a = 2" });
+        await daemon.events.until("cells.autoRun", (e) => e.data.running === slow);
+        await gate.entered;
+        const { notebook: state } = await daemon.client.notebook.get({ notebook });
+        expect(state.autoRun).toEqual({ running: slow, pending: [gone, after, orphan] });
+        await daemon.client.cell.delete({ notebook, cell: gone ?? "" });
+        gate.release();
+        const ran = await answer;
+        expect(statuses(ran.autoRun)).toEqual([
+          [slow, "ok"],
+          [after, "ok"],
+        ]);
+        expect(ran.autoRun?.skipped).toEqual([
+          { cell: gone, reason: "deleted" },
+          { cell: orphan, reason: "upstream", by: gone },
+        ]);
+      });
     });
   });
 });
@@ -310,33 +323,41 @@ type Running = {
   readonly sd: string;
 };
 
-/** a, then s (slow once a > 1) and sd = s + 1, all run; a's run with `let a = 2`, `change` made while s runs. */
-async function changedWhileRunning(change: (world: Running) => Promise<unknown>) {
-  return withDaemon(async (daemon) => {
-    const book = await createNotebook(daemon);
-    const { notebook } = book;
-    const [a, s, sd] = await ranCells(daemon, book, [
-      "let a = 1",
-      "await new Promise((r) => setTimeout(r, a > 1 ? 800 : 0))\nconst s = a * 100",
-      "const sd = s + 1",
-    ]);
-    await on(daemon);
-    const world = { daemon, notebook, s: s ?? "", sd: sd ?? "" };
-    const answer = daemon.client.cell.run({ notebook, cell: a ?? "", source: "let a = 2" });
-    await daemon.events.until("cells.autoRun", (e) => e.data.running === s);
-    await change(world);
-    const ran = await answer;
-    const stale = (await daemon.client.notebook.graph({ notebook })).cells.find(
-      (cell) => cell.id === sd,
-    )?.stale;
-    return { ...world, ran, stale };
-  });
+/** a, then s (gated once a > 1) and sd = s + 1, all run; a's run with `let a = 2`, `change` made while s runs. */
+async function changedWhileRunning(
+  change: (world: Running) => Promise<unknown>,
+  { release = true }: { readonly release?: boolean } = {},
+) {
+  return withDaemon(async (daemon) =>
+    withGate(async (gate) => {
+      const book = await createNotebook(daemon);
+      const { notebook } = book;
+      const [a, s, sd] = await ranCells(daemon, book, [
+        "let a = 1",
+        `if (a > 1) await fetch(${JSON.stringify(gate.url)})\nconst s = a * 100`,
+        "const sd = s + 1",
+      ]);
+      await on(daemon);
+      const world = { daemon, notebook, s: s ?? "", sd: sd ?? "" };
+      const answer = daemon.client.cell.run({ notebook, cell: a ?? "", source: "let a = 2" });
+      await daemon.events.until("cells.autoRun", (e) => e.data.running === s);
+      await gate.entered;
+      await change(world);
+      if (release) gate.release();
+      const ran = await answer;
+      const stale = (await daemon.client.notebook.graph({ notebook })).cells.find(
+        (cell) => cell.id === sd,
+      )?.stale;
+      return { ...world, ran, stale };
+    }),
+  );
 }
 
 describe("execution.autoRunDependents, the running dependent changed", () => {
   it("deleted: interrupted, and what depends on it held back and stale", async () => {
-    const { ran, s, sd, stale } = await changedWhileRunning(({ daemon, notebook, s }) =>
-      daemon.client.cell.delete({ notebook, cell: s }),
+    const { ran, s, sd, stale } = await changedWhileRunning(
+      ({ daemon, notebook, s }) => daemon.client.cell.delete({ notebook, cell: s }),
+      { release: false },
     );
     expect(statuses(ran.autoRun)).toEqual([[s, "interrupted"]]);
     expect(ran.autoRun?.skipped).toEqual([{ cell: sd, reason: "upstream", by: s }]);
