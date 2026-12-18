@@ -12,6 +12,7 @@ import type { Lines } from "./resultLines";
 
 import { plural } from "../app/models";
 import type { Leave } from "../editor/keymap";
+import type { EditorSelectionSpan } from "../editor/setup";
 import type { CardPage, CardState } from "./card";
 import AgentMarks from "./AgentMarks.vue";
 import CellEditor from "./CellEditor.vue";
@@ -41,6 +42,7 @@ const emit = defineEmits<{
   blur: [];
   leave: [edge: Leave];
   caret: [line: number, column: number];
+  selection: [selection: EditorSelectionSpan | null];
   meta: [patch: MetaPatch];
   copy: [event: CopyEvent];
   jump: [target: JumpTarget];
@@ -104,6 +106,13 @@ function fixWithAgent(): void {
     props.cell.id,
   );
 }
+function editSelection(selection: EditorSelectionSpan): void {
+  agent.openInline(props.cell.id, { cell: props.cell.id, ...selection });
+}
+function chatSelection(selection: EditorSelectionSpan): void {
+  agent.pinSelection({ cell: props.cell.id, ...selection });
+  agent.openPanel();
+}
 </script>
 
 <template>
@@ -151,7 +160,7 @@ function fixWithAgent(): void {
     <CellPromptBar
       v-if="showInlinePrompt"
       :cell="props.cell.id"
-      :has-error="props.state.error !== null"
+      :has-error="props.state.error !== null || (props.state.diagnostics?.length ?? 0) > 0"
     />
     <template v-if="!folded">
       <AgentMarks
@@ -179,11 +188,15 @@ function fixWithAgent(): void {
           :agent-lines="agentLines"
           :cell="props.cell.id"
           :diagnostics="props.state.diagnostics"
+          :mac="props.page.mac"
           @change="(text) => emit('change', text)"
           @focus="emit('focus')"
           @blur="emit('blur')"
           @leave="(edge) => emit('leave', edge)"
           @caret="(line, column) => emit('caret', line, column)"
+          @selection="(sel) => emit('selection', sel)"
+          @edit-selection="editSelection"
+          @chat-selection="chatSelection"
           @value="(name) => emit('command', 'ui.panel.open', { which: 'variables', name })"
         />
       </AgentMarks>

@@ -3,6 +3,7 @@
 import { computed, defineAsyncComponent } from "vue";
 
 import type { Leave } from "../editor/keymap";
+import type { EditorSelectionSpan } from "../editor/setup";
 import { useAgentStore } from "../store/agent";
 import type { CardPage, CardState } from "./card";
 import CellEditor from "./CellEditor.vue";
@@ -19,10 +20,18 @@ const emit = defineEmits<{
   blur: [];
   leave: [edge: Leave];
   caret: [line: number, column: number];
+  selection: [selection: EditorSelectionSpan | null];
 }>();
 
 const agent = useAgentStore();
 const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
+function editSelection(selection: EditorSelectionSpan): void {
+  agent.openInline(props.cell.id, { cell: props.cell.id, ...selection });
+}
+function chatSelection(selection: EditorSelectionSpan): void {
+  agent.pinSelection({ cell: props.cell.id, ...selection });
+  agent.openPanel();
+}
 </script>
 
 <template>
@@ -57,11 +66,15 @@ const showInlinePrompt = computed(() => agent.inlineCell === props.cell.id);
       :words="props.page.words"
       :suggest="props.page.suggest"
       :cell="props.cell.id"
+      :mac="props.page.mac"
       @change="(text) => emit('change', text)"
       @focus="emit('focus')"
       @blur="emit('blur')"
       @leave="(edge) => emit('leave', edge)"
       @caret="(line, column) => emit('caret', line, column)"
+      @selection="(sel) => emit('selection', sel)"
+      @edit-selection="editSelection"
+      @chat-selection="chatSelection"
     />
   </article>
 </template>

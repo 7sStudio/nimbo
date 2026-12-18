@@ -262,6 +262,75 @@ const lineValueRules = {
   ".cm-lineValue-item:hover": { color: "var(--nimbo-fg)", backgroundColor: "var(--nimbo-well)" },
 };
 
+/** Floating selection action pill (selectionAction.ts): Edit and Chat actions above the active selection. */
+const selectionActionRules = {
+  ".cm-tooltip.cm-nimboSelectionAction": {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "0.125rem",
+    padding: "0.1875rem",
+    backgroundColor: "var(--nimbo-pop)",
+    color: "var(--nimbo-pop-fg)",
+    border: "1px solid color-mix(in oklch, var(--nimbo-pop-fg) 14%, transparent)",
+    borderRadius: "var(--nimbo-radius-control)",
+    boxShadow: "var(--nimbo-shadow-pop)",
+    fontFamily: "var(--nimbo-font)",
+    fontSize: "0.75rem",
+    lineHeight: "1.2",
+    userSelect: "none",
+  },
+  ".cm-nimboSelectionAction-btn": {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "0.3125rem",
+    paddingBlock: "0.25rem",
+    paddingInline: "0.4375rem",
+    border: "none",
+    borderRadius: "var(--nimbo-radius-control)",
+    backgroundColor: "transparent",
+    color: "var(--nimbo-pop-fg)",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: "500",
+    lineHeight: "inherit",
+    whiteSpace: "nowrap",
+    cursor: "pointer",
+  },
+  ".cm-nimboSelectionAction-btn:hover": {
+    backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 14%, transparent)",
+  },
+  ".cm-nimboSelectionAction-btn:focus-visible": {
+    outline: "1px solid var(--nimbo-focus)",
+    outlineOffset: "-1px",
+  },
+  ".cm-nimboSelectionAction-icon": {
+    flex: "none",
+    inlineSize: "0.8125rem",
+    blockSize: "0.8125rem",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+  },
+  ".cm-nimboSelectionAction-btn[data-action='edit'] .cm-nimboSelectionAction-icon": {
+    color: "var(--nimbo-agent-pop)",
+  },
+  ".cm-nimboSelectionAction-kbd": {
+    fontFamily: "var(--nimbo-font)",
+    fontSize: "0.6875rem",
+    fontWeight: "400",
+    color: "var(--nimbo-pop-muted)",
+    marginInlineStart: "0.125rem",
+  },
+  ".cm-nimboSelectionAction-sep": {
+    inlineSize: "1px",
+    blockSize: "0.875rem",
+    backgroundColor: "color-mix(in oklch, var(--nimbo-pop-fg) 16%, transparent)",
+    flex: "none",
+  },
+};
+
 /** The frame around the text: transparent on the cell's white, the orange caret, the selection and the active line. */
 export const editorTheme = EditorView.theme({
   "&": {
@@ -353,6 +422,7 @@ export const editorTheme = EditorView.theme({
   ...completionRules,
   ...languageRules,
   ...lineValueRules,
+  ...selectionActionRules,
   ".cm-tooltip": {
     backgroundColor: "var(--nimbo-pop)",
     color: "var(--nimbo-pop-fg)",

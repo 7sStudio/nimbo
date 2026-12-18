@@ -14,6 +14,7 @@ import type {
   AgentLines,
   Compartments,
   EditorLanguage,
+  EditorSelectionSpan,
   EditorStateSnapshot,
 } from "../editor/setup";
 import { markDiagnostics } from "../editor/lint";
@@ -26,6 +27,7 @@ import {
 } from "../editor/setup";
 import { editorActions } from "../editor/comments";
 import type { EditorAction } from "../commands/command";
+import { keysFor, keyWords } from "../keyboard/keymap";
 import { addTypedEditor } from "../store/typed";
 import { stopReveal } from "./reveal";
 import { useEditorLanguage } from "./useEditorLanguage";
@@ -59,6 +61,8 @@ const props = defineProps<{
   cell?: string;
   /** The language service's diagnostics for the cell; null or absent while it gave none. */
   diagnostics?: readonly Diagnostic[] | null;
+  /** Platform hint for floating action pill shortcuts (Cmd vs Ctrl). */
+  mac?: boolean;
 }>();
 const emit = defineEmits<{
   change: [text: string];
@@ -67,6 +71,9 @@ const emit = defineEmits<{
   leave: [edge: Leave];
   caret: [line: number, column: number];
   value: [name: string];
+  selection: [selection: EditorSelectionSpan | null];
+  editSelection: [selection: EditorSelectionSpan];
+  chatSelection: [selection: EditorSelectionSpan];
 }>();
 
 const host = ref<HTMLElement | null>(null);
@@ -168,6 +175,15 @@ const handlers = {
   onCaret: (line: number, column: number) => {
     emit("caret", line, column);
   },
+  onSelection: (selection: EditorSelectionSpan | null) => {
+    emit("selection", selection);
+  },
+  onEditSelection: (selection: EditorSelectionSpan) => {
+    emit("editSelection", selection);
+  },
+  onChatSelection: (selection: EditorSelectionSpan) => {
+    emit("chatSelection", selection);
+  },
 };
 
 function ensureMounted(): void {
@@ -188,6 +204,8 @@ function ensureMounted(): void {
       agentLines: props.agentLines ?? null,
       words: props.words,
       suggest: props.suggest,
+      editShortcut: () => keyWords(keysFor("ui.agent.inline") ?? "Mod+Shift+K", props.mac),
+      chatShortcut: () => keyWords(keysFor("ui.agent.focus") ?? "Mod+L", props.mac),
       ...handlers,
     },
     saved?.doc === props.source ? saved : undefined,

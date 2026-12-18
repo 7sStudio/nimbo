@@ -6,6 +6,7 @@ import type { CellId } from "@jsnb/core";
 
 import type { Dispatcher } from "../commands/dispatch.js";
 import type { Leave } from "../editor/keymap.js";
+import type { EditorSelectionSpan } from "../editor/setup.js";
 import { copyText } from "../store/clipboard.js";
 import type { useUiStore } from "../store/ui.js";
 import type { MetaPatch } from "./card.js";
@@ -41,6 +42,13 @@ export function cellEvents(cell: CellId, deps: Deps) {
     },
     caret: (line: number, column: number) => {
       ui.setCaretAt({ cell, line, column });
+    },
+    selection: (selection: EditorSelectionSpan | null) => {
+      if (selection === null) {
+        if (ui.editorSelection?.cell === cell) ui.setEditorSelection(null);
+      } else {
+        ui.setEditorSelection({ cell, ...selection });
+      }
     },
     leave: (edge: Leave) => {
       void drafts.flush(cell);

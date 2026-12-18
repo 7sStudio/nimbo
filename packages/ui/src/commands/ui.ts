@@ -282,7 +282,9 @@ export function uiCommands(): readonly Command[] {
       store.filter = store.filter === "agentEdits" ? "all" : "agentEdits";
     }),
     ui("ui.agent.focus", "Open and focus the notebook agent chat panel", () => {
-      useAgentStore().openPanel();
+      const agent = useAgentStore();
+      if (store.editorSelection !== null) agent.pinSelection(store.editorSelection);
+      agent.openPanel();
     }),
     ui("ui.agent.toggle", "Toggle the notebook agent chat panel", () => {
       useAgentStore().togglePanel();
@@ -291,7 +293,10 @@ export function uiCommands(): readonly Command[] {
       "ui.agent.inline",
       "Edit or fix the selected cell with the agent",
       () => {
-        if (store.selected !== null) useAgentStore().openInline(store.selected);
+        if (store.selected === null) return;
+        const selection =
+          store.editorSelection?.cell === store.selected ? store.editorSelection : null;
+        useAgentStore().openInline(store.selected, selection);
       },
       () => store.selected !== null,
     ),

@@ -33,8 +33,11 @@ import type { NamedValue } from "./lineValues.js";
 import { lineValues } from "./lineValues.js";
 import type { AgentLines } from "./marks.js";
 import { agentOf, failedLineOf, hangingIndent, textSelection } from "./marks.js";
+import type { EditorSelectionSpan } from "./selectionAction.js";
+import { selectionAction, selectionSpanOf } from "./selectionAction.js";
 
 export type { AgentLines } from "./marks.js";
+export type { EditorSelectionSpan } from "./selectionAction.js";
 import { editorHighlight, editorTheme } from "./theme.js";
 
 export type EditorLanguage = "code" | "markdown";
@@ -66,6 +69,15 @@ export type EditorOptions = {
   readonly onLeave: (edge: Leave) => void;
   /** Where the caret is, 1-based, whenever it moves or the editor takes the focus (the status bar's line and column). */
   readonly onCaret?: (line: number, column: number) => void;
+  /** Formatted shortcut labels for the floating selection pill (e.g. "Cmd Shift K" / "Cmd L"). */
+  readonly editShortcut?: string | (() => string);
+  readonly chatShortcut?: string | (() => string);
+  /** Emitted on selection or document changes: non-empty 1-based selection span, or null when collapsed. */
+  readonly onSelection?: (selection: EditorSelectionSpan | null) => void;
+  /** Floating selection pill Edit action. */
+  readonly onEditSelection?: (selection: EditorSelectionSpan) => void;
+  /** Floating selection pill Chat action. */
+  readonly onChatSelection?: (selection: EditorSelectionSpan) => void;
 };
 
 /** The parts a later change reconfigures. */
@@ -138,6 +150,9 @@ function listeners(options: EditorOptions): Extension {
         const { line, column } = caretOf(update.state);
         if (update.view.hasFocus) options.onCaret?.(line, column);
       }
+      if (update.selectionSet || update.docChanged) {
+        options.onSelection?.(selectionSpanOf(update.state));
+      }
       // the store's own text (an agent's edit, replaceWith below) is not the user's: it is never sent back
       const typed = update.transactions.some(
         (tr) => tr.docChanged && tr.annotation(Transaction.remote) !== true,
@@ -192,6 +207,12 @@ function extensionsOf(
       tooltipClass: () => "cm-nimboComplete",
     }),
     lineValues(options.lineValues ?? new Map(), options.onValue),
+    selectionAction({
+      onEdit: options.onEditSelection,
+      onChat: options.onChatSelection,
+      editShortcut: options.editShortcut,
+      chatShortcut: options.chatShortcut,
+    }),
     syntaxHighlighting(editorHighlight),
     editorTheme,
     parts.language.of(initialGrammar ?? []),
