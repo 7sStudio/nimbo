@@ -343,6 +343,7 @@ const families: Readonly<Record<string, Advice>> = {
   "cell.add": cellFamily,
   "cell.get": cellFamily,
   "cell.update": cellFamily,
+  "cell.patch": cellFamily,
   "cell.move": cellFamily,
   "cell.run": cellFamily,
   "cell.outputs": cellFamily,

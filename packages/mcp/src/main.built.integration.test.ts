@@ -10,7 +10,7 @@ import { mkdir, realpath, rm } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { publicCommands } from "@jsnb/core";
+import { coreToolCommands, publicCommands } from "@jsnb/core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { withDaemon } from "@jsnb/test-daemon";
 import type { Workspace } from "@jsnb/test-tools/workspace";
@@ -20,7 +20,10 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { testEnv } from "./fixtures/mcp.js";
 import { StdioTransport } from "./server/stdio.js";
 
-const coreToolCount = 26;
+const coreToolCount = coreToolCommands.size;
+const readonlyToolCount = publicCommands().filter(
+  (c) => coreToolCommands.has(c.name) && !c.tags.mutating && !c.tags.destructive,
+).length;
 const allToolCount = publicCommands().length;
 
 const entry = fileURLToPath(new URL("../dist/main.js", import.meta.url));
@@ -70,11 +73,70 @@ describe("dist/main.js", () => {
       expect(info.structuredContent).toMatchObject({ root: await realpath(ws.dir) });
       const add = await agent.callTool({
         name: "cell_add",
-        arguments: { notebook: "a.jsnb", type: "server" },
+        arguments: { notebook: "a.jsnb", type: "server", source: "const n = 1;\nn" },
       });
       expect(add.structuredContent).toMatchObject({
         cell: { meta: { lastEdit: { by: "agent", client: "mcp", agent: "claude-code" } } },
       });
+      const addedId = (add.structuredContent as { cell: { id: string } }).cell.id;
+      const patched = await agent.callTool({
+        name: "cell_patch",
+        arguments: {
+          notebook: "a.jsnb",
+          cell: addedId,
+          edits: [{ oldText: "const n = 1;", newText: "const n = 7;" }],
+        },
+      });
+      expect(patched.isError).toBeUndefined();
+      expect(patched.structuredContent).toMatchObject({
+        cell: { id: addedId, source: "const n = 7;\nn" },
+        textHash: expect.any(String) as unknown,
+      });
+      child.stdin?.end();
+      expect(await exited).toBe(0);
+      expect(stderr()).toBe("");
+    });
+  });
+
+  it("enforces read-only tools in both tools/list and tools/call with --tools=readonly", async () => {
+    await withDaemon(async (daemon, ws) => {
+      await daemon.client.notebook.create({ path: "ro.jsnb" });
+      const { cell } = await daemon.client.cell.add({
+        notebook: "ro.jsnb",
+        type: "server",
+        source: "const answer = 42;\nanswer",
+        run: true,
+      });
+      const { child, agent, exited, stderr } = await served(ws, ws.dir, ["--tools=readonly"]);
+      const listed = (await agent.listTools()).tools;
+      expect(listed).toHaveLength(readonlyToolCount);
+      expect(listed.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+
+      const search = await agent.callTool({
+        name: "notebook_search",
+        arguments: { notebook: "ro.jsnb", query: "answer" },
+      });
+      expect(search.isError).toBeUndefined();
+      expect(search.structuredContent).toMatchObject({
+        matches: [
+          { cell: cell.id, line: 1, text: "const answer = 42;" },
+          { cell: cell.id, line: 2, text: "answer" },
+        ],
+        truncated: false,
+      });
+
+      const scope = await agent.callTool({
+        name: "kernel_scope",
+        arguments: { notebook: "ro.jsnb", realm: "server" },
+      });
+      expect(scope.isError).toBeUndefined();
+
+      for (const blocked of ["cell_patch", "cell_update", "cell_add", "cell_run", "notebook_run"]) {
+        await expect(
+          agent.callTool({ name: blocked, arguments: { notebook: "ro.jsnb" } }),
+        ).rejects.toThrow(/Unknown tool/u);
+      }
+
       child.stdin?.end();
       expect(await exited).toBe(0);
       expect(stderr()).toBe("");

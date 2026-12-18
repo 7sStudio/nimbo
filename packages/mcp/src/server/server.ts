@@ -48,8 +48,8 @@ const instructions =
   "packages_add and secrets_list (names only) before using process.env secrets (never ask users to paste keys in chat). " +
   "Debug loop: call notebook_diagnostics for TypeScript errors, notebook_run or cell_run to execute, then notebook_errors " +
   "and cell_outputs (full stack traces & logs) or cell_snapshot (rendered client DOM) to fix every error until green. " +
-  "When updating an existing cell, pass cell_get's textHash as base to cell_update; reuse an existing empty cell instead of " +
-  "leaving blank cells behind.";
+  "When updating an existing cell, prefer cell_patch for surgical edits (or cell_update for full rewrites) passing textHash as base; reuse an existing empty cell instead of " +
+  "leaving blank cells behind. Use notebook_search to find code across cells and kernel_scope to inspect live bindings.";
 
 /** Rejects with the JSON-RPC error for a request that is no tool call. */
 const answering = async <T>(work: Promise<T>): Promise<T> => {
@@ -60,7 +60,7 @@ const answering = async <T>(work: Promise<T>): Promise<T> => {
   }
 };
 
-/** The server's settings: result frame cap (128 KiB default) and tool set ("core" default, or "all"). */
+/** The server's settings: result frame cap (128 KiB default) and tool set ("core" default, "readonly", or "all"). */
 export type McpOptions = { readonly resultLimit?: number; readonly tools?: ToolSet };
 
 /** The MCP server over `world`, not yet connected to a transport. */

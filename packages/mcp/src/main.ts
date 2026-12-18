@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // The `nimbo mcp` process: serveStdio over the real process, then exit with its code, so no keep-alive
-// socket to the daemon holds an agent's shutdown. Pass `--tools=all` / `--tools all` or `NIMBO_MCP_TOOLS=all` to expose all commands.
+// socket to the daemon holds an agent's shutdown. Pass `--tools=readonly|all` / `--tools readonly|all`
+// or `NIMBO_MCP_TOOLS=readonly|all` to narrow to read-only core tools or expose all public commands.
 import { processWorld } from "./io/process.js";
 import { serveStdio } from "./server/serve.js";
 
 function parseToolMode(
   argv: readonly string[],
   envValue: string | undefined,
-): "core" | "all" | null {
+): "core" | "readonly" | "all" | null {
   let flagValue: string | undefined;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -24,13 +25,13 @@ function parseToolMode(
     }
   }
   const raw = flagValue ?? (envValue !== undefined && envValue !== "" ? envValue : "core");
-  return raw === "core" || raw === "all" ? raw : null;
+  return raw === "core" || raw === "readonly" || raw === "all" ? raw : null;
 }
 
 const mode = parseToolMode(process.argv.slice(2), process.env.NIMBO_MCP_TOOLS);
 if (mode === null) {
   process.stderr.write(
-    "nimbo mcp: invalid arguments; expected --tools=core or --tools=all (or --tools core|all).\n",
+    "nimbo mcp: invalid arguments; expected --tools=core, --tools=readonly, or --tools=all (or --tools core|readonly|all).\n",
   );
   process.exit(2);
 }

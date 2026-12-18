@@ -60,6 +60,6 @@ export type RequestContext = {
   readonly signal: AbortSignal;
   /** The most bytes a result's whole frame may carry. */
   readonly resultLimit: number;
-  /** The active tool mode ("core" curated 26 tools by default, or "all" public commands). */
-  readonly tools?: "core" | "all";
+  /** The active tool mode ("core" default, "readonly" read-only core subset, or "all" public commands). */
+  readonly tools?: "core" | "readonly" | "all";
 };
