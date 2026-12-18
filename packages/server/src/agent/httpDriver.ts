@@ -1,54 +1,26 @@
 // Built-in HTTP agent driver (OpenAI-compatible / Ollama / corporate gateways & Anthropic Messages API)
 // executing Nimbo's curated commands in-process through the daemon dispatcher.
-import { commandJsonSchema, publicCommands } from "@jsnb/core";
+import { commandJsonSchema, coreToolCommands, publicCommands } from "@jsnb/core";
 import type { AgentMode, AnyCommand, Settings } from "@jsnb/core";
 
 import type { Dispatch } from "../commands/dispatch.js";
 import type { AgentToolMode, DriverCallbacks } from "./cliDriver.js";
 import { extractCellId, summarizeToolCall } from "./steps.js";
 
-const curatedNames: ReadonlySet<string> = new Set([
-  "workspace.info",
-  "notebook.create",
-  "notebook.open",
-  "notebook.get",
-  "notebook.save",
-  "notebook.run",
-  "notebook.errors",
-  "notebook.graph",
-  "notebook.diagnostics",
-  "notebook.bridge",
-  "cell.add",
-  "cell.get",
-  "cell.update",
-  "cell.move",
-  "cell.delete",
-  "cell.run",
-  "cell.outputs",
-  "cell.outputValue",
-  "cell.outputQuery",
-  "cell.snapshot",
-  "kernel.status",
-  "kernel.interrupt",
-  "kernel.restart",
-  "packages.list",
-  "packages.add",
-  "secrets.list",
-]);
-
 const toolName = (name: string): string => name.replace(".", "_");
 
-/** Filters public commands by tool access (`core`/`all`) and enforces read-only tools outside `agent` mode. */
+/** Filters public commands by tool access (`core`/`all`) and enforces read-only core tools outside `agent` mode. */
 export function commandsForMode(
   toolMode: AgentToolMode,
   mode: AgentMode = "agent",
 ): readonly AnyCommand[] {
   const all = publicCommands();
-  const scoped = toolMode === "all" ? all : all.filter((c) => curatedNames.has(c.name));
   if (mode !== "agent") {
-    return scoped.filter((c) => !c.tags.mutating && !c.tags.destructive);
+    return all.filter(
+      (c) => coreToolCommands.has(c.name) && !c.tags.mutating && !c.tags.destructive,
+    );
   }
-  return scoped;
+  return toolMode === "all" ? all : all.filter((c) => coreToolCommands.has(c.name));
 }
 
 const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);

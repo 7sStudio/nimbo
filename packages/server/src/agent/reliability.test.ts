@@ -385,25 +385,29 @@ describe("httpDriver staging and toolMode", () => {
 
     await runOnce("core");
     await runOnce("all");
-    expect(seenToolCounts.core).toBe(26);
-    expect((seenToolCounts.all ?? 0) > 26).toBe(true);
+    expect(seenToolCounts.core).toBe(29);
+    expect((seenToolCounts.all ?? 0) > 29).toBe(true);
   });
 
   it("mechanically excludes mutating and destructive commands in plan and ask modes even with tools=all", async () => {
     for (const mode of ["plan", "ask"] as const) {
       for (const toolMode of ["core", "all"] as const) {
         const cmds = commandsForMode(toolMode, mode);
-        expect(cmds.length).toBeGreaterThan(0);
+        expect(cmds.length).toBe(16);
         expect(cmds.every((c) => !c.tags.mutating && !c.tags.destructive)).toBe(true);
         const names = cmds.map((c) => c.name);
         expect(names).toContain("notebook.get");
         expect(names).toContain("notebook.diagnostics");
+        expect(names).toContain("notebook.search");
+        expect(names).toContain("kernel.scope");
+        expect(names).not.toContain("cell.patch");
         expect(names).not.toContain("cell.update");
         expect(names).not.toContain("cell.add");
         expect(names).not.toContain("cell.delete");
         expect(names).not.toContain("cell.run");
         expect(names).not.toContain("notebook.run");
         expect(names).not.toContain("secrets.set");
+        expect(names).not.toContain("settings.get");
       }
     }
 
@@ -503,6 +507,7 @@ describe("httpDriver staging and toolMode", () => {
 
   it("passes --tools=<mode> in resolveMcpCommand when specified", () => {
     expect(resolveMcpCommand("core").args).toContain("--tools=core");
+    expect(resolveMcpCommand("readonly").args).toContain("--tools=readonly");
     expect(resolveMcpCommand("all").args).toContain("--tools=all");
   });
 });

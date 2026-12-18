@@ -31,7 +31,7 @@ function resolveHomeDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** Resolves the MCP stdio command: sibling built @jsnb/mcp (monorepo or bundled npm tarball), else `nimbo mcp`. */
-export function resolveMcpCommand(toolMode?: "core" | "all"): McpCommand {
+export function resolveMcpCommand(toolMode?: "core" | "readonly" | "all"): McpCommand {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     resolve(here, "../../../mcp/dist/main.js"),

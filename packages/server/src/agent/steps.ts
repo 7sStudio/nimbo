@@ -46,6 +46,10 @@ export function summarizeToolCall(rawTool: string, input: unknown): string {
       const cell = str("cell");
       return cell === undefined ? "Updating cell" : `Updating ${cell}`;
     }
+    case "cell_patch": {
+      const cell = str("cell");
+      return cell === undefined ? "Patching cell" : `Patching ${cell}`;
+    }
     case "cell_delete": {
       const cell = str("cell");
       return cell === undefined ? "Removing cell" : `Removing ${cell}`;
@@ -73,10 +77,16 @@ export function summarizeToolCall(rawTool: string, input: unknown): string {
       return "Reading notebook";
     case "notebook_graph":
       return "Inspecting dependency graph";
+    case "notebook_search": {
+      const query = str("query");
+      return query === undefined ? "Searching notebook" : `Searching for "${query.slice(0, 40)}"`;
+    }
     case "notebook_bridge":
       return "Inspecting server/client bridge";
     case "notebook_save":
       return "Saving notebook";
+    case "kernel_scope":
+      return "Inspecting kernel scope";
     case "kernel_restart":
       return "Restarting kernel";
     default:

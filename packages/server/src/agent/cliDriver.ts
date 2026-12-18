@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { AgentProviderId, AgentScope, AgentStep, CellId } from "@jsnb/core";
+import type { AgentMode, AgentProviderId, AgentScope, AgentStep, CellId } from "@jsnb/core";
 
 import { extractCellId, normalizeToolName, summarizeToolCall } from "./steps.js";
 import type { McpCommand } from "./mcpConfig.js";
@@ -23,6 +23,15 @@ export type DriverCallbacks = {
 };
 
 export type AgentToolMode = "core" | "all";
+export type McpToolMode = "core" | "readonly" | "all";
+
+/** Resolves the effective MCP tool mode: Plan and Ask turns hard-enforce `readonly` at the protocol layer. */
+export function effectiveMcpToolMode(
+  toolMode: AgentToolMode = "core",
+  mode: AgentMode = "agent",
+): McpToolMode {
+  return mode === "agent" ? toolMode : "readonly";
+}
 
 export type CliRunInput = {
   readonly provider: Exclude<AgentProviderId, "http">;
@@ -32,6 +41,7 @@ export type CliRunInput = {
   readonly systemPrompt: string;
   readonly turnPrompt: string;
   readonly scope: AgentScope;
+  readonly mode?: AgentMode;
   readonly toolMode?: AgentToolMode;
   readonly mcpConfigured?: boolean;
   readonly model?: string | null;
@@ -218,9 +228,12 @@ function summarizeAgyTool(toolName: string, params: unknown): string {
     const isNimboCli = /\bnimbo\b|@jsnb\/cli|packages\/cli\/dist\/main\.js/u.test(trimmed);
     if (isNimboCli) {
       if (trimmed.includes("cell add")) return "Add notebook cell";
+      if (trimmed.includes("cell patch")) return "Patch notebook cell";
       if (trimmed.includes("cell update")) return "Update notebook cell";
       if (trimmed.includes("cell delete")) return "Delete notebook cell";
       if (trimmed.includes("cell run") || trimmed.includes(" run ")) return "Run notebook cells";
+      if (trimmed.includes("notebook search")) return "Search notebook cells";
+      if (trimmed.includes("kernel scope")) return "Inspect kernel scope";
       if (trimmed.includes(" check")) return "Check TypeScript diagnostics";
       if (trimmed.includes(" errors")) return "Inspect runtime errors";
       if (trimmed.includes(" add ")) return "Install npm package";
@@ -537,14 +550,14 @@ function signalTree(child: ChildProcess, signal: NodeJS.Signals): void {
 
 /** Runs a local authenticated CLI agent against this workspace's Nimbo daemon / MCP server. */
 export async function runCliAgent(input: CliRunInput): Promise<void> {
-  const toolMode: AgentToolMode = input.toolMode ?? "core";
-  const mcp = resolveMcpCommand(toolMode);
+  const mcpToolMode = effectiveMcpToolMode(input.toolMode, input.mode);
+  const mcp = resolveMcpCommand(mcpToolMode);
   const tempDir = await mkdtemp(join(tmpdir(), "nimbo-agent-"));
   const mcpConfigPath = join(tempDir, "mcp-config.json");
   const mcpEnv: Record<string, string> = {
     NIMBO_NOTEBOOK: input.notebookPath,
     NIMBO_AGENT: input.provider,
-    NIMBO_MCP_TOOLS: toolMode,
+    NIMBO_MCP_TOOLS: mcpToolMode,
   };
   const mcpJson = {
     mcpServers: {
@@ -573,7 +586,7 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
           ...process.env,
           NIMBO_NOTEBOOK: input.notebookPath,
           NIMBO_AGENT: input.provider,
-          NIMBO_MCP_TOOLS: toolMode,
+          NIMBO_MCP_TOOLS: mcpToolMode,
         },
         stdio: ["ignore", "pipe", "pipe"],
       });

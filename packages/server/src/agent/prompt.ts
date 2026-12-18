@@ -79,11 +79,11 @@ function cliFallbackSection(context: PromptContext): readonly string[] {
   return [
     "",
     "HOW TO EDIT THE LIVE NOTEBOOK:",
-    "- If Nimbo MCP tools (`cell_add`, `cell_update`, `notebook_run`, `notebook_diagnostics`, `notebook_errors`, `packages_add`, etc.) are available in your tool list, call them directly.",
+    "- If Nimbo MCP tools (`cell_add`, `cell_patch`, `cell_update`, `notebook_search`, `kernel_scope`, `notebook_run`, `notebook_diagnostics`, `notebook_errors`, `packages_add`, etc.) are available in your tool list, call them directly.",
     `- If Nimbo MCP tools are NOT attached in this session, drive the running Nimbo daemon directly via your shell tool using \`${cli}\`:`,
-    `  - Add & run a cell (use a single-quoted heredoc for multiline code so newlines are never escaped):`,
-    `    \`${cli}${agentFlag} cell add -n ${nb} --type server --run --source "$(cat <<'EOF'\nexport function add(a: number, b: number) {\n  return a + b;\n}\nadd(2, 3)\nEOF\n)"\``,
-    `  - Update an existing cell: \`${cli}${agentFlag} cell update -n ${nb} --cell <id> --base <hash> --source "$(cat <<'EOF'\n...\nEOF\n)"\``,
+    `  - Add & run a cell (pipe multiline code via \`--source -\` so newlines and leading dashes are never mangled):`,
+    `    \`${cli}${agentFlag} cell add -n ${nb} --type server --run --source - <<'EOF'\nexport function add(a: number, b: number) {\n  return a + b;\n}\nadd(2, 3)\nEOF\``,
+    `  - Update an existing cell: \`${cli}${agentFlag} cell update -n ${nb} --cell <id> --base <hash> --source - <<'EOF'\n...\nEOF\``,
     `  - Run cells: \`${cli}${agentFlag} run -n ${nb} --all\` or \`${cli}${agentFlag} cell run -n ${nb} --cell <id>\``,
     `  - Check TS errors & runtime errors: \`${cli} check -n ${nb}\` and \`${cli} errors -n ${nb}\``,
     `  - Install packages: \`${cli} add <pkg...>\` and list cells: \`${cli} ls -n ${nb}\``,
@@ -97,7 +97,7 @@ function selectionDirectiveSection(mode: AgentMode, hasSelection: boolean): read
     return [
       "",
       "SELECTION FOCUS:",
-      "- The user highlighted a specific code range (see `SELECTED CODE RANGE` in the turn prompt). Edit strictly within the selected range unless wider changes are necessary to keep the cell valid or satisfy the request.",
+      "- The user highlighted a specific code range (see `SELECTED CODE RANGE` in the turn prompt). Edit strictly within the selected range (prefer `cell_patch` with `base` for surgical edits) unless wider changes are necessary to keep the cell valid or satisfy the request.",
     ];
   }
   return [
@@ -114,14 +114,14 @@ function modeWorkflowSection(mode: AgentMode): readonly string[] {
       "OPERATING MODE: ASK (STRICTLY READ-ONLY):",
       "- You are in Ask mode for read-only analysis and Q&A.",
       "- NEVER create, edit, delete, move, format, or run notebook cells, and never modify workspace files, packages, secrets, or settings.",
-      "- Use only read-only inspection when needed, and answer the user's question clearly and concisely (referencing cell IDs like `c_...` and line numbers when helpful).",
+      "- Use only read-only inspection (`notebook_search`, `kernel_scope`, `notebook_diagnostics`, etc.) when needed, and answer the user's question clearly and concisely (referencing cell IDs like `c_...` and line numbers when helpful).",
     ];
   }
   if (mode === "plan") {
     return [
       "",
       "OPERATING MODE: PLAN (READ-ONLY PLANNING):",
-      "- You are in Plan mode. Inspect the notebook, diagnostics, errors, and relevant workspace context without mutating anything.",
+      "- You are in Plan mode. Inspect the notebook (`notebook_search`, `kernel_scope`, `notebook_diagnostics`, `notebook_errors`) and relevant workspace context without mutating anything.",
       "- NEVER create, edit, delete, move, format, or run notebook cells, and never modify workspace files, packages, secrets, or settings until the user approves the plan.",
       "- Reply with a concise, numbered step-by-step plan specifying which existing cells (by cell # / ID) or new cells will be updated/added, any packages or secrets needed, and how you will verify the result.",
     ];
@@ -133,11 +133,11 @@ function modeWorkflowSection(mode: AgentMode): readonly string[] {
     "2. Empty notebook / starter cell: if the notebook has a single empty cell, update it (or delete it if changing its type) instead of leaving an empty orphan cell behind. Add well-structured markdown + server + client cells as appropriate.",
     "3. Packages: list installed packages first, then install any needed npm packages (for React JSX install `react`, `react-dom`, and `@types/react`). Never ask the user to run `npm install`.",
     "4. Secrets: check secret names before using `env.KEY`. NEVER ask the user to paste API keys in chat. If a required secret is missing, include a clear line `Missing secret: ENV_VAR_NAME` so Nimbo's UI offers a 1-click button to add it safely to `.env`.",
-    "5. Editing existing cells: always pass `base` (the cell's current `textHash`) when updating.",
+    "5. Editing existing cells: prefer `cell_patch` for surgical or selection edits on larger cells (and `cell_update` for full rewrites), always passing `base` (the cell's current `textHash`).",
     "6. MANDATORY DEBUG LOOP: after writing or editing cells:",
     "   a) Check TypeScript diagnostics (`notebook_diagnostics` / `nimbo check`) and fix every error.",
     "   b) Run the cells so the user sees live outputs immediately.",
-    "   c) Check runtime errors (`notebook_errors` / `nimbo errors`, plus outputs/DOM snapshot when relevant). If ANY cell failed, inspect the exact error stack/line/column, fix the root cause, and re-run until 0 errors remain.",
+    "   c) Check runtime errors (`notebook_errors` / `nimbo errors`), outputs/DOM snapshot, `kernel_scope` (live runtime bindings), or `notebook_search` (cross-cell search) when relevant. If ANY cell failed, inspect the exact error stack/line/column, fix the root cause, and re-run until 0 errors remain.",
     "7. RESPONSE STYLE (LIVE APP CONTEXT):",
     "   - When creating, editing, or running cells, do NOT paste the full code or repeat raw execution outputs back into the chat — the user already sees them live on the notebook canvas.",
     "   - Reply with a crisp 1–2 sentence confirmation of what you changed/ran (referencing cell IDs like `c_...` when helpful).",

@@ -7,8 +7,10 @@ import {
   cellGet,
   cellMarkReviewed,
   cellMove,
+  cellPatch,
   cellRevert,
   cellUpdate,
+  InvalidParams,
   textHash,
 } from "@jsnb/core";
 import { formatCode } from "@jsnb/language";
@@ -27,6 +29,58 @@ function updated(
   const notice = open.diskNotice(input);
   const cell = open.update(input, declaration);
   return { cell, ...(notice === undefined ? {} : { notice }) };
+}
+
+function countOccurrences(haystack: string, needle: string): number {
+  let count = 0;
+  let pos = 0;
+  while (pos <= haystack.length) {
+    const found = haystack.indexOf(needle, pos);
+    if (found === -1) break;
+    count += 1;
+    pos = found + needle.length;
+  }
+  return count;
+}
+
+function applyPatchEdits(
+  source: string,
+  edits: readonly {
+    readonly oldText: string;
+    readonly newText: string;
+    readonly replaceAll: boolean;
+  }[],
+): string {
+  let next = source;
+  for (let i = 0; i < edits.length; i += 1) {
+    const edit = edits[i];
+    if (edit === undefined) continue;
+    const { oldText, newText, replaceAll } = edit;
+    const count = countOccurrences(next, oldText);
+    if (count === 0) {
+      throw new InvalidParams({
+        issues: [
+          {
+            path: ["edits", i, "oldText"],
+            message: `Edit ${String(i)} found 0 matches for oldText.`,
+          },
+        ],
+      });
+    }
+    if (!replaceAll && count > 1) {
+      throw new InvalidParams({
+        issues: [
+          {
+            path: ["edits", i, "oldText"],
+            message: `Edit ${String(i)} found ${String(count)} matches for oldText; expected exactly 1 (provide more context or set replaceAll: true).`,
+          },
+        ],
+      });
+    }
+    // Use a function replacement on single replace so `$&` / `$$` in code are never interpreted.
+    next = replaceAll ? next.split(oldText).join(newText) : next.replace(oldText, () => newText);
+  }
+  return next;
 }
 
 export function cellHandlers({ workspace }: Services): readonly Bound[] {
@@ -52,6 +106,13 @@ export function cellHandlers({ workspace }: Services): readonly Bound[] {
     bind(cellUpdate, async ({ notebook, ...input }, { declaration }) =>
       updated(await session(notebook), input, declaration),
     ),
+    bind(cellPatch, async ({ notebook, cell, base, edits }, { declaration }) => {
+      const open = await session(notebook);
+      const current = open.cell(cell);
+      const next = applyPatchEdits(current.source, edits);
+      const result = updated(open, { cell, source: next, base }, declaration);
+      return { ...result, textHash: textHash(result.cell.source) };
+    }),
     bind(cellRevert, async ({ notebook, cell }, { declaration }) => ({
       cell: (await session(notebook)).revert(cell, declaration),
     })),

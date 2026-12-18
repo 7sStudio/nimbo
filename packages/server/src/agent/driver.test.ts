@@ -9,7 +9,13 @@ import { isUserOnly, settingsDefaults, settingsSchema } from "@jsnb/core";
 import { describe, expect, it } from "vitest";
 
 import type { DriverCallbacks, StreamOutcome } from "./cliDriver.js";
-import { buildCliArgs, handleAntigravityLine, handleClaudeLine } from "./cliDriver.js";
+import {
+  buildCliArgs,
+  effectiveMcpToolMode,
+  handleAntigravityLine,
+  handleClaudeLine,
+  runCliAgent,
+} from "./cliDriver.js";
 import { detectProviders, resetProviderCache } from "./detect.js";
 import { detectProviderMcp, installProviderMcp } from "./mcpConfig.js";
 import { isSecretFilePath, readWorkspaceFileSafe } from "./mentions.js";
@@ -403,6 +409,90 @@ describe("buildCliArgs", () => {
     expect(codexArgs).toContain("-c");
     expect(codexArgs).toContain("model_reasoning_effort=high");
   });
+
+  it("enforces readonly MCP tool mode in plan and ask modes via effectiveMcpToolMode and runCliAgent", async () => {
+    expect(effectiveMcpToolMode("core", "agent")).toBe("core");
+    expect(effectiveMcpToolMode("all", "agent")).toBe("all");
+    expect(effectiveMcpToolMode("core", "plan")).toBe("readonly");
+    expect(effectiveMcpToolMode("all", "plan")).toBe("readonly");
+    expect(effectiveMcpToolMode("core", "ask")).toBe("readonly");
+    expect(effectiveMcpToolMode("all", "ask")).toBe("readonly");
+
+    // Verify the actual mcp-config.json written by runCliAgent for a real spawned CLI process.
+    const ws = await mkdtemp(join(tmpdir(), "nimbo-cli-ro-"));
+    const script = join(ws, "inspect-mcp.mjs");
+    await writeFile(
+      script,
+      [
+        'import { readFileSync } from "node:fs";',
+        'const idx = process.argv.indexOf("--mcp-config");',
+        'const cfg = idx >= 0 ? JSON.parse(readFileSync(process.argv[idx + 1], "utf8")) : null;',
+        "const payload = { env: process.env.NIMBO_MCP_TOOLS, args: cfg?.mcpServers?.nimbo?.args, mcpEnv: cfg?.mcpServers?.nimbo?.env?.NIMBO_MCP_TOOLS };",
+        'console.log(JSON.stringify({ type: "result", result: JSON.stringify(payload) }));',
+      ].join("\n"),
+      "utf8",
+    );
+    try {
+      const bin = join(ws, "fake-claude.sh");
+      await writeFile(
+        bin,
+        `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"\n`,
+        { mode: 0o755 },
+      );
+
+      for (const mode of ["plan", "ask"] as const) {
+        const out = makeHarness();
+        await runCliAgent({
+          provider: "claude",
+          binary: bin,
+          workspaceRoot: ws,
+          notebookPath: "demo.nimbo.ts",
+          systemPrompt: "SYS",
+          turnPrompt: mode,
+          scope: "notebook",
+          mode,
+          toolMode: "all",
+          sessionId: null,
+          signal: new AbortController().signal,
+          callbacks: out.callbacks,
+        });
+        const cfg = JSON.parse(out.getText()) as {
+          env: string;
+          args: string[];
+          mcpEnv: string;
+        };
+        expect(cfg.env).toBe("readonly");
+        expect(cfg.mcpEnv).toBe("readonly");
+        expect(cfg.args).toContain("--tools=readonly");
+      }
+
+      const agentOut = makeHarness();
+      await runCliAgent({
+        provider: "claude",
+        binary: bin,
+        workspaceRoot: ws,
+        notebookPath: "demo.nimbo.ts",
+        systemPrompt: "SYS",
+        turnPrompt: "edit",
+        scope: "notebook",
+        mode: "agent",
+        toolMode: "all",
+        sessionId: null,
+        signal: new AbortController().signal,
+        callbacks: agentOut.callbacks,
+      });
+      const agentCfg = JSON.parse(agentOut.getText()) as {
+        env: string;
+        args: string[];
+        mcpEnv: string;
+      };
+      expect(agentCfg.env).toBe("all");
+      expect(agentCfg.mcpEnv).toBe("all");
+      expect(agentCfg.args).toContain("--tools=all");
+    } finally {
+      await rm(ws, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("resolveSessionAction", () => {
@@ -515,6 +605,11 @@ describe("agent settings & prompts", () => {
       cliCommand: "nimbo",
     });
     expect(sys).toContain("nimbo --agent antigravity cell add");
+    expect(sys).toContain("--source - <<'EOF'");
+    expect(sys).not.toContain("$(cat <<'EOF'");
+    expect(sys).toContain("cell_patch");
+    expect(sys).toContain("notebook_search");
+    expect(sys).toContain("kernel_scope");
     expect(sys).toContain("live inside the Nimbo notebook app");
     expect(sys).toContain("do NOT paste the full code or repeat raw execution outputs");
     expect(sys).toContain("@types/react");
