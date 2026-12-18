@@ -16,6 +16,7 @@ import {
   cellOutputQuery,
   cellOutputValue,
   cellOutputs,
+  cellPatch,
   cellRevert,
   cellRun,
   cellSnapshot,
@@ -50,6 +51,7 @@ import {
   notebookRename,
   notebookRun,
   notebookSave,
+  notebookSearch,
   notebookSummary,
   packagesAdd,
   packagesCancel,
@@ -120,6 +122,8 @@ const notebook = (call: Caller) =>
     errors: bind(call, notebookErrors),
     /** Show what each cell defines, uses and exports. The dependency graph, from static analysis. */
     graph: bind(call, notebookGraph),
+    /** Search cell sources across an open notebook. Matches plain text or regex line by line and returns cell id, line, text and textHash. */
+    search: bind(call, notebookSearch),
     /** Export the notebook as HTML, Markdown, or a standalone .ts script. With app: true or format htmlApp, HTML omits code cells and chrome; format htmlCode omits outputs. Markdown and Mermaid render as static SVG in HTML with no scripts; secrets are redacted unless secrets.redactFiles is off. */
     export: bind(call, notebookExport),
     /** List type errors and unknown names in the notebook's code. In its code cells, or in one cell. */
@@ -142,6 +146,8 @@ const cell = (call: Caller) =>
     get: bind(call, cellGet),
     /** Change a cell's source, type or meta. The meta is merged: a null key removes it, and meta.title names the cell. Dependents become stale when the source changes, and the cell itself when it had run other code (staleWhy says why). Pass base, the textHash cell.get gave for the source the edit was made on: a source changed since then (by the file on disk, the page or another agent) makes the cell a conflict instead of a silent overwrite. Without base, notice says when the cell's source had come from the file on disk: read it again. */
     update: bind(call, cellUpdate),
+    /** Apply search-and-replace edits to a cell's source. Each edit requires a unique match unless replaceAll is true; pass base (textHash) to avoid overwriting concurrent edits. */
+    patch: bind(call, cellPatch),
     /** Put back the code an agent's edits replaced. The source and type before the first edit no one reviewed come back as an edit of its own; a cell with no such edit is left as it is. */
     revert: bind(call, cellRevert),
     /** Mark a cell's unreviewed agent edits as reviewed. The code stays; meta.lastEdit loses its review. */
