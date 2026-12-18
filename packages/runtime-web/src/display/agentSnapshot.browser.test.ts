@@ -1,7 +1,7 @@
 // Tests cell.snapshot's reading of a container in Chromium: the text (a chart's SVG labels, a progress bar, hidden parts,
 // scripts and styles left out), the cut at a character boundary, the budgets on a deep tree, and the HTML's allowlist:
 // each hostile shape a page can build, parsed again in a document, runs nothing and holds nothing executable.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { agentSnapshot } from "./agentSnapshot.js";
 
@@ -72,6 +72,11 @@ describe("agentSnapshot's text", () => {
   });
 });
 
+const nextTask = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
 /** Parses `html` as a page would, in a same-origin frame's document (scripts run there) and through innerHTML;
  * answers how many payloads ran and the frame's document. */
 async function reparse(
@@ -79,7 +84,11 @@ async function reparse(
   expectedHits = 0,
 ): Promise<{ readonly ran: number; readonly doc: Document }> {
   let ran = 0;
-  setHit(() => (ran += 1));
+  const reached = Promise.withResolvers<undefined>();
+  setHit(() => {
+    ran += 1;
+    if (expectedHits > 0 && ran >= expectedHits) reached.resolve(undefined);
+  });
   const frame = document.createElement("iframe");
   const loaded = new Promise((resolve) => {
     frame.addEventListener("load", resolve, { once: true });
@@ -90,11 +99,30 @@ async function reparse(
   await loaded;
   const holder = document.createElement("div");
   holder.innerHTML = html;
-  const deadline = Date.now() + (expectedHits > 0 ? 2000 : 200);
-  while (Date.now() < deadline) {
-    if (expectedHits > 0 && ran >= expectedHits) break;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+  const pendingImages = [...holder.querySelectorAll("img")]
+    .filter((img) => (img.hasAttribute("src") || img.hasAttribute("srcset")) && !img.complete)
+    .map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          img.addEventListener(
+            "load",
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
+          img.addEventListener(
+            "error",
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
+        }),
+    );
+  await Promise.all(pendingImages);
+  if (expectedHits > 0 && ran < expectedHits) await reached.promise;
+  await nextTask();
   const doc = frame.contentDocument;
   if (!doc) throw new Error("no frame document");
   return { ran, doc };
@@ -211,10 +239,25 @@ describe("agentSnapshot's HTML under its budget", () => {
     const huge = "a".repeat(20_000_000);
     root.firstElementChild?.setAttribute("title", huge);
     root.append(document.createTextNode(huge));
-    const started = performance.now();
-    const shot = await read(root, 4096);
-    expect(performance.now() - started).toBeLessThan(1000);
+    let maxEncodedChars = 0;
+    const realEncode = Reflect.get<TextEncoder, "encode">(TextEncoder.prototype, "encode");
+    const spy = vi.spyOn(TextEncoder.prototype, "encode").mockImplementation(function (
+      this: TextEncoder,
+      input?: string,
+    ) {
+      if (input !== undefined && input.length > maxEncodedChars) {
+        maxEncodedChars = input.length;
+      }
+      return Reflect.apply(realEncode, this, [input]);
+    });
+    let shot;
+    try {
+      shot = await read(root, 4096);
+    } finally {
+      spy.mockRestore();
+    }
     expect(shot.truncated).toBe(true);
+    expect(maxEncodedChars).toBeLessThanOrEqual(4096 + 1);
     expect(new TextEncoder().encode(shot.html).length).toBeLessThanOrEqual(4096);
     expect(new TextEncoder().encode(shot.text).length).toBeLessThanOrEqual(4096);
   });

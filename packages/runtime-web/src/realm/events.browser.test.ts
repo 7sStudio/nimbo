@@ -51,16 +51,31 @@ describe("realm.event", () => {
 
 describe("realm.event", () => {
   it("lets the page run between slices of a slow listener's deliveries", async () => {
-    await world.run(
-      "on('slow', () => { const end = performance.now() + 5; while (performance.now() < end); })",
-    );
-    let ticks = 0;
-    const timer = setInterval(() => (ticks += 1), 0);
-    await world.realm.handle("realm.event", {
-      events: Array.from({ length: 40 }, (_, i) => event("slow", i)),
+    const total = 10;
+    const channel = new MessageChannel();
+    let delivered = 0;
+    let yields = 0;
+    channel.port1.onmessage = () => {
+      if (delivered > 0 && delivered < total) yields += 1;
+    };
+    Reflect.set(globalThis, "__slowEventTick", () => {
+      delivered += 1;
+      channel.port2.postMessage(delivered);
+      const end = performance.now() + 10;
+      while (performance.now() < end);
     });
-    clearInterval(timer);
-    expect(ticks).toBeGreaterThan(5);
+    try {
+      await world.run("on('slow', () => globalThis.__slowEventTick())");
+      await world.realm.handle("realm.event", {
+        events: Array.from({ length: total }, (_, i) => event("slow", i)),
+      });
+    } finally {
+      Reflect.deleteProperty(globalThis, "__slowEventTick");
+      channel.port1.close();
+      channel.port2.close();
+    }
+    expect(delivered).toBe(total);
+    expect(yields).toBeGreaterThanOrEqual(2);
   });
 });
 
