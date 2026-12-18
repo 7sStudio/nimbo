@@ -202,6 +202,9 @@ describe("AgentView slash command menu", () => {
     const commands = wrapper
       .findAll('[data-part="agent-slash-option"]')
       .map((el) => el.attributes("data-command"));
+    expect(commands).toContain("/plan");
+    expect(commands).toContain("/ask");
+    expect(commands).toContain("/context");
     expect(commands).toContain("/effort high");
     expect(commands).toContain("/effort max");
     expect(commands).toContain("/model");
@@ -252,9 +255,11 @@ describe("AgentView slash command menu", () => {
     await nextTick();
     await textarea.trigger("keydown", { key: "Enter" });
     await nextTick();
-    expect(wrapper.findAll('[data-part="agent-mention-chip"]').map((c) => c.text())).toContain(
-      "@cell-1",
-    );
+    expect(
+      wrapper
+        .findAll('[data-part="agent-context-strip"] [data-part="context-chip"]')
+        .map((c) => c.text()),
+    ).toEqual([expect.stringContaining("@cell-1")]);
     expect(textarea.element.value).toContain("@cell-1");
     expect(textarea.element.value.toLowerCase()).toContain("explain");
   });
@@ -298,9 +303,11 @@ describe("AgentView slash command menu", () => {
     await nextTick();
     await brokenInput.trigger("keydown", { key: "Enter" });
     await nextTick();
-    expect(broken.wrapper.findAll('[data-part="agent-mention-chip"]').map((c) => c.text())).toEqual(
-      ["@cell-2"],
-    );
+    expect(
+      broken.wrapper
+        .findAll('[data-part="agent-context-strip"] [data-part="context-chip"]')
+        .map((c) => c.text()),
+    ).toEqual([expect.stringContaining("@cell-2")]);
     expect(brokenInput.element.value).toContain("@cell-2");
     expect(brokenInput.element.value).toContain("ReferenceError: missingVar is not defined");
   });
@@ -537,30 +544,38 @@ describe("AgentView collapsible tool-call steps", () => {
 });
 
 describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA", () => {
-  it("toggles between Safe tools (core) and Full tools (all) via agent.tools user setting", async () => {
+  it("toggles between Safe tools (core) and Full tools (all) via the unified AgentModeMenu popover", async () => {
     const { wrapper, agent } = setupAgentPanel();
     await flushPromises();
 
-    const coreBtn = wrapper.get('[data-part="agent-tools-core"]');
-    const allBtn = wrapper.get('[data-part="agent-tools-all"]');
+    const trigger = wrapper.get('[data-part="agent-mode-trigger"]');
+    expect(trigger.text()).toContain("Agent · Notebook · Safe");
     expect(agent.selectedTools).toBe("core");
-    expect(coreBtn.attributes("aria-pressed")).toBe("true");
-    expect(allBtn.attributes("aria-pressed")).toBe("false");
 
-    await allBtn.trigger("click");
+    await trigger.trigger("keydown", { key: "Enter" });
     await flushPromises();
+    await nextTick();
+
+    const coreRadio = document.body.querySelector<HTMLElement>('[data-part="agent-tools-core"]');
+    const allRadio = document.body.querySelector<HTMLElement>('[data-part="agent-tools-all"]');
+    expect(coreRadio?.getAttribute("aria-checked")).toBe("true");
+    expect(allRadio?.getAttribute("aria-checked")).toBe("false");
+
+    allRadio?.click();
+    await flushPromises();
+    await nextTick();
     expect(agent.selectedTools).toBe("all");
-    expect(coreBtn.attributes("aria-pressed")).toBe("false");
-    expect(allBtn.attributes("aria-pressed")).toBe("true");
+    expect(trigger.text()).toContain("Agent · Notebook · Full");
 
-    await coreBtn.trigger("click");
+    coreRadio?.click();
     await flushPromises();
+    await nextTick();
     expect(agent.selectedTools).toBe("core");
-    expect(coreBtn.attributes("aria-pressed")).toBe("true");
+    expect(trigger.text()).toContain("Agent · Notebook · Safe");
   });
 
   it("keeps @label inline in draft when picking an @mention and wires combobox ARIA attributes", async () => {
-    const { wrapper } = setupAgentPanel();
+    const { wrapper, calls } = setupAgentPanel();
     await flushPromises();
 
     const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
@@ -573,6 +588,7 @@ describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA",
     await nextTick();
 
     expect(wrapper.find('[data-part="agent-mention-menu"]').exists()).toBe(true);
+    expect(wrapper.find('[data-part="agent-mention-group"]').text()).toBe("Cells");
     expect(textarea.attributes("aria-expanded")).toBe("true");
     expect(textarea.attributes("aria-controls")).toBe("agent-mention-listbox");
     expect(textarea.attributes("aria-activedescendant")).toBe("agent-mention-option-0");
@@ -582,10 +598,18 @@ describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA",
     await nextTick();
 
     expect(textarea.element.value).toBe("Compare @cell-1 with baseline");
-    expect(wrapper.findAll('[data-part="agent-mention-chip"]').map((c) => c.text())).toEqual([
-      "@cell-1",
-    ]);
+    const chip = wrapper.get('[data-part="agent-context-strip"] [data-part="context-chip"]');
+    expect(chip.text()).toContain("@cell-1");
     expect(textarea.attributes("aria-expanded")).toBe("false");
+
+    // Clicking the cell chip jumps to cell 1; clicking remove clears it.
+    await chip.get('[data-part="context-chip-trigger"]').trigger("click");
+    expect(calls).toContainEqual(["ui.select", { cell: "c_1" }]);
+    await chip.get('[data-part="context-chip-remove"]').trigger("click");
+    await nextTick();
+    expect(
+      wrapper.find('[data-part="agent-context-strip"] [data-part="context-chip"]').exists(),
+    ).toBe(false);
   });
 
   it("derives Accepted state from notebook.mirror across panel remounts", async () => {
@@ -682,5 +706,265 @@ describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA",
     await textarea.trigger("keydown", { key: "Enter" });
     await nextTick();
     expect(timelineEl.scrollTop).toBe(1000);
+  });
+});
+
+describe("AgentView selection pill, add-context button, follow-up queue, and ergonomics", () => {
+  it("renders live and pinned SelectionPill, jumps on click, dismisses cleanly, and sends selection+mentions+mode", async () => {
+    const { wrapper, agent, ui, calls } = setupAgentPanel();
+    await flushPromises();
+
+    // Live editor selection appears above the composer as a SelectionPill.
+    ui.setEditorSelection({
+      cell: "c_2",
+      from: 0,
+      to: 16,
+      startLine: 1,
+      endLine: 1,
+      startCol: 1,
+      endCol: 17,
+      text: "const b = a + 1;",
+    });
+    await nextTick();
+
+    const livePill = wrapper.get('[data-part="agent-context-strip"] [data-part="selection-pill"]');
+    expect(livePill.text()).toContain("Cell 2 · L1");
+    expect(livePill.attributes("data-pinned")).toBeUndefined();
+
+    await livePill.get('[data-part="selection-pill-trigger"]').trigger("click");
+    expect(calls).toContainEqual(["ui.select", { cell: "c_2" }]);
+
+    // Dismissing live selection hides it until selection changes.
+    await livePill.get('[data-part="selection-pill-remove"]').trigger("click");
+    await nextTick();
+    expect(
+      wrapper.find('[data-part="agent-context-strip"] [data-part="selection-pill"]').exists(),
+    ).toBe(false);
+
+    // Pinning a selection overrides live selection and renders pinned styling.
+    agent.pinSelection({
+      cell: "c_1",
+      from: 0,
+      to: 12,
+      startLine: 1,
+      endLine: 2,
+      startCol: 1,
+      endCol: 5,
+      text: "const a = 1;",
+    });
+    agent.setMode("plan");
+    await nextTick();
+
+    const pinnedPill = wrapper.get(
+      '[data-part="agent-context-strip"] [data-part="selection-pill"]',
+    );
+    expect(pinnedPill.text()).toContain("Cell 1 · L1–L2");
+    expect(pinnedPill.attributes("data-pinned")).toBe("true");
+
+    const sendSpy = vi.spyOn(agent, "send").mockResolvedValue(true);
+    const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
+    await textarea.setValue("Review this snippet");
+    await textarea.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    const [sentPrompt, sentOpts] = sendSpy.mock.calls[0] ?? [];
+    expect(sentPrompt).toBe("Review this snippet");
+    expect(sentOpts).toMatchObject({
+      mode: "plan",
+      selection: {
+        cell: "c_1",
+        startLine: 1,
+        endLine: 2,
+        text: "const a = 1;",
+      },
+    });
+    // Pinned selection clears after sending.
+    expect(agent.pinnedSelection).toBeNull();
+  });
+
+  it("opens grouped AgentMentionMenu via the @ Add context button and supports @errors", async () => {
+    const { wrapper } = setupAgentPanel({
+      cells: [cellOf("c_1", "const a = 1;"), cellOf("c_2", "broken()", { status: "error" })],
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-part="agent-add-context"]').trigger("click");
+    await nextTick();
+
+    expect(wrapper.find('[data-part="agent-mention-menu"]').exists()).toBe(true);
+    const groups = wrapper.findAll('[data-part="agent-mention-group"]').map((g) => g.text());
+    expect(groups).toContain("Cells");
+    expect(groups).toContain("Notebook");
+    expect(wrapper.find('[data-part="agent-mention-option"][data-kind="errors"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.find('[data-part="agent-mention-error-badge"]').exists()).toBe(true);
+  });
+
+  it("keeps textarea enabled while running, queues on Enter, interrupts on Mod+Enter, and renders removable queue pills", async () => {
+    const runningTurn = makeTurn({ id: "turn_run", status: "running", text: "Working..." });
+    const { wrapper, agent } = setupAgentPanel({ turns: [runningTurn], running: true });
+    await flushPromises();
+
+    const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
+    expect(textarea.attributes("disabled")).toBeUndefined();
+    expect(textarea.attributes("placeholder")).toBe(
+      "Queue a follow-up… (Enter to queue, Cmd/Ctrl Enter to send now)",
+    );
+
+    // Enter while running enqueues prompt and shows queue pill.
+    await textarea.setValue("Add a chart next");
+    await textarea.trigger("keydown", { key: "Enter" });
+    await nextTick();
+    expect(textarea.element.value).toBe("");
+    expect(agent.queuedPrompts).toHaveLength(1);
+    const queuedItem = wrapper.get('[data-part="agent-queued-item"]');
+    expect(queuedItem.text()).toContain("Add a chart next");
+
+    // Clicking Send now dispatches sendNow with queued item id.
+    const sendNowSpy = vi.spyOn(agent, "sendNow").mockResolvedValue(true);
+    await queuedItem.get('[data-part="agent-queued-send-now"]').trigger("click");
+    expect(sendNowSpy).toHaveBeenCalledWith(agent.queuedPrompts[0]?.id);
+
+    // Clicking × removes a queued prompt.
+    await queuedItem.get('[data-part="agent-queued-remove"]').trigger("click");
+    await nextTick();
+    expect(agent.queuedPrompts).toHaveLength(0);
+
+    // Mod+Enter while running calls agent.sendNow directly.
+    sendNowSpy.mockClear();
+    await textarea.setValue("Urgent steering");
+    await textarea.trigger("keydown", { key: "Enter", metaKey: true });
+    await nextTick();
+    expect(sendNowSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Urgent steering", mode: "agent" }),
+    );
+  });
+
+  it("cycles Agent -> Plan -> Ask on Shift+Tab, navigates prompt history on Up/Down, and supports /plan, /ask, /context", async () => {
+    const { wrapper, agent } = setupAgentPanel({
+      turns: [
+        makeTurn({ id: "t1", prompt: "First prompt" }),
+        makeTurn({ id: "t2", prompt: "Second prompt" }),
+      ],
+    });
+    await flushPromises();
+
+    const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
+
+    // Shift+Tab cycles Agent -> Plan -> Ask -> Agent with polite announcement.
+    expect(agent.selectedMode).toBe("agent");
+    await textarea.trigger("keydown", { key: "Tab", shiftKey: true });
+    await nextTick();
+    expect(agent.selectedMode).toBe("plan");
+    expect(wrapper.get('[data-part="agent-slash-notice"]').text()).toContain("Plan");
+
+    await textarea.trigger("keydown", { key: "Tab", shiftKey: true });
+    await nextTick();
+    expect(agent.selectedMode).toBe("ask");
+
+    await textarea.trigger("keydown", { key: "Tab", shiftKey: true });
+    await nextTick();
+    expect(agent.selectedMode).toBe("agent");
+
+    // Up/Down prompt history stashes and restores in-progress draft.
+    await textarea.setValue("WIP draft");
+    textarea.element.setSelectionRange(0, 0);
+    await textarea.trigger("keydown", { key: "ArrowUp" });
+    await nextTick();
+    expect(textarea.element.value).toBe("Second prompt");
+
+    textarea.element.setSelectionRange(0, 0);
+    await textarea.trigger("keydown", { key: "ArrowUp" });
+    await nextTick();
+    expect(textarea.element.value).toBe("First prompt");
+
+    textarea.element.setSelectionRange(12, 12);
+    await textarea.trigger("keydown", { key: "ArrowDown" });
+    await nextTick();
+    expect(textarea.element.value).toBe("Second prompt");
+
+    textarea.element.setSelectionRange(13, 13);
+    await textarea.trigger("keydown", { key: "ArrowDown" });
+    await nextTick();
+    expect(textarea.element.value).toBe("WIP draft");
+
+    // /context shows concise inline context banner and dismisses cleanly.
+    await textarea.setValue("/context");
+    await nextTick();
+    await textarea.trigger("keydown", { key: "Enter" });
+    await nextTick();
+    const banner = wrapper.get('[data-part="agent-context-banner"]');
+    expect(banner.text()).toContain("2 cells");
+    expect(banner.text()).toContain("Notebook (MCP)");
+    await banner.get('[data-part="agent-context-banner-close"]').trigger("click");
+    await nextTick();
+    expect(wrapper.find('[data-part="agent-context-banner"]').exists()).toBe(false);
+
+    // Inline "/plan Refactor pipeline" switches mode to plan and sends trailing text in plan mode.
+    const sendSpy = vi.spyOn(agent, "send").mockResolvedValue(true);
+    await textarea.setValue("/plan Refactor pipeline");
+    await nextTick();
+    await textarea.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(agent.selectedMode).toBe("plan");
+    expect(sendSpy).toHaveBeenCalledWith(
+      "Refactor pipeline",
+      expect.objectContaining({ mode: "plan" }),
+    );
+  });
+
+  it("shows contextual empty-state quick actions and supports 1-click Implement plan + Diff on turns", async () => {
+    const clean = setupAgentPanel({ turns: [] });
+    await flushPromises();
+    expect(clean.wrapper.findAll('[data-part="agent-quick-action"]').map((b) => b.text())).toEqual([
+      "Summarize notebook",
+      "Run & verify all",
+    ]);
+
+    // Selecting code updates empty-state quick actions to Explain / Refactor selection.
+    clean.ui.setEditorSelection({
+      cell: "c_1",
+      from: 0,
+      to: 12,
+      startLine: 1,
+      endLine: 1,
+      startCol: 1,
+      endCol: 13,
+      text: "const a = 1;",
+    });
+    await nextTick();
+    expect(clean.wrapper.findAll('[data-part="agent-quick-action"]').map((b) => b.text())).toEqual([
+      "Explain selection",
+      "Refactor selection",
+    ]);
+    clean.wrapper.unmount();
+
+    // Failing cell surfaces Fix Cell 2 error chip.
+    setActivePinia(createPinia());
+    const broken = setupAgentPanel({
+      cells: [cellOf("c_1", "const a = 1;"), cellOf("c_2", "oops()", { status: "error" })],
+      turns: [],
+    });
+    await flushPromises();
+    expect(
+      broken.wrapper.findAll('[data-part="agent-quick-action"]').map((b) => b.text()),
+    ).toContain("Fix Cell 2 error");
+    broken.wrapper.unmount();
+
+    // Completed plan turn renders Implement plan and switches back to agent mode on click.
+    setActivePinia(createPinia());
+    const planned = setupAgentPanel({
+      turns: [makeTurn({ id: "t_plan", mode: "plan", status: "ok", text: "1. Do X" })],
+    });
+    await flushPromises();
+    planned.agent.setMode("plan");
+    const sendSpy = vi.spyOn(planned.agent, "send").mockResolvedValue(true);
+
+    await planned.wrapper.get('[data-part="implement-plan"]').trigger("click");
+    expect(planned.agent.selectedMode).toBe("agent");
+    expect(sendSpy).toHaveBeenCalledWith("Implement the approved plan above.", { mode: "agent" });
+    planned.wrapper.unmount();
   });
 });

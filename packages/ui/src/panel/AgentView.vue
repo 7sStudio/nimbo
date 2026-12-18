@@ -1,27 +1,39 @@
 <!-- AgentView: full interactive chat side panel for driving the notebook live with local CLI or HTTP agents,
-     showing rich markdown responses with clickable cell pills, live per-provider models, tool-call steps,
-     error callouts with 1-click provider retry, turn checkpoints, inline @ mentions, and pending agent edits. -->
+     featuring unified Mode/Scope/Tools popover, ranked fuzzy @ mentions, live selection pill, non-blocking
+     follow-up queue, Shift+Tab mode cycling, prompt history, /context transparency, and memoized turn cards. -->
 <script setup lang="ts">
-import type { AgentMention, AgentProviderId, AgentTurn, Binding, Cell } from "@jsnb/core";
+import type {
+  AgentMention,
+  AgentMode,
+  AgentProviderId,
+  AgentSelection,
+  AgentTurn,
+  Binding,
+  Cell,
+  CellId,
+} from "@jsnb/core";
 import {
   ArrowUp,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  KeyRound,
-  LoaderCircle,
-  Plug,
-  RotateCcw,
+  AtSign,
+  CornerDownLeft,
+  Layers,
+  ListPlus,
   Settings,
-  ShieldCheck,
   Square,
   SquarePen,
-  Terminal,
-  Undo2,
   X,
 } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 
+import type { CellDisplayMeta } from "../agent/cellMeta";
+import {
+  cellDisplayMeta,
+  cellHasError,
+  formatSelectionRange,
+  selectionKey,
+} from "../agent/cellMeta";
+import ContextChip from "../agent/ContextChip.vue";
+import SelectionPill from "../agent/SelectionPill.vue";
 import { plural } from "../app/models";
 import { runsOff } from "../app/useShell";
 import { linesOf, overOf, pendingEdit, whenOf, whoOf } from "../cells/agentEdit";
@@ -30,26 +42,26 @@ import { useDispatcher } from "../commands/dispatch";
 import { remPx } from "../composables/useResize";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
+import type { EditorSelection } from "../store/fold";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import { useWorkspaceStore } from "../store/workspace";
 import AgentMentionMenu from "./AgentMentionMenu.vue";
+import AgentModeMenu from "./AgentModeMenu.vue";
+import type { SlashCommandIcon } from "./AgentSlashMenu.vue";
 import AgentSlashMenu from "./AgentSlashMenu.vue";
-import { loadAgentMarkdown, renderAgentFallback } from "./agentMarkdown";
+import AgentTurnCard from "./AgentTurnCard.vue";
+import { loadAgentMarkdown } from "./agentMarkdown";
 import ProviderIcon from "./ProviderIcon.vue";
-import ViewHead from "./ViewHead.vue";
 import { rowAction, rowButton, wordButton } from "./rows";
-
-type MentionCandidate = {
-  readonly key: string;
-  readonly kind: AgentMention["kind"];
-  readonly label: string;
-  readonly detail: string;
-  readonly chipLabel: string;
-  readonly mention: AgentMention;
-  readonly searchText: string;
-};
+import type { MentionCandidate, MentionGroup, MentionToken } from "./useMentionPicker";
+import {
+  buildMentionCandidates,
+  extractMentionToken,
+  rankAndGroupMentions,
+} from "./useMentionPicker";
+import ViewHead from "./ViewHead.vue";
 
 type SelectedMention = {
   readonly key: string;
@@ -58,15 +70,9 @@ type SelectedMention = {
   readonly mention: AgentMention;
 };
 
-type MentionToken = {
-  readonly start: number;
-  readonly end: number;
-  readonly query: string;
-};
-
-type SlashCommandIcon = "effort" | "model" | "fix" | "explain" | "run" | "new";
-
 type SlashCommandAction =
+  | { readonly kind: "mode"; readonly mode: AgentMode }
+  | { readonly kind: "context" }
   | { readonly kind: "effort"; readonly level: string }
   | { readonly kind: "model-focus" }
   | { readonly kind: "model"; readonly modelId: string | null; readonly label: string }
@@ -86,8 +92,16 @@ type SlashCommandCandidate = {
   readonly action: SlashCommandAction;
 };
 
-const MENTION_TRIGGER_RE = /(?:^|\s)@([^\s@]*)$/u;
-const LIVE_EXPANDED_MAX_STEPS = 3;
+type QuickAction = {
+  readonly id: string;
+  readonly label: string;
+  readonly prompt: string;
+  readonly mode?: AgentMode;
+  readonly mentions?: readonly AgentMention[];
+  readonly useSelection?: boolean;
+};
+
+const MAX_LCS_LINES = 250;
 
 const dispatcher = useDispatcher();
 const agent = useAgentStore();
@@ -110,14 +124,16 @@ const activeMentionIndex = ref(0);
 const slashDismissedFor = ref<string | null>(null);
 const activeSlashIndex = ref(0);
 const slashNotice = ref<string | null>(null);
+const contextBanner = ref<string | null>(null);
 let slashNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 const liveBindings = shallowRef<readonly Binding[]>([]);
 const loadingVariables = ref(false);
 
+const historyCursor = ref<number | null>(null);
+const stashedDraft = ref("");
+
 const pendingTurnAction = ref<string | null>(null);
 const acceptedTurns = ref<ReadonlySet<string>>(new Set());
-const expandedTurns = ref<ReadonlySet<string>>(new Set());
-const runningStepsOverride = ref<ReadonlyMap<string, boolean>>(new Map());
 const stickToBottom = ref(true);
 
 void loadAgentMarkdown().then((loaded) => {
@@ -128,6 +144,7 @@ const turns = computed(() => agent.state.turns);
 const running = computed(() => agent.state.running || agent.sending);
 const hasProvider = computed(() => agent.availableProviders.length > 0);
 const readOnly = computed(() => runsOff(store));
+
 const configuredModel = computed(() => {
   const m = settings.valueOf("agent.model");
   return typeof m === "string" && m.trim() !== "" ? m.trim() : null;
@@ -154,25 +171,105 @@ const canAutoInstallMcp = computed(() => {
   const id = selectedProviderInfo.value?.id;
   return id === "antigravity" || id === "cursor" || id === "opencode";
 });
-const scopeLabel = computed(() => {
-  if (agent.selectedScope === "workspace") return "Workspace";
-  if (isCliFallback.value) return "CLI mode";
-  return mcpConnected.value ? "Notebook · MCP" : "Notebook";
-});
-const scopeTip = computed(() => {
-  if (agent.selectedScope === "workspace") {
-    return "Workspace scope: allow broader workspace edits and shell commands";
+
+const cellMetaById = computed<ReadonlyMap<CellId, CellDisplayMeta>>(() => {
+  const map = new Map<CellId, CellDisplayMeta>();
+  for (let i = 0; i < store.cellsInOrder.length; i += 1) {
+    const cell = store.cellsInOrder[i];
+    if (cell === undefined) continue;
+    const diagCount = store.mirror.diagnostics.get(cell.id)?.length ?? 0;
+    const execErr = store.lastExecutionOf(cell.id)?.error !== undefined;
+    const base = cellDisplayMeta(cell, i + 1, names.value.get(cell.id), diagCount);
+    map.set(cell.id, execErr && !base.hasError ? { ...base, hasError: true } : base);
   }
-  if (isCliFallback.value) {
-    return "Running via Nimbo CLI (shell access); connect MCP for notebook-only sandboxing";
-  }
-  return mcpConnected.value
-    ? "Notebook-scoped via Nimbo MCP: focus on this notebook and its dependencies"
-    : "Notebook-scoped: focus on this notebook and its dependencies";
+  return map;
 });
 
+function diffLineSummary(previousSource: string, currentSource: string): string {
+  const prev = previousSource === "" ? [] : previousSource.split("\n");
+  const curr = currentSource === "" ? [] : currentSource.split("\n");
+
+  let common = 0;
+  if (prev.length <= MAX_LCS_LINES && curr.length <= MAX_LCS_LINES) {
+    let row = new Uint16Array(curr.length + 1);
+    for (let i = 1; i <= prev.length; i += 1) {
+      const next = new Uint16Array(curr.length + 1);
+      const prevLine = prev[i - 1];
+      for (let j = 1; j <= curr.length; j += 1) {
+        if (prevLine === curr[j - 1]) {
+          next[j] = (row[j - 1] ?? 0) + 1;
+        } else {
+          const up = row[j] ?? 0;
+          const left = next[j - 1] ?? 0;
+          next[j] = up > left ? up : left;
+        }
+      }
+      row = next;
+    }
+    common = row[curr.length] ?? 0;
+  } else {
+    const counts = new Map<string, number>();
+    for (const line of prev) counts.set(line, (counts.get(line) ?? 0) + 1);
+    for (const line of curr) {
+      const count = counts.get(line) ?? 0;
+      if (count > 0) {
+        common += 1;
+        counts.set(line, count - 1);
+      }
+    }
+  }
+
+  const added = curr.length - common;
+  const removed = prev.length - common;
+  if (added === 0 && removed === 0) return "";
+  if (removed === 0) return `+${String(added)}`;
+  if (added === 0) return `-${String(removed)}`;
+  return `+${String(added)}/-${String(removed)}`;
+}
+
+const diffSummaryById = computed<ReadonlyMap<CellId, string>>(() => {
+  const map = new Map<CellId, string>();
+  for (const cell of store.cellsInOrder) {
+    const edit = pendingEdit(cell.meta);
+    if (edit === null) continue;
+    const summary = diffLineSummary(edit.review.previousSource, cell.source);
+    if (summary !== "") map.set(cell.id, summary);
+  }
+  return map;
+});
+
+const activeSelection = computed<{
+  readonly selection: EditorSelection;
+  readonly pinned: boolean;
+  readonly key: string;
+} | null>(() => {
+  if (agent.pinnedSelection !== null) {
+    return {
+      selection: agent.pinnedSelection,
+      pinned: true,
+      key: selectionKey(agent.pinnedSelection),
+    };
+  }
+  const live = ui.editorSelection;
+  if (live === null) return null;
+  const key = selectionKey(live);
+  if (key === agent.dismissedSelectionKey) return null;
+  return { selection: live, pinned: false, key };
+});
+
+const activeSelectionCellLabel = computed(() => {
+  const current = activeSelection.value;
+  if (current === null) return undefined;
+  return cellMetaById.value.get(current.selection.cell)?.label ?? current.selection.cell;
+});
+
+const composerPlaceholder = computed(() =>
+  running.value
+    ? "Queue a follow-up… (Enter to queue, Cmd/Ctrl Enter to send now)"
+    : "Ask Nimbo Agent… (/ commands, @ mentions)",
+);
+
 const slashQuery = computed<string | null>(() => {
-  if (running.value) return null;
   const value = draft.value;
   if (!value.startsWith("/") || value.includes("\n")) return null;
   const body = value.slice(1);
@@ -192,9 +289,33 @@ const mentionOpen = computed(
   () =>
     !slashOpen.value &&
     mentionToken.value !== null &&
-    !running.value &&
     mentionDismissedAt.value !== mentionToken.value.start,
 );
+
+const allMentionCandidates = computed<readonly MentionCandidate[]>(() =>
+  buildMentionCandidates({
+    cells: store.cellsInOrder,
+    names: names.value,
+    diagnostics: store.mirror.diagnostics,
+    executions: store.mirror.executions,
+    graph: store.mirror.graph,
+    liveBindings: liveBindings.value,
+    notebooks: workspace.info?.notebooks ?? [],
+    currentPath: store.mirror.notebook?.path,
+  }),
+);
+
+const mentionPicker = computed<{
+  readonly items: readonly MentionCandidate[];
+  readonly groups: readonly MentionGroup[];
+}>(() => {
+  const token = mentionToken.value;
+  if (token === null) return { items: [], groups: [] };
+  return rankAndGroupMentions(allMentionCandidates.value, token.query);
+});
+
+const filteredMentions = computed(() => mentionPicker.value.items);
+const groupedMentions = computed(() => mentionPicker.value.groups);
 
 const activePopupOptionId = computed<string | undefined>(() => {
   if (slashOpen.value && filteredSlashCommands.value[activeSlashIndex.value] !== undefined) {
@@ -256,7 +377,36 @@ const filteredSlashCommands = computed<readonly SlashCommandCandidate[]>(() => {
       : modelItems.filter((item) => item.searchText.includes(needle));
   }
 
-  const baseItems: SlashCommandCandidate[] = [];
+  const baseItems: SlashCommandCandidate[] = [
+    {
+      key: "plan",
+      command: "/plan",
+      description: "Switch to Plan mode (read-only step-by-step planning)",
+      icon: "plan",
+      badge: agent.selectedMode === "plan" ? "active" : undefined,
+      active: agent.selectedMode === "plan",
+      searchText: "plan mode readonly architect design",
+      action: { kind: "mode", mode: "plan" },
+    },
+    {
+      key: "ask",
+      command: "/ask",
+      description: "Switch to Ask mode (read-only questions)",
+      icon: "ask",
+      badge: agent.selectedMode === "ask" ? "active" : undefined,
+      active: agent.selectedMode === "ask",
+      searchText: "ask mode readonly question",
+      action: { kind: "mode", mode: "ask" },
+    },
+    {
+      key: "context",
+      command: "/context",
+      description: "Show active notebook context, selection, and mode",
+      icon: "context",
+      searchText: "context summary cells selection mentions scope",
+      action: { kind: "context" },
+    },
+  ];
   for (const level of agent.availableEfforts) {
     const label = formatEffortLabel(level);
     const active = agent.selectedEffort === level;
@@ -331,91 +481,106 @@ const slashEmptyText = computed(() => {
   return "No matching commands.";
 });
 
-function firstLineOf(source: string): string {
-  for (const line of source.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed !== "") return trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed;
-  }
-  return "";
-}
+const quickActions = computed<readonly QuickAction[]>(() => {
+  const actions: QuickAction[] = [];
 
-const allMentionCandidates = computed<readonly MentionCandidate[]>(() => {
-  const items: MentionCandidate[] = [];
-
-  for (let i = 0; i < store.cellsInOrder.length; i += 1) {
+  for (let i = store.cellsInOrder.length - 1; i >= 0; i -= 1) {
     const cell = store.cellsInOrder[i];
     if (cell === undefined) continue;
-    const num = String(i + 1);
-    const chipLabel = `cell-${num}`;
-    const cellName = names.value.get(cell.id) ?? "";
-    const detail = cellName !== "" ? cellName : firstLineOf(cell.source) || cell.type;
-    items.push({
-      key: `cell:${cell.id}`,
-      kind: "cell",
-      label: `@${chipLabel}`,
-      detail,
-      chipLabel,
-      mention: { kind: "cell", cell: cell.id },
-      searchText: `${chipLabel} cell ${num} ${cell.id} ${detail}`.toLowerCase(),
-    });
-  }
-
-  const seenVars = new Set<string>();
-  for (const binding of liveBindings.value) {
-    if (seenVars.has(binding.name)) continue;
-    seenVars.add(binding.name);
-    items.push({
-      key: `variable:${binding.name}`,
-      kind: "variable",
-      label: `@${binding.name}`,
-      detail: binding.preview,
-      chipLabel: binding.name,
-      mention: { kind: "variable", name: binding.name },
-      searchText: `${binding.name} var variable ${binding.preview}`.toLowerCase(),
-    });
-  }
-  for (const entry of store.mirror.graph.values()) {
-    for (const name of entry.defines) {
-      if (seenVars.has(name)) continue;
-      seenVars.add(name);
-      items.push({
-        key: `variable:${name}`,
-        kind: "variable",
-        label: `@${name}`,
-        detail: "defined in notebook",
-        chipLabel: name,
-        mention: { kind: "variable", name },
-        searchText: `${name} var variable`.toLowerCase(),
+    const meta = cellMetaById.value.get(cell.id);
+    if (meta?.hasError === true) {
+      actions.push({
+        id: "fix-error",
+        label: `Fix ${meta.label} error`,
+        prompt: `Fix the error in ${meta.tag} and verify that the cell runs cleanly.`,
+        mentions: [{ kind: "cell", cell: cell.id }, { kind: "errors" }],
       });
+      break;
     }
   }
 
-  const currentPath = store.mirror.notebook?.path;
-  for (const nb of workspace.info?.notebooks ?? []) {
-    items.push({
-      key: `file:${nb.path}`,
-      kind: "file",
-      label: `@${nb.path}`,
-      detail: nb.path === currentPath ? "current notebook" : "notebook",
-      chipLabel: nb.path,
-      mention: { kind: "file", path: nb.path },
-      searchText: `${nb.path} file notebook`.toLowerCase(),
-    });
+  if (activeSelection.value !== null) {
+    actions.push(
+      {
+        id: "explain-selection",
+        label: "Explain selection",
+        prompt: "Explain the selected code and how it fits into this notebook.",
+        mode: "ask",
+        useSelection: true,
+      },
+      {
+        id: "refactor-selection",
+        label: "Refactor selection",
+        prompt: "Refactor the selected code for clarity and correctness.",
+        useSelection: true,
+      },
+    );
   }
 
-  return items;
+  if (actions.length === 0) {
+    actions.push(
+      {
+        id: "summarize-notebook",
+        label: "Summarize notebook",
+        prompt: "Summarize what this notebook computes and how its cells depend on each other.",
+        mode: "ask",
+      },
+      {
+        id: "run-verify",
+        label: "Run & verify all",
+        prompt:
+          "Run all cells in this notebook and verify that everything succeeds without errors.",
+      },
+    );
+  }
+
+  return actions;
 });
 
-const filteredMentions = computed<readonly MentionCandidate[]>(() => {
-  const token = mentionToken.value;
-  if (token === null) return [];
-  const needle = token.query.trim().toLowerCase();
-  const matches =
-    needle === ""
-      ? allMentionCandidates.value
-      : allMentionCandidates.value.filter((item) => item.searchText.includes(needle));
-  return matches.slice(0, 20);
-});
+const composerMentionChips = computed(() =>
+  selectedMentions.value.map((chip) => {
+    if (chip.mention.kind === "cell") {
+      const meta = cellMetaById.value.get(chip.mention.cell);
+      return {
+        key: chip.key,
+        kind: "cell" as const,
+        label: meta?.tag ?? `@${chip.chipLabel}`,
+        detail: meta?.title !== "" ? meta?.title : chip.detail,
+        cellType: meta?.type,
+        hasError: meta?.hasError ?? false,
+        title:
+          meta !== undefined && meta.title !== "" ? `${meta.label}: ${meta.title}` : chip.detail,
+        clickable: true,
+        cellId: chip.mention.cell,
+      };
+    }
+    if (chip.mention.kind === "errors") {
+      const errorCells = countErrorCells();
+      return {
+        key: chip.key,
+        kind: "errors" as const,
+        label: "@errors",
+        detail: errorCells > 0 ? String(errorCells) : undefined,
+        cellType: undefined,
+        hasError: errorCells > 0,
+        title: chip.detail,
+        clickable: false,
+        cellId: undefined,
+      };
+    }
+    return {
+      key: chip.key,
+      kind: chip.mention.kind,
+      label: `@${chip.chipLabel}`,
+      detail: chip.detail !== "" ? chip.detail : undefined,
+      cellType: undefined,
+      hasError: false,
+      title: chip.detail,
+      clickable: false,
+      cellId: undefined,
+    };
+  }),
+);
 
 let scopeRequestId = 0;
 async function refreshMentionVariables(): Promise<void> {
@@ -470,6 +635,84 @@ const rows = computed(() =>
 const writes = computed(() => dispatcher.available("cell.markReviewed", { cell: "c_000000" }));
 const action = [wordButton, rowAction, "ui:group-data-current/row:opacity-100"];
 
+function countErrorCells(): number {
+  let count = 0;
+  for (const cell of store.cellsInOrder) {
+    const diagCount = store.mirror.diagnostics.get(cell.id)?.length ?? 0;
+    if (cellHasError(cell, diagCount) || store.lastExecutionOf(cell.id)?.error !== undefined) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function buildContextSummary(): string {
+  const parts: string[] = [];
+  const totalCells = store.cellsInOrder.length;
+  const errorCells = countErrorCells();
+  parts.push(
+    errorCells > 0
+      ? `${plural(totalCells, "cell")} (${plural(errorCells, "error")})`
+      : plural(totalCells, "cell"),
+  );
+
+  const sel = activeSelection.value;
+  if (sel !== null) {
+    const label = activeSelectionCellLabel.value ?? sel.selection.cell;
+    parts.push(`Selection: ${label} · ${formatSelectionRange(sel.selection)}`);
+  }
+
+  if (selectedMentions.value.length > 0) {
+    const tags = selectedMentions.value.map((m) => `@${m.chipLabel}`).join(", ");
+    parts.push(`Attached: ${tags}`);
+  }
+
+  const modeWord =
+    agent.selectedMode === "plan" ? "Plan" : agent.selectedMode === "ask" ? "Ask" : "Agent";
+  const scopeWord =
+    agent.selectedScope === "workspace"
+      ? "Workspace"
+      : mcpConnected.value
+        ? "Notebook (MCP)"
+        : isCliFallback.value
+          ? "Notebook (CLI)"
+          : "Notebook";
+  const toolsWord = agent.selectedTools === "all" ? "Full tools" : "Safe tools";
+  parts.push(`Mode: ${modeWord} / ${scopeWord} / ${toolsWord}`);
+  return `Context: ${parts.join(" · ")}`;
+}
+
+function modeAnnouncement(mode: AgentMode): string {
+  if (mode === "plan") return "Mode: Plan — read-only planning";
+  if (mode === "ask") return "Mode: Ask — read-only Q&A";
+  return "Mode: Agent — edit, run, and verify cells";
+}
+
+function toAgentSelection(sel: EditorSelection | null | undefined): AgentSelection | undefined {
+  if (sel === null || sel === undefined) return undefined;
+  return {
+    cell: sel.cell,
+    startLine: sel.startLine,
+    endLine: sel.endLine,
+    startCol: sel.startCol,
+    endCol: sel.endCol,
+    text: sel.text,
+  };
+}
+
+function resizeTextarea(): void {
+  const el = input.value;
+  if (el === null) return;
+  if (draft.value === "") {
+    el.style.blockSize = "";
+    return;
+  }
+  el.style.blockSize = "auto";
+  if (el.scrollHeight > 0) {
+    el.style.blockSize = `${String(el.scrollHeight)}px`;
+  }
+}
+
 function isNearBottom(el: HTMLElement): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight <= 3 * remPx();
 }
@@ -489,19 +732,6 @@ function scrollToBottom(force = false): void {
   });
 }
 
-function turnHtml(text: string): string {
-  return renderMarkdown.value !== null ? renderMarkdown.value(text) : renderAgentFallback(text);
-}
-
-function onResponseClick(event: MouseEvent): void {
-  const target = event.target;
-  if (!(target instanceof Element)) return;
-  const pill = target.closest("[data-jump-cell]");
-  if (!(pill instanceof HTMLElement)) return;
-  const id = pill.dataset.jumpCell;
-  if (id !== undefined && id !== "") jumpCell(id);
-}
-
 function otherProviders(provider: AgentProviderId) {
   return agent.availableProviders.filter((p) => p.id !== provider);
 }
@@ -513,40 +743,13 @@ function retryWithProvider(turn: AgentTurn, provider: AgentProviderId): void {
   scrollToBottom(true);
   void agent.send(turn.prompt, {
     ...(turn.cell === undefined ? {} : { cell: turn.cell }),
+    ...(turn.selection === undefined ? {} : { selection: turn.selection }),
+    ...(turn.mentions === undefined ? {} : { mentions: turn.mentions }),
+    ...(turn.mode === undefined ? {} : { mode: turn.mode }),
     provider,
     model: null,
     effort: null,
   });
-}
-
-function isStepsExpanded(turn: AgentTurn): boolean {
-  if (turn.status === "running") {
-    const manual = runningStepsOverride.value.get(turn.id);
-    if (manual !== undefined) return manual;
-    return turn.steps.length <= LIVE_EXPANDED_MAX_STEPS;
-  }
-  return expandedTurns.value.has(turn.id);
-}
-
-function toggleTurnSteps(turn: AgentTurn): void {
-  if (turn.status === "running") {
-    const next = new Map(runningStepsOverride.value);
-    next.set(turn.id, !isStepsExpanded(turn));
-    runningStepsOverride.value = next;
-    return;
-  }
-  const next = new Set(expandedTurns.value);
-  if (next.has(turn.id)) next.delete(turn.id);
-  else next.add(turn.id);
-  expandedTurns.value = next;
-}
-
-function lastStepSummary(turn: AgentTurn): string {
-  return turn.steps.at(-1)?.summary ?? "";
-}
-
-function turnHasStepError(turn: AgentTurn): boolean {
-  return turn.steps.some((step) => step.status === "error");
 }
 
 function showSlashNotice(message: string): void {
@@ -570,10 +773,11 @@ function focusComposerAtEnd(): void {
 }
 
 function attachCellMention(cell: Cell, index: number): string {
-  const chipLabel = `cell-${String(index + 1)}`;
+  const meta =
+    cellMetaById.value.get(cell.id) ?? cellDisplayMeta(cell, index + 1, names.value.get(cell.id));
+  const chipLabel = meta.tag.slice(1);
   const key = `cell:${cell.id}`;
-  const cellName = names.value.get(cell.id) ?? "";
-  const detail = cellName !== "" ? cellName : firstLineOf(cell.source) || cell.type;
+  const detail = meta.title !== "" ? meta.title : cell.type;
   if (!selectedMentions.value.some((m) => m.key === key)) {
     selectedMentions.value = [
       ...selectedMentions.value,
@@ -593,6 +797,19 @@ function executeSlashCommand(item: SlashCommandCandidate): void {
   activeSlashIndex.value = 0;
 
   const { action: cmd } = item;
+  if (cmd.kind === "mode") {
+    agent.setMode(cmd.mode);
+    draft.value = "";
+    showSlashNotice(modeAnnouncement(cmd.mode));
+    focusComposerAtEnd();
+    return;
+  }
+  if (cmd.kind === "context") {
+    draft.value = "";
+    contextBanner.value = buildContextSummary();
+    focusComposerAtEnd();
+    return;
+  }
   if (cmd.kind === "effort") {
     agent.setEffort(cmd.level);
     draft.value = "";
@@ -619,6 +836,7 @@ function executeSlashCommand(item: SlashCommandCandidate): void {
     selectedMentions.value = [];
     mentionToken.value = null;
     mentionDismissedAt.value = null;
+    contextBanner.value = null;
     void agent.reset();
     focusComposerAtEnd();
     return;
@@ -713,27 +931,85 @@ async function onRevertTurn(runId: string): Promise<void> {
   }
 }
 
+function onImplementPlan(): void {
+  if (running.value || readOnly.value || !hasProvider.value) return;
+  agent.setMode("agent");
+  scrollToBottom(true);
+  void agent.send("Implement the approved plan above.", { mode: "agent" });
+}
+
+function runQuickAction(quick: QuickAction): void {
+  if (running.value || readOnly.value || !hasProvider.value) return;
+  const mode = quick.mode ?? agent.selectedMode;
+  if (quick.mode !== undefined) agent.setMode(quick.mode);
+  const sel = quick.useSelection ? toAgentSelection(activeSelection.value?.selection) : undefined;
+  if (quick.useSelection && agent.pinnedSelection !== null) agent.clearPinnedSelection();
+  scrollToBottom(true);
+  void agent.send(quick.prompt, {
+    mode,
+    ...(sel === undefined ? {} : { selection: sel }),
+    ...(quick.mentions !== undefined && quick.mentions.length > 0
+      ? { mentions: quick.mentions }
+      : {}),
+  });
+}
+
+function dismissActiveSelection(): void {
+  const current = activeSelection.value;
+  if (current === null) return;
+  if (current.pinned) {
+    agent.clearPinnedSelection();
+  } else {
+    agent.dismissSelection(current.key);
+  }
+}
+
 function syncMentionToken(): void {
   const el = input.value;
   if (el === null) {
     mentionToken.value = null;
     return;
   }
-  const cursor = el.selectionStart;
-  const before = draft.value.slice(0, cursor);
-  const match = MENTION_TRIGGER_RE.exec(before);
-  if (match === null) {
+  const token = extractMentionToken(draft.value, el.selectionStart);
+  if (token === null) {
     mentionToken.value = null;
     mentionDismissedAt.value = null;
     return;
   }
-  const query = match[1] ?? "";
-  const atIndex = cursor - query.length - 1;
-  if (mentionDismissedAt.value !== null && mentionDismissedAt.value !== atIndex) {
+  if (mentionDismissedAt.value !== null && mentionDismissedAt.value !== token.start) {
     mentionDismissedAt.value = null;
   }
-  mentionToken.value = { start: atIndex, end: cursor, query };
+  mentionToken.value = token;
   activeMentionIndex.value = 0;
+}
+
+function onInput(): void {
+  historyCursor.value = null;
+  syncMentionToken();
+  resizeTextarea();
+}
+
+function insertAtTrigger(): void {
+  const el = input.value;
+  const current = draft.value;
+  const start = el?.selectionStart ?? current.length;
+  const end = el?.selectionEnd ?? current.length;
+  const before = current.slice(0, start);
+  const after = current.slice(end);
+  const needsSpace = before.length > 0 && !/\s$/u.test(before);
+  const inserted = needsSpace ? " @" : "@";
+  draft.value = `${before}${inserted}${after}`;
+  mentionDismissedAt.value = null;
+  const caret = before.length + inserted.length;
+  void nextTick(() => {
+    const target = input.value;
+    if (target !== null) {
+      target.focus();
+      target.setSelectionRange(caret, caret);
+    }
+    syncMentionToken();
+    resizeTextarea();
+  });
 }
 
 function selectMention(item: MentionCandidate): void {
@@ -751,6 +1027,7 @@ function selectMention(item: MentionCandidate): void {
         el.focus();
         el.setSelectionRange(caret, caret);
       }
+      resizeTextarea();
     });
   }
   if (!selectedMentions.value.some((m) => m.key === item.key)) {
@@ -776,6 +1053,165 @@ function closeMentionMenu(): void {
   if (mentionToken.value !== null) mentionDismissedAt.value = mentionToken.value.start;
 }
 
+function parseInlineSlashMode(raw: string): {
+  readonly handled: boolean;
+  readonly text: string;
+  readonly mode: AgentMode;
+} {
+  const trimmed = raw.trim();
+  if (/^\/context$/iu.test(trimmed)) {
+    draft.value = "";
+    contextBanner.value = buildContextSummary();
+    return { handled: true, text: "", mode: agent.selectedMode };
+  }
+  const modeMatch = /^\/(plan|ask)(?:\s+([\s\S]+))?$/iu.exec(trimmed);
+  if (modeMatch !== null) {
+    const targetMode: AgentMode = modeMatch[1]?.toLowerCase() === "plan" ? "plan" : "ask";
+    const rest = (modeMatch[2] ?? "").trim();
+    agent.setMode(targetMode);
+    if (rest === "") {
+      draft.value = "";
+      showSlashNotice(modeAnnouncement(targetMode));
+      return { handled: true, text: "", mode: targetMode };
+    }
+    return { handled: false, text: rest, mode: targetMode };
+  }
+  return { handled: false, text: trimmed, mode: agent.selectedMode };
+}
+
+function consumeComposerPayload(): {
+  readonly rawDraft: string;
+  readonly text: string;
+  readonly mode: AgentMode;
+  readonly chips: readonly SelectedMention[];
+  readonly pinnedBackup: EditorSelection | null;
+  readonly selection?: AgentSelection;
+} | null {
+  const rawDraft = draft.value;
+  if (rawDraft.trim() === "") return null;
+  const parsed = parseInlineSlashMode(rawDraft);
+  if (parsed.handled || parsed.text === "") return null;
+
+  const chips = selectedMentions.value;
+  const pinnedBackup = agent.pinnedSelection;
+  const selection = toAgentSelection(activeSelection.value?.selection);
+
+  draft.value = "";
+  selectedMentions.value = [];
+  mentionToken.value = null;
+  mentionDismissedAt.value = null;
+  historyCursor.value = null;
+  if (pinnedBackup !== null) agent.clearPinnedSelection();
+  void nextTick(resizeTextarea);
+
+  return {
+    rawDraft,
+    text: parsed.text,
+    mode: parsed.mode,
+    chips,
+    pinnedBackup,
+    ...(selection === undefined ? {} : { selection }),
+  };
+}
+
+async function submit(): Promise<void> {
+  if (readOnly.value || !hasProvider.value) return;
+  if (running.value) {
+    enqueueCurrentDraft();
+    return;
+  }
+  const payload = consumeComposerPayload();
+  if (payload === null) return;
+  scrollToBottom(true);
+  const ok = await agent.send(payload.text, {
+    mode: payload.mode,
+    ...(payload.selection === undefined ? {} : { selection: payload.selection }),
+    ...(payload.chips.length > 0 ? { mentions: payload.chips.map((c) => c.mention) } : {}),
+  });
+  if (!ok) {
+    draft.value = payload.rawDraft;
+    selectedMentions.value = payload.chips;
+    if (payload.pinnedBackup !== null) agent.pinSelection(payload.pinnedBackup);
+  }
+}
+
+function enqueueCurrentDraft(): void {
+  if (readOnly.value || !hasProvider.value) return;
+  const payload = consumeComposerPayload();
+  if (payload === null) return;
+  agent.enqueuePrompt({
+    text: payload.text,
+    mode: payload.mode,
+    ...(payload.selection === undefined ? {} : { selection: payload.selection }),
+    ...(payload.chips.length > 0 ? { mentions: payload.chips.map((c) => c.mention) } : {}),
+  });
+}
+
+async function submitNow(): Promise<void> {
+  if (readOnly.value || !hasProvider.value) return;
+  const payload = consumeComposerPayload();
+  if (payload === null) return;
+  scrollToBottom(true);
+  await agent.sendNow({
+    text: payload.text,
+    mode: payload.mode,
+    ...(payload.selection === undefined ? {} : { selection: payload.selection }),
+    ...(payload.chips.length > 0 ? { mentions: payload.chips.map((c) => c.mention) } : {}),
+  });
+}
+
+function onSendQueuedNow(id: string): void {
+  scrollToBottom(true);
+  void agent.sendNow(id);
+}
+
+function navigateHistory(direction: -1 | 1): boolean {
+  const el = input.value;
+  if (el === null) return false;
+  const prompts = turns.value.map((t) => t.prompt);
+  if (prompts.length === 0) return false;
+
+  if (direction === -1) {
+    if (el.selectionStart !== 0 || el.selectionEnd !== 0) return false;
+    if (historyCursor.value === null) {
+      stashedDraft.value = draft.value;
+      historyCursor.value = prompts.length - 1;
+    } else if (historyCursor.value > 0) {
+      historyCursor.value -= 1;
+    } else {
+      return false;
+    }
+    draft.value = prompts[historyCursor.value] ?? "";
+    void nextTick(() => {
+      const target = input.value;
+      if (target !== null) target.setSelectionRange(0, 0);
+      resizeTextarea();
+    });
+    return true;
+  }
+
+  if (historyCursor.value === null) return false;
+  if (el.selectionStart !== draft.value.length || el.selectionEnd !== draft.value.length) {
+    return false;
+  }
+  if (historyCursor.value < prompts.length - 1) {
+    historyCursor.value += 1;
+    draft.value = prompts[historyCursor.value] ?? "";
+  } else {
+    historyCursor.value = null;
+    draft.value = stashedDraft.value;
+  }
+  void nextTick(() => {
+    const target = input.value;
+    if (target !== null) {
+      const end = target.value.length;
+      target.setSelectionRange(end, end);
+    }
+    resizeTextarea();
+  });
+  return true;
+}
+
 onMounted(() => {
   if (!readOnly.value) {
     void nextTick(() => {
@@ -799,6 +1235,7 @@ watch(draft, (value) => {
   if (value !== "" && slashNotice.value !== null) {
     slashNotice.value = null;
   }
+  void nextTick(resizeTextarea);
 });
 
 watch(filteredSlashCommands, (items) => {
@@ -839,24 +1276,6 @@ watch(
     scrollToBottom();
   },
 );
-
-async function submit(): Promise<void> {
-  const text = draft.value.trim();
-  if (text === "" || running.value || readOnly.value || !hasProvider.value) return;
-  const chips = selectedMentions.value;
-  draft.value = "";
-  selectedMentions.value = [];
-  mentionToken.value = null;
-  mentionDismissedAt.value = null;
-  scrollToBottom(true);
-  const ok = await agent.send(text, {
-    ...(chips.length > 0 ? { mentions: chips.map((c) => c.mention) } : {}),
-  });
-  if (!ok) {
-    draft.value = text;
-    selectedMentions.value = chips;
-  }
-}
 
 function onKeydown(event: KeyboardEvent): void {
   if (slashOpen.value) {
@@ -913,9 +1332,53 @@ function onKeydown(event: KeyboardEvent): void {
     }
   }
 
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+  if (event.key === "Tab" && event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    void submit();
+    const nextMode = agent.cycleMode();
+    showSlashNotice(modeAnnouncement(nextMode));
+    return;
+  }
+
+  if (
+    event.key === "ArrowUp" &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !event.ctrlKey
+  ) {
+    if (navigateHistory(-1)) {
+      event.preventDefault();
+      return;
+    }
+  }
+
+  if (
+    event.key === "ArrowDown" &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !event.ctrlKey
+  ) {
+    if (navigateHistory(1)) {
+      event.preventDefault();
+      return;
+    }
+  }
+
+  if (event.key === "Enter" && !event.isComposing) {
+    if (running.value && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void submitNow();
+      return;
+    }
+    if (!event.shiftKey) {
+      event.preventDefault();
+      if (running.value) {
+        enqueueCurrentDraft();
+      } else {
+        void submit();
+      }
+    }
   }
 }
 
@@ -956,10 +1419,6 @@ function onEffortChange(event: Event): void {
   agent.setEffort(value === "" ? null : value);
 }
 
-function toggleScope(): void {
-  agent.selectedScope = agent.selectedScope === "notebook" ? "workspace" : "notebook";
-}
-
 function onInstallMcp(): void {
   const provider = agent.selectedProvider;
   if (provider !== null) void agent.installMcp(provider);
@@ -978,13 +1437,16 @@ function jumpCell(cell: string | undefined): void {
   if (cell !== undefined) void dispatcher.dispatch("ui.select", { cell });
 }
 
+function openCellDiff(cell: CellId): void {
+  act(cell, "ui.cell.agentDiff");
+}
+
 function openSecrets(): void {
   void dispatcher.dispatch("ui.panel.open", { which: "secrets" });
 }
 </script>
 
 <template>
-  <!-- eslint-disable vue/no-v-html -- agent replies are sanitized by DOMPurify (editor/render.ts) via agentMarkdown.ts -->
   <ViewHead id="side-title" title="Agent" region="side">
     <span class="ui:ms-auto ui:flex ui:items-center ui:gap-0.5">
       <Tip v-if="turns.length > 0 && !running" label="New conversation" side="bottom">
@@ -1021,257 +1483,26 @@ function openSecrets(): void {
       @scroll="onTimelineScroll"
     >
       <div v-if="turns.length > 0" class="ui:flex ui:flex-col ui:gap-2.5 ui:min-inline-0">
-        <article
+        <AgentTurnCard
           v-for="turn in turns"
           :key="turn.id"
-          data-part="agent-turn"
-          :data-status="turn.status"
-          class="ui:flex ui:flex-col ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-2 ui:min-inline-0"
-        >
-          <div class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0">
-            <p
-              data-part="agent-turn-prompt"
-              class="ui:m-0 ui:text-tiny ui:font-medium ui:wrap-anywhere ui:whitespace-pre-wrap ui:text-fg ui:min-inline-0"
-            >
-              {{ turn.prompt }}
-            </p>
-            <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:min-inline-0">
-              <span
-                data-part="agent-turn-provider"
-                class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-              >
-                <ProviderIcon
-                  :provider="turn.provider"
-                  class="ui:shrink-0 ui:text-muted ui:block-3 ui:inline-3"
-                />
-                <span>{{ turn.provider }}</span>
-              </span>
-              <span
-                v-if="turn.model !== undefined && turn.model !== ''"
-                class="ui:max-w-36 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-                >{{ turn.model }}</span
-              >
-              <span
-                v-if="turn.effort !== undefined && turn.effort !== ''"
-                data-part="agent-turn-effort"
-                class="ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-                >{{ formatEffortLabel(turn.effort) }}</span
-              >
-            </div>
-          </div>
-
-          <div v-if="turn.steps.length > 0" class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0">
-            <button
-              type="button"
-              data-part="agent-steps-toggle"
-              :aria-expanded="isStepsExpanded(turn)"
-              class="ui:inline-flex ui:w-fit ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:text-tiny ui:text-muted ui:max-inline-full ui:min-inline-0 ui:hover:bg-well ui:hover:text-fg"
-              @click="toggleTurnSteps(turn)"
-            >
-              <ChevronDown
-                v-if="isStepsExpanded(turn)"
-                class="ui:shrink-0 ui:block-3 ui:inline-3"
-                aria-hidden="true"
-              />
-              <ChevronRight v-else class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
-              <LoaderCircle
-                v-if="turn.status === 'running'"
-                class="ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
-                aria-hidden="true"
-              />
-              <X
-                v-else-if="turnHasStepError(turn)"
-                class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
-                aria-hidden="true"
-              />
-              <Check
-                v-else
-                class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3"
-                aria-hidden="true"
-              />
-              <span class="ui:shrink-0">{{ plural(turn.steps.length, "step") }}</span>
-              <span
-                v-if="
-                  turn.status === 'running' &&
-                  !isStepsExpanded(turn) &&
-                  lastStepSummary(turn) !== ''
-                "
-                data-part="agent-steps-latest"
-                class="ui:truncate ui:text-muted ui:min-inline-0"
-              >
-                · {{ lastStepSummary(turn) }}
-              </span>
-            </button>
-
-            <ul
-              v-if="isStepsExpanded(turn)"
-              data-part="agent-steps-list"
-              class="ui:m-0 ui:ms-1 ui:flex ui:list-none ui:flex-col ui:gap-0.5 ui:border-s ui:border-border ui:p-0 ui:ps-2 ui:min-inline-0"
-            >
-              <li
-                v-for="step in turn.steps"
-                :key="step.id"
-                data-part="agent-step"
-                class="ui:flex ui:items-center ui:text-tiny ui:text-fg-2 ui:min-inline-0"
-              >
-                <Tip
-                  :label="step.detail ?? ''"
-                  :disabled="step.detail === undefined || step.detail === ''"
-                  side="top"
-                >
-                  <span
-                    :tabindex="
-                      step.detail !== undefined && step.detail !== '' && step.cell === undefined
-                        ? 0
-                        : undefined
-                    "
-                    class="ui:inline-flex ui:items-center ui:gap-1.5 ui:max-inline-full ui:min-inline-0"
-                  >
-                    <LoaderCircle
-                      v-if="step.status === 'running'"
-                      class="ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
-                      aria-hidden="true"
-                    />
-                    <Check
-                      v-else-if="step.status === 'ok'"
-                      class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3"
-                      aria-hidden="true"
-                    />
-                    <X
-                      v-else
-                      class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
-                      aria-hidden="true"
-                    />
-                    <button
-                      v-if="step.cell !== undefined"
-                      type="button"
-                      class="ui:cursor-pointer ui:truncate ui:border-0 ui:bg-transparent ui:p-0 ui:text-start ui:text-tiny ui:text-fg-2 ui:hover:text-fg ui:hover:underline"
-                      @click="jumpCell(step.cell)"
-                    >
-                      {{ step.summary }}
-                    </button>
-                    <span v-else class="ui:truncate">{{ step.summary }}</span>
-                  </span>
-                </Tip>
-              </li>
-            </ul>
-          </div>
-
-          <div
-            v-if="turn.text !== ''"
-            data-part="agent-response"
-            class="ui:prose ui:text-tiny ui:max-inline-full ui:min-inline-0"
-            @click="onResponseClick"
-            v-html="turnHtml(turn.text)"
-          />
-
-          <div
-            v-if="turn.error !== undefined"
-            data-part="agent-error"
-            class="ui:flex ui:flex-col ui:gap-1.5 ui:rounded-control ui:border ui:border-err/40 ui:bg-err/10 ui:px-2 ui:py-1.5 ui:text-tiny ui:text-err ui:min-inline-0"
-          >
-            <p class="ui:m-0 ui:wrap-anywhere ui:whitespace-pre-wrap ui:min-inline-0">
-              {{ turn.error }}
-            </p>
-            <div
-              v-if="!running && !readOnly && otherProviders(turn.provider).length > 0"
-              class="ui:flex ui:flex-wrap ui:gap-1"
-            >
-              <button
-                v-for="other in otherProviders(turn.provider)"
-                :key="other.id"
-                type="button"
-                data-part="agent-retry-provider"
-                :data-provider="other.id"
-                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-err/40 ui:bg-ground ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg ui:hover:border-agent/60 ui:hover:text-agent"
-                @click="retryWithProvider(turn, other.id)"
-              >
-                <RotateCcw class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-                Retry with {{ other.name }}
-              </button>
-            </div>
-          </div>
-
-          <div
-            v-if="turn.missingSecrets && turn.missingSecrets.length > 0"
-            class="ui:flex ui:flex-wrap ui:gap-1"
-          >
-            <button
-              v-for="name in turn.missingSecrets"
-              :key="name"
-              type="button"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-warn/50 ui:bg-warn/10 ui:px-2 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-fg ui:hover:bg-warn/20"
-              @click="openSecrets"
-            >
-              <KeyRound class="ui:text-warn ui:block-3 ui:inline-3" aria-hidden="true" />
-              Add secret {{ name }}
-            </button>
-          </div>
-
-          <div v-if="turn.reverted === true" class="ui:flex ui:items-center ui:gap-1.5 ui:pt-0.5">
-            <span
-              data-part="agent-turn-reverted"
-              class="ui:inline-flex ui:items-center ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-muted"
-            >
-              Reverted
-            </span>
-          </div>
-
-          <div
-            v-else-if="
-              !readOnly &&
-              turn.status !== 'running' &&
-              turn.changedCells !== undefined &&
-              turn.changedCells.length > 0
-            "
-            class="ui:flex ui:flex-wrap ui:items-center ui:gap-1.5 ui:pt-0.5"
-          >
-            <button
-              type="button"
-              data-part="agent-accept-turn"
-              :disabled="running || pendingTurnAction === turn.id || isTurnAccepted(turn)"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-ok/40 ui:bg-ok-soft ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-ok-text ui:hover:border-ok ui:disabled:cursor-default ui:disabled:opacity-50"
-              @click="onAcceptTurn(turn.id)"
-            >
-              <Check class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-              {{ isTurnAccepted(turn) ? "Accepted" : "Accept all" }}
-            </button>
-            <button
-              type="button"
-              data-part="agent-revert-turn"
-              :disabled="running || pendingTurnAction === turn.id"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-err/50 ui:hover:text-err ui:disabled:cursor-default ui:disabled:opacity-50"
-              @click="onRevertTurn(turn.id)"
-            >
-              <Undo2 class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-              Undo turn
-            </button>
-          </div>
-
-          <div
-            v-if="turn.status === 'running'"
-            data-part="agent-working"
-            role="status"
-            aria-live="polite"
-            class="ui:flex ui:items-center ui:gap-1.5 ui:pt-0.5 ui:text-tiny ui:text-muted"
-          >
-            <span class="ui:inline-flex ui:items-center ui:gap-0.5" aria-hidden="true">
-              <span
-                data-part="agent-working-dot"
-                class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-1 ui:motion-safe:opacity-28"
-              />
-              <span
-                data-part="agent-working-dot"
-                class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-2 ui:motion-safe:opacity-28"
-              />
-              <span
-                data-part="agent-working-dot"
-                class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-3 ui:motion-safe:opacity-28"
-              />
-            </span>
-            <span>{{ turn.steps.length === 0 && turn.text === "" ? "Thinking" : "Working" }}</span>
-          </div>
-        </article>
+          :turn="turn"
+          :render-markdown="renderMarkdown"
+          :cell-meta-by-id="cellMetaById"
+          :diff-summary-by-id="diffSummaryById"
+          :other-providers="otherProviders(turn.provider)"
+          :running="running"
+          :read-only="readOnly"
+          :pending-action="pendingTurnAction === turn.id"
+          :accepted="isTurnAccepted(turn)"
+          @jump-cell="jumpCell"
+          @open-diff="openCellDiff"
+          @retry-with-provider="(provider) => retryWithProvider(turn, provider)"
+          @accept-turn="onAcceptTurn(turn.id)"
+          @revert-turn="onRevertTurn(turn.id)"
+          @implement-plan="onImplementPlan"
+          @open-secrets="openSecrets"
+        />
       </div>
 
       <div
@@ -1281,9 +1512,28 @@ function openSecrets(): void {
         <p class="ui:m-0 ui:font-medium ui:text-fg-2">Ask Nimbo Agent to build, run, or debug.</p>
         <p class="ui:m-0">
           Creates and edits cells, installs npm packages, runs code, and fixes errors live in this
-          notebook. Type <span class="ui:font-mono ui:text-fg-2">/</span> for commands or
-          <span class="ui:font-mono ui:text-fg-2">@</span> to attach cells, variables, or files.
+          notebook. Type <span class="ui:font-mono ui:text-fg-2">/</span> for commands,
+          <span class="ui:font-mono ui:text-fg-2">@</span> to attach context, or
+          <span class="ui:font-mono ui:text-fg-2">Shift+Tab</span> to switch mode.
         </p>
+        <div
+          v-if="!readOnly && quickActions.length > 0"
+          data-part="agent-quick-actions"
+          class="ui:flex ui:flex-wrap ui:gap-1.5 ui:pt-1"
+        >
+          <button
+            v-for="quick in quickActions"
+            :key="quick.id"
+            type="button"
+            data-part="agent-quick-action"
+            :data-action="quick.id"
+            :disabled="!hasProvider || running"
+            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:px-2 ui:py-1 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-agent/60 ui:hover:text-fg ui:disabled:cursor-default ui:disabled:opacity-50 ui:motion-safe:transition-colors"
+            @click="runQuickAction(quick)"
+          >
+            {{ quick.label }}
+          </button>
+        </div>
       </div>
 
       <!-- Pending edits to review (shown only when there are unreviewed agent edits) -->
@@ -1369,26 +1619,100 @@ function openSecrets(): void {
       data-part="agent-composer"
       class="ui:relative ui:flex ui:shrink-0 ui:flex-col ui:gap-1.5 ui:border-t ui:border-border ui:bg-sheet ui:p-2"
     >
-      <div v-if="selectedMentions.length > 0" class="ui:flex ui:flex-wrap ui:gap-1">
-        <span
-          v-for="chip in selectedMentions"
-          :key="chip.key"
-          data-part="agent-mention-chip"
-          :data-kind="chip.mention.kind"
-          class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent-soft ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-fg ui:max-inline-full"
+      <!-- Queued follow-up prompts -->
+      <div
+        v-if="agent.queuedPrompts.length > 0"
+        data-part="agent-queue"
+        class="ui:flex ui:flex-col ui:gap-1"
+      >
+        <div
+          v-for="item in agent.queuedPrompts"
+          :key="item.id"
+          data-part="agent-queued-item"
+          class="ui:flex ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:px-1.5 ui:py-1 ui:text-tiny ui:min-inline-0"
         >
-          <span class="ui:truncate">@{{ chip.chipLabel }}</span>
-          <Tip :label="`Remove @${chip.chipLabel}`" side="top">
-            <button
-              type="button"
-              :aria-label="`Remove @${chip.chipLabel}`"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:hover:text-fg"
-              @click="removeMention(chip.key)"
-            >
-              <X class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-            </button>
-          </Tip>
-        </span>
+          <span class="ui:shrink-0 ui:font-medium ui:text-muted">Queued:</span>
+          <span class="ui:flex-1 ui:truncate ui:text-fg ui:min-inline-0"> "{{ item.text }}" </span>
+          <span
+            v-if="item.mode === 'plan' || item.mode === 'ask'"
+            class="ui:shrink-0 ui:rounded-control ui:bg-client-soft ui:px-1 ui:font-mono ui:text-kbd ui:text-client-text"
+          >
+            {{ item.mode === "plan" ? "Plan" : "Ask" }}
+          </span>
+          <button
+            type="button"
+            data-part="agent-queued-send-now"
+            class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-0.5 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-1.5 ui:py-0.25 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-agent/60 ui:hover:text-fg"
+            @click="onSendQueuedNow(item.id)"
+          >
+            <CornerDownLeft class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
+            Send now
+          </button>
+          <button
+            type="button"
+            data-part="agent-queued-remove"
+            aria-label="Remove queued prompt"
+            class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:text-fg"
+            @click="agent.removeQueuedPrompt(item.id)"
+          >
+            <X class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline /context summary banner -->
+      <div
+        v-if="contextBanner !== null"
+        data-part="agent-context-banner"
+        role="status"
+        class="ui:flex ui:items-start ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:px-2 ui:py-1.5 ui:text-tiny ui:text-fg-2"
+      >
+        <Layers
+          class="ui:mt-0.5 ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3"
+          aria-hidden="true"
+        />
+        <span class="ui:flex-1 ui:min-inline-0">{{ contextBanner }}</span>
+        <button
+          type="button"
+          data-part="agent-context-banner-close"
+          aria-label="Dismiss context summary"
+          class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:text-fg"
+          @click="contextBanner = null"
+        >
+          <X class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <!-- Structured context pills: active selection pill + attached @mentions -->
+      <div
+        v-if="activeSelection !== null || composerMentionChips.length > 0"
+        data-part="agent-context-strip"
+        class="ui:flex ui:flex-wrap ui:items-center ui:gap-1"
+      >
+        <SelectionPill
+          v-if="activeSelection !== null"
+          :selection="activeSelection.selection"
+          :cell-label="activeSelectionCellLabel"
+          :pinned="activeSelection.pinned"
+          clickable
+          removable
+          @select="jumpCell(activeSelection.selection.cell)"
+          @remove="dismissActiveSelection"
+        />
+        <ContextChip
+          v-for="chip in composerMentionChips"
+          :key="chip.key"
+          :kind="chip.kind"
+          :label="chip.label"
+          :detail="chip.detail"
+          :cell-type="chip.cellType"
+          :has-error="chip.hasError"
+          :title="chip.title"
+          :clickable="chip.clickable"
+          removable
+          @select="chip.cellId !== undefined ? jumpCell(chip.cellId) : undefined"
+          @remove="removeMention(chip.key)"
+        />
       </div>
 
       <p
@@ -1412,7 +1736,7 @@ function openSecrets(): void {
         />
         <AgentMentionMenu
           :open="mentionOpen"
-          :items="filteredMentions"
+          :groups="groupedMentions"
           :active-index="activeMentionIndex"
           :loading-variables="loadingVariables"
           @select="selectMention"
@@ -1434,42 +1758,82 @@ function openSecrets(): void {
             :aria-activedescendant="activePopupOptionId"
             data-part="agent-prompt-input"
             aria-label="Ask Nimbo agent"
-            :disabled="running"
-            placeholder="Ask Nimbo Agent… (/ commands, @ mentions)"
-            class="ui:max-h-32 ui:flex-1 ui:resize-none ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:font-sans ui:text-ui ui:text-fg ui:placeholder:text-muted ui:focus-visible:outline-transparent"
-            @input="syncMentionToken"
+            :placeholder="composerPlaceholder"
+            class="ui:flex-1 ui:resize-none ui:overflow-y-auto ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:font-sans ui:text-ui ui:text-fg ui:max-block-36 ui:placeholder:text-muted ui:focus-visible:outline-transparent"
+            @input="onInput"
             @click="syncMentionToken"
             @keydown="onKeydown"
             @keyup="onKeyup"
           />
-          <Tip v-if="running" label="Stop agent" side="top">
-            <button
-              type="button"
-              data-part="agent-stop"
-              aria-label="Stop agent"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-err/40 ui:bg-err/10 ui:p-1.5 ui:text-err ui:hover:bg-err/20"
-              @click="agent.cancel()"
+          <div class="ui:flex ui:shrink-0 ui:items-center ui:gap-1">
+            <Tip
+              v-if="running && draft.trim() !== '' && hasProvider"
+              label="Queue follow-up (Enter)"
+              side="top"
             >
-              <Square class="ui:fill-current ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-            </button>
-          </Tip>
-          <Tip v-else label="Send message" side="top">
-            <button
-              type="button"
-              data-part="agent-send"
-              aria-label="Send message"
-              :disabled="draft.trim() === '' || !hasProvider"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-agent ui:p-1.5 ui:text-fill-fg ui:focus-on-fill ui:disabled:cursor-not-allowed ui:disabled:opacity-40"
-              @click="submit"
-            >
-              <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-            </button>
-          </Tip>
+              <button
+                type="button"
+                data-part="agent-queue-send"
+                aria-label="Queue follow-up"
+                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent-soft ui:p-1.5 ui:text-agent ui:hover:border-agent"
+                @click="enqueueCurrentDraft"
+              >
+                <ListPlus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+              </button>
+            </Tip>
+            <Tip v-if="running" label="Stop agent" side="top">
+              <button
+                type="button"
+                data-part="agent-stop"
+                aria-label="Stop agent"
+                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-err/40 ui:bg-err/10 ui:p-1.5 ui:text-err ui:hover:bg-err/20"
+                @click="agent.cancel()"
+              >
+                <Square class="ui:fill-current ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+              </button>
+            </Tip>
+            <Tip v-else label="Send message" side="top">
+              <button
+                type="button"
+                data-part="agent-send"
+                aria-label="Send message"
+                :disabled="draft.trim() === '' || !hasProvider"
+                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-agent ui:p-1.5 ui:text-fill-fg ui:focus-on-fill ui:disabled:cursor-not-allowed ui:disabled:opacity-40"
+                @click="submit"
+              >
+                <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+              </button>
+            </Tip>
+          </div>
         </div>
       </div>
 
       <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:text-tiny ui:text-muted">
         <template v-if="hasProvider">
+          <AgentModeMenu
+            :mode="agent.selectedMode"
+            :scope="agent.selectedScope"
+            :tools="agent.selectedTools"
+            :mcp-connected="mcpConnected"
+            :is-cli-fallback="isCliFallback"
+            :can-auto-install-mcp="canAutoInstallMcp && agent.selectedProvider !== null"
+            :installing-mcp="agent.installingMcp"
+            @update:mode="agent.setMode"
+            @update:scope="agent.setScope"
+            @update:tools="(tools) => void agent.setTools(tools)"
+            @install-mcp="onInstallMcp"
+          />
+          <Tip label="Add context (@cell, @errors, @variable, @file)" side="top">
+            <button
+              type="button"
+              data-part="agent-add-context"
+              aria-label="Add context"
+              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-0.5 ui:text-muted ui:hover:border-border-2 ui:hover:text-fg"
+              @click="insertAtTrigger"
+            >
+              <AtSign class="ui:block-3 ui:inline-3" aria-hidden="true" />
+            </button>
+          </Tip>
           <label
             class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:py-0.5 ui:ps-1.5 ui:pe-1 ui:has-focus-visible:border-agent/60"
           >
@@ -1521,93 +1885,6 @@ function openSecrets(): void {
               </option>
             </select>
           </label>
-          <Tip :label="scopeTip" side="top">
-            <button
-              type="button"
-              data-part="agent-scope-toggle"
-              :data-transport="selectedProviderInfo?.transport"
-              :data-mcp="mcpConnected ? 'true' : 'false'"
-              :disabled="running"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg-2 ui:hover:text-fg"
-              @click="toggleScope"
-            >
-              <ShieldCheck
-                v-if="agent.selectedScope === 'notebook' && !isCliFallback"
-                class="ui:text-ok ui:block-3 ui:inline-3"
-                aria-hidden="true"
-              />
-              <Terminal v-else class="ui:text-warn ui:block-3 ui:inline-3" aria-hidden="true" />
-              {{ scopeLabel }}
-            </button>
-          </Tip>
-          <div
-            role="group"
-            aria-label="Agent tool access"
-            data-part="agent-tools-picker"
-            class="ui:inline-flex ui:items-center ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-0.5"
-          >
-            <Tip
-              label="Safe tools (core): curated 26 notebook tools — avoids destructive delete or secret writes"
-              side="top"
-            >
-              <button
-                type="button"
-                data-part="agent-tools-core"
-                :aria-pressed="agent.selectedTools === 'core'"
-                :disabled="running"
-                :class="[
-                  'ui:cursor-pointer ui:rounded-small ui:border-0 ui:px-1.5 ui:py-0.25 ui:text-tiny ui:disabled:cursor-default ui:disabled:opacity-50',
-                  agent.selectedTools === 'core'
-                    ? 'ui:bg-sheet ui:font-medium ui:text-fg'
-                    : 'ui:bg-transparent ui:text-muted ui:hover:text-fg',
-                ]"
-                @click="void agent.setTools('core')"
-              >
-                Safe tools
-              </button>
-            </Tip>
-            <Tip
-              label="Full tools (all): unrestricted tool registry including notebook delete and secret writes"
-              side="top"
-            >
-              <button
-                type="button"
-                data-part="agent-tools-all"
-                :aria-pressed="agent.selectedTools === 'all'"
-                :disabled="running"
-                :class="[
-                  'ui:cursor-pointer ui:rounded-small ui:border-0 ui:px-1.5 ui:py-0.25 ui:text-tiny ui:disabled:cursor-default ui:disabled:opacity-50',
-                  agent.selectedTools === 'all'
-                    ? 'ui:bg-warn-soft ui:font-medium ui:text-warn-text'
-                    : 'ui:bg-transparent ui:text-muted ui:hover:text-fg',
-                ]"
-                @click="void agent.setTools('all')"
-              >
-                Full tools
-              </button>
-            </Tip>
-          </div>
-          <Tip
-            v-if="canAutoInstallMcp && agent.selectedProvider !== null"
-            label="Configure Nimbo MCP server for this CLI"
-            side="top"
-          >
-            <button
-              type="button"
-              data-part="agent-install-mcp"
-              :disabled="running || agent.installingMcp"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent-soft ui:px-1.5 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg ui:hover:border-agent ui:disabled:cursor-default ui:disabled:opacity-50"
-              @click="onInstallMcp"
-            >
-              <LoaderCircle
-                v-if="agent.installingMcp"
-                class="ui:text-agent ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
-                aria-hidden="true"
-              />
-              <Plug v-else class="ui:text-agent ui:block-3 ui:inline-3" aria-hidden="true" />
-              {{ agent.installingMcp ? "Connecting…" : "Connect MCP" }}
-            </button>
-          </Tip>
         </template>
         <template v-else>
           <span class="ui:text-tiny">No local agent CLI found.</span>

@@ -1,10 +1,21 @@
 <!-- AgentSlashMenu: keyboard-navigable / slash-command popup above the Agent chat composer
-     for effort levels, model switching, fixing failing cells, explaining, running, and resetting. -->
+     for mode switching (/plan, /ask), /context, effort levels, model switching, fixing, explaining, running, and resetting. -->
 <script setup lang="ts">
-import { BookOpen, Cpu, Gauge, Play, SquarePen, Wrench } from "@lucide/vue";
+import {
+  BookOpen,
+  ClipboardList,
+  Cpu,
+  Gauge,
+  Layers,
+  MessageCircleQuestion,
+  Play,
+  SquarePen,
+  Wrench,
+} from "@lucide/vue";
 import { nextTick, ref, watch } from "vue";
 
-type SlashCommandIcon = "effort" | "model" | "fix" | "explain" | "run" | "new";
+export type SlashCommandIcon =
+  "plan" | "ask" | "context" | "effort" | "model" | "fix" | "explain" | "run" | "new";
 
 type SlashCommandOption = {
   readonly key: string;
@@ -73,8 +84,23 @@ watch(
       @mouseenter="emit('hover', index)"
       @mousedown.prevent="emit('select', item.key)"
     >
+      <ClipboardList
+        v-if="item.icon === 'plan'"
+        class="ui:shrink-0 ui:text-client ui:block-3 ui:inline-3"
+        aria-hidden="true"
+      />
+      <MessageCircleQuestion
+        v-else-if="item.icon === 'ask'"
+        class="ui:shrink-0 ui:text-client ui:block-3 ui:inline-3"
+        aria-hidden="true"
+      />
+      <Layers
+        v-else-if="item.icon === 'context'"
+        class="ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3"
+        aria-hidden="true"
+      />
       <Gauge
-        v-if="item.icon === 'effort'"
+        v-else-if="item.icon === 'effort'"
         class="ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3"
         aria-hidden="true"
       />
