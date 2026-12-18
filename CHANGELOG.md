@@ -2,6 +2,16 @@
 
 All notable changes to **nimbo** are documented in this file.
 
+## [0.7.1]
+
+### Security
+
+- **Node.js CVE-2026-143945 (`JSON.parse` use-after-free) protection**: Updated `engines.node` to `>=24.0.0 <26.0.0 || >=26.15.1` to exclude vulnerable Node `26.0.0`–`26.15.0` builds, pinned CI Node 26 testing to `26.15.1`, and added a `nimbo doctor` security warning when running on affected Node 26 versions.
+
+### Fixed
+
+- **Home screen alignment & shared shell primitives**: Fixed the Home screen's activity rail top/left misalignment (`pbs-1` vertical offset and `pe-1.5` vs `px-1.5` horizontal offset) and Explorer/Tutorial header heights (`34px` → `36px`) by extracting shared `AppShell`, `ActivityRail`, `RegionHead`, and `PageTab` components driven by a single `--nimbo-band` (`2.25rem`) token across both Home and Notebook views.
+
 ## [0.7.0]
 
 ### New

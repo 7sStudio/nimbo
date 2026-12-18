@@ -17,7 +17,7 @@ const stamped: {
   readonly date: string;
   readonly keys: readonly SigningKey[];
 } = {
-  version: "0.7.0",
+  version: "0.7.1",
   commit: "",
   date: "",
   keys: [],
