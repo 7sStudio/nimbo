@@ -44,7 +44,7 @@ const tooltip = computed(() => {
 const isSingleButton = computed(() => props.clickable && !props.removable);
 
 const surfaceClasses = computed(() => [
-  "ui:inline-flex ui:items-center ui:rounded-control ui:border ui:font-mono ui:text-tiny ui:text-fg ui:shadow-card ui:transition-colors ui:max-inline-full ui:min-inline-0",
+  "ui:inline-flex ui:items-center ui:rounded-control ui:border ui:font-mono ui:text-tiny ui:text-fg ui:shadow-card ui:motion-safe:transition-colors ui:max-inline-full ui:min-inline-0",
   props.pinned ? "ui:border-agent/45 ui:bg-agent-soft" : "ui:border-border-2 ui:bg-sheet",
   props.clickable ? "ui:hover:border-agent/60" : "",
 ]);
@@ -62,7 +62,7 @@ const iconClasses = computed(() => [
 ]);
 
 const removeButtonClasses = computed(() => [
-  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:text-muted ui:transition-colors ui:hover:text-fg",
+  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:text-muted ui:motion-safe:transition-colors ui:hover:text-fg",
   props.size === "xs" ? "ui:p-0.25 ui:me-0.5" : "ui:p-0.5 ui:me-0.5",
 ]);
 </script>
