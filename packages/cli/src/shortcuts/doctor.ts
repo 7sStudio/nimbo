@@ -17,6 +17,7 @@ import type { Io } from "../io/io.js";
 import { write } from "../io/io.js";
 import type { Screen } from "../io/screen.js";
 import { withScreen } from "../io/screen.js";
+import { isVulnerableNode26 } from "../io/nodeVersion.js";
 import type { Shortcut } from "./shortcut.js";
 import { readShortcut } from "./shortcut.js";
 
@@ -132,6 +133,7 @@ function onPath(name: string, path: string): string | undefined {
 
 async function cliSide(io: Io): Promise<Check[]> {
   const nodeMajor = Number.parseInt(process.versions.node, 10);
+  const vulnerableNode = isVulnerableNode26(process.versions.node);
   const ui = await uiArguments(io.env, "doctor").catch(() => []);
   const found = onPath(productName, io.env.PATH ?? "");
   const commit = productCommit === "" ? "" : ` (${productCommit})`;
@@ -140,8 +142,13 @@ async function cliSide(io: Io): Promise<Check[]> {
     {
       group: "Runtime",
       name: "node",
-      level: level(nodeMajor >= 24),
-      detail: `${process.versions.node} (${io.execPath})`,
+      level: level(nodeMajor >= 24, vulnerableNode),
+      detail: vulnerableNode
+        ? `${process.versions.node} (${io.execPath}) — vulnerable to CVE-2026-143945 (JSON.parse use-after-free)`
+        : `${process.versions.node} (${io.execPath})`,
+      ...(vulnerableNode
+        ? { fix: "upgrade Node.js to 26.15.1 or later (or use Node 24 LTS)" }
+        : {}),
     },
     {
       group: "Runtime",

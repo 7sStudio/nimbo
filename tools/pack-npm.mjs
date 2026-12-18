@@ -119,7 +119,7 @@ const rootPkg = {
     "Local full-stack JavaScript & TypeScript notebook: Node.js server cells, browser client cells, typed RPC bridge, SQL, Mermaid, App Mode, CLI & MCP.",
   license: "Apache-2.0",
   type: "module",
-  engines: { node: ">=24.0.0" },
+  engines: { node: ">=24.0.0 <26.0.0 || >=26.15.1" },
   bin: { nimbo: "./bin/nimbo.js" },
   files: ["bin", "README.md", "LICENSE"],
   dependencies: sortedDeps,
