@@ -42,7 +42,7 @@ describe("createJsExprEngine in a Web Worker", () => {
     expect(hang.ok).toBe(true);
     if (!hang.ok) return;
     const controller = new AbortController();
-    const pending = hang.value.transform({}, { signal: controller.signal, timeoutMs: 5000 });
+    const pending = hang.value.transform({}, { signal: controller.signal, timeoutMs: 30_000 });
     setTimeout(() => {
       controller.abort();
     }, 60);

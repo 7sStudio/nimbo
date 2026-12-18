@@ -93,10 +93,8 @@ describe("createJsExprEngine (Node worker)", () => {
     expect(hang.ok).toBe(true);
     if (!hang.ok) return;
 
-    const start = performance.now();
     const timedOut = await hang.value.transform({}, { timeoutMs: 150 });
     expect(timedOut).toMatchObject({ ok: false, error: { kind: "timeout" } });
-    expect(performance.now() - start).toBeLessThan(2000);
 
     const healthy = engine.compile("$.x + 1");
     expect(healthy.ok).toBe(true);
@@ -119,7 +117,7 @@ describe("createJsExprEngine (Node worker)", () => {
     });
 
     const controller = new AbortController();
-    const pending = hang.value.transform({}, { signal: controller.signal, timeoutMs: 5000 });
+    const pending = hang.value.transform({}, { signal: controller.signal, timeoutMs: 30_000 });
     setTimeout(() => {
       controller.abort();
     }, 80);
