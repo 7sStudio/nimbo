@@ -1,6 +1,7 @@
 // Fold All's fold of the whole notebook, the cells opened under it, the pinned result and the caret: page-only state.
 import { describe, expect, it } from "vitest";
 
+import type { EditorSelection } from "./fold.js";
 import { foldState, isFolded, pinState } from "./fold.js";
 
 describe("isFolded", () => {
@@ -43,5 +44,20 @@ describe("pinState", () => {
     expect(pin.pinned.value).toBeNull();
     pin.setCaretAt({ cell: "c_a", line: 2, column: 5 });
     expect(pin.caretAt.value).toEqual({ cell: "c_a", line: 2, column: 5 });
+    expect(pin.editorSelection.value).toBeNull();
+    const sel: EditorSelection = {
+      cell: "c_a",
+      from: 4,
+      to: 16,
+      startLine: 1,
+      endLine: 2,
+      startCol: 5,
+      endCol: 8,
+      text: "const x = 1;",
+    };
+    pin.setEditorSelection(sel);
+    expect(pin.editorSelection.value).toEqual(sel);
+    pin.setEditorSelection(null);
+    expect(pin.editorSelection.value).toBeNull();
   });
 });

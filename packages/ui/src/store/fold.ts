@@ -8,6 +8,18 @@ import { ref } from "vue";
 /** The caret of the edited cell, 1-based, for the status bar. */
 export type CaretAt = { readonly cell: CellId; readonly line: number; readonly column: number };
 
+/** Non-empty text selection in a cell editor (offsets 0-based, line/col 1-based). */
+export type EditorSelection = {
+  readonly cell: CellId;
+  readonly from: number;
+  readonly to: number;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly startCol: number;
+  readonly endCol: number;
+  readonly text: string;
+};
+
 /** True when `cell` shows its header row alone: folded by its own meta (W, the arrow), or by Fold All and not opened. */
 export function isFolded(
   cell: { readonly id: CellId; readonly meta: CellMeta },
@@ -39,15 +51,17 @@ export function foldState() {
   };
 }
 
-/** The result pinned to the inspector (P), the edited cell's caret and the cell being renamed. */
+/** The result pinned to the inspector (P), the edited cell's caret, active editor selection and the cell being renamed. */
 export function pinState() {
   const pinned = ref<CellId | null>(null);
   const caretAt = ref<CaretAt | null>(null);
+  const editorSelection = ref<EditorSelection | null>(null);
   /** The cell whose title is being edited in its header (double click on the name, F2), or null. */
   const renaming = ref<CellId | null>(null);
   return {
     pinned,
     caretAt,
+    editorSelection,
     renaming,
     setRenaming: (cell: CellId | null) => {
       renaming.value = cell;
@@ -58,6 +72,9 @@ export function pinState() {
     },
     setCaretAt: (at: CaretAt | null) => {
       caretAt.value = at;
+    },
+    setEditorSelection: (sel: EditorSelection | null) => {
+      editorSelection.value = sel;
     },
   };
 }

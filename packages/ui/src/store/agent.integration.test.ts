@@ -11,8 +11,11 @@ import { withDaemon } from "@jsnb/test-daemon";
 import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 
+import type { QueuedAgentPrompt } from "./agent.js";
 import { useAgentStore } from "./agent.js";
+import type { EditorSelection } from "./fold.js";
 import { useSettingsStore } from "./settings.js";
+import { useUiStore } from "./ui.js";
 import { startPage, whenTrue } from "./fixtures/page.js";
 
 type OpenSocket = NonNullable<SocketDeclaration["openSocket"]>;
@@ -179,6 +182,207 @@ describe("the agent store", () => {
       expect(countMethod(sent, "agent.providers")).toBe(1);
       expect(countMethod(sent, "agent.state")).toBe(1);
       expect(countMethod(sent, "agent.models")).toBe(0);
+    });
+  });
+
+  it("manages selection pinning/dismissal, auto-clears deleted cell selections, mode cycling, and prompt queue semantics", async () => {
+    await withDaemon(async (daemon) => {
+      const sent: string[] = [];
+      const { store } = await startPage(daemon, "agent-selection-queue.nimbo.ts", {
+        openSocket: countingSocket(sent),
+      });
+      const agent = useAgentStore();
+      const ui = useUiStore();
+      await whenTrue(() => !agent.loadingProviders && agent.providers.length > 0);
+
+      const { cell: added } = await daemon.client.cell.add({
+        notebook: "agent-selection-queue.nimbo.ts",
+        type: "server",
+        source: "const a = 1;\nconst b = 2;",
+      });
+      await whenTrue(() => store.cellsInOrder.some((c) => c.id === added.id));
+
+      // Mode & scope controls
+      expect(agent.selectedMode).toBe("agent");
+      expect(agent.cycleMode()).toBe("plan");
+      expect(agent.cycleMode()).toBe("ask");
+      expect(agent.cycleMode()).toBe("agent");
+      agent.setMode("plan");
+      expect(agent.selectedMode).toBe("plan");
+      agent.setScope("workspace");
+      expect(agent.selectedScope).toBe("workspace");
+      agent.setScope("notebook");
+      expect(agent.selectedScope).toBe("notebook");
+
+      // Selection pinning, dismissal, and inline selection
+      const sel: EditorSelection = {
+        cell: added.id,
+        from: 0,
+        to: 12,
+        startLine: 1,
+        endLine: 1,
+        startCol: 1,
+        endCol: 13,
+        text: "const a = 1;",
+      };
+      ui.setEditorSelection(sel);
+      agent.pinSelection(sel);
+      expect(agent.pinnedSelection).toEqual(sel);
+      agent.dismissSelection(`${added.id}:0:12`);
+      expect(agent.dismissedSelectionKey).toBe(`${added.id}:0:12`);
+      expect(agent.pinnedSelection).toBeNull();
+      agent.pinSelection(sel);
+      expect(agent.dismissedSelectionKey).toBeNull();
+      agent.clearPinnedSelection();
+      expect(agent.pinnedSelection).toBeNull();
+
+      agent.openInline(added.id, sel);
+      expect(agent.inlineCell).toBe(added.id);
+      expect(agent.inlineSelection).toEqual(sel);
+
+      // Deleting the referenced cell automatically clears editorSelection, pinnedSelection, and inlineSelection
+      agent.pinSelection(sel);
+      await daemon.client.cell.delete({
+        notebook: "agent-selection-queue.nimbo.ts",
+        cell: added.id,
+      });
+      await whenTrue(() => !store.cellsInOrder.some((c) => c.id === added.id));
+      await nextTick();
+      expect(ui.editorSelection).toBeNull();
+      expect(agent.pinnedSelection).toBeNull();
+      expect(agent.inlineCell).toBeNull();
+      expect(agent.inlineSelection).toBeNull();
+
+      // Queue management & error preservation vs ok auto-dispatch
+      expect(agent.enqueuePrompt({ text: "   " })).toBeNull();
+      const q1: QueuedAgentPrompt | null = agent.enqueuePrompt({
+        text: "first follow-up",
+        mode: "ask",
+        mentions: [{ kind: "errors" }],
+      });
+      const q2 = agent.enqueuePrompt({ text: "second follow-up" });
+      expect(q1).not.toBeNull();
+      expect(q2).not.toBeNull();
+      expect(agent.queuedPrompts.map((q) => q.text)).toEqual([
+        "first follow-up",
+        "second follow-up",
+      ]);
+
+      // On error completion, queue must be preserved intact
+      store.setAgentState({
+        ...store.mirror.agent,
+        running: true,
+        activeRunId: "ag_err",
+        turns: [
+          {
+            id: "ag_err",
+            prompt: "failing run",
+            provider: "claude",
+            scope: "notebook",
+            status: "running",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            steps: [],
+            text: "",
+          },
+        ],
+      });
+      await nextTick();
+      store.setAgentState({
+        ...store.mirror.agent,
+        running: false,
+        activeRunId: null,
+        turns: [
+          {
+            id: "ag_err",
+            prompt: "failing run",
+            provider: "claude",
+            scope: "notebook",
+            status: "error",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            steps: [],
+            text: "",
+            error: "boom",
+          },
+        ],
+      });
+      await nextTick();
+      expect(agent.queuedPrompts).toHaveLength(2);
+
+      // Remove and clear queue helpers
+      if (q2 !== null) agent.removeQueuedPrompt(q2.id);
+      expect(agent.queuedPrompts).toHaveLength(1);
+
+      // On ok completion, head of queue is shifted and dispatched via agent.prompt
+      const beforePrompts = countMethod(sent, "agent.prompt");
+      store.setAgentState({
+        ...store.mirror.agent,
+        running: true,
+        activeRunId: "ag_ok",
+        turns: [
+          {
+            id: "ag_ok",
+            prompt: "good run",
+            provider: "claude",
+            scope: "notebook",
+            status: "running",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            steps: [],
+            text: "",
+          },
+        ],
+      });
+      await nextTick();
+      store.setAgentState({
+        ...store.mirror.agent,
+        running: false,
+        activeRunId: null,
+        turns: [
+          {
+            id: "ag_ok",
+            prompt: "good run",
+            provider: "claude",
+            scope: "notebook",
+            status: "ok",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            steps: [],
+            text: "done",
+          },
+        ],
+      });
+      await whenTrue(
+        () => agent.queuedPrompts.length === 0 && countMethod(sent, "agent.prompt") > beforePrompts,
+      );
+      const dispatchedFrame = sent.findLast((f) => f.includes('"method":"agent.prompt"')) ?? "";
+      expect(dispatchedFrame).toContain('"prompt":"first follow-up"');
+      expect(dispatchedFrame).toContain('"mode":"ask"');
+      expect(dispatchedFrame).toContain('"kind":"errors"');
+
+      // sendNow cancels active run and dispatches once idle
+      const q3 = agent.enqueuePrompt({ text: "urgent steering", mode: "plan" });
+      expect(q3).not.toBeNull();
+      store.setAgentState({
+        ...store.mirror.agent,
+        running: true,
+        activeRunId: "ag_busy",
+      });
+      await nextTick();
+      const beforeCancel = countMethod(sent, "agent.cancel");
+      const sendNowPromise = q3 !== null ? agent.sendNow(q3.id) : Promise.resolve(false);
+      await whenTrue(() => countMethod(sent, "agent.cancel") > beforeCancel);
+      expect(agent.queuedPrompts).toHaveLength(0);
+      store.setAgentState({
+        ...store.mirror.agent,
+        running: false,
+        activeRunId: null,
+      });
+      await sendNowPromise;
+      const urgentFrame = sent.findLast((f) => f.includes('"method":"agent.prompt"')) ?? "";
+      expect(urgentFrame).toContain('"prompt":"urgent steering"');
+      expect(urgentFrame).toContain('"mode":"plan"');
+
+      agent.enqueuePrompt({ text: "clear me" });
+      agent.clearQueue();
+      expect(agent.queuedPrompts).toHaveLength(0);
     });
   });
 });

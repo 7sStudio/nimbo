@@ -2,10 +2,12 @@
 // active run status, inline cell prompt, turn checkpoints, and prompt/cancel/reset actions.
 import type {
   AgentMention,
+  AgentMode,
   AgentModelInfo,
   AgentProviderId,
   AgentProviderInfo,
   AgentScope,
+  AgentSelection,
   AgentToolMode,
   CellId,
 } from "@jsnb/core";
@@ -24,6 +26,7 @@ import {
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
+import type { EditorSelection } from "./fold.js";
 import { useNotebookStore } from "./notebook.js";
 import { useSettingsStore } from "./settings.js";
 import { useSessionStore } from "./socket.js";
@@ -31,12 +34,40 @@ import { useUiStore } from "./ui.js";
 
 export type AgentSendOptions = {
   readonly cell?: CellId;
+  readonly selection?: AgentSelection;
   readonly model?: string | null;
   readonly effort?: string | null;
   readonly mentions?: readonly AgentMention[];
   readonly provider?: AgentProviderId;
+  readonly scope?: AgentScope;
   readonly tools?: AgentToolMode;
+  readonly mode?: AgentMode;
 };
+
+export type QueuedAgentPrompt = {
+  readonly id: string;
+  readonly text: string;
+  readonly cell?: CellId;
+  readonly selection?: AgentSelection;
+  readonly mentions?: readonly AgentMention[];
+  readonly mode?: AgentMode;
+};
+
+const modeOrder: readonly AgentMode[] = ["agent", "plan", "ask"];
+const maxSelectionChars = 50_000;
+
+function toWireSelection(selection: AgentSelection): AgentSelection | undefined {
+  const text = selection.text.slice(0, maxSelectionChars);
+  if (text.length === 0) return undefined;
+  return {
+    cell: selection.cell,
+    startLine: selection.startLine,
+    endLine: selection.endLine,
+    ...(selection.startCol === undefined ? {} : { startCol: selection.startCol }),
+    ...(selection.endCol === undefined ? {} : { endCol: selection.endCol }),
+    text,
+  };
+}
 
 export const useAgentStore = defineStore("agent", () => {
   const session = useSessionStore();
@@ -47,6 +78,7 @@ export const useAgentStore = defineStore("agent", () => {
   const providers = ref<readonly AgentProviderInfo[]>([]);
   const selectedProvider = ref<AgentProviderId | null>(null);
   const selectedScope = ref<AgentScope>("notebook");
+  const selectedMode = ref<AgentMode>("agent");
   const modelsByProvider = ref<Partial<Record<AgentProviderId, readonly AgentModelInfo[]>>>({});
   const selectedModel = ref<string | null>(null);
   const selectedEffort = ref<string | null>(null);
@@ -56,6 +88,12 @@ export const useAgentStore = defineStore("agent", () => {
   const installingMcp = ref(false);
   const sending = ref(false);
   const inlineCell = ref<CellId | null>(null);
+  const inlineSelection = ref<EditorSelection | null>(null);
+  const pinnedSelection = ref<EditorSelection | null>(null);
+  const dismissedSelectionKey = ref<string | null>(null);
+  const queuedPrompts = ref<readonly QueuedAgentPrompt[]>([]);
+  let queueSeq = 0;
+  let pendingImmediate: QueuedAgentPrompt | null = null;
   const focusNonce = ref(0);
   const panelOpen = computed(() => ui.layout.side.open && ui.layout.side.view === "agent");
 
@@ -330,7 +368,10 @@ export const useAgentStore = defineStore("agent", () => {
     const provider = opts.provider ?? selectedProvider.value;
     const model = opts.model !== undefined ? opts.model : selectedModel.value;
     const effort = opts.effort !== undefined ? opts.effort : selectedEffort.value;
+    const scope = opts.scope ?? selectedScope.value;
     const tools = opts.tools ?? selectedTools.value;
+    const mode = opts.mode ?? selectedMode.value;
+    const selection = opts.selection === undefined ? undefined : toWireSelection(opts.selection);
 
     sending.value = true;
     try {
@@ -338,9 +379,11 @@ export const useAgentStore = defineStore("agent", () => {
         notebook: path,
         prompt,
         ...(opts.cell === undefined ? {} : { cell: opts.cell }),
+        ...(selection === undefined ? {} : { selection }),
         ...(provider === null ? {} : { provider }),
-        scope: selectedScope.value,
+        scope,
         tools,
+        mode,
         ...(model === null || model === "" ? {} : { model }),
         ...(effort === null || effort === "" ? {} : { effort }),
         ...(opts.mentions !== undefined && opts.mentions.length > 0
@@ -348,6 +391,7 @@ export const useAgentStore = defineStore("agent", () => {
           : {}),
       });
       inlineCell.value = null;
+      inlineSelection.value = null;
       return true;
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
@@ -430,12 +474,200 @@ export const useAgentStore = defineStore("agent", () => {
     }
   }
 
-  function openInline(cell: CellId): void {
+  function setScope(scope: AgentScope): void {
+    selectedScope.value = scope;
+  }
+
+  function setMode(mode: AgentMode): void {
+    selectedMode.value = mode;
+  }
+
+  function cycleMode(): AgentMode {
+    const idx = modeOrder.indexOf(selectedMode.value);
+    const next = modeOrder[(idx + 1) % modeOrder.length] ?? "agent";
+    selectedMode.value = next;
+    return next;
+  }
+
+  function pinSelection(selection: EditorSelection): void {
+    pinnedSelection.value = selection;
+    dismissedSelectionKey.value = null;
+  }
+
+  function clearPinnedSelection(): void {
+    pinnedSelection.value = null;
+  }
+
+  function dismissSelection(key: string): void {
+    dismissedSelectionKey.value = key;
+    if (
+      pinnedSelection.value !== null &&
+      `${pinnedSelection.value.cell}:${String(pinnedSelection.value.from)}:${String(pinnedSelection.value.to)}` ===
+        key
+    ) {
+      pinnedSelection.value = null;
+    }
+  }
+
+  function enqueuePrompt(input: Omit<QueuedAgentPrompt, "id">): QueuedAgentPrompt | null {
+    const text = input.text.trim();
+    if (text === "") return null;
+    const item: QueuedAgentPrompt = {
+      id: `q_${String(++queueSeq)}`,
+      text,
+      ...(input.cell === undefined ? {} : { cell: input.cell }),
+      ...(input.selection === undefined ? {} : { selection: input.selection }),
+      ...(input.mentions !== undefined && input.mentions.length > 0
+        ? { mentions: [...input.mentions] }
+        : {}),
+      ...(input.mode === undefined ? {} : { mode: input.mode }),
+    };
+    queuedPrompts.value = [...queuedPrompts.value, item];
+    return item;
+  }
+
+  function removeQueuedPrompt(id: string): void {
+    queuedPrompts.value = queuedPrompts.value.filter((item) => item.id !== id);
+  }
+
+  function shiftQueuedPrompt(): QueuedAgentPrompt | undefined {
+    const [head, ...rest] = queuedPrompts.value;
+    if (head === undefined) return undefined;
+    queuedPrompts.value = rest;
+    return head;
+  }
+
+  function clearQueue(): void {
+    queuedPrompts.value = [];
+  }
+
+  function dispatchQueued(item: QueuedAgentPrompt): Promise<boolean> {
+    return send(item.text, {
+      ...(item.cell === undefined ? {} : { cell: item.cell }),
+      ...(item.selection === undefined ? {} : { selection: item.selection }),
+      ...(item.mentions === undefined ? {} : { mentions: item.mentions }),
+      ...(item.mode === undefined ? {} : { mode: item.mode }),
+    });
+  }
+
+  function waitUntilIdle(): Promise<void> {
+    if (!state.value.running) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const stop = watch(
+        () => state.value.running,
+        (running) => {
+          if (!running) {
+            stop();
+            resolve();
+          }
+        },
+        { immediate: true },
+      );
+    });
+  }
+
+  async function sendNow(itemOrId?: string | Omit<QueuedAgentPrompt, "id">): Promise<boolean> {
+    let target: QueuedAgentPrompt | undefined;
+    if (typeof itemOrId === "string") {
+      target = queuedPrompts.value.find((item) => item.id === itemOrId);
+      if (target === undefined) return false;
+      removeQueuedPrompt(itemOrId);
+    } else if (itemOrId !== undefined) {
+      const text = itemOrId.text.trim();
+      if (text === "") return false;
+      target = {
+        id: `q_${String(++queueSeq)}`,
+        text,
+        ...(itemOrId.cell === undefined ? {} : { cell: itemOrId.cell }),
+        ...(itemOrId.selection === undefined ? {} : { selection: itemOrId.selection }),
+        ...(itemOrId.mentions !== undefined && itemOrId.mentions.length > 0
+          ? { mentions: [...itemOrId.mentions] }
+          : {}),
+        ...(itemOrId.mode === undefined ? {} : { mode: itemOrId.mode }),
+      };
+    } else {
+      target = shiftQueuedPrompt();
+      if (target === undefined) return false;
+    }
+
+    pendingImmediate = target;
+    try {
+      if (state.value.running) {
+        await cancel();
+        if (session.current !== null) {
+          await waitUntilIdle();
+        }
+      }
+      if (pendingImmediate !== target) return false;
+      return await dispatchQueued(target);
+    } finally {
+      if (pendingImmediate === target) pendingImmediate = null;
+    }
+  }
+
+  // Clear selection references automatically if the referenced cell is deleted or notebook changes.
+  watch(
+    () =>
+      [
+        notebook.mirror.notebook?.path ?? null,
+        notebook.mirror.notebook?.cells.map((c) => c.id) ?? null,
+      ] as const,
+    ([nextPath, nextIds], [prevPath, prevIds]) => {
+      if (prevPath !== null && nextPath !== prevPath) {
+        ui.setEditorSelection(null);
+        pinnedSelection.value = null;
+        dismissedSelectionKey.value = null;
+        inlineCell.value = null;
+        inlineSelection.value = null;
+        queuedPrompts.value = [];
+        return;
+      }
+      if (prevIds !== null && nextIds !== null) {
+        const idSet = new Set(nextIds);
+        if (ui.editorSelection !== null && !idSet.has(ui.editorSelection.cell)) {
+          ui.setEditorSelection(null);
+        }
+        if (pinnedSelection.value !== null && !idSet.has(pinnedSelection.value.cell)) {
+          pinnedSelection.value = null;
+        }
+        if (inlineCell.value !== null && !idSet.has(inlineCell.value)) {
+          inlineCell.value = null;
+          inlineSelection.value = null;
+        }
+        if (inlineSelection.value !== null && !idSet.has(inlineSelection.value.cell)) {
+          inlineSelection.value = null;
+        }
+      }
+    },
+  );
+
+  // Auto-dispatch the next queued prompt when an active run finishes with status === "ok";
+  // keep queued prompts intact on error or cancellation so nothing is lost.
+  watch(
+    () =>
+      [
+        state.value.running,
+        state.value.turns.at(-1)?.id ?? null,
+        state.value.turns.at(-1)?.status ?? null,
+      ] as const,
+    ([nextRunning, , lastStatus], [prevRunning]) => {
+      if (prevRunning && !nextRunning && pendingImmediate === null) {
+        if (lastStatus === "ok" && queuedPrompts.value.length > 0) {
+          const next = shiftQueuedPrompt();
+          if (next !== undefined) void dispatchQueued(next);
+        }
+      }
+    },
+  );
+
+  function openInline(cell: CellId, selection?: EditorSelection | null): void {
     inlineCell.value = cell;
+    inlineSelection.value = selection ?? null;
   }
 
   function closeInline(): void {
     inlineCell.value = null;
+    inlineSelection.value = null;
   }
 
   function openPanel(): void {
@@ -454,6 +686,10 @@ export const useAgentStore = defineStore("agent", () => {
     availableProviders,
     selectedProvider,
     selectedScope,
+    setScope,
+    selectedMode,
+    setMode,
+    cycleMode,
     selectedTools,
     setTools,
     modelsByProvider,
@@ -466,6 +702,18 @@ export const useAgentStore = defineStore("agent", () => {
     installingMcp,
     sending,
     inlineCell,
+    inlineSelection,
+    pinnedSelection,
+    dismissedSelectionKey,
+    pinSelection,
+    clearPinnedSelection,
+    dismissSelection,
+    queuedPrompts,
+    enqueuePrompt,
+    removeQueuedPrompt,
+    shiftQueuedPrompt,
+    clearQueue,
+    sendNow,
     panelOpen,
     focusNonce,
     state,

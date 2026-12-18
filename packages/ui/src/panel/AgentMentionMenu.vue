@@ -44,6 +44,7 @@ const kindLabel: Readonly<Record<MentionCandidate["kind"], string>> = {
   cell: "cell",
   variable: "var",
   file: "file",
+  errors: "errors",
 };
 </script>
 
