@@ -2,6 +2,25 @@
 
 All notable changes to **nimbo** are documented in this file.
 
+## [0.8.0]
+
+### New
+
+- **Selection-aware AI edit & floating editor action pill**: Selecting code in any cell surfaces a floating `Edit` (`Cmd/Ctrl+Shift+K`) / `Chat` (`Cmd/Ctrl+L`) pill above the selection. Inline edit (`CellPromptBar`) scopes to the selected line range with a removable `Lstart–Lend` badge and 1-click presets (`Fix`, `Refactor`, `Explain`, `Add types`), while Chat pins a blur-safe selection pill (`Cell N · Lstart–Lend`) into the composer and sends a structured `SELECTED CODE RANGE` block (with persisted secret redaction) to the agent.
+- **Unified Agent Mode, Scope & Tool Access popover (`AgentModeMenu`)**: Replaced separate scope/tool toggles with a compact Reka UI popover menu featuring **Mode** (`Agent` / `Plan` / `Ask`, cycleable via `Shift+Tab` inside the composer with 1-click **Implement plan** on completed plan turns), **Scope** (`Notebook only` / `Workspace`), and **Tool access** (`Safe tools` / `Full tools`).
+- **Rich `@` cell tagging & `@errors` context mentions**: Ranked fuzzy mention picker (`@cell-N`, title/heading, exports, first line, or cell ID) with grouped **Cells**, **Notebook** (`@errors`), **Variables**, and **Files**, cell type icons, line counts, error badges, clickable structured composer chips, a `@` quick-attach button, and enriched server hydration (1-based line numbers, diagnostics, errors, and outputs).
+- **Non-blocking follow-up queue & Cursor-style chat ergonomics**: Keep typing while the agent runs (`Enter` queues follow-ups as removable pills, `Cmd/Ctrl+Enter` interrupts and steers immediately), plus `/plan`, `/ask`, and `/context` slash commands, `ArrowUp`/`ArrowDown` prompt history, contextual empty-state quick chips, and clickable `changedCells` diff jump pills.
+- **Surgical MCP & CLI agent tools**: Added `cell.patch` (`nimbo cell patch` — unique-match search/replace edits with `base` conflict detection and review tracking), `notebook.search` (`nimbo notebook search` — cross-cell source search returning `textHash`), promoted `kernel.scope` into the curated core set (29 tools, `19.3 KiB`), deduplicated `coreToolCommands` in `@jsnb/core`, and added protocol-enforced `--tools=readonly` (16 read-only tools, `9.7 KiB`) used automatically in `Plan` and `Ask` modes.
+
+### Improved
+
+- **Fast quartic ease-out scroll-to-result & scroll-up**: Replaced slow constant-speed scrolling with a `160 ms` quartic ease-out scroll utility across **Scroll to result**, symmetric **Scroll to top**, and all cell/diff/settings jump actions (instant under `prefers-reduced-motion` and immediately cancelled on manual wheel/touch/pointer input).
+- **Memoized Agent turn cards**: Extracted `AgentTurnCard` with per-turn markdown memoization so typing or streaming never re-parses historical turns, and unified `SelectionPill`, `ContextChip`, and `cellMeta` across inline edit, composer, and turn history.
+
+### Fixed
+
+- **Test suite determinism & anti-flake guardrails**: Replaced wall-clock `< Nms` assertions, `setTimeout` cell races, `ps` CPU-polling probes, and `waitForTimeout` sleeps across `query-json`, `runtime-web`, `server`, `ui`, and `tools/test/pacedDownloads` with structural proofs, loopback gates, and fake timers; added the `jsnb/no-flaky-timing` ESLint rule and `CI=true` 2-worker caps with 30 s process-spawning test timeouts.
+
 ## [0.7.1]
 
 ### Security
