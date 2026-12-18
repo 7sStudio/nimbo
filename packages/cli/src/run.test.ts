@@ -50,5 +50,14 @@ describe("CLI flag parsing and dispatch", () => {
     const code = await run(["mcp", "--tools=bogus"], io);
     expect(code).toBe(exitCodes.usage);
     expect(io.err()).toContain("core");
+    expect(io.err()).toContain("readonly");
+    expect(io.err()).toContain("all");
+  });
+
+  it("documents --tools=<core|readonly|all> in nimbo mcp --help", async () => {
+    const io = testIo({ cwd: "/" });
+    const code = await run(["mcp", "--help"], io);
+    expect(code).toBe(exitCodes.ok);
+    expect(io.out()).toContain("--tools=<core|readonly|all>");
   });
 });

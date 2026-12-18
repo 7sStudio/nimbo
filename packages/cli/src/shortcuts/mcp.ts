@@ -25,7 +25,7 @@ does, and the tools that change something start it. Configure it once per projec
 It ends when the agent closes its input. stdout carries the protocol alone.
 
 Flags:
-  --tools=<core|all>  expose the curated core tool set (default) or all public commands
+  --tools=<core|readonly|all>  expose curated core tools (default), read-only core tools, or all public commands
 
 ${productName} mcp install registers it with the agents found on this machine (see ${productName} mcp install --help).
 `;
@@ -47,10 +47,15 @@ async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     return exitCodes.ok;
   }
   const toolMode = stringOf(args.values.tools);
-  if (toolMode !== undefined && toolMode !== "core" && toolMode !== "all") {
+  if (
+    toolMode !== undefined &&
+    toolMode !== "core" &&
+    toolMode !== "readonly" &&
+    toolMode !== "all"
+  ) {
     throw new InvalidArguments(
       { argument: "--tools", command: "mcp" },
-      `--tools must be "core" or "all", not ${JSON.stringify(toolMode)}.`,
+      `--tools must be "core", "readonly", or "all", not ${JSON.stringify(toolMode)}.`,
     );
   }
   const forwardArgs = toolMode === undefined ? [] : [`--tools=${toolMode}`];

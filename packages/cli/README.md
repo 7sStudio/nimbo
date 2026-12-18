@@ -16,7 +16,7 @@ The `nimbo` command-line interface. Every command supports `--json` and talks to
 | `nimbo check`                                                                           | Run TypeScript diagnostics across all cells                    |
 | `nimbo add <pkg...>` / `nimbo search <query>`                                           | Install or search npm packages                                 |
 | `nimbo export <out.html>`                                                               | Export a notebook as standalone HTML                           |
-| `nimbo mcp [--tools=core\|all]`                                                         | Run the stdio MCP server                                       |
+| `nimbo mcp [--tools=core\|readonly\|all]`                                               | Run the stdio MCP server                                       |
 | `nimbo config get\|set\|unset`                                                          | Read or change user/workspace settings                         |
 | `nimbo status` / `nimbo stop` / `nimbo serve` / `nimbo doctor` / `nimbo upgrade`        | Inspect, manage, or upgrade nimbo                              |
 
