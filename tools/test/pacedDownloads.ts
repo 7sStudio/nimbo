@@ -26,48 +26,77 @@ function pacedFile(request: IncomingMessage): string | undefined {
   return asset ? path.slice("/@fs".length) : undefined;
 }
 
-const pause = (ms: number) =>
+/** Options for `createPacedMiddleware`, letting tests inject a deterministic sleep scheduler. */
+export type PacedOptions = {
+  readonly slices?: number;
+  readonly pauseMs?: number;
+  readonly sleep?: (ms: number) => Promise<void>;
+};
+
+export type PacedMiddleware = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: () => void,
+) => void;
+
+type ResolvedPace = {
+  readonly slices: number;
+  readonly pauseMs: number;
+  readonly sleep: (ms: number) => Promise<void>;
+};
+
+const defaultSleep = (ms: number): Promise<void> =>
   new Promise<void>((done) => {
     setTimeout(done, ms);
   });
 
-/** Answers `body` in `pace.slices` slices, a pause before each but the first. */
-async function paced(response: ServerResponse, body: Buffer): Promise<void> {
+/** Answers `body` in `resolved.slices` slices, awaiting `sleep(pauseMs)` before each slice after the first. */
+async function paced(
+  response: ServerResponse,
+  body: Buffer,
+  resolved: ResolvedPace,
+): Promise<void> {
   response.writeHead(200, {
     "content-type": "application/wasm",
     "content-length": body.length,
     "cache-control": "no-store",
   });
-  const size = Math.ceil(body.length / pace.slices);
+  const size = Math.ceil(body.length / resolved.slices);
   for (let at = 0; at < body.length; at += size) {
-    if (at > 0) await pause(pace.pauseMs);
+    if (at > 0) await resolved.sleep(resolved.pauseMs);
     if (response.destroyed) return;
     response.write(body.subarray(at, at + size));
   }
   response.end();
 }
 
-/** The middleware: answers a paced request itself, and passes every other request on. */
-export function pacedMiddleware(
-  request: IncomingMessage,
-  response: ServerResponse,
-  next: () => void,
-): void {
-  const file = pacedFile(request);
-  if (file === undefined) {
-    next();
-    return;
-  }
-  void readFile(file).then(
-    (body) =>
-      paced(response, body).catch(() => {
-        response.destroy(); // the page went away mid-download: nothing more to send
-      }),
-    () => {
-      next(); // no such file: Vite answers it as it would
-    },
-  );
+/** Builds a middleware that answers paced .wasm requests in slices separated by `sleep(pauseMs)`. */
+export function createPacedMiddleware(options: PacedOptions = {}): PacedMiddleware {
+  const resolved: ResolvedPace = {
+    slices: options.slices ?? pace.slices,
+    pauseMs: options.pauseMs ?? pace.pauseMs,
+    sleep: options.sleep ?? defaultSleep,
+  };
+  return (request, response, next) => {
+    const file = pacedFile(request);
+    if (file === undefined) {
+      next();
+      return;
+    }
+    void readFile(file).then(
+      (body) =>
+        paced(response, body, resolved).catch(() => {
+          response.destroy(); // the page went away mid-download: nothing more to send
+        }),
+      () => {
+        next(); // no such file: Vite answers it as it would
+      },
+    );
+  };
 }
+
+/** The middleware: answers a paced request itself with real timers, and passes every other request on. */
+export const pacedMiddleware: PacedMiddleware = createPacedMiddleware();
 
 /** The plugin: paces the .wasm downloads of a page that set the cookie. */
 export function pacedDownloads(): Plugin {
