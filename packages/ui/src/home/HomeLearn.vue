@@ -1,12 +1,12 @@
 <!-- HomeLearn: where Home teaches. On an empty workspace, the welcome: what nimbo is in a heading and a line, its first action (Start Tutorial, then Continue with the lesson the tutorial goes on with, else New Notebook), New Notebook and Open Folder; as the Tutorial page (Help > Tutorial, the activity bar), an editor tab with its title and that same action. Then the lessons on their path (LessonPath) while the tutorial shows on Home or on its page, and beside them, a picture of a notebook (NotebookGlimpse) and the notebooks to start from (ShippedGroup), one column when the main area is narrow. -->
 <script setup lang="ts">
-import { Check, FilePlus, FolderOpen, GraduationCap, Play, X } from "@lucide/vue";
+import { Check, FilePlus, FolderOpen, GraduationCap, Play } from "@lucide/vue";
 import { computed, ref } from "vue";
 
+import PageTab from "../app/PageTab.vue";
 import { keysShown } from "../keyboard/keymap";
 import Button from "../primitives/button/Button.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
-import IconButton from "../primitives/icon-button/IconButton.vue";
 import { useHomeStore } from "../store/home";
 import { useSettingsStore } from "../store/settings";
 import LessonPath from "./LessonPath.vue";
@@ -58,24 +58,16 @@ const icon = "ui:block-3.5 ui:inline-3.5";
     :data-page="props.page || undefined"
     class="ui:flex ui:flex-1 ui:flex-col ui:min-block-0"
   >
-    <div
+    <PageTab
       v-if="props.page"
-      class="ui:flex ui:shrink-0 ui:items-stretch ui:border-be ui:border-border ui:bg-side ui:block-8.5"
+      :icon="GraduationCap"
+      surface="sheet-2"
+      close-label="Close Tutorial"
+      close-testid="learn-close"
+      @close="command('ui.page.close')"
     >
-      <div
-        class="ui:flex ui:items-center ui:gap-2 ui:border-e ui:border-border ui:bg-sheet-2 ui:ps-3 ui:pe-1 ui:text-small ui:text-fg"
-      >
-        <GraduationCap class="ui:shrink-0 ui:text-muted" :class="icon" aria-hidden="true" />
-        Tutorial
-        <IconButton
-          label="Close Tutorial"
-          data-testid="learn-close"
-          @click="command('ui.page.close')"
-        >
-          <X :class="icon" aria-hidden="true" />
-        </IconButton>
-      </div>
-    </div>
+      Tutorial
+    </PageTab>
     <div
       v-if="home.shippedRead"
       class="ui:@container/learn ui:flex-1 ui:overflow-y-auto ui:min-block-0"

@@ -11,6 +11,7 @@ import {
 import { computed, nextTick, watch } from "vue";
 
 import FileTree from "../app/FileTree.vue";
+import RegionHead from "../app/RegionHead.vue";
 import { keysFor, keyWords } from "../keyboard/keymap";
 import Section from "../panel/Section.vue";
 import IconButton from "../primitives/icon-button/IconButton.vue";
@@ -93,23 +94,14 @@ const icon = "ui:block-3.5 ui:inline-3.5";
 </script>
 
 <template>
-  <header class="ui:flex ui:shrink-0 ui:items-center ui:gap-2 ui:ps-1 ui:block-8.5 ui:min-inline-0">
-    <h2
-      id="side-title"
-      class="ui:m-0 ui:flex-1 ui:text-tiny ui:font-semibold ui:tracking-wide ui:text-fg-2 ui:uppercase"
-    >
-      Explorer
-    </h2>
-    <IconButton
-      label="Hide Explorer"
-      :keys="hideKeys"
-      data-hide="side"
-      class="ui:block-6 ui:inline-6"
-      @click="emit('command', 'ui.home.side.toggle')"
-    >
-      <PanelLeftClose :class="icon" aria-hidden="true" />
-    </IconButton>
-  </header>
+  <RegionHead
+    id="side-title"
+    title="Explorer"
+    region="side"
+    :hide-icon="PanelLeftClose"
+    :hide-keys="hideKeys"
+    @hide="emit('command', 'ui.home.side.toggle')"
+  />
   <div class="ui:flex ui:flex-1 ui:flex-col ui:overflow-y-auto ui:min-block-0">
     <Section name="workspace" :title="props.folder || 'Workspace'" hover-tools>
       <template #tools>

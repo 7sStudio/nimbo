@@ -74,6 +74,7 @@
 
     /* the shell's sizes: the design's figures at the 16 px root, relative where a width is a default */
     --nimbo-bar: 2.75rem; /* top bar, icon bar */
+    --nimbo-band: 2.25rem; /* the first row of every region (panel heads, tab strips, the notebook toolbar) and an activity bar button, so all of them share one top line */
     --nimbo-footer: 1.75rem;
     --nimbo-hit: 1.75rem; /* toolbar hit area */
     --nimbo-gap: 0.5rem; /* the gap between two panels, which is their resize grip */

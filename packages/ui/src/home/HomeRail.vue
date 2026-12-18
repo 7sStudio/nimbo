@@ -3,6 +3,7 @@
 import { Files, GraduationCap } from "@lucide/vue";
 import { computed } from "vue";
 
+import ActivityRail from "../app/ActivityRail.vue";
 import GearMenu from "../app/GearMenu.vue";
 import { keysFor, keyWords } from "../keyboard/keymap";
 import IconButton from "../primitives/icon-button/IconButton.vue";
@@ -23,10 +24,7 @@ const keys = computed(() => {
 </script>
 
 <template>
-  <nav
-    aria-label="Views"
-    class="ui:flex ui:flex-col ui:items-center ui:gap-1 ui:pbs-1 ui:pbe-2 ui:block-full"
-  >
+  <ActivityRail label="Views">
     <IconButton
       size="rail"
       side="right"
@@ -56,5 +54,5 @@ const keys = computed(() => {
       :mac="props.mac"
       @command="(id, args) => emit('command', id, args)"
     />
-  </nav>
+  </ActivityRail>
 </template>

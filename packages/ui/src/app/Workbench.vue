@@ -8,6 +8,7 @@ import { bounds } from "../store/layout";
 import { useActivityStore } from "../store/activity";
 import { useConsoleStore } from "../store/consoleLog";
 import { useUiStore } from "../store/ui";
+import AppShell from "./AppShell.vue";
 import Grip from "./Grip.vue";
 
 defineSlots<{
@@ -72,93 +73,83 @@ for (const region of ["side", "inspector", "bottom"] as const)
 </script>
 
 <template>
-  <div
-    data-slot="shell"
-    class="ui:grid ui:grid-cols-[minmax(0,1fr)] ui:grid-rows-[var(--nimbo-bar)_auto_minmax(0,1fr)_var(--nimbo-footer)] ui:overflow-clip ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:tabular-nums ui:block-dvh ui:min-inline-0"
-  >
-    <div class="ui:min-inline-0"><slot name="top" /></div>
-    <div class="ui:min-inline-0"><slot name="banners" /></div>
-    <div data-slot="body" class="ui:flex ui:px-1.5 ui:min-block-0 ui:min-inline-0">
+  <AppShell>
+    <template #top><slot name="top" /></template>
+    <template #banners><slot name="banners" /></template>
+    <template #rail><slot name="rail" /></template>
+    <template #footer><slot name="footer" /></template>
+    <template v-if="ui.layout.side.open">
       <div
-        data-slot="rail"
-        class="ui:shrink-0 ui:overflow-clip ui:inline-(--nimbo-bar) ui:min-block-0"
+        id="side"
+        :style="side"
+        class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side ui:min-block-0"
       >
-        <slot name="rail" />
+        <slot name="side" />
       </div>
-      <template v-if="ui.layout.side.open">
-        <div
-          id="side"
-          :style="side"
-          class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side ui:min-block-0"
-        >
-          <slot name="side" />
-        </div>
+      <Grip
+        controls="side"
+        name="side panel"
+        edge="left"
+        :size="ui.layout.side.size"
+        :bounds="bounds.side"
+        @resize="(rem) => resize('side', rem)"
+      />
+    </template>
+    <div v-else aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
+    <div class="ui:flex ui:flex-1 ui:flex-col ui:min-block-0 ui:min-inline-0">
+      <slot name="tabs" />
+      <slot name="toolbar" />
+      <main
+        id="page"
+        tabindex="-1"
+        aria-label="Notebook"
+        class="ui:relative ui:flex-1 ui:overflow-y-auto ui:min-block-0 ui:min-inline-0"
+      >
+        <slot name="page" />
+      </main>
+      <template v-if="ui.layout.bottom.open">
         <Grip
-          controls="side"
-          name="side panel"
-          edge="left"
-          :size="ui.layout.side.size"
-          :bounds="bounds.side"
-          @resize="(rem) => resize('side', rem)"
-        />
-      </template>
-      <div v-else aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
-      <div class="ui:flex ui:flex-1 ui:flex-col ui:min-block-0 ui:min-inline-0">
-        <slot name="tabs" />
-        <slot name="toolbar" />
-        <main
-          id="page"
-          tabindex="-1"
-          aria-label="Notebook"
-          class="ui:relative ui:flex-1 ui:overflow-y-auto ui:min-block-0 ui:min-inline-0"
-        >
-          <slot name="page" />
-        </main>
-        <template v-if="ui.layout.bottom.open">
-          <Grip
-            controls="bottom"
-            name="bottom panel"
-            edge="bottom"
-            :size="ui.layout.bottom.size"
-            :bounds="bounds.bottom"
-            @resize="(rem) => resize('bottom', rem)"
-          />
-          <div
-            id="bottom"
-            :style="bottom"
-            class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side"
-          >
-            <slot name="bottom" />
-          </div>
-        </template>
-      </div>
-      <template v-if="ui.layout.inspector.open">
-        <Grip
-          controls="inspector"
-          name="inspector"
-          edge="right"
-          :size="ui.layout.inspector.size"
-          :bounds="bounds.inspector"
-          @resize="(rem) => resize('inspector', rem)"
+          controls="bottom"
+          name="bottom panel"
+          edge="bottom"
+          :size="ui.layout.bottom.size"
+          :bounds="bounds.bottom"
+          @resize="(rem) => resize('bottom', rem)"
         />
         <div
-          id="inspector"
-          :style="inspector"
-          class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side ui:min-block-0"
+          id="bottom"
+          :style="bottom"
+          class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side"
         >
-          <slot name="inspector" />
-        </div>
-      </template>
-      <template v-else>
-        <div aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
-        <div
-          data-slot="inspector-rail"
-          class="ui:shrink-0 ui:overflow-clip ui:inline-(--nimbo-bar) ui:min-block-0"
-        >
-          <slot name="inspector-rail" />
+          <slot name="bottom" />
         </div>
       </template>
     </div>
-    <div class="ui:min-inline-0"><slot name="footer" /></div>
-  </div>
+    <template v-if="ui.layout.inspector.open">
+      <Grip
+        controls="inspector"
+        name="inspector"
+        edge="right"
+        :size="ui.layout.inspector.size"
+        :bounds="bounds.inspector"
+        @resize="(rem) => resize('inspector', rem)"
+      />
+      <div
+        id="inspector"
+        :style="inspector"
+        class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side ui:min-block-0"
+      >
+        <slot name="inspector" />
+      </div>
+    </template>
+    <template v-else>
+      <div aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
+      <div
+        data-slot="inspector-rail"
+        class="ui:shrink-0 ui:overflow-clip ui:inline-(--nimbo-bar) ui:min-block-0"
+      >
+        <slot name="inspector-rail" />
+      </div>
+    </template>
+  </AppShell>
 </template>

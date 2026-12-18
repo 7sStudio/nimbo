@@ -2,10 +2,10 @@
 <script setup lang="ts">
 import { PanelBottomClose, PanelLeftClose, PanelRightClose } from "@lucide/vue";
 
+import RegionHead from "../app/RegionHead.vue";
 import { useDispatcher } from "../commands/dispatch";
 import { keysFor, keyWords } from "../keyboard/keymap";
 import { isMac } from "../keyboard/modes";
-import IconButton from "../primitives/icon-button/IconButton.vue";
 import type { Region } from "../store/layout";
 
 const props = defineProps<{
@@ -47,30 +47,15 @@ async function hide(): Promise<void> {
 </script>
 
 <template>
-  <header class="ui:flex ui:shrink-0 ui:items-center ui:gap-2 ui:block-9 ui:min-inline-0">
-    <h2
-      :id="props.id"
-      :class="
-        props.quiet
-          ? 'ui:visually-hidden'
-          : 'ui:m-0 ui:text-tiny ui:font-semibold ui:tracking-wide ui:whitespace-nowrap ui:text-fg-2 ui:uppercase'
-      "
-    >
-      {{ props.title }}
-    </h2>
-    <span class="ui:flex ui:flex-1 ui:items-center ui:gap-2 ui:min-inline-0"><slot /></span>
-    <IconButton
-      :label="`Hide ${props.title}`"
-      :keys="keys()"
-      :data-hide="props.region"
-      class="ui:block-6 ui:inline-6"
-      @click="hide"
-    >
-      <component
-        :is="hides[props.region].icon"
-        class="ui:block-3.5 ui:inline-3.5"
-        aria-hidden="true"
-      />
-    </IconButton>
-  </header>
+  <RegionHead
+    :id="props.id"
+    :title="props.title"
+    :region="props.region"
+    :hide-icon="hides[props.region].icon"
+    :hide-keys="keys()"
+    :quiet="props.quiet"
+    @hide="hide"
+  >
+    <slot />
+  </RegionHead>
 </template>

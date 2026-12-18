@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRightLeft, Pin, Variable, Waypoints } from "@lucide/vue";
 
+import ActivityRail from "../app/ActivityRail.vue";
 import { keysShown } from "../keyboard/keymap";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 
@@ -21,11 +22,7 @@ const some = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ?
 </script>
 
 <template>
-  <nav
-    aria-label="Inspector"
-    data-keys="own"
-    class="ui:flex ui:flex-col ui:items-center ui:gap-1 ui:pbe-2 ui:block-full"
-  >
+  <ActivityRail label="Inspector" data-keys="own">
     <IconButton
       size="rail"
       side="left"
@@ -80,5 +77,5 @@ const some = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ?
       </IconButton>
       <span v-if="props.routes > 0" aria-hidden="true" :class="count">{{ props.routes }}</span>
     </span>
-  </nav>
+  </ActivityRail>
 </template>

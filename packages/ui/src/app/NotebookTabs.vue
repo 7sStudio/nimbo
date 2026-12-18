@@ -86,7 +86,7 @@ async function blurRename(tab: NotebookTab): Promise<void> {
 <template>
   <div
     data-testid="notebook-tabs"
-    class="ui:flex ui:shrink-0 ui:items-stretch ui:bg-ground ui:block-9 ui:min-inline-0"
+    class="ui:flex ui:shrink-0 ui:items-stretch ui:bg-ground ui:block-(--nimbo-band) ui:min-inline-0"
   >
     <nav
       aria-label="Open notebooks"

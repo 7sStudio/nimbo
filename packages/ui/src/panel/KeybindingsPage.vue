@@ -1,15 +1,15 @@
 <!-- KeybindingsPage: Keyboard Shortcuts in the main area of either page, as VS Code's editor: a tab with its close button; a search over every binding with Record Keys (Alt K), Sort by Precedence and a count while filtering; rows by command title; User and Workspace tabs choosing the keybindings.json a change is written to, and Open Keyboard Shortcuts (JSON) at their end; the rules a file holds that cannot be applied; then the table (KeybindingsTable). Everything reads the live registry (keyboard/keymap.ts), so a save shows here and in every menu, tooltip and the palette at once. -->
 <script setup lang="ts">
-import { ArrowDownWideNarrow, FileJson, Keyboard, Search, X } from "@lucide/vue";
+import { ArrowDownWideNarrow, FileJson, Keyboard, Search } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 
+import PageTab from "../app/PageTab.vue";
 import { useDispatcher } from "../commands/dispatch";
 import { keymapTitles, labelOf, registryTitles } from "../commands/labels";
 import { filterRows, keyRows } from "../keyboard/keybindingRows";
 import { documented, keyFiles, keyWords, resolvedKeys } from "../keyboard/keymap";
 import { isMac } from "../keyboard/modes";
 import { paletteCatalogue } from "../overlays/palette";
-import IconButton from "../primitives/icon-button/IconButton.vue";
 import type { Scope } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import { keybindingSearch } from "./keybindingSearch";
@@ -81,21 +81,14 @@ function showSame(keys: string): void {
     aria-label="Keyboard Shortcuts"
     class="ui:flex ui:flex-col ui:bg-bg ui:block-full ui:min-block-0"
   >
-    <div class="ui:flex ui:shrink-0 ui:border-be ui:border-border ui:bg-side ui:block-9">
-      <div
-        class="ui:flex ui:items-center ui:gap-2 ui:border-e ui:border-border ui:bg-bg ui:ps-3 ui:pe-1 ui:text-small ui:text-fg"
-      >
-        <Keyboard class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-        Keyboard Shortcuts
-        <IconButton
-          label="Close Keyboard Shortcuts"
-          data-testid="keybindings-close"
-          @click="emit('command', 'ui.page.close')"
-        >
-          <X class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-        </IconButton>
-      </div>
-    </div>
+    <PageTab
+      :icon="Keyboard"
+      close-label="Close Keyboard Shortcuts"
+      close-testid="keybindings-close"
+      @close="emit('command', 'ui.page.close')"
+    >
+      Keyboard Shortcuts
+    </PageTab>
     <div
       class="ui:mx-auto ui:flex ui:flex-1 ui:flex-col ui:px-6 ui:pbs-4 ui:inline-full ui:max-inline-[80rem] ui:min-block-0"
     >

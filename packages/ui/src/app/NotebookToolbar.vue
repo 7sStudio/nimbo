@@ -469,7 +469,7 @@ watch(
     aria-label="Notebook"
     data-testid="notebook-toolbar"
     data-keys="own"
-    class="ui:relative ui:flex ui:items-center ui:gap-0.5 ui:overflow-clip ui:border-be ui:border-well ui:bg-side ui:px-1.5 ui:block-9 ui:min-inline-0"
+    class="ui:relative ui:flex ui:items-center ui:gap-0.5 ui:overflow-clip ui:border-be ui:border-well ui:bg-side ui:px-1.5 ui:block-(--nimbo-band) ui:min-inline-0"
     @keydown="rove"
     @focusin="focusin"
   >

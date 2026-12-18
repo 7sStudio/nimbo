@@ -1,9 +1,9 @@
 <!-- SettingsPage: the Settings editor in the main area of either page, as VS Code's: a tab with its close button, a search field over the list, User and Workspace tabs choosing the file a change is written to (a workspace value outranks the user's) and Open Settings (JSON) at their end; then a table of contents of the groups, a hairline between it and the list as VS Code draws it, beside every setting generated from settings.schema, each "Group: Title", its description and its control, a bar at its start where the chosen file sets it and a gear for Reset Setting and Copy Setting ID. The JSON view edits the chosen file itself (SettingsJson). -->
 <script setup lang="ts">
-import { FileJson, Search, Settings, X } from "@lucide/vue";
+import { FileJson, Search, Settings } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-import IconButton from "../primitives/icon-button/IconButton.vue";
+import PageTab from "../app/PageTab.vue";
 import type { Scope } from "../store/settings";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
@@ -76,23 +76,14 @@ async function showIn(next: Scope, key: string): Promise<void> {
 
 <template>
   <section aria-label="Settings" class="ui:flex ui:flex-col ui:bg-bg ui:block-full ui:min-block-0">
-    <div
-      class="ui:flex ui:shrink-0 ui:items-stretch ui:border-be ui:border-border ui:bg-side ui:block-9"
+    <PageTab
+      :icon="Settings"
+      close-label="Close Settings"
+      close-testid="settings-close"
+      @close="emit('command', 'ui.page.close')"
     >
-      <div
-        class="ui:flex ui:items-center ui:gap-2 ui:border-e ui:border-border ui:bg-bg ui:ps-3 ui:pe-1 ui:text-small ui:text-fg"
-      >
-        <Settings class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-        Settings
-        <IconButton
-          label="Close Settings"
-          data-testid="settings-close"
-          @click="emit('command', 'ui.page.close')"
-        >
-          <X class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-        </IconButton>
-      </div>
-    </div>
+      Settings
+    </PageTab>
     <div
       class="ui:mx-auto ui:flex ui:flex-1 ui:flex-col ui:px-6 ui:pbs-4 ui:inline-full ui:max-inline-[64rem] ui:min-block-0"
     >

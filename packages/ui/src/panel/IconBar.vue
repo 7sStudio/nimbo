@@ -3,6 +3,7 @@
 import type { CellId } from "@jsnb/core";
 import { Bot, KeyRound, List, Package, Search } from "@lucide/vue";
 
+import ActivityRail from "../app/ActivityRail.vue";
 import GearMenu from "../app/GearMenu.vue";
 
 import { keysShown } from "../keyboard/keymap";
@@ -51,11 +52,7 @@ const shown = views;
 </script>
 
 <template>
-  <nav
-    aria-label="Views"
-    data-keys="own"
-    class="ui:flex ui:flex-col ui:items-center ui:gap-1 ui:pbe-2 ui:block-full"
-  >
+  <ActivityRail label="Views" data-keys="own">
     <span v-for="view in shown" :key="view.id" :data-rail="view.id" class="ui:relative ui:flex">
       <IconButton
         size="rail"
@@ -107,5 +104,5 @@ const shown = views;
       :mac="props.mac"
       @command="(id, args) => emit('command', id, args)"
     />
-  </nav>
+  </ActivityRail>
 </template>

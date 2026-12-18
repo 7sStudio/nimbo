@@ -92,4 +92,32 @@ test("icon rail, panel headers, notebook tabs, and toolbar align cleanly in ligh
   await setTheme(page, "Dark");
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   await axeClean(page);
+
+  // Navigate to Home and verify the shared shell keeps the exact same rail position and header alignment.
+  await page.getByTestId("wordmark").click();
+  await expect(page.getByTestId("summary")).toBeVisible();
+  const homeMetrics = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const el = document.querySelector(selector);
+      if (el === null) return null;
+      const rect = el.getBoundingClientRect();
+      return {
+        top: Math.round(rect.top * 10) / 10,
+        left: Math.round(rect.left * 10) / 10,
+        height: Math.round(rect.height * 10) / 10,
+      };
+    };
+    return {
+      railFirst: box('[data-rail="explorer"]'),
+      sideHeader: box("#side header"),
+    };
+  });
+  expect(homeMetrics.railFirst).not.toBeNull();
+  expect(homeMetrics.sideHeader).not.toBeNull();
+  expect(homeMetrics.railFirst?.top).toBe(metrics.railFirst?.top);
+  expect(homeMetrics.railFirst?.left).toBe(metrics.railFirst?.left);
+  expect(homeMetrics.railFirst?.height).toBe(metrics.railFirst?.height);
+  expect(homeMetrics.railFirst?.top).toBe(homeMetrics.sideHeader?.top);
+  expect(homeMetrics.railFirst?.height).toBe(homeMetrics.sideHeader?.height);
+  await axeClean(page);
 });

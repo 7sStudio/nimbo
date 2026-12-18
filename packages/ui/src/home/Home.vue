@@ -3,6 +3,7 @@
 import { syntaxThemeOf } from "../theme/syntaxTheme";
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watchEffect } from "vue";
 
+import AppShell from "../app/AppShell.vue";
 import Banners from "../app/Banners.vue";
 import Grip from "../app/Grip.vue";
 import Toasts from "../app/Toasts.vue";
@@ -122,11 +123,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="jsnb-ui">
     <TooltipProvider>
-      <div
-        data-slot="shell"
-        class="ui:grid ui:grid-cols-[minmax(0,1fr)] ui:grid-rows-[var(--nimbo-bar)_auto_minmax(0,1fr)_var(--nimbo-footer)] ui:overflow-clip ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:tabular-nums ui:block-dvh ui:min-inline-0"
-      >
-        <div class="ui:min-inline-0">
+      <AppShell>
+        <template #top>
           <TitleBar
             :menus="menus"
             :place="baseName(daemon?.root ?? '') || 'nimbo'"
@@ -135,54 +133,49 @@ onBeforeUnmount(() => {
             :mac="mac"
             @command="run"
           />
-        </div>
-        <div class="ui:min-inline-0"><Banners :banners="banners" @command="run" /></div>
-        <div data-slot="body" class="ui:flex ui:pe-1.5 ui:min-block-0 ui:min-inline-0">
-          <div
-            data-slot="rail"
-            class="ui:shrink-0 ui:overflow-clip ui:inline-(--nimbo-bar) ui:min-block-0"
+        </template>
+        <template #banners><Banners :banners="banners" @command="run" /></template>
+        <template #rail>
+          <HomeRail
+            :open="home.layout.side.open ? home.layout.side.view : null"
+            :tutorial="tutorialIcon"
+            :theme="theme"
+            :mac="mac"
+            @command="run"
+          />
+        </template>
+        <template v-if="home.layout.side.open">
+          <aside
+            id="side"
+            aria-labelledby="side-title"
+            :style="widthOf('side')"
+            class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side ui:px-2 ui:pbe-3 ui:min-block-0"
           >
-            <HomeRail
-              :open="home.layout.side.open ? home.layout.side.view : null"
-              :tutorial="tutorialIcon"
-              :theme="theme"
-              :mac="mac"
-              @command="run"
-            />
-          </div>
-          <template v-if="home.layout.side.open">
-            <aside
-              id="side"
-              aria-labelledby="side-title"
-              :style="widthOf('side')"
-              class="ui:flex ui:shrink-0 ui:flex-col ui:overflow-clip ui:bg-side ui:px-2 ui:pbe-3 ui:min-block-0"
-            >
-              <HomeSide :folder="baseName(daemon?.root ?? '')" :mac="mac" @command="run" />
-            </aside>
-            <Grip
-              controls="side"
-              name="Explorer"
-              edge="left"
-              :size="home.layout.side.size"
-              :bounds="bounds.side"
-              @resize="(rem) => resize('side', rem)"
-            />
-          </template>
-          <div v-else aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
-          <main
-            id="page"
-            tabindex="-1"
-            aria-label="Notebooks"
-            class="ui:flex ui:flex-1 ui:flex-col ui:overflow-clip ui:bg-sheet-2 ui:min-block-0 ui:min-inline-0"
-          >
-            <SettingsPage v-if="ui.page === 'settings'" :off="false" @command="run" />
-            <DiffPage v-else-if="ui.page === 'diff'" @command="run" />
-            <KeybindingsPage v-else-if="ui.page === 'keybindings'" :off="false" @command="run" />
-            <HomeLearn v-else-if="ui.page === 'learn'" :page="true" :mac="mac" @command="run" />
-            <HomeList v-else :now="now" :mac="mac" @command="run" />
-          </main>
-        </div>
-        <div class="ui:min-inline-0">
+            <HomeSide :folder="baseName(daemon?.root ?? '')" :mac="mac" @command="run" />
+          </aside>
+          <Grip
+            controls="side"
+            name="Explorer"
+            edge="left"
+            :size="home.layout.side.size"
+            :bounds="bounds.side"
+            @resize="(rem) => resize('side', rem)"
+          />
+        </template>
+        <div v-else aria-hidden="true" class="ui:shrink-0 ui:inline-1" />
+        <main
+          id="page"
+          tabindex="-1"
+          aria-label="Notebooks"
+          class="ui:flex ui:flex-1 ui:flex-col ui:overflow-clip ui:bg-sheet-2 ui:min-block-0 ui:min-inline-0"
+        >
+          <SettingsPage v-if="ui.page === 'settings'" :off="false" @command="run" />
+          <DiffPage v-else-if="ui.page === 'diff'" @command="run" />
+          <KeybindingsPage v-else-if="ui.page === 'keybindings'" :off="false" @command="run" />
+          <HomeLearn v-else-if="ui.page === 'learn'" :page="true" :mac="mac" @command="run" />
+          <HomeList v-else :now="now" :mac="mac" @command="run" />
+        </main>
+        <template #footer>
           <HomeStatus
             :root="daemon?.root ?? ''"
             :notebooks="home.notebooks.length"
@@ -193,8 +186,8 @@ onBeforeUnmount(() => {
             :loaded="home.loaded"
             @command="run"
           />
-        </div>
-      </div>
+        </template>
+      </AppShell>
       <Overlays />
       <Toasts
         :toasts="ui.toasts"

@@ -43,7 +43,9 @@ defineOptions({ inheritAttrs: false });
         :class="
           cn(
             'ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-transparent ui:bg-transparent ui:p-0 ui:text-muted ui:hover:bg-well ui:hover:text-fg ui:active:bg-grip ui:disabled:pointer-events-none ui:disabled:opacity-45 ui:aria-pressed:bg-side ui:aria-pressed:text-fg ui:motion-safe:transition-colors',
-            props.size === 'rail' ? 'ui:block-9 ui:inline-9' : 'ui:block-7 ui:inline-7',
+            props.size === 'rail'
+              ? 'ui:block-(--nimbo-band) ui:inline-(--nimbo-band)'
+              : 'ui:block-7 ui:inline-7',
             props.class,
           )
         "
