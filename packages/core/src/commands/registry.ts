@@ -23,6 +23,7 @@ import {
   cellOutputQuery,
   cellOutputs,
   cellOutputValue,
+  cellPatch,
   cellRevert,
   cellRun,
   cellSnapshot,
@@ -57,6 +58,7 @@ import {
   notebookRename,
   notebookRun,
   notebookSave,
+  notebookSearch,
   notebookSummary,
 } from "./notebook.js";
 import { languageLsp, languageRename, notebookBridge, notebookDiagnostics } from "./language.js";
@@ -115,6 +117,7 @@ export const commands: readonly AnyCommand[] = [
   notebookClearOutputs,
   notebookErrors,
   notebookGraph,
+  notebookSearch,
   notebookExport,
   notebookDiagnostics,
   notebookBridge,
@@ -122,6 +125,7 @@ export const commands: readonly AnyCommand[] = [
   cellAdd,
   cellGet,
   cellUpdate,
+  cellPatch,
   cellRevert,
   cellMarkReviewed,
   cellMove,
@@ -199,3 +203,36 @@ export function commandByName(name: string): AnyCommand | undefined {
 export function publicCommands(): readonly AnyCommand[] {
   return commands.filter((command) => !command.tags.internal);
 }
+
+/** Curated core commands exposed by default to coding agents via MCP and the built-in HTTP driver. */
+export const coreToolCommands: ReadonlySet<string> = new Set([
+  "workspace.info",
+  "notebook.create",
+  "notebook.open",
+  "notebook.get",
+  "notebook.save",
+  "notebook.run",
+  "notebook.errors",
+  "notebook.graph",
+  "notebook.search",
+  "notebook.diagnostics",
+  "notebook.bridge",
+  "cell.add",
+  "cell.get",
+  "cell.update",
+  "cell.patch",
+  "cell.move",
+  "cell.delete",
+  "cell.run",
+  "cell.outputs",
+  "cell.outputValue",
+  "cell.outputQuery",
+  "cell.snapshot",
+  "kernel.status",
+  "kernel.interrupt",
+  "kernel.restart",
+  "kernel.scope",
+  "packages.list",
+  "packages.add",
+  "secrets.list",
+]);

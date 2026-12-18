@@ -3584,6 +3584,97 @@
     }
   },
   {
+    "name": "notebook.search",
+    "description": "Search cell sources across an open notebook. Matches plain text or regex line by line and returns cell id, line, text and textHash.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "regex": {
+          "default": false,
+          "type": "boolean"
+        },
+        "caseSensitive": {
+          "default": false,
+          "type": "boolean"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["server", "client", "markdown"]
+          }
+        },
+        "maxMatches": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": ["notebook", "query"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cell": {
+                "type": "string",
+                "pattern": "^c_[0-9a-z]{6}$"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["server", "client", "markdown"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "text": {
+                "type": "string"
+              },
+              "textHash": {
+                "type": "string"
+              }
+            },
+            "required": ["cell", "type", "line", "text", "textHash"],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": ["matches", "truncated"],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "notebook.export",
     "description": "Export the notebook as HTML, Markdown, or a standalone .ts script. With app: true or format htmlApp, HTML omits code cells and chrome; format htmlCode omits outputs. Markdown and Mermaid render as static SVG in HTML with no scripts; secrets are redacted unless secrets.redactFiles is off.",
     "tags": {
@@ -5194,6 +5285,297 @@
         }
       },
       "required": ["cell"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "cell.patch",
+    "description": "Apply search-and-replace edits to a cell's source. Each edit requires a unique match unless replaceAll is true; pass base (textHash) to avoid overwriting concurrent edits.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell": {
+          "type": "string",
+          "pattern": "^c_[0-9a-z]{6}$"
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edits": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "oldText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "newText": {
+                "type": "string"
+              },
+              "replaceAll": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "required": ["oldText", "newText"]
+          }
+        }
+      },
+      "required": ["notebook", "cell", "edits"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cell": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^c_[0-9a-z]{6}$"
+            },
+            "type": {
+              "type": "string",
+              "enum": ["server", "client", "markdown"]
+            },
+            "source": {
+              "type": "string"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "meta": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "showBindings": {
+                  "type": "boolean"
+                },
+                "collapsed": {
+                  "type": "boolean"
+                },
+                "headingCollapsed": {
+                  "type": "boolean"
+                },
+                "outputsHidden": {
+                  "type": "boolean"
+                },
+                "outputView": {
+                  "type": "string",
+                  "enum": ["auto", "tree", "grid", "raw"]
+                },
+                "outputQuery": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": ["filter", "jsonpath"]
+                    },
+                    "query": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["mode", "query"],
+                  "additionalProperties": false
+                },
+                "outputHeight": {
+                  "type": "string",
+                  "enum": ["capped", "fit"]
+                },
+                "outputColumns": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "hidden": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "order": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "manual": {
+                  "type": "boolean"
+                },
+                "lastEdit": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "enum": ["user", "agent", "external"]
+                    },
+                    "client": {
+                      "type": "string",
+                      "enum": ["ui", "cli", "mcp", "file"]
+                    },
+                    "agent": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "review": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "previousSource": {
+                          "type": "string"
+                        },
+                        "previousType": {
+                          "type": "string",
+                          "enum": ["server", "client", "markdown"]
+                        },
+                        "lines": {
+                          "readOnly": true,
+                          "type": "array",
+                          "items": {
+                            "readOnly": true,
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "to": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["from", "to"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["previousSource", "previousType", "lines"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["by", "client", "at"],
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "status": {
+              "type": "string",
+              "enum": ["idle", "queued", "running", "ok", "error", "interrupted"]
+            },
+            "stale": {
+              "type": "boolean"
+            },
+            "staleWhy": {
+              "type": "string"
+            },
+            "lastExecution": {
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^x_[0-9a-z]{8}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["idle", "queued", "running", "ok", "error", "interrupted"]
+                    },
+                    "startedAt": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "durationMs": {
+                      "type": "number"
+                    },
+                    "hasError": {
+                      "type": "boolean"
+                    },
+                    "defines": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "requestedBy": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string",
+                          "enum": ["ui", "cli", "mcp", "file"]
+                        },
+                        "agent": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "status", "startedAt", "hasError", "defines"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["id", "type", "source", "index", "meta", "status", "stale", "lastExecution"],
+          "additionalProperties": false
+        },
+        "textHash": {
+          "type": "string"
+        },
+        "notice": {
+          "type": "string"
+        }
+      },
+      "required": ["cell", "textHash"],
       "additionalProperties": false
     }
   },

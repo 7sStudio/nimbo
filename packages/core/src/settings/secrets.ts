@@ -42,7 +42,7 @@ function quantifierSpan(
 }
 
 // A quantified group with a repetition quantifier inside at any group nesting depth (`(a+)+`, `((a)+)+`, `((a+))+`).
-function hasNestedQuantifier(source: string): boolean {
+export function hasNestedQuantifier(source: string): boolean {
   let inCharClass = false;
   const stack: { hasInnerQuantifier: boolean }[] = [];
   for (let i = 0; i < source.length; i += 1) {

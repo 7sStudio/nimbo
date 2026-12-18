@@ -7,7 +7,13 @@ import { expected } from "./fixtures/expected.js";
 import registryGolden from "./fixtures/registry.json" with { type: "json" };
 import { registryJsonSchema } from "./jsonSchema.js";
 import { notebookGet, notebookRun } from "./notebook.js";
-import { commandByName, commandNames, commands, publicCommands } from "./registry.js";
+import {
+  commandByName,
+  commandNames,
+  commands,
+  coreToolCommands,
+  publicCommands,
+} from "./registry.js";
 
 const tagged = (tag: "mutating" | "destructive" | "internal" | "streaming" | "idempotent") =>
   commands.filter((c) => c.tags[tag]).map((c) => c.name);
@@ -77,6 +83,7 @@ it("the tags mark the mutating commands", () => {
   const cells = [
     "cell.add",
     "cell.update",
+    "cell.patch",
     ...reviews,
     "cell.move",
     "cell.run",
@@ -162,6 +169,17 @@ describe("commandByName and publicCommands", () => {
       expected.filter((n) => !tagged("internal").includes(n)),
     );
   });
+
+  it("keeps coreToolCommands as a valid subset of public commands", () => {
+    const publicNames = new Set(publicCommands().map((c) => c.name));
+    expect(coreToolCommands.size).toBe(29);
+    for (const name of coreToolCommands) {
+      expect(publicNames.has(name), name).toBe(true);
+    }
+    expect(coreToolCommands.has("cell.patch")).toBe(true);
+    expect(coreToolCommands.has("notebook.search")).toBe(true);
+    expect(coreToolCommands.has("kernel.scope")).toBe(true);
+  });
 });
 
 describe("the defaults", () => {
@@ -196,6 +214,24 @@ describe("the defaults", () => {
     expect(commandByName("notebook.save")?.input.parse({ notebook: "d" })).toEqual({
       notebook: "d",
       force: false,
+    });
+    expect(
+      commandByName("cell.patch")?.input.parse({
+        notebook: "d",
+        cell: "c_a1b2c3",
+        edits: [{ oldText: "a", newText: "b" }],
+      }),
+    ).toEqual({
+      notebook: "d",
+      cell: "c_a1b2c3",
+      edits: [{ oldText: "a", newText: "b", replaceAll: false }],
+    });
+    expect(commandByName("notebook.search")?.input.parse({ notebook: "d", query: "foo" })).toEqual({
+      notebook: "d",
+      query: "foo",
+      regex: false,
+      caseSensitive: false,
+      maxMatches: 50,
     });
   });
 });
@@ -296,6 +332,33 @@ describe("the input schemas", () => {
     ).toBe(false);
     expect(notebookGet.output.shape.seq.safeParse(0).success).toBe(true);
     expect(notebookGet.output.shape.seq.safeParse(-1).success).toBe(false);
+    expect(
+      commandByName("cell.patch")?.input.safeParse({
+        notebook: "d",
+        cell: "c_a1b2c3",
+        edits: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      commandByName("cell.patch")?.input.safeParse({
+        notebook: "d",
+        cell: "c_a1b2c3",
+        edits: [{ oldText: "", newText: "x" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      commandByName("notebook.search")?.input.safeParse({
+        notebook: "d",
+        query: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      commandByName("notebook.search")?.input.safeParse({
+        notebook: "d",
+        query: "x",
+        maxMatches: 201,
+      }).success,
+    ).toBe(false);
   });
 
   it("matches the committed registry.json schema contract", () => {

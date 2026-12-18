@@ -65,6 +65,32 @@ export const cellUpdate = defineCommand({
   tags: { mutating: true, idempotent: true },
 });
 
+export const cellPatch = defineCommand({
+  name: "cell.patch",
+  description:
+    "Apply search-and-replace edits to a cell's source. Each edit requires a unique match unless replaceAll is true; pass base (textHash) to avoid overwriting concurrent edits.",
+  input: z.object({
+    ...ref,
+    base: z.string().min(1).optional(),
+    edits: z
+      .array(
+        z.object({
+          oldText: z.string().min(1),
+          newText: z.string(),
+          replaceAll: z.boolean().default(false),
+        }),
+      )
+      .min(1)
+      .max(20),
+  }),
+  output: z.object({
+    cell: Cell,
+    textHash: z.string(),
+    notice: z.string().optional(),
+  }),
+  tags: { mutating: true },
+});
+
 export const cellRevert = defineCommand({
   name: "cell.revert",
   description:

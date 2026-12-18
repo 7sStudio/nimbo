@@ -1,6 +1,7 @@
 // The notebook commands.
 import { z } from "zod";
 
+import { CellType } from "../model/cell.js";
 import { NotebookDiff, TextDiff } from "../model/gitDiff.js";
 import { CellId, ExecutionId, NotebookRef } from "../model/ids.js";
 import { Execution, RunParams } from "../model/execution.js";
@@ -175,6 +176,33 @@ export const notebookGraph = defineCommand({
         stale: z.boolean(),
       }),
     ),
+  }),
+});
+
+export const notebookSearch = defineCommand({
+  name: "notebook.search",
+  description:
+    "Search cell sources across an open notebook. Matches plain text or regex line by line and returns cell id, line, text and textHash.",
+  input: z.object({
+    notebook: NotebookRef,
+    query: z.string().min(1).max(500),
+    regex: z.boolean().default(false),
+    caseSensitive: z.boolean().default(false),
+    types: z.array(CellType).optional(),
+    maxMatches: z.number().int().min(1).max(200).default(50),
+  }),
+  output: z.object({
+    matches: z.array(
+      z.object({
+        cell: CellId,
+        type: CellType,
+        title: z.string().optional(),
+        line: z.number().int().positive(),
+        text: z.string(),
+        textHash: z.string(),
+      }),
+    ),
+    truncated: z.boolean(),
   }),
 });
 
