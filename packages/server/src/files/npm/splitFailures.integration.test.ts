@@ -19,8 +19,8 @@ import {
   manyModules,
   modulesOf,
   oddExports,
-  pause,
-  psSeconds,
+  waitAbort,
+  writeFresh,
 } from "../../fixtures/npmSplit.js";
 import { writeFiles } from "../../fixtures/packages.js";
 import { clearNpmCache } from "./cacheClear.js";
@@ -75,8 +75,7 @@ describe("a split bundle built again", () => {
       const chunkOf = (text: string) =>
         /\/npm\/own\/\.chunks\/([A-Z0-9]{8})\.js/.exec(text)?.[1] ?? "";
       const old = chunkOf(body(await modules.get("own")));
-      await pause(20);
-      await writeFile(ws.path("libs/own/v.js"), "export const v = 22;\n");
+      await writeFresh(ws.path("libs/own/v.js"), "export const v = 22;\n");
       expect(chunkOf(body(await modules.get("own")))).not.toBe(old);
       expect(body(await modules.get(`own/.chunks/${old}.js`))).toContain("v = 1");
       if (process.getuid?.() === 0) return; // root writes a read-only folder anyway
@@ -113,9 +112,6 @@ describe("a package's odd exports and names", () => {
       expect(deep.ok ? "" : deep.error?.message).toContain(
         "nests the conditions of a target deeper than 32",
       );
-      expect([psSeconds("1:02.50"), psSeconds("01:02:03"), psSeconds("2-00:00:01")]).toEqual([
-        62.5, 3723, 172_801,
-      ]);
     });
   });
 });
@@ -179,10 +175,13 @@ describe("a standalone build that fails, and names that differ by case", () => {
 describe("a split build stopped by its time limit alone", () => {
   it("is not marked in the cache: a later daemon with a normal limit splits the package", async () => {
     await withWorkspace(async (ws) => {
-      await writeFiles(ws, manyModules(200));
-      const hurried = await modulesOf(ws, { timeoutMs: 20 });
-      await hurried.get("many");
-      await hurried.get("many/m1"); // the same daemon does not try again at once
+      await writeFiles(ws, manyModules(5));
+      const hurried = await modulesOf(ws, {
+        timeoutMs: 150,
+        onLoad: ({ split, signal }) => (split ? waitAbort(signal) : undefined),
+      });
+      expect((await hurried.get("many")).ok).toBe(true);
+      expect((await hurried.get("many/m1")).ok).toBe(true); // the same daemon does not try again at once
       expect([hurried.noted("together"), hurried.noted("one by one")]).toEqual([1, 1]);
       expect(existsSync(join(hurried.root, ".nimbo/cache/npm/many@1.0.0/unsplit.json"))).toBe(
         false,

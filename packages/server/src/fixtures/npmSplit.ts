@@ -1,13 +1,12 @@
 // Fixture packages and probes for the tests of a package's split bundle at /npm/: /npm/ over a test
-// workspace with its builds counted from the log, packages of each shape the bundler meets, and the CPU the builds
-// spend, to tell a cancelled build from one left running.
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { mkdir, realpath } from "node:fs/promises";
+// workspace with its builds counted from the log, packages of each shape the bundler meets, and
+// deterministic mtime/abort helpers.
+import { mkdir, realpath, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Workspace } from "@jsnb/test-tools/workspace";
 
+import type { OnPackageLoad } from "../files/npm/cache.js";
 import type { NpmModule } from "../files/npm/npmModules.js";
 import { createNpmModules } from "../files/npm/npmModules.js";
 
@@ -18,7 +17,11 @@ type Logged = { readonly fields: Readonly<Record<string, unknown>>; readonly mes
 /** /npm/ over the workspace, with the daemon's cache folder, its builds counted from the log. */
 export async function modulesOf(
   ws: Workspace,
-  options: { readonly timeoutMs?: number; readonly concurrency?: number } = {},
+  options: {
+    readonly timeoutMs?: number;
+    readonly concurrency?: number;
+    readonly onLoad?: OnPackageLoad;
+  } = {},
 ) {
   const root = await realpath(ws.dir);
   await mkdir(join(root, ".nimbo/cache/npm"), { recursive: true }); // as the daemon makes it at its start
@@ -31,6 +34,7 @@ export async function modulesOf(
     {
       timeoutMs: options.timeoutMs ?? 30_000,
       ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
+      ...(options.onLoad === undefined ? {} : { onLoad: options.onLoad }),
       log: { info: note, warn: note },
     },
   );
@@ -157,63 +161,27 @@ export function slowPackage(count: number): Record<string, string> {
   return files;
 }
 
-/** Resolves once `holds()` is true, checked every 10 ms. */
-export async function until(holds: () => boolean): Promise<void> {
-  while (!holds()) await pause(10);
+/** Writes `content` to `path` and explicitly advances mtime so cache invalidation never races clock resolution. */
+export async function writeFresh(path: string, content: string): Promise<void> {
+  const before = (await stat(path).catch(() => undefined))?.mtimeMs ?? Date.now();
+  await writeFile(path, content);
+  const next = new Date(Math.max(Date.now(), before) + 2000);
+  await utimes(path, next, next);
 }
 
-export const pause = (ms: number): Promise<void> =>
-  new Promise((done) => {
-    setTimeout(done, ms);
-  });
-
-/** `ps`'s CPU time, `[DD-][HH:]MM:SS[.ss]` (macOS prints `M:SS.ss`, Linux's procps `[DD-]HH:MM:SS`), in seconds. */
-export function psSeconds(time: string): number {
-  const [days, clock = ""] = time.includes("-") ? time.split("-") : ["0", time];
-  const parts = clock.split(":").map(Number).reverse();
-  const [seconds = 0, minutes = 0, hours = 0] = parts;
-  return Number(days) * 86_400 + hours * 3600 + minutes * 60 + seconds;
-}
-
-/** The CPU seconds of the process `pid`: from /proc where there is one (clock ticks, finer than Linux's `ps`). */
-function cpuOf(pid: number): number {
-  try {
-    const fields =
-      readFileSync(`/proc/${String(pid)}/stat`, "utf8")
-        .split(") ")[1]
-        ?.split(" ") ?? [];
-    return (Number(fields[11]) + Number(fields[12])) / 100; // utime and stime, in USER_HZ ticks
-  } catch {
-    const time = execFileSync("ps", ["-o", "time=", "-p", String(pid)])
-      .toString()
-      .trim();
-    return time === "" ? 0 : psSeconds(time);
-  }
-}
-
-/** The CPU seconds of esbuild's service, this process's child. */
-function esbuildCpu(): number {
-  const lines = execFileSync("ps", ["-A", "-o", "pid=,ppid=,command="]).toString().split("\n");
-  return lines
-    .map((line) => line.trim().split(/\s+/))
-    .filter(
-      ([, ppid, command]) => Number(ppid) === process.pid && command?.includes("esbuild") === true,
-    )
-    .reduce((total, [pid = "0"]) => total + cpuOf(Number(pid)), 0);
-}
-
-/** This process's CPU seconds, where esbuild calls the bundler's plugin. */
-function ownCpu(): number {
-  const { user, system } = process.cpuUsage();
-  return (user + system) / 1e6;
-}
-
-/** The CPU seconds the builds spend (esbuild's service and this process, which runs the plugin) until `done`. */
-export async function buildCpuUntil(done: Promise<unknown>): Promise<number> {
-  const before = esbuildCpu() + ownCpu();
-  await done;
-  return esbuildCpu() + ownCpu() - before;
-}
+/** Resolves once `signal` aborts, holding an active esbuild plugin hook without burning CPU. */
+export const waitAbort = (signal: AbortSignal): Promise<void> =>
+  signal.aborted
+    ? Promise.resolve()
+    : new Promise((resolve) => {
+        signal.addEventListener(
+          "abort",
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+      });
 
 /**
  * `many` with `broken` more exported entries that do not build, none of which its main imports; with `deep`, each

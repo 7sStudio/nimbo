@@ -20,7 +20,14 @@ import {
   probeReadDirs,
   refusal,
 } from "./bundle.js";
-import type { BareImport, BuildQueue, CachedSpec, Resolver, Where } from "./cache.js";
+import type {
+  BareImport,
+  BuildQueue,
+  CachedSpec,
+  OnPackageLoad,
+  Resolver,
+  Where,
+} from "./cache.js";
 import {
   BuildTimedOut,
   bundleName,
@@ -76,6 +83,7 @@ export async function cachedBundle(
     },
     where.resolver,
     signal,
+    where.onLoad,
   );
   if (!built.ok) return built;
   const inputs = found.own ? (built.inputs ?? []) : undefined;
@@ -204,6 +212,7 @@ async function bundleGroup(
   pkg: GroupPackage,
   resolver: Resolver,
   signal: AbortSignal,
+  onLoad?: OnPackageLoad,
 ): Promise<Group> {
   const { folder, lookup } = pkg.found;
   const seen: Seen = { requires: [], imports: [], identities: new Map() };
@@ -211,7 +220,13 @@ async function bundleGroup(
   const specs = await Promise.all(
     pkg.subpaths.map((subpath) => entryOf(pkg.name, subpath, folder)),
   );
-  const mode = { split: true, linked: isLinkedPackage(folder), signal, entries: specs };
+  const mode = {
+    split: true,
+    linked: isLinkedPackage(folder),
+    signal,
+    entries: specs,
+    ...(onLoad === undefined ? {} : { onLoad }),
+  };
   const outdir = join(lookup, outName);
   const made = await buildUnder(
     {
@@ -269,6 +284,7 @@ type SplitSearch = {
   readonly resolver: Resolver;
   readonly signal: AbortSignal;
   readonly budget: SearchBudget;
+  readonly onLoad?: OnPackageLoad;
 };
 
 async function attemptSplit(pkg: GroupPackage, search: SplitSearch): Promise<Group | Error> {
@@ -277,7 +293,7 @@ async function attemptSplit(pkg: GroupPackage, search: SplitSearch): Promise<Gro
   }
   search.budget.trials -= 1;
   try {
-    const group = await bundleGroup(pkg, search.resolver, search.signal);
+    const group = await bundleGroup(pkg, search.resolver, search.signal, search.onLoad);
     return group.ok ? group : new Error("a file it reads is not one a page may load");
   } catch (error) {
     search.signal.throwIfAborted();
@@ -327,7 +343,11 @@ const withoutEntries = (pkg: GroupPackage, left: readonly string[]): string[] =>
 async function bundleGroupAround(
   pkg: GroupPackage,
   resolver: Resolver,
-  ctx: { readonly signal: AbortSignal; readonly budget: SearchBudget },
+  ctx: {
+    readonly signal: AbortSignal;
+    readonly budget: SearchBudget;
+    readonly onLoad?: OnPackageLoad;
+  },
 ): Promise<Group> {
   const search = { resolver, ...ctx };
   const first = await attemptSplit(pkg, search);
@@ -697,7 +717,11 @@ async function buildGroup(
   where.log.info(fields, "bundling a package's entries together for the page");
   const budget = { deadline: Date.now() + ctx.searchMs, trials: maxTrials };
   try {
-    const group = await bundleGroupAround(pkg, where.resolver, { signal, budget });
+    const group = await bundleGroupAround(pkg, where.resolver, {
+      signal,
+      budget,
+      ...(where.onLoad === undefined ? {} : { onLoad: where.onLoad }),
+    });
     if (!group.ok) {
       return { failed: "a file it reads is not one a page may load", timedOut: false };
     }

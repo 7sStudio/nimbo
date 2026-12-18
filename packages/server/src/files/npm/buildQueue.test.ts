@@ -1,8 +1,15 @@
 // The queue of /npm/'s builds: its bound, the requests of one key sharing a build, a build no one
 // waits for leaving the line or cancelled, and the limit measured from a build's start, not from the request.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuildTimedOut, createBuildQueue, createTurns, reasonOf } from "./cache.js";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 type Seen = { running: number; most: number; readonly cancelled: string[] };
 
@@ -46,11 +53,6 @@ function gated(seen: Seen) {
 
 const open = (): AbortSignal => new AbortController().signal;
 
-const pause = (ms: number): Promise<void> =>
-  new Promise((done) => {
-    setTimeout(done, ms);
-  });
-
 describe("the build queue's bound", () => {
   it("runs at most its bound at once, the rest in order, and one build per key however many ask", async () => {
     const seen: Seen = { running: 0, most: 0, cancelled: [] };
@@ -65,7 +67,7 @@ describe("the build queue's bound", () => {
     const shared = [queue("shared", counted, open()), queue("shared", counted, open())];
     const keys = Array.from({ length: 6 }, (_, at) => `k${String(at)}`);
     const others = keys.map((key) => queue(key, gate.work(key), open()));
-    await pause(20);
+    await vi.advanceTimersByTimeAsync(0);
     expect(turns.load()).toEqual({ running: 2, queued: 5 });
     gate.finish("built");
     expect(await Promise.all([...shared, ...others])).toEqual(
@@ -102,7 +104,7 @@ describe("the build queue's cancellation", () => {
     second.abort(new Error("second gone"));
     await expect(joined).rejects.toThrow("second gone");
     expect(seen.cancelled).toEqual(["running"]);
-    await pause(20);
+    await vi.advanceTimersByTimeAsync(0);
     expect([started, turns.load()]).toEqual([false, { running: 0, queued: 0 }]);
     expect(await queue("running", () => Promise.resolve("again"), open())).toBe("again");
   });
@@ -112,12 +114,27 @@ describe("the build queue's limit", () => {
   it("measures a build's limit from its start, not from the request that waited for its turn", async () => {
     const queue = createBuildQueue<string>(createTurns({ concurrency: 1, timeoutMs: 300 }));
     const takes = (ms: number) => (signal: AbortSignal) =>
-      Promise.race([pause(ms).then(() => `took ${String(ms)}`), abortion(signal)]);
-    const answers = await Promise.allSettled([
+      new Promise<string>((resolve, reject: (reason: Error) => void) => {
+        const timer = setTimeout(() => {
+          signal.removeEventListener("abort", onAbort);
+          resolve(`took ${String(ms)}`);
+        }, ms);
+        const onAbort = (): void => {
+          clearTimeout(timer);
+          reject(reasonOf(signal));
+        };
+        if (signal.aborted) onAbort();
+        else signal.addEventListener("abort", onAbort, { once: true });
+      });
+    const pending = Promise.allSettled([
       queue("a", takes(200), open()),
       queue("b", takes(200), open()), // 400 ms after its request, 200 after its start
       queue("c", takes(800), open()),
     ]);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(300);
+    const answers = await pending;
     expect(answers.map((answer) => answer.status)).toEqual(["fulfilled", "fulfilled", "rejected"]);
     const [, , late] = answers;
     expect(late.status === "rejected" ? late.reason : undefined).toBeInstanceOf(BuildTimedOut);

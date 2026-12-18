@@ -5,7 +5,7 @@
 // that build again, a stand-in for a Node built-in, a split build that fails falling back to entries built one by one,
 // the chunk path's refusals, and esbuild's work stopped once no request waits or the limit passed.
 import { existsSync } from "node:fs";
-import { rm, symlink, writeFile } from "node:fs/promises";
+import { rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { withWorkspace } from "@jsnb/test-tools/workspace";
@@ -15,15 +15,14 @@ import { npmPage } from "../../fixtures/npmPage.js";
 import {
   awkwardPackages,
   body,
-  buildCpuUntil,
   conditionalPackage,
   linkedPackage,
   manyModules,
   modulesOf,
-  pause,
   sharingPackages,
   slowPackage,
-  until,
+  waitAbort,
+  writeFresh,
 } from "../../fixtures/npmSplit.js";
 import { writeFiles } from "../../fixtures/packages.js";
 import { clearNpmCache } from "./cacheClear.js";
@@ -93,8 +92,7 @@ describe("a split bundle in the cache", () => {
       const modules = await modulesOf(ws);
       expect(body(await modules.get("own/b"))).toContain("/npm/own/.chunks/");
       expect(body(await modules.get("own"))).toContain("/npm/own/.chunks/");
-      await pause(20);
-      await writeFile(ws.path("libs/own/v.js"), "export const v = 2;\n");
+      await writeFresh(ws.path("libs/own/v.js"), "export const v = 2;\n");
       expect((await npmPage(modules.npm, ws.path("page")).load("/npm/own")).a).toBe(2);
       expect(modules.builds()).toBe(2);
       await npmPage(modules.npm, ws.path("old")).load("/npm/many");
@@ -164,31 +162,57 @@ describe("a chunk's path", () => {
 describe("a build no one waits for", () => {
   it("stops esbuild's work once every request went away, and once it runs past its limit", async () => {
     await withWorkspace(async (ws) => {
-      await writeFiles(ws, { ...slowPackage(8000), ...manyModules(2) });
+      await writeFiles(ws, { ...slowPackage(20), ...manyModules(2) });
       // One build at a time: a request for `many` gets its turn once the build before it has stopped.
-      const modules = await modulesOf(ws, { concurrency: 1 });
+      const entered = Promise.withResolvers<true>();
+      let cancelledByAbort = false;
+      let loadsAfterAbort = 0;
+      const modules = await modulesOf(ws, {
+        concurrency: 1,
+        onLoad: async ({ name, signal }) => {
+          if (name !== "slow") return;
+          if (cancelledByAbort) {
+            loadsAfterAbort += 1;
+            return;
+          }
+          entered.resolve(true);
+          await waitAbort(signal);
+          cancelledByAbort = signal.aborted;
+        },
+      });
       const gone = new AbortController();
       const answer = modules.npm("slow", gone.signal);
-      await until(() => modules.builds() === 1);
-      await pause(200); // esbuild is well into the build
+      await entered.promise;
       gone.abort(new Error("the client went away"));
       const next = modules.get("many");
-      const cancelled = await buildCpuUntil(next);
       expect([(await answer).ok, (await next).ok]).toEqual([false, true]);
-      expect(await buildCpuUntil(pause(300))).toBeLessThan(0.1); // nothing left running once its turn is free
+      expect([cancelledByAbort, loadsAfterAbort]).toEqual([true, 0]);
       expect(existsSync(join(modules.root, ".nimbo/cache/npm/slow@1.0.0/index.js"))).toBe(false);
-      const limited = await modulesOf(ws, { timeoutMs: 200, concurrency: 1 });
+
+      let timedOutLoads = 0;
+      const limited = await modulesOf(ws, {
+        timeoutMs: 100,
+        concurrency: 1,
+        onLoad: async ({ name, signal }) => {
+          if (name !== "slow") return;
+          timedOutLoads += 1;
+          await waitAbort(signal);
+        },
+      });
       const stopped = await limited.get("slow");
       expect(stopped.ok ? "" : stopped.error?.message).toBe(
-        "The page cannot load slow: its build ran past the limit of 0.2 s and was stopped.",
+        "The page cannot load slow: its build ran past the limit of 0.1 s and was stopped.",
       );
-      const again = limited.get("slow"); // the same package version: answered from memory, no build
-      expect(await buildCpuUntil(again)).toBeLessThan(0.1); // no split build tried again, no standalone one
-      const repeated = await again;
+      const loadsAfterTimeout = timedOutLoads;
+      const buildsAfterTimeout = limited.builds();
+      const repeated = await limited.get("slow"); // the same package version: answered from memory, no build
       expect(repeated.ok ? "" : repeated.error?.message).toContain("ran past the limit");
+      expect([timedOutLoads, limited.builds()]).toEqual([loadsAfterTimeout, buildsAfterTimeout]);
+
       await clearNpmCache(join(modules.root, ".nimbo/cache/npm")); // the limited daemon marked it unsplit
-      const whole = await buildCpuUntil(modules.get("slow"));
-      expect(cancelled).toBeLessThan(whole); // a build left running spends more CPU than a cancelled one
+      const plain = await modulesOf(ws, { concurrency: 1 });
+      expect((await plain.get("slow")).ok).toBe(true);
+      expect(existsSync(join(plain.root, ".nimbo/cache/npm/slow@1.0.0/index.js"))).toBe(true);
     });
-  }, 60_000); // writes 8000 modules and builds them three times
+  });
 });

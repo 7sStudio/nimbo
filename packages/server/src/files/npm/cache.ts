@@ -317,11 +317,21 @@ export type CachedSpec = {
   readonly siblings?: readonly string[];
 };
 
+type PackageLoadStep = {
+  readonly name: string;
+  readonly split: boolean;
+  readonly path: string;
+  readonly signal: AbortSignal;
+};
+
+export type OnPackageLoad = (step: PackageLoadStep) => Promise<void> | void;
+
 export type Where = {
   readonly cacheDir: string;
   readonly log: NoteLog;
   readonly resolver: Resolver;
   readonly cleared: Map<string, Promise<void>>;
+  readonly onLoad?: OnPackageLoad;
 };
 
 const currents = new Map<string, string>();

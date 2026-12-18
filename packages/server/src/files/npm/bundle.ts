@@ -26,7 +26,7 @@ import { context, transform } from "esbuild";
 import { z } from "zod";
 
 import { readRegularFile } from "../regularFile.js";
-import type { BareImport, Resolver } from "./cache.js";
+import type { BareImport, OnPackageLoad, Resolver } from "./cache.js";
 import { bareUrlOf } from "./cache.js";
 import type { Required } from "./commonJs.js";
 import {
@@ -658,6 +658,7 @@ export type Mode = {
   readonly linked: boolean;
   readonly signal: AbortSignal;
   readonly entries?: readonly string[];
+  readonly onLoad?: OnPackageLoad;
 };
 
 export type Bundling = {
@@ -871,6 +872,16 @@ export function packagePlugin(resolver: Resolver, pkg: Bundling, seen: Seen, mod
           until(signal, onRelative(builder, pkg, seen, resolver)),
         );
       }
+      if (mode.onLoad !== undefined) {
+        const hook = mode.onLoad;
+        builder.onLoad(
+          { filter: /.*/, namespace: "file" },
+          until(signal, async (args) => {
+            await hook({ name: pkg.name, split: mode.split, path: args.path, signal });
+            return signal.aborted ? { errors: [{ text: "the build was cancelled" }] } : undefined;
+          }),
+        );
+      }
       if (mode.linked) {
         builder.onLoad(
           { filter: /.*/, namespace: "file" },
@@ -997,6 +1008,7 @@ export async function bundlePackage(
   },
   resolver: Resolver,
   signal: AbortSignal,
+  onLoad?: OnPackageLoad,
 ): Promise<Bundled> {
   const { folder, lookup } = pkg.found;
   const seen: Seen = { requires: [], imports: [], identities: new Map() };
@@ -1014,6 +1026,7 @@ export async function bundlePackage(
       split: false,
       linked: isLinkedPackage(folder),
       signal,
+      ...(onLoad === undefined ? {} : { onLoad }),
     }),
   ];
   const entryPoints = [await entryOf(pkg.name, pkg.subpath, folder)];

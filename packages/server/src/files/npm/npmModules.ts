@@ -21,7 +21,7 @@ import { JsnbError, MissingPackage } from "@jsnb/core";
 
 import type { Built, Transformed } from "./bundle.js";
 import { buildFailure, createFreshness, latestModule, transformFile } from "./bundle.js";
-import type { CachedSpec, NoteLog, Resolver, Where } from "./cache.js";
+import type { CachedSpec, NoteLog, OnPackageLoad, Resolver, Where } from "./cache.js";
 import {
   BuildTimedOut,
   createBuildQueue,
@@ -128,6 +128,8 @@ export type NpmOptions = {
   /** How many builds run at once (defaultConcurrency). */
   readonly concurrency?: number;
   readonly log: NoteLog;
+  /** Optional hook invoked inside esbuild's package plugin when loading a package file. */
+  readonly onLoad?: OnPackageLoad;
 };
 
 /**
@@ -176,7 +178,13 @@ export function createNpmModules(
     if (!made.ok) throw new Refused();
     return made;
   });
-  const cache: Where = { cacheDir: where.cacheDir, log: options.log, resolver, cleared: new Map() };
+  const cache: Where = {
+    cacheDir: where.cacheDir,
+    log: options.log,
+    resolver,
+    cleared: new Map(),
+    ...(options.onLoad === undefined ? {} : { onLoad: options.onLoad }),
+  };
   const groups = createGroups(cache, createBuildQueue(turns), options.timeoutMs / 2);
   const failedAlone = createFailures(root);
 
