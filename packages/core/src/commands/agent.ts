@@ -3,11 +3,13 @@ import { z } from "zod";
 
 import {
   AgentMention,
+  AgentMode,
   AgentModelInfo,
   AgentNotebookState,
   AgentProviderId,
   AgentProviderInfo,
   AgentScope,
+  AgentSelection,
   AgentToolMode,
 } from "../model/agent.js";
 import { CellId, NotebookRef } from "../model/ids.js";
@@ -52,12 +54,14 @@ export const agentPrompt = defineCommand({
     notebook: NotebookRef,
     prompt: z.string().min(1),
     cell: CellId.optional(),
+    selection: AgentSelection.optional(),
     provider: AgentProviderId.optional(),
     model: z.string().min(1).optional(),
     effort: z.string().min(1).optional(),
     mentions: z.array(AgentMention).readonly().optional(),
     scope: AgentScope.optional(),
     tools: AgentToolMode.optional(),
+    mode: AgentMode.optional(),
   }),
   output: z.object({
     runId: z.string(),

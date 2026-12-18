@@ -11084,6 +11084,111 @@
                 "type": "string",
                 "pattern": "^c_[0-9a-z]{6}$"
               },
+              "selection": {
+                "readOnly": true,
+                "type": "object",
+                "properties": {
+                  "cell": {
+                    "type": "string",
+                    "pattern": "^c_[0-9a-z]{6}$"
+                  },
+                  "startLine": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "endLine": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "startCol": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "endCol": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50000
+                  }
+                },
+                "required": ["cell", "startLine", "endLine", "text"],
+                "additionalProperties": false
+              },
+              "mentions": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "cell"
+                        },
+                        "cell": {
+                          "type": "string",
+                          "pattern": "^c_[0-9a-z]{6}$"
+                        }
+                      },
+                      "required": ["kind", "cell"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "variable"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": ["kind", "name"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "file"
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": ["kind", "path"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "errors"
+                        }
+                      },
+                      "required": ["kind"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["agent", "plan", "ask"]
+              },
               "provider": {
                 "type": "string",
                 "enum": [
@@ -11218,6 +11323,42 @@
           "type": "string",
           "pattern": "^c_[0-9a-z]{6}$"
         },
+        "selection": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "cell": {
+              "type": "string",
+              "pattern": "^c_[0-9a-z]{6}$"
+            },
+            "startLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "endLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "startCol": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "endCol": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50000
+            }
+          },
+          "required": ["cell", "startLine", "endLine", "text"]
+        },
         "provider": {
           "type": "string",
           "enum": ["claude", "antigravity", "cursor", "codex", "gemini", "opencode", "grok", "http"]
@@ -11276,6 +11417,16 @@
                   }
                 },
                 "required": ["kind", "path"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "errors"
+                  }
+                },
+                "required": ["kind"]
               }
             ]
           }
@@ -11287,6 +11438,10 @@
         "tools": {
           "type": "string",
           "enum": ["core", "all"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["agent", "plan", "ask"]
         }
       },
       "required": ["notebook", "prompt"]

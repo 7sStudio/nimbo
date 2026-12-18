@@ -21,6 +21,21 @@ export type AgentScope = z.infer<typeof AgentScope>;
 export const AgentToolMode = z.enum(["core", "all"]);
 export type AgentToolMode = z.infer<typeof AgentToolMode>;
 
+export const AgentMode = z.enum(["agent", "plan", "ask"]);
+export type AgentMode = z.infer<typeof AgentMode>;
+
+export const AgentSelection = z
+  .object({
+    cell: CellId,
+    startLine: z.number().int().min(1),
+    endLine: z.number().int().min(1),
+    startCol: z.number().int().min(1).optional(),
+    endCol: z.number().int().min(1).optional(),
+    text: z.string().min(1).max(50_000),
+  })
+  .readonly();
+export type AgentSelection = z.infer<typeof AgentSelection>;
+
 export const AgentProviderInfo = z
   .object({
     id: AgentProviderId,
@@ -49,6 +64,7 @@ export const AgentMention = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("cell"), cell: CellId }),
   z.object({ kind: z.literal("variable"), name: z.string().min(1) }),
   z.object({ kind: z.literal("file"), path: z.string().min(1) }),
+  z.object({ kind: z.literal("errors") }),
 ]);
 export type AgentMention = z.infer<typeof AgentMention>;
 
@@ -72,6 +88,9 @@ export const AgentTurn = z
     id: z.string(),
     prompt: z.string(),
     cell: CellId.optional(),
+    selection: AgentSelection.optional(),
+    mentions: z.array(AgentMention).readonly().optional(),
+    mode: AgentMode.optional(),
     provider: AgentProviderId,
     model: z.string().optional(),
     effort: z.string().optional(),

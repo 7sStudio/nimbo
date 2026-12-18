@@ -247,6 +247,53 @@ describe("the input schemas", () => {
         tools: "unsafe",
       }).success,
     ).toBe(false);
+    expect(
+      commandByName("agent.prompt")?.input.safeParse({
+        notebook: "d",
+        prompt: "refactor selection",
+        mode: "plan",
+        mentions: [{ kind: "errors" }],
+        selection: {
+          cell: "c_a1b2c3",
+          startLine: 2,
+          endLine: 4,
+          startCol: 1,
+          endCol: 12,
+          text: "const x = 1;",
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      commandByName("agent.prompt")?.input.safeParse({
+        notebook: "d",
+        prompt: "bad mode",
+        mode: "yolo",
+      }).success,
+    ).toBe(false);
+    expect(
+      commandByName("agent.prompt")?.input.safeParse({
+        notebook: "d",
+        prompt: "bad selection",
+        selection: {
+          cell: "c_a1b2c3",
+          startLine: 0,
+          endLine: 1,
+          text: "x",
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      commandByName("agent.prompt")?.input.safeParse({
+        notebook: "d",
+        prompt: "oversized selection",
+        selection: {
+          cell: "c_a1b2c3",
+          startLine: 1,
+          endLine: 1,
+          text: "x".repeat(50_001),
+        },
+      }).success,
+    ).toBe(false);
     expect(notebookGet.output.shape.seq.safeParse(0).success).toBe(true);
     expect(notebookGet.output.shape.seq.safeParse(-1).success).toBe(false);
   });
