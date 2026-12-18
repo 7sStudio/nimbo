@@ -9,9 +9,17 @@ const screens = [
   { name: "large", viewport: { width: 2560, height: 1440 } },
 ] as const;
 
+const inCi =
+  process.env.CI !== undefined &&
+  process.env.CI !== "" &&
+  process.env.CI !== "false" &&
+  process.env.CI !== "0";
+
 export default defineConfig({
   testMatch: ["packages/*/e2e/**/*.spec.ts", "tools/test/**/*.e2e.ts"],
   fullyParallel: true,
+  // cap parallel workers on 2-vCPU CI runners so Chromium + daemon + kernel processes do not oversubscribe
+  ...(inCi ? { workers: 2 } : {}),
   retries: 1,
   reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
   // baselines live beside each spec, one folder per spec, one file per step and screen

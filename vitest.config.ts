@@ -89,13 +89,24 @@ const sharedWorker = new Set([
   "style-gate",
 ]);
 
+/** Projects that spawn real child processes (daemons, kernels, browsers) and need a 30 s hang guard on CI. */
+const processSpawning = new Set(["server", "kernel-node"]);
+const isProcessSpawning = (name: string) =>
+  processSpawning.has(name) || name.endsWith(":integration");
+
+const inCi =
+  process.env.CI !== undefined &&
+  process.env.CI !== "" &&
+  process.env.CI !== "false" &&
+  process.env.CI !== "0";
+
 const baseOf = (p: Project) => ({
   name: p.name,
   root: p.root,
   include: [...includeOf(p)],
   exclude: [...excludeOf(p)],
-  // a built entry's tests start real processes (daemons, installers, browsers), which a loaded machine starts slowly
-  testTimeout: p.name.endsWith(":integration") ? 30_000 : 10_000,
+  // process-spawning projects (daemons, kernels, installers, browsers) start slowly on loaded CI runners
+  testTimeout: isProcessSpawning(p.name) ? 30_000 : 10_000,
   // transformed modules are kept on disk (node_modules/.vite/vitest) and reused by the next run and the second vitest
   // process of the unit stage: transforming the client alone took 32 s a run
   fsModuleCache: true,
@@ -151,6 +162,8 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
     fsModuleCache: true,
+    // cap worker concurrency on 2-vCPU CI runners without slowing down local runs
+    ...(inCi ? { maxWorkers: 2 } : {}),
     projects: projects.map(perProject),
     coverage: {
       provider: "v8",
