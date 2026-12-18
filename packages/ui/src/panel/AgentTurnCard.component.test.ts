@@ -1,7 +1,7 @@
-import type { AgentTurn, CellId } from "@jsnb/core";
+import type { AgentProviderInfo, AgentTurn, CellId } from "@jsnb/core";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { h, nextTick } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 
 import type { CellDisplayMeta } from "../agent/cellMeta.js";
 import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
@@ -52,49 +52,78 @@ function makeTurn(patch: Partial<AgentTurn> = {}): AgentTurn {
   };
 }
 
-function mountCard(props: InstanceType<typeof AgentTurnCard>["$props"]) {
-  return mount(
-    {
-      render: () => h(TooltipProvider, {}, { default: () => [h(AgentTurnCard, props)] }),
+type CardMountOptions = {
+  readonly turn: AgentTurn;
+  readonly renderMarkdown: ((source: string) => string) | null;
+  readonly cellMetaById?: ReadonlyMap<CellId, CellDisplayMeta>;
+  readonly diffSummaryById?: ReadonlyMap<CellId, string>;
+  readonly otherProviders?: readonly AgentProviderInfo[];
+  readonly running?: boolean;
+  readonly readOnly?: boolean;
+  readonly onJumpCell?: (cell: CellId) => void;
+  readonly onOpenDiff?: (cell: CellId) => void;
+  readonly onImplementPlan?: () => void;
+};
+
+function mountCard(initial: CardMountOptions) {
+  const turn = ref<AgentTurn>(initial.turn);
+  const running = ref<boolean>(initial.running ?? false);
+
+  const Host = defineComponent({
+    setup() {
+      return () =>
+        h(
+          TooltipProvider,
+          {},
+          {
+            default: () => [
+              h(AgentTurnCard, {
+                turn: turn.value,
+                renderMarkdown: initial.renderMarkdown,
+                cellMetaById: initial.cellMetaById ?? cellMeta,
+                ...(initial.diffSummaryById === undefined
+                  ? {}
+                  : { diffSummaryById: initial.diffSummaryById }),
+                otherProviders: initial.otherProviders ?? [],
+                running: running.value,
+                readOnly: initial.readOnly ?? false,
+                ...(initial.onJumpCell === undefined ? {} : { onJumpCell: initial.onJumpCell }),
+                ...(initial.onOpenDiff === undefined ? {} : { onOpenDiff: initial.onOpenDiff }),
+                ...(initial.onImplementPlan === undefined
+                  ? {}
+                  : { onImplementPlan: initial.onImplementPlan }),
+              }),
+            ],
+          },
+        );
     },
-    { attachTo: document.body },
-  );
+  });
+
+  const wrapper = mount(Host, { attachTo: document.body });
+  return { wrapper, turn, running };
 }
 
 describe("AgentTurnCard", () => {
   it("memoizes markdown rendering across unrelated prop updates for the same (turn.id, turn.text)", async () => {
     const renderer = vi.fn((source: string) => `<p>${source}</p>`);
-    const turn = makeTurn({ id: "t_memo", text: "Memoized markdown body" });
+    const initialTurn = makeTurn({ id: "t_memo", text: "Memoized markdown body" });
 
-    const wrapper = mount(AgentTurnCard, {
-      props: {
-        turn,
-        renderMarkdown: renderer,
-        cellMetaById: cellMeta,
-        otherProviders: [],
-        running: false,
-        readOnly: false,
-      },
-      global: {
-        stubs: { Tip: true },
-      },
+    const { wrapper, turn, running } = mountCard({
+      turn: initialTurn,
+      renderMarkdown: renderer,
     });
 
     expect(renderer).toHaveBeenCalledTimes(1);
     expect(wrapper.get('[data-part="agent-response"]').html()).toContain("Memoized markdown body");
 
     // Re-rendering with a new turn reference carrying identical (id, text) does NOT re-parse markdown.
-    await wrapper.setProps({
-      turn: { ...turn },
-      running: true,
-    });
+    turn.value = { ...initialTurn };
+    running.value = true;
     await nextTick();
     expect(renderer).toHaveBeenCalledTimes(1);
 
     // Updating turn.text re-parses exactly once.
-    await wrapper.setProps({
-      turn: { ...turn, text: "Updated markdown body" },
-    });
+    turn.value = { ...initialTurn, text: "Updated markdown body" };
     await nextTick();
     expect(renderer).toHaveBeenCalledTimes(2);
     expect(wrapper.get('[data-part="agent-response"]').html()).toContain("Updated markdown body");
@@ -119,13 +148,9 @@ describe("AgentTurnCard", () => {
     });
 
     const onJump = vi.fn();
-    const wrapper = mountCard({
+    const { wrapper } = mountCard({
       turn,
       renderMarkdown: (s: string) => `<p>${s}</p>`,
-      cellMetaById: cellMeta,
-      otherProviders: [],
-      running: false,
-      readOnly: false,
       onJumpCell: onJump,
     });
 
@@ -148,13 +173,9 @@ describe("AgentTurnCard", () => {
 
   it("renders Implement plan action on completed plan turns and emits implementPlan", async () => {
     const onImplement = vi.fn();
-    const wrapper = mountCard({
+    const { wrapper } = mountCard({
       turn: makeTurn({ mode: "plan", status: "ok", text: "1. Edit cell 1\n2. Run all" }),
       renderMarkdown: (s: string) => `<p>${s}</p>`,
-      cellMetaById: cellMeta,
-      otherProviders: [],
-      running: false,
-      readOnly: false,
       onImplementPlan: onImplement,
     });
 
@@ -173,14 +194,10 @@ describe("AgentTurnCard", () => {
     const onDiff = vi.fn();
     const diffSummaries = new Map<CellId, string>([["c_2", "+4/-1"]]);
 
-    const wrapper = mountCard({
+    const { wrapper } = mountCard({
       turn: makeTurn({ changedCells: ["c_1", "c_2"] }),
       renderMarkdown: (s: string) => `<p>${s}</p>`,
-      cellMetaById: cellMeta,
       diffSummaryById: diffSummaries,
-      otherProviders: [],
-      running: false,
-      readOnly: false,
       onJumpCell: onJump,
       onOpenDiff: onDiff,
     });
