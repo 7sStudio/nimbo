@@ -287,17 +287,29 @@ suite(`a headless browser that hangs at start${skipped}`, { timeout: 150_000 }, 
   });
 });
 
-/** The pids of renderer children belonging to any browser in `browserPids`. */
+/** The pids of renderer descendants belonging to any browser in `browserPids` (walks through Linux zygotes). */
 function renderersOf(browserPids: readonly number[]): number[] {
   if (browserPids.length === 0) return [];
-  const parents = new Set(browserPids);
-  return execFileSync("ps", ["-axww", "-o", "pid=,ppid=,args="], { encoding: "utf8" })
+  const rows = execFileSync("ps", ["-axww", "-o", "pid=,ppid=,args="], { encoding: "utf8" })
     .split("\n")
     .flatMap((line) => {
-      if (!line.includes("--type=renderer")) return [];
-      const [pid, ppid] = line.trim().split(/\s+/u);
-      return parents.has(Number(ppid)) ? [Number(pid)] : [];
+      const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line);
+      return match ? [{ pid: Number(match[1]), ppid: Number(match[2]), args: match[3] ?? "" }] : [];
     });
+  const family = new Set(browserPids);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const row of rows) {
+      if (family.has(row.ppid) && !family.has(row.pid)) {
+        family.add(row.pid);
+        grew = true;
+      }
+    }
+  }
+  return rows
+    .filter((row) => family.has(row.pid) && row.args.includes("--type=renderer"))
+    .map((row) => row.pid);
 }
 
 function processAlive(pid: number): boolean {
