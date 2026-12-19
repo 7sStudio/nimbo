@@ -1,9 +1,21 @@
-import type { AgentMode, AgentScope, AgentToolMode } from "@jsnb/core";
+import type { AgentMode, AgentProviderId, AgentScope, AgentToolMode } from "@jsnb/core";
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineComponent, nextTick, ref } from "vue";
 
 import AgentModeMenu from "./AgentModeMenu.vue";
+
+type MenuProvider = {
+  readonly id: AgentProviderId;
+  readonly name: string;
+  readonly kind: "cli" | "http";
+  readonly mcpConfigured?: boolean;
+};
+
+type MenuModel = {
+  readonly id: string;
+  readonly label: string;
+};
 
 let uiRoot: HTMLDivElement | null = null;
 
@@ -22,6 +34,12 @@ function mountMenu(initial?: {
   mode?: AgentMode;
   scope?: AgentScope;
   tools?: AgentToolMode;
+  providers?: readonly MenuProvider[];
+  provider?: AgentProviderId | null;
+  models?: readonly MenuModel[];
+  model?: string | null;
+  efforts?: readonly string[];
+  effort?: string | null;
   mcpConnected?: boolean;
   isCliFallback?: boolean;
   canAutoInstallMcp?: boolean;
@@ -29,6 +47,9 @@ function mountMenu(initial?: {
   const mode = ref<AgentMode>(initial?.mode ?? "agent");
   const scope = ref<AgentScope>(initial?.scope ?? "notebook");
   const tools = ref<AgentToolMode>(initial?.tools ?? "core");
+  const provider = ref<AgentProviderId | null>(initial?.provider ?? null);
+  const model = ref<string | null>(initial?.model ?? null);
+  const effort = ref<string | null>(initial?.effort ?? null);
   let mcpClicks = 0;
 
   const Host = defineComponent({
@@ -38,6 +59,12 @@ function mountMenu(initial?: {
         mode,
         scope,
         tools,
+        provider,
+        model,
+        effort,
+        providers: initial?.providers ?? [],
+        models: initial?.models ?? [],
+        efforts: initial?.efforts ?? [],
         mcpConnected: initial?.mcpConnected ?? true,
         isCliFallback: initial?.isCliFallback ?? false,
         canAutoInstallMcp: initial?.canAutoInstallMcp ?? false,
@@ -51,6 +78,12 @@ function mountMenu(initial?: {
         v-model:mode="mode"
         v-model:scope="scope"
         v-model:tools="tools"
+        v-model:provider="provider"
+        v-model:model="model"
+        v-model:effort="effort"
+        :providers="providers"
+        :models="models"
+        :efforts="efforts"
         :mcp-connected="mcpConnected"
         :is-cli-fallback="isCliFallback"
         :can-auto-install-mcp="canAutoInstallMcp"
@@ -60,7 +93,7 @@ function mountMenu(initial?: {
   });
 
   const wrapper = mount(Host, { attachTo: uiRoot ?? document.body });
-  return { wrapper, mode, scope, tools, getMcpClicks: () => mcpClicks };
+  return { wrapper, mode, scope, tools, provider, model, effort, getMcpClicks: () => mcpClicks };
 }
 
 describe("AgentModeMenu", () => {
@@ -152,6 +185,52 @@ describe("AgentModeMenu", () => {
     await flushPromises();
     await nextTick();
     expect(document.body.querySelector('[data-part="agent-mode-popover"]')).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it("renders unified 2-level Engine & model submenus (Provider, Model, Effort) with section explanations and checkmarks", async () => {
+    const { wrapper } = mountMenu({
+      provider: "claude",
+      model: "sonnet",
+      effort: "high",
+      providers: [
+        { id: "claude", name: "Claude Code", kind: "cli", mcpConfigured: true },
+        { id: "codex", name: "Codex", kind: "cli", mcpConfigured: false },
+      ],
+      models: [
+        { id: "sonnet", label: "Sonnet" },
+        { id: "opus", label: "Opus" },
+      ],
+      efforts: ["low", "medium", "high"],
+      mcpConnected: true,
+    });
+
+    const trigger = wrapper.get('[data-part="agent-mode-trigger"]');
+    expect(trigger.text()).toContain("Agent · Claude Code · Sonnet");
+
+    await trigger.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    await nextTick();
+
+    const popover = document.body.querySelector<HTMLElement>('[data-part="agent-mode-popover"]');
+    expect(popover?.textContent).toContain("How the agent acts on this notebook");
+    expect(popover?.textContent).toContain("CLI or API provider, model, and reasoning depth");
+    expect(popover?.textContent).toContain("Where the agent may read files or run commands");
+    expect(popover?.textContent).toContain("Which notebook commands the agent can invoke");
+
+    const providerSub = document.body.querySelector<HTMLElement>(
+      '[data-part="agent-provider-subtrigger"]',
+    );
+    const modelSub = document.body.querySelector<HTMLElement>(
+      '[data-part="agent-model-subtrigger"]',
+    );
+    const effortSub = document.body.querySelector<HTMLElement>(
+      '[data-part="agent-effort-subtrigger"]',
+    );
+    expect(providerSub?.textContent).toContain("Claude Code");
+    expect(modelSub?.textContent).toContain("Sonnet");
+    expect(effortSub?.textContent).toContain("High");
 
     wrapper.unmount();
   });

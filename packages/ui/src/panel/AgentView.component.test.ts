@@ -132,50 +132,58 @@ describe("AgentView header", () => {
 });
 
 describe("AgentView dynamic effort picker", () => {
-  it("shows, updates, preserves/resets, and hides the Effort select per selected model", async () => {
+  it("shows, updates, preserves/resets, and hides the Effort submenu inside AgentModeMenu per selected model", async () => {
     const { wrapper, agent } = setupAgentPanel({ selectedModel: null });
     await flushPromises();
 
-    // Ambiguous Default across multiple models: no effort select shown.
+    // No native footer <select> clutter exists.
+    expect(wrapper.find('[data-part="agent-provider-select"]').exists()).toBe(false);
+    expect(wrapper.find('[data-part="agent-model-select"]').exists()).toBe(false);
     expect(wrapper.find('[data-part="agent-effort-select"]').exists()).toBe(false);
+
+    // Ambiguous Default across multiple models: no effort submenu shown.
+    const trigger = wrapper.get('[data-part="agent-mode-trigger"]');
+    await trigger.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    await nextTick();
+    expect(document.body.querySelector('[data-part="agent-effort-subtrigger"]')).toBeNull();
     expect(agent.selectedEffort).toBeNull();
 
-    // Select sonnet -> effort select appears with Low, Medium, High, defaulting to Medium.
-    await wrapper.get('[data-part="agent-model-select"]').setValue("sonnet");
+    // Select sonnet -> effort submenu appears with Low, Medium, High, defaulting to Medium.
+    agent.selectedModel = "sonnet";
     await nextTick();
-    const effortSelect = wrapper.get('[data-part="agent-effort-select"]');
-    expect(effortSelect.findAll("option").map((o) => o.text())).toEqual(["Low", "Medium", "High"]);
+    const effortSub = document.body.querySelector('[data-part="agent-effort-subtrigger"]');
+    expect(effortSub).not.toBeNull();
+    expect(effortSub?.textContent).toContain("Medium");
+    expect(agent.availableEfforts).toEqual(["low", "medium", "high"]);
     expect(agent.selectedEffort).toBe("medium");
 
     // Change effort to high.
-    await effortSelect.setValue("high");
+    agent.setEffort("high");
     await nextTick();
     expect(agent.selectedEffort).toBe("high");
+    expect(effortSub?.textContent).toContain("High");
 
     // Switch to opus (supports max) -> keeps valid "high", then allows selecting "max".
-    await wrapper.get('[data-part="agent-model-select"]').setValue("opus");
+    agent.selectedModel = "opus";
     await nextTick();
     expect(agent.selectedEffort).toBe("high");
-    expect(
-      wrapper
-        .get('[data-part="agent-effort-select"]')
-        .findAll("option")
-        .map((o) => o.text()),
-    ).toEqual(["Low", "Medium", "High", "Max"]);
+    expect(agent.availableEfforts).toEqual(["low", "medium", "high", "max"]);
 
-    await wrapper.get('[data-part="agent-effort-select"]').setValue("max");
+    agent.setEffort("max");
     await nextTick();
     expect(agent.selectedEffort).toBe("max");
+    expect(effortSub?.textContent).toContain("Max");
 
     // Switch to sonnet-fast (no "max" effort, no prior saved choice) -> resets to its defaultEffort ("medium").
-    await wrapper.get('[data-part="agent-model-select"]').setValue("sonnet-fast");
+    agent.selectedModel = "sonnet-fast";
     await nextTick();
     expect(agent.selectedEffort).toBe("medium");
 
-    // Switch to haiku (no efforts supported) -> hides effort select and clears selectedEffort.
-    await wrapper.get('[data-part="agent-model-select"]').setValue("haiku");
+    // Switch to haiku (no efforts supported) -> hides effort submenu and clears selectedEffort.
+    agent.selectedModel = "haiku";
     await nextTick();
-    expect(wrapper.find('[data-part="agent-effort-select"]').exists()).toBe(false);
+    expect(document.body.querySelector('[data-part="agent-effort-subtrigger"]')).toBeNull();
     expect(agent.selectedEffort).toBeNull();
   });
 
@@ -212,6 +220,7 @@ describe("AgentView slash command menu", () => {
     expect(commands).toContain("/explain");
     expect(commands).toContain("/run");
     expect(commands).toContain("/new");
+    expect(commands).toContain("/clear");
 
     // Escape dismisses the menu.
     await textarea.trigger("keydown", { key: "Escape" });
@@ -233,7 +242,7 @@ describe("AgentView slash command menu", () => {
     expect(textarea.element.value).toBe("");
     expect(wrapper.get('[data-part="agent-slash-notice"]').text()).toContain("Max");
 
-    // "/new" resets conversation and clears input.
+    // "/new" and "/clear" reset conversation and clear input + queue.
     const resetSpy = vi.spyOn(agent, "reset").mockResolvedValue();
     await textarea.setValue("/new");
     await nextTick();
@@ -242,12 +251,27 @@ describe("AgentView slash command menu", () => {
     expect(resetSpy).toHaveBeenCalledTimes(1);
     expect(textarea.element.value).toBe("");
 
-    // "/model" focuses the model selector.
-    await textarea.setValue("/model");
+    agent.enqueuePrompt({ text: "queued item" });
+    await textarea.setValue("/clear");
     await nextTick();
     await textarea.trigger("keydown", { key: "Enter" });
     await nextTick();
-    expect(document.activeElement).toBe(wrapper.get('[data-part="agent-model-select"]').element);
+    expect(resetSpy).toHaveBeenCalledTimes(2);
+    expect(agent.queuedPrompts).toEqual([]);
+    expect(textarea.element.value).toBe("");
+
+    // "/model" opens the unified AgentModeMenu popover.
+    await textarea.setValue("/model");
+    await nextTick();
+    await textarea.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    await nextTick();
+    expect(document.body.querySelector('[data-part="agent-mode-popover"]')).not.toBeNull();
+    document.body
+      .querySelector('[data-part="agent-mode-popover"]')
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    await nextTick();
 
     // "/explain" attaches the selected cell and fills the explain prompt.
     ui.select("c_1");
@@ -549,7 +573,7 @@ describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA",
     await flushPromises();
 
     const trigger = wrapper.get('[data-part="agent-mode-trigger"]');
-    expect(trigger.text()).toContain("Agent · Notebook · Safe");
+    expect(trigger.text()).toContain("Agent · Claude Code");
     expect(agent.selectedTools).toBe("core");
 
     await trigger.trigger("keydown", { key: "Enter" });
@@ -565,13 +589,13 @@ describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA",
     await flushPromises();
     await nextTick();
     expect(agent.selectedTools).toBe("all");
-    expect(trigger.text()).toContain("Agent · Notebook · Full");
+    expect(trigger.text()).toContain("Agent · Claude Code · Full");
 
     coreRadio?.click();
     await flushPromises();
     await nextTick();
     expect(agent.selectedTools).toBe("core");
-    expect(trigger.text()).toContain("Agent · Notebook · Safe");
+    expect(trigger.text()).toContain("Agent · Claude Code");
   });
 
   it("keeps @label inline in draft when picking an @mention and wires combobox ARIA attributes", async () => {

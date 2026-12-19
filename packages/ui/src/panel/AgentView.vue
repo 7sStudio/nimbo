@@ -53,7 +53,6 @@ import type { SlashCommandIcon } from "./AgentSlashMenu.vue";
 import AgentSlashMenu from "./AgentSlashMenu.vue";
 import AgentTurnCard from "./AgentTurnCard.vue";
 import { loadAgentMarkdown } from "./agentMarkdown";
-import ProviderIcon from "./ProviderIcon.vue";
 import { rowAction, rowButton, wordButton } from "./rows";
 import type { MentionCandidate, MentionGroup, MentionToken } from "./useMentionPicker";
 import {
@@ -113,7 +112,7 @@ const names = useCellNames();
 
 const draft = ref("");
 const input = ref<HTMLTextAreaElement | null>(null);
-const modelSelect = ref<HTMLSelectElement | null>(null);
+const modeMenu = ref<{ openMenu: () => void; focusTrigger: () => void } | null>(null);
 const timeline = ref<HTMLElement | null>(null);
 const renderMarkdown = shallowRef<((source: string) => string) | null>(null);
 
@@ -460,7 +459,15 @@ const filteredSlashCommands = computed<readonly SlashCommandCandidate[]>(() => {
       command: "/new",
       description: "Start a new conversation",
       icon: "new",
-      searchText: "new reset clear conversation",
+      searchText: "new reset fresh conversation",
+      action: { kind: "new" },
+    },
+    {
+      key: "clear",
+      command: "/clear",
+      description: "Clear chat history and start fresh",
+      icon: "new",
+      searchText: "clear reset wipe conversation",
       action: { kind: "new" },
     },
   );
@@ -820,7 +827,8 @@ function executeSlashCommand(item: SlashCommandCandidate): void {
   if (cmd.kind === "model-focus") {
     draft.value = "";
     void nextTick(() => {
-      modelSelect.value?.focus();
+      modeMenu.value?.openMenu();
+      modeMenu.value?.focusTrigger();
     });
     return;
   }
@@ -832,12 +840,7 @@ function executeSlashCommand(item: SlashCommandCandidate): void {
     return;
   }
   if (cmd.kind === "new") {
-    draft.value = "";
-    selectedMentions.value = [];
-    mentionToken.value = null;
-    mentionDismissedAt.value = null;
-    contextBanner.value = null;
-    void agent.reset();
+    resetConversation();
     focusComposerAtEnd();
     return;
   }
@@ -1053,12 +1056,27 @@ function closeMentionMenu(): void {
   if (mentionToken.value !== null) mentionDismissedAt.value = mentionToken.value.start;
 }
 
+function resetConversation(): void {
+  draft.value = "";
+  selectedMentions.value = [];
+  mentionToken.value = null;
+  mentionDismissedAt.value = null;
+  contextBanner.value = null;
+  agent.clearQueue();
+  agent.clearPinnedSelection();
+  void agent.reset();
+}
+
 function parseInlineSlashMode(raw: string): {
   readonly handled: boolean;
   readonly text: string;
   readonly mode: AgentMode;
 } {
   const trimmed = raw.trim();
+  if (/^\/(?:new|clear)$/iu.test(trimmed)) {
+    resetConversation();
+    return { handled: true, text: "", mode: agent.selectedMode };
+  }
   if (/^\/context$/iu.test(trimmed)) {
     draft.value = "";
     contextBanner.value = buildContextSummary();
@@ -1394,29 +1412,16 @@ function onKeyup(event: KeyboardEvent): void {
   syncMentionToken();
 }
 
-function onProviderChange(event: Event): void {
-  const target = event.target;
-  if (!(target instanceof HTMLSelectElement)) return;
-  const value = target.value;
-  const match = agent.availableProviders.find((p) => p.id === value);
-  if (match !== undefined) {
-    const id: AgentProviderId = match.id;
-    agent.selectedProvider = id;
-  }
+function onProviderSelect(id: AgentProviderId): void {
+  agent.selectedProvider = id;
 }
 
-function onModelChange(event: Event): void {
-  const target = event.target;
-  if (!(target instanceof HTMLSelectElement)) return;
-  const value = target.value.trim();
-  agent.selectedModel = value === "" ? null : value;
+function onModelSelect(model: string | null): void {
+  agent.selectedModel = model;
 }
 
-function onEffortChange(event: Event): void {
-  const target = event.target;
-  if (!(target instanceof HTMLSelectElement)) return;
-  const value = target.value.trim();
-  agent.setEffort(value === "" ? null : value);
+function onEffortSelect(effort: string | null): void {
+  agent.setEffort(effort);
 }
 
 function onInstallMcp(): void {
@@ -1449,13 +1454,17 @@ function openSecrets(): void {
 <template>
   <ViewHead id="side-title" title="Agent" region="side">
     <span class="ui:ms-auto ui:flex ui:items-center ui:gap-0.5">
-      <Tip v-if="turns.length > 0 && !running" label="New conversation" side="bottom">
+      <Tip
+        v-if="(turns.length > 0 || agent.queuedPrompts.length > 0) && !running"
+        label="Clear chat (/new · /clear)"
+        side="bottom"
+      >
         <button
           type="button"
           data-part="agent-reset"
           aria-label="New conversation"
           class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg"
-          @click="agent.reset()"
+          @click="resetConversation"
         >
           <SquarePen class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
         </button>
@@ -1808,19 +1817,32 @@ function openSecrets(): void {
         </div>
       </div>
 
-      <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:text-tiny ui:text-muted">
+      <div class="ui:flex ui:items-center ui:gap-1 ui:text-tiny ui:text-muted ui:min-inline-0">
         <template v-if="hasProvider">
           <AgentModeMenu
+            ref="modeMenu"
             :mode="agent.selectedMode"
             :scope="agent.selectedScope"
             :tools="agent.selectedTools"
+            :providers="agent.availableProviders"
+            :provider="agent.selectedProvider"
+            :models="providerModels"
+            :model="agent.selectedModel"
+            :default-model-label="defaultModelLabel"
+            :efforts="agent.availableEfforts"
+            :effort="agent.selectedEffort"
+            :format-effort="formatEffortLabel"
             :mcp-connected="mcpConnected"
             :is-cli-fallback="isCliFallback"
             :can-auto-install-mcp="canAutoInstallMcp && agent.selectedProvider !== null"
             :installing-mcp="agent.installingMcp"
+            :running="running"
             @update:mode="agent.setMode"
             @update:scope="agent.setScope"
             @update:tools="(tools) => void agent.setTools(tools)"
+            @update:provider="onProviderSelect"
+            @update:model="onModelSelect"
+            @update:effort="onEffortSelect"
             @install-mcp="onInstallMcp"
           />
           <Tip label="Add context (@cell, @errors, @variable, @file)" side="top">
@@ -1828,63 +1850,12 @@ function openSecrets(): void {
               type="button"
               data-part="agent-add-context"
               aria-label="Add context"
-              class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-0.5 ui:text-muted ui:hover:border-border-2 ui:hover:text-fg"
+              class="ui:ms-auto ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-0.5 ui:text-muted ui:hover:border-border-2 ui:hover:text-fg"
               @click="insertAtTrigger"
             >
               <AtSign class="ui:block-3 ui:inline-3" aria-hidden="true" />
             </button>
           </Tip>
-          <label
-            class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:py-0.5 ui:ps-1.5 ui:pe-1 ui:has-focus-visible:border-agent/60"
-          >
-            <span class="ui:visually-hidden">Agent provider</span>
-            <ProviderIcon
-              v-if="agent.selectedProvider !== null"
-              :provider="agent.selectedProvider"
-              class="ui:shrink-0 ui:text-muted ui:block-3 ui:inline-3"
-            />
-            <select
-              data-part="agent-provider-select"
-              :value="agent.selectedProvider ?? ''"
-              :disabled="running"
-              class="ui:max-w-28 ui:cursor-pointer ui:border-0 ui:bg-transparent ui:p-0 ui:text-tiny ui:text-fg ui:focus-visible:outline-transparent"
-              @change="onProviderChange"
-            >
-              <option v-for="p in agent.availableProviders" :key="p.id" :value="p.id">
-                {{ p.name }}
-              </option>
-            </select>
-          </label>
-          <label class="ui:inline-flex ui:items-center">
-            <span class="ui:visually-hidden">Agent model</span>
-            <select
-              ref="modelSelect"
-              data-part="agent-model-select"
-              :value="agent.selectedModel ?? ''"
-              :disabled="running"
-              class="ui:max-w-36 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1 ui:py-0.5 ui:text-tiny ui:text-fg"
-              @change="onModelChange"
-            >
-              <option value="">{{ defaultModelLabel }}</option>
-              <option v-for="m in providerModels" :key="m.id" :value="m.id">
-                {{ m.label }}
-              </option>
-            </select>
-          </label>
-          <label v-if="agent.availableEfforts.length > 0" class="ui:inline-flex ui:items-center">
-            <span class="ui:visually-hidden">Reasoning effort</span>
-            <select
-              data-part="agent-effort-select"
-              :value="agent.selectedEffort ?? ''"
-              :disabled="running"
-              class="ui:max-w-24 ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1 ui:py-0.5 ui:text-tiny ui:text-fg"
-              @change="onEffortChange"
-            >
-              <option v-for="level in agent.availableEfforts" :key="level" :value="level">
-                {{ formatEffortLabel(level) }}
-              </option>
-            </select>
-          </label>
         </template>
         <template v-else>
           <span class="ui:text-tiny">No local agent CLI found.</span>
