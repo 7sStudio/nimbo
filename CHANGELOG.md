@@ -2,6 +2,14 @@
 
 All notable changes to **nimbo** are documented in this file.
 
+## [0.8.1]
+
+### Improved
+
+- **Floating selection-scoped inline AI edit (`Cmd/Ctrl+Shift+K`)**: When code is selected inside a cell, `CellPromptBar` now floats directly above the selected lines (flipping below when near the top of the viewport and tracking scroll/resize) instead of docking at the cell top, so editing near the bottom of long cells never jumps your scroll position on open or `Escape`.
+- **Uncluttered single-element Agent chat footer**: Replaced the 3 native `<select>` dropdowns (Provider, Model, Effort) with one compact unified trigger pill and a 2-level Reka UI popover featuring 4 clearly explained sections (**Mode**, **Engine & model** submenus, **Scope**, and **Tool access**) with active checkmarks.
+- **Clear AI chat (`/clear` + `/new`)**: Added `/clear` alongside `/new` and unified both with the header clear-chat button to reset conversation turns, draft, mentions, queued follow-ups, pinned selection, and context banner cleanly.
+
 ## [0.8.0]
 
 ### New
