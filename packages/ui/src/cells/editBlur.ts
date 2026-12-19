@@ -46,6 +46,8 @@ export type Blurred = {
  * palette. */
 function staysWith(cell: CellId, { ui, active }: Blurred): boolean {
   if (active?.closest(".cm-editor") != null || ui.palette.open) return true;
+  const prompt = active?.closest('[data-part="cell-prompt-bar"]');
+  if (prompt?.getAttribute("data-prompt-cell") === cell) return true;
   const card = active?.closest('[data-part="markdown-card"]');
   if (card?.closest("[data-cell]")?.getAttribute("data-cell") === cell) return true;
   return ui.overlay !== null && "cell" in ui.overlay && ui.overlay.cell === cell;

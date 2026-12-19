@@ -9,12 +9,14 @@ import { h, nextTick } from "vue";
 
 import { host } from "../app/fixtures/host.js";
 import { cellEvents } from "../cells/cellEvents.js";
+import { blurOutcome } from "../cells/editBlur.js";
 import MarkdownBlock from "../cells/MarkdownBlock.vue";
 import { uiCommands } from "../commands/ui.js";
 import { cellOf, mountPanel, showNotebook } from "../fixtures/panels.js";
 import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
 import { useAgentStore } from "../store/agent.js";
 import type { EditorSelection } from "../store/fold.js";
+import { addTypedEditor } from "../store/typed.js";
 import { useUiStore } from "../store/ui.js";
 import CellPromptBar from "./CellPromptBar.vue";
 import EmptyNotebookHero from "./EmptyNotebookHero.vue";
@@ -134,6 +136,87 @@ describe("CellPromptBar", () => {
     expect(sendSpy).toHaveBeenCalledTimes(2);
     expect(sendSpy).toHaveBeenLastCalledWith("Clean up cell", { cell: "c_sel1" });
     wrapper.unmount();
+  });
+
+  it("floats above the selection when editor geometry is available, flips below near the top edge, and docks when widened", async () => {
+    const agent = useAgentStore();
+    const ui = useUiStore();
+    agent.providers = [{ id: "claude", name: "Claude Code", kind: "cli", available: true }];
+    let currentRect = {
+      top: 520,
+      bottom: 580,
+      left: 340,
+      right: 680,
+      editorLeft: 320,
+      editorRight: 960,
+    };
+    const unregister = addTypedEditor("c_sel1", {
+      write: () => undefined,
+      run: () => false,
+      focus: () => undefined,
+      selectionRect: () => currentRect,
+    });
+    try {
+      agent.openInline("c_sel1", sampleSelection);
+
+      const wrapper = mount(
+        {
+          render: () =>
+            h(TooltipProvider, {}, () =>
+              h("li", { "data-cell": "c_sel1", tabindex: 0 }, [
+                h(CellPromptBar, { cell: "c_sel1" }),
+              ]),
+            ),
+        },
+        { attachTo: host() },
+      );
+      await flushPromises();
+
+      const floatingBar = document.body.querySelector<HTMLElement>(
+        '[data-part="cell-prompt-bar"][data-prompt-cell="c_sel1"]',
+      );
+      expect(floatingBar).not.toBeNull();
+      expect(floatingBar?.dataset.floating).toBe("true");
+      expect(floatingBar?.dataset.floatingSide).toBe("above");
+      expect(Number.parseFloat(floatingBar?.style.top ?? "0")).toBeLessThan(currentRect.top);
+      expect(Number.parseFloat(floatingBar?.style.left ?? "0")).toBeGreaterThanOrEqual(320);
+
+      // Focus inside the teleported floating bar stays with the owning cell (never exits edit mode).
+      const floatingInput = floatingBar?.querySelector("input") ?? null;
+      expect(
+        blurOutcome("c_sel1", {
+          ui: { overlay: ui.overlay, mode: "edit", palette: ui.palette },
+          active: floatingInput,
+          press: { at: 0, cell: null },
+          now: 5000,
+        }),
+      ).toBe("stay");
+
+      // Near the top of the viewport, flip cleanly below the selection.
+      currentRect = {
+        top: 96,
+        bottom: 136,
+        left: 340,
+        right: 680,
+        editorLeft: 320,
+        editorRight: 960,
+      };
+      agent.openInline("c_sel1", { ...sampleSelection, startLine: 1, endLine: 2 });
+      await flushPromises();
+      expect(floatingBar?.dataset.floatingSide).toBe("below");
+      expect(Number.parseFloat(floatingBar?.style.top ?? "0")).toBeGreaterThanOrEqual(
+        currentRect.bottom,
+      );
+
+      // Widening to the whole cell removes floating mode and docks back into the cell card.
+      floatingBar?.querySelector<HTMLButtonElement>('[data-part="selection-pill-remove"]')?.click();
+      await flushPromises();
+      const dockedBar = wrapper.get('[data-part="cell-prompt-bar"]');
+      expect(dockedBar.attributes("data-floating")).toBeUndefined();
+      wrapper.unmount();
+    } finally {
+      unregister();
+    }
   });
 
   it("shows quick-preset chips when draft is empty (including Fix on error) and submits on click", async () => {

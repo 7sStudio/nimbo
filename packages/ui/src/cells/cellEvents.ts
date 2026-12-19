@@ -33,7 +33,7 @@ export function cellEvents(cell: CellId, deps: Deps) {
       drafts.change(cell, text);
     },
     focus: () => {
-      ui.select(cell);
+      if (ui.selected !== cell) ui.select(cell);
       if (ui.mode !== "edit") ui.setMode("edit");
     },
     blur: () => {

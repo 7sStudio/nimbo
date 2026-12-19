@@ -4,6 +4,16 @@
 
 import type { EditorAction } from "../commands/command.js";
 
+/** Viewport geometry of a selection span and its hosting CodeMirror editor. */
+export type SelectionRect = {
+  readonly top: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+  readonly editorLeft: number;
+  readonly editorRight: number;
+};
+
 type Editor = {
   /** Replaces the text as if the user typed it. */
   readonly write: (text: string) => void;
@@ -11,6 +21,8 @@ type Editor = {
   readonly run: (action: EditorAction) => boolean;
   /** Gives the focus to the view with the selection it had. */
   readonly focus: () => void;
+  /** Viewport rect of `[from, to]` in the cell's editor; null when unavailable or unmounted. */
+  readonly selectionRect?: (from: number, to: number) => SelectionRect | null;
 };
 
 const editors = new Map<string, Editor>();
@@ -44,3 +56,7 @@ export function focusEditor(cell: string): boolean {
   editor?.focus();
   return editor !== undefined;
 }
+
+/** Viewport geometry of `[from, to]` in `cell`'s editor; null when unavailable. */
+export const editorSelectionRect = (cell: string, from: number, to: number): SelectionRect | null =>
+  editors.get(cell)?.selectionRect?.(from, to) ?? null;

@@ -270,7 +270,25 @@ onMounted(() => {
       run,
       focus: () => {
         ensureMounted();
-        view?.focus();
+        view?.contentDOM.focus({ preventScroll: true });
+      },
+      selectionRect: (from, to) => {
+        if (view === undefined) return null;
+        const docLen = view.state.doc.length;
+        const safeFrom = Math.max(0, Math.min(from, docLen));
+        const safeTo = Math.max(safeFrom, Math.min(to, docLen));
+        const start = view.coordsAtPos(safeFrom);
+        if (start === null) return null;
+        const end = view.coordsAtPos(safeTo) ?? start;
+        const hostRect = view.dom.getBoundingClientRect();
+        return {
+          top: start.top,
+          bottom: Math.max(start.bottom, end.bottom),
+          left: start.left,
+          right: end.right,
+          editorLeft: hostRect.left,
+          editorRight: hostRect.right,
+        };
       },
     });
   recycling.observe();
