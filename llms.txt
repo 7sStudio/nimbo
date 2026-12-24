@@ -33,7 +33,6 @@ nimbo is not affiliated with Project Jupyter.
 ## Docs
 
 - [README](README.md): overview, install, first notebook walkthrough, features, Live Agent & MCP setup, and CLI reference
-- [Architecture](docs/ARCHITECTURE.md): package boundaries, `.nimbo.ts` format, workspace layout, and security boundaries
 - [Contributing](CONTRIBUTING.md): toolchain, branch/commit conventions, coverage floors, and verification pipeline
 - [CLI Reference](packages/cli/README.md): `nimbo` CLI shortcuts and generated domain commands
 - [MCP Reference](packages/mcp/README.md): stdio MCP server tool modes (`--tools=core` / `--tools=all`) and client configuration

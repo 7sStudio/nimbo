@@ -1,6 +1,6 @@
 # Working on nimbo
 
-Guidance for contributors and coding agents. Nimbo is a local notebook for JavaScript and TypeScript: server cells run in a Node.js kernel, client cells run in the browser page, and humans (browser UI) and agents (`nimbo` CLI / `nimbo mcp`) drive the same notebook. Architecture overview: `docs/ARCHITECTURE.md`.
+Guidance for contributors and coding agents. Nimbo is a local notebook for JavaScript and TypeScript: server cells run in a Node.js kernel, client cells run in the browser page, and humans (browser UI) and agents (`nimbo` CLI / `nimbo mcp`) drive the same notebook.
 
 ## Build, run and test
 
