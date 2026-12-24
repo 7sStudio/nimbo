@@ -2,6 +2,12 @@
 
 All notable changes to **nimbo** are documented in this file.
 
+## [0.9.1]
+
+### Improved
+
+- **Releases reach npm by themselves**: every new version is published to npm by the same GitHub workflow that makes the GitHub release and updates Homebrew, with npm's provenance showing the commit it was built from.
+
 ## [0.9.0]
 
 ### New
