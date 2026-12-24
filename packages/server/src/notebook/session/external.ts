@@ -25,6 +25,7 @@ import { loadDocument, savesOutputs } from "./fileForm.js";
 import type { Editor } from "./provenance.js";
 import { stamped } from "./provenance.js";
 import type { CellRecord } from "./records.js";
+import { announceFileChanges, snapshotOf } from "./changes.js";
 import { applyRecords } from "./reload.js";
 
 type Code = { readonly source: string; readonly type: CellType };
@@ -72,7 +73,9 @@ function baseCells(
   let cells: readonly DocumentCell[] = [];
   try {
     if (text !== undefined)
-      cells = loadDocument(text, context.ref, context.ids).records.map(documentCell);
+      cells = loadDocument(text, context.ref, context.ids, {
+        reference: context.cells.list().map(documentCell),
+      }).records.map(documentCell);
   } catch {
     cells = []; // the daemon wrote or read that text, so it parses
   }
@@ -151,9 +154,19 @@ type Read = {
   readonly theirs: LoadedDocument | Error;
 };
 
-function parsed(context: SessionContext, text: string): LoadedDocument | Error {
+/** The file's text; a cell it gives no id is the one of the base, or of the session, that it was. */
+function parsed(
+  context: SessionContext,
+  state: ExternalState,
+  text: string,
+): LoadedDocument | Error {
   try {
-    return loadDocument(text, context.ref, context.ids);
+    const base = baseCells(context, state, context.autosave.base().text);
+    const ids = new Set(base.map((cell) => cell.id));
+    const added = context.cells.list().filter((cell) => !ids.has(cell.id));
+    return loadDocument(text, context.ref, context.ids, {
+      reference: [...base, ...added.map(documentCell)],
+    });
   } catch (error) {
     return error instanceof Error ? error : new Error(String(error));
   }
@@ -162,12 +175,15 @@ function parsed(context: SessionContext, text: string): LoadedDocument | Error {
 const settleMs = 250;
 
 /** The file's text, parsed; one that does not parse is read again once after a moment (a write under way). */
-async function readSettled(context: SessionContext): Promise<Read | undefined> {
+async function readSettled(
+  context: SessionContext,
+  state: ExternalState,
+): Promise<Read | undefined> {
   for (let attempt = 0; ; attempt += 1) {
     const read = await readNotebook(context.path);
     if (read.kind === "missing") return undefined;
     context.identity = (await identityOf(context.path)) ?? context.identity; // editors and git replace the inode
-    const theirs = parsed(context, read.text);
+    const theirs = parsed(context, state, read.text);
     if (!(theirs instanceof Error) || attempt > 0) return { ...read, theirs };
     context.log.debug(
       { notebook: context.ref },
@@ -219,7 +235,7 @@ export async function reconcileExternal(
   state: ExternalState,
   removing: (cell: CellId) => void,
 ): Promise<ExternalOutcome> {
-  const read = await readSettled(context);
+  const read = await readSettled(context, state);
   if (read === undefined) return "missing"; // moved or deleted: the move follower's case
   const base = context.autosave.base();
   if (read.hash === base.hash)
@@ -240,7 +256,9 @@ export async function reconcileExternal(
   const next = recordsOf(context, state, merged, theirs, plainText, sidecar);
   context.header = theirs.header;
   for (const cell of merged.removed) state.fromDisk.delete(cell);
+  const before = context.cells.list().map(snapshotOf);
   const { changed, added, removed } = applyRecords(context, next, removing);
+  announceFileChanges(context, before);
   if (merged.conflicts.length > 0)
     return holding(context, state, { merged, base: baseDoc, text: read.text });
   // a clean merge: the conflict, if any, is over, and the file's text is the base; ours' edits on top, ids the file

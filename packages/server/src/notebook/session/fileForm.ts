@@ -1,8 +1,9 @@
 // The session's cells to and from the .jsnb document: parsed with core's `parse` (ids assigned,
 // unknown keys kept, migrations run), and written back with the app's version as `jsnb`, through core's serialize.
-import type { IdGenerator, NotebookDocument, Settings } from "@jsnb/core";
-import { currentVersion, parse, SavedRun, serializeForPath } from "@jsnb/core";
+import type { DocumentCell, IdGenerator, NotebookDocument, Settings } from "@jsnb/core";
+import { adoptIds, currentVersion, parse, SavedRun, serializeForPath, textHash } from "@jsnb/core";
 
+import type { KeptRuns } from "../../files/notebooks/savedRuns.js";
 import type { SidecarCellMap } from "../../files/notebooks/sidecarState.js";
 import { redactDeep } from "../../files/secrets/deep.js";
 import { serverVersion } from "../../files/version.js";
@@ -17,20 +18,34 @@ export type LoadedDocument = {
   readonly warnings: readonly string[];
   /** Ids were assigned or the format migrated: the state differs from the file until the next save. */
   readonly dirty: boolean;
+  /** Some cells of the file had no usable id: the file is written with theirs as soon as it is opened. */
+  readonly named: boolean;
 };
 
-/** Parses a notebook's text; merges sidecar transient metadata when supplied (`.nimbo.ts`). */
+export type LoadOptions = {
+  /** The transient metadata kept beside a `.nimbo.ts`. */
+  readonly sidecar?: SidecarCellMap | undefined;
+  /** The last runs kept beside a `.nimbo.ts`: each is its cell's while the code is the one it ran with. */
+  readonly runs?: KeptRuns | undefined;
+  /** The cells the text was made from: a cell the text gives no id is looked for among them before it gets a new one. */
+  readonly reference?: readonly DocumentCell[] | undefined;
+};
+
+/** Parses a notebook's text; every cell has an id from here on. */
 export function loadDocument(
   text: string,
   path: string,
   ids: IdGenerator,
-  sidecar?: SidecarCellMap,
+  { sidecar, runs, reference = [] }: LoadOptions = {},
 ): LoadedDocument {
   const parsed = parse(text, { ids, path, appVersion: serverVersion });
   if (!parsed.ok) throw parsed.error;
-  const { doc, warnings, migrated, assignedIds } = parsed.value;
-  const records = doc.cells.map((cell): CellRecord => {
-    const saved = doc.outputs?.[cell.id];
+  const { doc, warnings, migrated, freshIds } = parsed.value;
+  const cells = adoptIds(doc.cells, freshIds, reference);
+  const records = cells.map((cell): CellRecord => {
+    const kept = runs?.get(cell.id);
+    const saved =
+      doc.outputs?.[cell.id] ?? (kept?.code === textHash(cell.source) ? kept.run : undefined);
     const side = sidecar?.get(cell.id);
     const meta = side ? { ...side, ...cell.meta } : cell.meta;
     return {
@@ -48,7 +63,8 @@ export function loadDocument(
     header: { version: doc.version, extra: doc.extra, outputs: doc.outputs !== undefined },
     records,
     warnings,
-    dirty: migrated || assignedIds,
+    dirty: migrated || freshIds.size > 0,
+    named: freshIds.size > 0,
   };
 }
 
@@ -98,6 +114,23 @@ function savedRunOf(record: CellRecord, redact: (text: string) => string): Saved
     ...(run.error === undefined ? {} : { error: run.error }),
   };
   return SavedRun.parse(redactDeep(saved, redact));
+}
+
+/** The runs to keep beside a `.nimbo.ts`: every cell's last, unless outputs.save is `never`. */
+export function keptRunsOf(
+  settings: Settings,
+  records: readonly CellRecord[],
+  redact: (text: string) => string,
+): KeptRuns {
+  if (settings["outputs.save"] === "never") return new Map();
+  return new Map(
+    records.flatMap((record) => {
+      const run = savedRunOf(record, redact);
+      return run === undefined
+        ? []
+        : [[record.id, { code: textHash(record.source), run }] as const];
+    }),
+  );
 }
 
 export type OutputsForm = {

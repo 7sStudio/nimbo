@@ -68,7 +68,7 @@ describe("plain-text .nimbo.ts format", () => {
     const parsed = parse(text, { ids: sequenceIds(), path: "demo.nimbo.ts" });
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.assignedIds).toBe(false);
+    expect(parsed.value.freshIds.size).toBe(0);
     expect(
       parsed.value.doc.cells.map((c) => ({ id: c.id, type: c.type, source: c.source })),
     ).toEqual(doc.cells.map((c) => ({ id: c.id, type: c.type, source: c.source })));
@@ -98,7 +98,7 @@ describe("plain-text .nimbo.ts format", () => {
     const parsed = parsePlainText(hand, { ids: sequenceIds(), path: "hand.nimbo.ts" });
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.assignedIds).toBe(true);
+    expect(parsed.value.freshIds.size).toBeGreaterThan(0);
     expect(parsed.value.doc.cells).toHaveLength(2);
     expect(parsed.value.doc.cells[0]?.source).toBe("# Title");
     expect(parsed.value.doc.cells[1]?.meta).toEqual({ title: "Step 1" });
@@ -109,18 +109,64 @@ describe("plain-text .nimbo.ts format", () => {
     const parsed = parse(plain, { ids: sequenceIds(), path: "script.nimbo.ts" });
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.assignedIds).toBe(true);
+    expect(parsed.value.freshIds.size).toBeGreaterThan(0);
     expect(parsed.value.doc.cells).toHaveLength(1);
     expect(parsed.value.doc.cells[0]?.type).toBe("server");
     expect(parsed.value.doc.cells[0]?.source).toBe("const n = 1;\nn + 2;");
   });
 
-  it("rejects duplicate explicit cell IDs", () => {
-    const dup = "// %% [server] id=c_000001\n1\n\n// %% [client] id=c_000001\n2\n";
-    const parsed = parsePlainText(dup, { ids: sequenceIds(), path: "dup.nimbo.ts" });
-    expect(parsed.ok).toBe(false);
-    if (parsed.ok) return;
-    expect(parsed.error.name).toBe("DuplicateCellId");
+  it("gives a copied cell, or one with an invalid id, an id of its own", () => {
+    const raw =
+      "// %% [server] id=c_000001\n1\n\n// %% [server] id=c_000001\n2\n\n// %% [client] id=nope\n3\n";
+    const parsed = parse(raw, { ids: sequenceIds() });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const ids = parsed.value.doc.cells.map((cell) => cell.id);
+    expect(ids[0]).toBe("c_000001");
+    expect(new Set(ids).size).toBe(3);
+    expect(parsed.value.freshIds).toEqual(new Set(ids.slice(1)));
+    expect(parsed.value.doc.cells.map((cell) => cell.source)).toEqual(["1", "2", "3"]);
+  });
+
+  it("keeps the code above the first marker as a cell, and drops only the file's own header", () => {
+    const code = '// @ts-nocheck\nimport { readFileSync } from "node:fs";';
+    const parsed = parse(`${code}\n\n// %% [server] id=c_00000a\nconst a = 1;\n`, {
+      ids: sequenceIds(),
+      path: "a.nimbo.ts",
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.doc.cells.map((cell) => [cell.type, cell.source])).toEqual([
+      ["server", code],
+      ["server", "const a = 1;"],
+    ]);
+    const again = parse(serializePlainText(parsed.value.doc), { ids: sequenceIds() });
+    expect(again.ok && again.value.doc.cells).toEqual(parsed.value.doc.cells);
+
+    const plain = parse("// nimbo notebook\n\n// %% [server] id=c_00000a\n1\n", {
+      ids: sequenceIds(),
+    });
+    expect(plain.ok && plain.value.doc.cells).toHaveLength(1);
+  });
+
+  it("never lets a carriage return or a line separator in a cell or title start another cell", () => {
+    const doc: NotebookDocument = {
+      version: 1,
+      cells: [
+        {
+          id: "c_000001",
+          type: "server",
+          source: "a\r// %% [client] id=c_zzzzzz\r\nb",
+          meta: { title: "one\u2028two" },
+          extra: {},
+        },
+      ],
+      extra: {},
+    };
+    const parsed = parse(serializePlainText(doc), { ids: sequenceIds() });
+    expect(parsed.ok && parsed.value.doc.cells).toEqual([
+      { ...doc.cells[0], source: "a\n// %% [client] id=c_zzzzzz\nb" },
+    ]);
   });
 
   it("maps .nimbo.ts and .jsnb URLs cleanly", () => {

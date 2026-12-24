@@ -7,6 +7,8 @@ import type { CellId, ErrorInfo, ExecStatus, ExecutionId, FullValue, Output } fr
 import type { SessionContext } from "../context.js";
 import type { ExecutionRecord } from "../records.js";
 import { terminalStatuses } from "../records.js";
+import { isPlainTextNotebook } from "@jsnb/core";
+
 import { savesOutputs } from "../fileForm.js";
 
 /** Maximum outputs recorded per execution to prevent runaway loops/timers from exhausting daemon memory. */
@@ -93,6 +95,10 @@ export function finish(context: SessionContext, execution: ExecutionRecord, endi
   execution.ownOutputs = execution.outputs.length;
   if (ending.error) execution.error = ending.error;
   setStatus(context, execution, ending.status);
+  if (isPlainTextNotebook(context.ref)) {
+    if (isLatest(context, execution)) context.kept.ask();
+    return;
+  }
   // a finished run is a change of the file when the file keeps outputs, or holds some the policy now leaves out
   const outputsInFile = savesOutputs(context.settings(), context.header) || context.header.outputs;
   if (isLatest(context, execution) && outputsInFile && !repeated(context, execution))

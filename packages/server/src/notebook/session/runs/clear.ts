@@ -19,6 +19,9 @@ export function clearOutputs(context: SessionContext, cells?: readonly CellId[])
     cleared.push(record.id);
     context.emit("cell.updated", { cell: context.cells.api(record) });
   }
-  if (cleared.length > 0) context.autosave.touched();
+  if (cleared.length > 0) {
+    context.kept.ask();
+    context.autosave.touched();
+  }
   return cleared;
 }

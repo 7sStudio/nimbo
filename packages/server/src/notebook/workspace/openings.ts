@@ -12,6 +12,8 @@ import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 
 import { notebookPath, readNotebook } from "../../files/notebooks/notebookFile.js";
+import type { KeptRuns } from "../../files/notebooks/savedRuns.js";
+import { readKeptRuns } from "../../files/notebooks/savedRuns.js";
 import type { SidecarCellMap } from "../../files/notebooks/sidecarState.js";
 import { readSidecarState } from "../../files/notebooks/sidecarState.js";
 import type { JsonEngines } from "../query/engines.js";
@@ -53,15 +55,24 @@ export type NotebooksOptions = {
 const codeOf = (error: unknown): unknown =>
   error instanceof Error ? Reflect.get(error, "code") : undefined;
 
+/** The ids just given to cells the file had none for are written to it at once, whatever files.autoSave says: a cell
+ * keeps its id from the first time its notebook is opened. */
+async function keepIds(options: NotebooksOptions, session: Session): Promise<void> {
+  await session.opened;
+  await session.save(false).catch((error: unknown) => {
+    options.log.warn({ err: error, notebook: session.ref }, "the new cell ids are not in the file");
+  });
+}
+
 /** A session over the text of `ref`, announced with notebook.opened. */
 function start(
   options: NotebooksOptions,
   ref: string,
   path: string,
   text: string,
-  sidecar?: SidecarCellMap,
+  beside: { readonly sidecar?: SidecarCellMap; readonly runs?: KeptRuns } = {},
 ): Session {
-  const loaded = loadDocument(text, ref, options.ids, sidecar);
+  const loaded = loadDocument(text, ref, options.ids, beside);
   for (const warning of loaded.warnings) options.log.warn({ notebook: ref }, warning);
   const missing = async (): Promise<void> => {
     await options.follow?.(session);
@@ -76,6 +87,7 @@ function start(
     ...(options.moveCheckMs === undefined ? {} : { fileCheckMs: options.moveCheckMs }),
   });
   options.bus.emit(ref, "notebook.opened", { path: ref });
+  if (loaded.named) void keepIds(options, session);
   return session;
 }
 
@@ -83,8 +95,13 @@ function start(
 export async function load(options: NotebooksOptions, ref: string, path: string): Promise<Session> {
   const read = await readNotebook(path);
   if (read.kind === "missing") throw new NotebookNotFound({ path: ref });
-  const sidecar = isPlainTextNotebook(ref) ? await readSidecarState(options.root, ref) : undefined;
-  const session = start(options, ref, path, read.text, sidecar);
+  const beside = isPlainTextNotebook(ref)
+    ? {
+        sidecar: await readSidecarState(options.root, ref),
+        runs: await readKeptRuns(options.root, ref),
+      }
+    : {};
+  const session = start(options, ref, path, read.text, beside);
   await session.opened; // a recovery copy is a conflict before anyone reads the notebook
   return session;
 }

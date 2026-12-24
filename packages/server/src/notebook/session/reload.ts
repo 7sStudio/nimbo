@@ -134,7 +134,16 @@ export async function reloadSession(context: SessionContext): Promise<void> {
   context.identity = (await identityOf(context.path)) ?? context.identity; // editors and git replace the inode
   const plainText = isPlainTextNotebook(context.ref);
   const sidecar = plainText ? await readSidecarState(context.root, context.ref) : undefined;
-  const loaded = loadDocument(read.text, context.ref, context.ids, sidecar);
+  const loaded = loadDocument(read.text, context.ref, context.ids, {
+    sidecar,
+    reference: context.cells.list().map(({ id, type, source, meta, extra }) => ({
+      id,
+      type,
+      source,
+      meta,
+      extra,
+    })),
+  });
   for (const warning of loaded.warnings) context.log.warn({ notebook: context.ref }, warning);
   context.header = loaded.header;
   applyRecords(context, plan(context.cells.list(), loaded.records, plainText));

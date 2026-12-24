@@ -1,6 +1,6 @@
 // Plain-text `.nimbo.ts` notebook format: 100% valid TypeScript with `// %% [<type>]` cell markers.
 // Markdown cells live in `/* ... */` block comments so TypeScript tooling, editors, and git diffs work natively.
-import { DuplicateCellId, InvalidNotebook } from "../errors/format.js";
+import { InvalidNotebook } from "../errors/format.js";
 import type { JsnbError } from "../errors/jsnbError.js";
 import type { CellType } from "../model/cell.js";
 import { CellId } from "../model/ids.js";
@@ -19,20 +19,24 @@ export type Parsed = {
   readonly doc: NotebookDocument;
   readonly warnings: readonly string[];
   readonly migrated: boolean;
-  readonly assignedIds: boolean;
+  /** The cells the text gave no usable id (none, an invalid one, or one another cell has): each got a new one. */
+  readonly freshIds: ReadonlySet<string>;
 };
 
 export type ParseResult =
   { readonly ok: true; readonly value: Parsed } | { readonly ok: false; readonly error: JsnbError };
 
 const emptyHeader = "// nimbo notebook";
-const headerPattern = /^\/\/ %%\s+\[(server|client|markdown)\](?:\s+(.*))?$/u;
+const headerPattern = /^\/\/ %%\s+\[(server|client|markdown)\](?:\s+(.*))?$/su;
 const codeEscapePattern = /^\/\/ (\\*)%%(\s+\[)/u;
 const codeUnescapePattern = /^\/\/ \\(\\*%%\s+\[)/u;
 
+/** A cell's line ends as the file has them: a `\r` would come back as a new line, and could start a marker there. */
+const lineFeeds = (source: string): string => source.replace(/\r\n?/gu, "\n");
+
 // Bijective backslash-doubling escapes so user code holding `// \%% [` or markdown holding `*\/` round-trips intact.
 const escapeCode = (source: string): string =>
-  source
+  lineFeeds(source)
     .split("\n")
     .map((line) => line.replace(codeEscapePattern, "// \\$1%%$2"))
     .join("\n");
@@ -43,7 +47,8 @@ const unescapeCode = (source: string): string =>
     .map((line) => line.replace(codeUnescapePattern, "// $1"))
     .join("\n");
 
-const escapeMarkdown = (source: string): string => source.replace(/\*(\\*)\//gu, "*\\$1/");
+const escapeMarkdown = (source: string): string =>
+  lineFeeds(source).replace(/\*(\\*)\//gu, "*\\$1/");
 const unescapeMarkdown = (source: string): string => source.replace(/\*\\(\\*)\//gu, "*$1/");
 
 function formatHeader(cell: DocumentCell): string {
@@ -86,9 +91,7 @@ function parseAttrs(raw: string): ParsedAttrs {
     if (text.startsWith("id=", index)) {
       const end = text.indexOf(" ", index);
       const value = end === -1 ? text.slice(index + 3) : text.slice(index + 3, end);
-      const checked = CellId.safeParse(value);
-      if (!checked.success) return { meta: {}, error: `invalid cell id "${value}"` };
-      id = checked.data;
+      id = CellId.safeParse(value).data; // an invalid one is no id: the cell gets a new one
       index = end === -1 ? text.length : end;
       continue;
     }
@@ -161,6 +164,16 @@ function freshId(ids: IdGenerator, used: Set<string>): string {
   return id;
 }
 
+/** The code above the first marker, kept as a server cell of its own; undefined when there is only the file's header. */
+function preambleOf(lines: readonly string[]): RawSection | undefined {
+  const body = lines.filter((line) => line !== emptyHeader);
+  while (body[0]?.trim() === "") body.shift();
+  while (body.at(-1)?.trim() === "") body.pop();
+  if (body.length === 0) return undefined;
+  // the blank line that parts it from the next cell, as between any two
+  return { line: 1, type: "server", attrs: { meta: {} }, bodyLines: [...body, ""] };
+}
+
 type RawSection = {
   readonly line: number;
   readonly type: CellType;
@@ -179,6 +192,7 @@ export function parsePlainText(text: string, options: ParseOptions): ParseResult
   const lines = withoutFinalNewline === "" ? [] : withoutFinalNewline.split("\n");
 
   const sections: RawSection[] = [];
+  const above: string[] = [];
   let current: RawSection | undefined;
   let inMarkdownComment = false;
 
@@ -217,7 +231,7 @@ export function parsePlainText(text: string, options: ParseOptions): ParseResult
         }
       }
       current.bodyLines.push(line);
-    }
+    } else above.push(line);
   }
 
   if (sections.length === 0) {
@@ -229,7 +243,7 @@ export function parsePlainText(text: string, options: ParseOptions): ParseResult
           doc: { version: currentVersion, cells: [], extra: {} },
           warnings: [],
           migrated: false,
-          assignedIds: false,
+          freshIds: new Set(),
         },
       };
     }
@@ -244,25 +258,32 @@ export function parsePlainText(text: string, options: ParseOptions): ParseResult
         },
         warnings: [],
         migrated: false,
-        assignedIds: true,
+        freshIds: new Set([id]),
       },
     };
   }
 
-  const positions = new Map<string, number[]>();
-  for (const [index, section] of sections.entries()) {
-    const id = section.attrs.id;
-    if (id !== undefined) positions.set(id, [...(positions.get(id) ?? []), index]);
-  }
-  for (const [id, at] of positions) {
-    if (at.length > 1) return { ok: false, error: new DuplicateCellId({ id, positions: at }) };
-  }
+  const preamble = preambleOf(above);
+  if (preamble !== undefined) sections.unshift(preamble);
 
   const used = new Set(sections.flatMap((s) => (s.attrs.id === undefined ? [] : [s.attrs.id])));
-  let assignedIds = false;
+  const taken = new Set<string>();
+  const freshIds = new Set<string>();
+  const warnings: string[] = [];
+  const idOf = (section: RawSection): string => {
+    const { id } = section.attrs;
+    if (id !== undefined && !taken.has(id)) {
+      taken.add(id);
+      return id;
+    }
+    const fresh = freshId(options.ids, used);
+    freshIds.add(fresh);
+    if (id !== undefined)
+      warnings.push(`line ${String(section.line)}: another cell has the id ${id}; now ${fresh}`);
+    return fresh;
+  };
   const cells: DocumentCell[] = sections.map((section, index) => {
-    const id = section.attrs.id ?? freshId(options.ids, used);
-    if (section.attrs.id === undefined) assignedIds = true;
+    const id = idOf(section);
     const rawLines = [...section.bodyLines];
     // Strip the single blank separator line between consecutive cell blocks.
     if (index < sections.length - 1 && rawLines.at(-1) === "") rawLines.pop();
@@ -281,9 +302,9 @@ export function parsePlainText(text: string, options: ParseOptions): ParseResult
     ok: true,
     value: {
       doc: { version: currentVersion, cells, extra: {} },
-      warnings: [],
+      warnings,
       migrated: false,
-      assignedIds,
+      freshIds,
     },
   };
 }

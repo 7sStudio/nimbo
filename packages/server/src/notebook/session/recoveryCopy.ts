@@ -91,7 +91,10 @@ const parsedCells = (
 ): readonly CellRecord[] | undefined => {
   if (text === null) return undefined;
   try {
-    return loadDocument(text, context.ref, context.ids, sidecar).records;
+    return loadDocument(text, context.ref, context.ids, {
+      sidecar,
+      reference: context.cells.list().map(documentCell),
+    }).records;
   } catch {
     return undefined;
   }

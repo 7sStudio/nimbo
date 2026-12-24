@@ -103,5 +103,7 @@ export type SessionContext = {
   readonly settings: () => Settings;
   readonly kernel: KernelSupervisor;
   readonly autosave: Autosaver;
+  /** Keeps the cells' last runs beside a `.nimbo.ts`, soon; `flush` writes them now. */
+  readonly kept: { readonly ask: () => void; readonly flush: () => Promise<void> };
   readonly runs: RunState;
 };

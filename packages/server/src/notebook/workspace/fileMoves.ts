@@ -11,6 +11,7 @@ import { dirname } from "node:path";
 
 import { moveKernelLog, removeKernelLog } from "../../files/logs/kernelLog.js";
 import { freeNotebookPath, plainNotebookFile } from "../../files/notebooks/plainPath.js";
+import { moveKeptRuns, removeKeptRuns } from "../../files/notebooks/savedRuns.js";
 import { moveSidecarState, removeSidecarState } from "../../files/notebooks/sidecarState.js";
 import { openRefOf } from "./identity.js";
 import { NotebookUnwritable } from "./openErrors.js";
@@ -60,6 +61,7 @@ export function deleteClosed(options: NotebooksOptions, table: Table, ref: strin
     await refuseOpen(table, ref, path);
     await unlink(path);
     await removeSidecarState(options.root, ref);
+    await removeKeptRuns(options.root, ref);
     await removeKernelLog(options.logsDir, ref, logLeft(options, ref));
   });
 }
@@ -150,6 +152,7 @@ export function renameNotebook(
     await refuseOpen(table, ref, from);
     await moveTo(from, target, to);
     await moveSidecarState(options.root, ref, to);
+    await moveKeptRuns(options.root, ref, to);
     // the kernel log follows the notebook, once the file has moved
     await moveKernelLog(
       options.logsDir,

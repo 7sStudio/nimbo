@@ -13,6 +13,8 @@ import type { OutputQueryAnswer, OutputQueryRequest, QueryParts } from "../query
 import { outputQuery } from "../query/session.js";
 import type { SessionOptions } from "./assemble.js";
 import { contextOf } from "./assemble.js";
+import type { CellChange } from "./changes.js";
+import { onChange } from "./changes.js";
 import type { SessionContext } from "./context.js";
 import type { AddCell, UpdateCell } from "./edits.js";
 import { addCell, deleteCell, markReviewed, moveCell, revertCell, updateCell } from "./edits.js";
@@ -30,6 +32,7 @@ import {
 } from "./external.js";
 import { savesOutputs, textOf } from "./fileForm.js";
 import { moveRecovery } from "../../files/notebooks/recovery.js";
+import { moveKeptRuns } from "../../files/notebooks/savedRuns.js";
 import { flushSidecarState, moveSidecarState } from "../../files/notebooks/sidecarState.js";
 import { recoverOnOpen, recoveryKeeper } from "./recoveryCopy.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
@@ -63,7 +66,9 @@ export type Session = SessionRuns & {
   readonly revert: (cell: CellId, editor: Editor) => Cell;
   readonly markReviewed: (cell: CellId) => Cell;
   readonly move: (cell: CellId, after: CellId | null) => readonly CellId[];
-  readonly remove: (cell: CellId) => void;
+  readonly remove: (cell: CellId, editor: Editor) => void;
+  /** Hears every change of a cell's code, with who made it; answers the way to stop. */
+  readonly onChange: (heard: (change: CellChange) => void) => () => void;
   readonly save: (force: boolean) => Promise<string>;
   /** notebook.compareDisk: the file on disk against the text a save would write now. */
   readonly compareDisk: (content: boolean) => Promise<ReturnType<typeof diffDisk>>;
@@ -104,10 +109,11 @@ function removeCell(
   context: SessionContext,
   runs: Pick<SessionRuns, "dropRuns">,
   cell: CellId,
+  editor: Editor,
 ): void {
   const { last, type } = context.cells.require(cell);
   const ended = runs.dropRuns(cell);
-  deleteCell(context, cell);
+  deleteCell(context, cell, editor);
   if (last) context.runs.retained.drop(last.id);
   void disposeDeleted(context, { cell, type }, ended);
 }
@@ -180,6 +186,7 @@ async function moveSession(
       context.log.warn({ err: error, from, to }, "the recovery copy could not follow the notebook");
     });
   await moveSidecarState(context.root, from, to);
+  await moveKeptRuns(context.root, from, to);
   context.emit("notebook.moved", { path: from, to });
   options.bus.moveStream(from, to);
   context.ref = to;
@@ -343,8 +350,9 @@ export function createSession(options: SessionOptions): Session {
       return added;
     },
     diskNotice: (input) => diskNotice(context, state, input),
-    remove: (cell) => {
-      removeCell(context, runs, cell);
+    onChange: (heard) => onChange(context, heard),
+    remove: (cell, editor) => {
+      removeCell(context, runs, cell, editor);
       hotReload.refresh();
     },
     save: (force) => saved(context, state, force),
@@ -371,6 +379,7 @@ export function createSession(options: SessionOptions): Session {
       watch.close();
       await context.autosave.flush();
       await flushSidecarState(context.root, context.ref);
+      await context.kept.flush();
       context.autosave.close();
       realm.close();
       await runs.stop();

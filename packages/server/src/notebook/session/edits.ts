@@ -13,6 +13,7 @@ import {
 
 import { writeSidecarState } from "../../files/notebooks/sidecarState.js";
 import { analysisOf } from "./analysis.js";
+import { announce, snapshotOf } from "./changes.js";
 import type { SessionContext } from "./context.js";
 import type { Editor } from "./provenance.js";
 import { reviewed, stamped } from "./provenance.js";
@@ -74,6 +75,7 @@ export function addCell(context: SessionContext, input: AddCell, editor: Editor)
       ? context.cells.stale()
       : restoreDeleted(context, record, context.cells.stale());
   context.emit("cell.added", { cell: context.cells.api(record) });
+  announce(context, { editor, cell: record.id, before: null, after: snapshotOf(record) });
   restale(context, afterEdit(context.cells.graph(), stale, record.id));
   context.autosave.touched();
   return record;
@@ -122,7 +124,7 @@ export function updateCell(context: SessionContext, input: UpdateCell, editor: E
   const code =
     (input.source !== undefined && input.source !== record.source) ||
     (input.type !== undefined && input.type !== record.type);
-  const was = { source: record.source, type: record.type };
+  const was = snapshotOf(record);
   record.source = input.source ?? record.source;
   record.type = input.type ?? record.type;
   record.meta = mergedMeta(record.meta, input.meta);
@@ -136,6 +138,7 @@ export function updateCell(context: SessionContext, input: UpdateCell, editor: E
   context.emit("cell.updated", { cell: context.cells.api(record) });
   disposeSwitched(context, was.type, record.id);
   if (code) {
+    announce(context, { editor, cell: record.id, before: was, after: snapshotOf(record) });
     const old = afterEdit(before, context.cells.stale(), record.id);
     restale(context, afterEdit(context.cells.graph(), old, record.id));
     context.hooks.edited(record.id, before);
@@ -185,12 +188,15 @@ export function moveCell(
   return order;
 }
 
-export function deleteCell(context: SessionContext, cell: CellId): void {
+export function deleteCell(context: SessionContext, cell: CellId, editor: Editor): void {
   const before = context.cells.graph();
+  const was = snapshotOf(context.cells.require(cell));
+  const previous = context.cells.order()[context.cells.order().indexOf(cell) - 1] ?? null;
   keepDeleted(context, before, context.cells.require(cell));
   context.hooks.deleting(cell);
   context.cells.remove(cell);
   context.emit("cell.deleted", { cell });
+  announce(context, { editor, cell, before: was, after: null, previous });
   restale(context, afterDelete(before, context.cells.stale(), cell));
   context.autosave.touched();
 }

@@ -131,17 +131,17 @@ function findDuplicate(
 type Built = {
   readonly doc: NotebookDocument;
   readonly warnings: string[];
-  readonly assignedIds: boolean;
+  readonly freshIds: ReadonlySet<string>;
 };
 
 function toDocument(file: NotebookFile, ids: IdGenerator): Built {
   const warnings: string[] = [];
   const used = new Set(file.cells.flatMap((cell) => (cell.id === undefined ? [] : [cell.id])));
-  let assignedIds = false;
+  const freshIds = new Set<string>();
   const cells = file.cells.map((cell, index): DocumentCell => {
     const where = `cells[${String(index)}]`;
     const id = cell.id ?? freshId(ids, used);
-    if (cell.id === undefined) assignedIds = true;
+    if (cell.id === undefined) freshIds.add(id);
     const meta = cell.meta ?? {};
     warnings.push(
       ...unknownKeys(cell, knownKeys.cell, where),
@@ -161,7 +161,7 @@ function toDocument(file: NotebookFile, ids: IdGenerator): Built {
     ...(outputs === undefined ? {} : { outputs }),
   };
   const doc = file.jsnb === undefined ? base : { ...base, jsnb: file.jsnb };
-  return { doc, warnings, assignedIds };
+  return { doc, warnings, freshIds };
 }
 
 /** The saved runs of cells the file has; a run of no cell or one the schema refuses is dropped with a warning, and so

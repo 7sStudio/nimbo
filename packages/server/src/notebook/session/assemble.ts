@@ -7,6 +7,8 @@ import type { EventBatch, ExportEntry, KernelEntry, LateOutput } from "@jsnb/ker
 import type { EventBus } from "../../events/bus.js";
 import type { Log } from "../../events/log.js";
 import { kernelLogPath } from "../../files/logs/kernelLog.js";
+import { debounced } from "../../files/debounced.js";
+import { writeKeptRuns } from "../../files/notebooks/savedRuns.js";
 import { writeSidecarState } from "../../files/notebooks/sidecarState.js";
 import { KernelSupervisor } from "../../kernel/supervisor.js";
 import type { JsonEngines } from "../query/engines.js";
@@ -14,7 +16,7 @@ import type { RealmDeps } from "../realm/state.js";
 import { createCellStore } from "./cells.js";
 import type { Emit, SessionContext, SessionHooks } from "./context.js";
 import type { LoadedDocument } from "./fileForm.js";
-import { savesOutputs, textOf } from "./fileForm.js";
+import { keptRunsOf, savesOutputs, textOf } from "./fileForm.js";
 import type { FileHooks } from "./sessionFile.js";
 import { autosaverOf, followingKernelLog, livePlace } from "./sessionFile.js";
 import { createExportsClock } from "./runs/exportsClock.js";
@@ -175,6 +177,14 @@ export function contextOf(options: SessionOptions, hooks: FileHooks = {}): Owned
   const cells = createCellStore(options.loaded.records);
   const kernelLog = followingKernelLog(options.logsDir, options.ref, log);
   const parts = { emit, log, hooks: sessionHooks };
+  const keep = (): Promise<void> => {
+    if (!isPlainTextNotebook(context.ref)) return Promise.resolve();
+    const runs = keptRunsOf(options.settings(), cells.list(), options.realm.secrets.view("file"));
+    return writeKeptRuns(context.root, context.ref, runs).catch((error: unknown) => {
+      log.warn({ err: error }, "the notebook's outputs could not be kept");
+    });
+  };
+  const keeping = debounced(keep, 500);
   const context: OwnedContext = {
     ref: options.ref,
     path: options.path,
@@ -192,6 +202,13 @@ export function contextOf(options: SessionOptions, hooks: FileHooks = {}): Owned
     closeLog: kernelLog.close,
     moveLog: (to) => kernelLog.move(context.ref, to),
     runs: runsOf(options),
+    kept: {
+      ask: keeping.ask,
+      flush: () => {
+        keeping.close();
+        return keep();
+      },
+    },
     kernel: kernelOf(options, parts, kernelLog.write, (budget) => {
       context.runs.kernelBudget = budget;
     }),
@@ -201,6 +218,7 @@ export function contextOf(options: SessionOptions, hooks: FileHooks = {}): Owned
       context.header = { ...context.header, outputs: save };
       const records = cells.list();
       if (isPlainTextNotebook(context.ref)) {
+        context.kept.ask(); // the code each run belongs to may have changed
         void writeSidecarState(context.root, context.ref, records).catch((error: unknown) => {
           context.log.warn({ err: error }, "could not persist notebook UI state");
         });

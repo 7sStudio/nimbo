@@ -26,7 +26,7 @@ describe("parse", () => {
     const result = parse(v1, { ids, path: "demo.jsnb" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value).toMatchObject({ warnings: [], migrated: false, assignedIds: false });
+    expect(result.value).toMatchObject({ warnings: [], migrated: false, freshIds: new Set() });
     expect(result.value.doc.cells.map((c) => c.id)).toEqual(["c_a1b2c3", "c_d4e5f6", "c_g7h8i9"]);
     expect(result.value.doc.cells[0]?.source).toBe(
       'import Stripe from "stripe";\nexport const stripe = new Stripe(env.STRIPE_SECRET_KEY);',
@@ -43,7 +43,7 @@ describe("parse", () => {
       { type: "markdown", source: ["x"] },
     ];
     const result = parse(text({ version: 1, cells }), { ids: counting() });
-    expect(result.ok && result.value.assignedIds).toBe(true);
+    expect(result.ok && result.value.freshIds.size).toBeGreaterThan(0);
     const got = result.ok ? result.value.doc.cells.map((c) => c.id) : [];
     expect(got[0]).toBe(taken);
     expect(got[1]).toMatch(/^c_[0-9a-z]{6}$/);

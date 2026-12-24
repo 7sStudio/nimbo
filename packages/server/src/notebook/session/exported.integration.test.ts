@@ -83,6 +83,7 @@ describe("notebook.export (all 5 formats)", () => {
       expect(await readFile(ws.path("exports/script.ts"), "utf8")).toBe(tsBody);
       expect(tsBody).toContain("// Exported from ");
       expect(tsBody).toContain("// Report ");
+      expect(tsBody).toContain("const env = process.env;");
       expect(tsBody).toContain("console.log('token:', env.API_TOKEN);");
       expect(tsBody).not.toContain("document.title");
       expect(tsBody).not.toContain(secret);

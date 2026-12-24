@@ -21,6 +21,7 @@ import { Marked } from "marked";
 import { render as renderMermaidSvg } from "pele";
 
 import { writeAtomically } from "../../files/atomicWrite.js";
+import type { CellRecord } from "./records.js";
 import type { SessionContext } from "./context.js";
 import { redactDeep } from "../../files/secrets/deep.js";
 import { terminalStatuses, toExecution } from "./records.js";
@@ -170,6 +171,31 @@ const exportMarked = new Marked({
   },
 });
 
+const needsNimbo = (name: string): string =>
+  `const ${name}: any = () => { throw new Error("${name} works in nimbo only: nimbo run --all"); };`;
+
+/** What a cell finds in nimbo's kernel and not in Node, as a script can do it: a display is printed. */
+const kernelNames: Readonly<Record<string, string>> = {
+  env: "const env = process.env;",
+  display:
+    'const display: any = new Proxy({}, { get: (_, kind) => (value: unknown) => kind === "table" ? console.table(value) : console.log(value) });',
+  emit: "const emit = (..._event: unknown[]): void => {};",
+  route: needsNimbo("route"),
+  routeUrl: needsNimbo("routeUrl"),
+  sql: 'const sql: any = new Proxy(() => {}, { get: () => sql, apply: () => { throw new Error("sql works in nimbo only: nimbo run --all"); } });',
+};
+
+/** The kernel's names the cells use and do not define themselves. */
+function scriptStubs(cells: readonly CellRecord[]): string[] {
+  const own = new Set(cells.flatMap((cell) => cell.analysis.defines));
+  return Object.entries(kernelNames).flatMap(([name, stub]) =>
+    !own.has(name) &&
+    cells.some((cell) => new RegExp(`(?<![\\w$.])${name}\\b`, "u").test(cell.source))
+      ? [stub]
+      : [],
+  );
+}
+
 /** Exports server cells as a clean, runnable standalone TypeScript script. */
 function exportScript(
   context: SessionContext,
@@ -177,6 +203,8 @@ function exportScript(
   redact: (text: string) => string,
 ): string {
   const parts: string[] = [`// Exported from ${title} by nimbo`, ""];
+  const stubs = scriptStubs(context.cells.list().filter((record) => record.type === "server"));
+  if (stubs.length > 0) parts.push(...stubs, "");
   for (const record of context.cells.list()) {
     if (record.type === "markdown") {
       const heading = redact(record.source)
