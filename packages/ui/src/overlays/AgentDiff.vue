@@ -1,4 +1,4 @@
-<!-- AgentDiff: Open full diff: the whole cell, the code before the agent's edits no one reviewed against the code now, line by line with both line numbers, the removed lines on red and the added on green, on the floating layer's dark surface the card uses; Revert and Mark reviewed (not in a view-only tab) and Close. It closes by itself once the edit is reviewed or reverted. -->
+<!-- AgentDiff: Open full diff: the whole cell, the code before the agent's edits no one reviewed against the code now, line by line with both line numbers, the removed lines on red and the added on green, on the floating layer's dark surface the card uses; Undo and Keep (not in a view-only tab) and Close. It closes by itself once the edit is reviewed or reverted. -->
 <script setup lang="ts">
 import type { DiffLine } from "@jsnb/core";
 import { lineDiff } from "@jsnb/core";
@@ -92,8 +92,8 @@ function act(id: string): void {
     </div>
     <template #footer>
       <template v-if="writes">
-        <Button @click="act('ui.cell.revert')">Revert</Button>
-        <Button @click="act('cell.markReviewed')">Mark reviewed</Button>
+        <Button @click="act('ui.cell.revert')">Undo</Button>
+        <Button @click="act('cell.markReviewed')">Keep</Button>
       </template>
       <Button @click="ui.overlay = null">Close</Button>
     </template>

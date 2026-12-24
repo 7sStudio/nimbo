@@ -10,6 +10,39 @@ import { createDispatcher } from "./dispatch.js";
 
 const notebook = "review.jsnb";
 
+describe("the changes of an agent's edit", () => {
+  it("are kept and undone one by one: the one at the caret, or the next", async () => {
+    await withDaemon(async (daemon) => {
+      const { store, ui } = await startPage(daemon, notebook);
+      const dispatcher = createDispatcher();
+      const cell = await store.add("server", undefined, "a\n//\nb\n//\nc");
+      if (cell === undefined) throw new Error("no cell");
+      const agent = daemon.http({ client: "cli", agent: "codex" });
+      await agent.cell.update({ notebook, cell: cell.id, source: "A\n//\nB\n//\nC" });
+      const now = () => store.byId.get(cell.id);
+      const left = () => now()?.meta.lastEdit?.review?.lines.map(({ from }) => from);
+      await whenTrue(() => left()?.length === 3);
+      ui.select(cell.id);
+
+      ui.setCaretAt({ cell: cell.id, line: 2, column: 1 });
+      expect(await dispatcher.dispatch("ui.cell.undoChange")).toBe(true);
+      await whenTrue(() => now()?.source === "A\n//\nb\n//\nC");
+      expect(left()).toEqual([1, 5]);
+
+      expect(await dispatcher.dispatch("ui.cell.keepChange", { line: 1 })).toBe(true);
+      await whenTrue(() => left()?.length === 1);
+      // unsent typing is not the code the changes are of
+      ui.setDraft(cell.id, "A\n//\nb\n//\nC typed");
+      expect(await dispatcher.dispatch("ui.cell.keepChange")).toBe(false);
+      ui.setDraft(cell.id, null);
+      expect(await dispatcher.dispatch("ui.cell.keepChange")).toBe(true);
+      await whenTrue(() => left() === undefined);
+      expect(now()?.source).toBe("A\n//\nb\n//\nC");
+      expect(await dispatcher.dispatch("ui.cell.keepChange")).toBe(false);
+    });
+  });
+});
+
 describe("an agent's edit to review", () => {
   it("is seen but neither reverted nor marked reviewed from a view-only tab; the tab holding the page does both", async () => {
     await withDaemon(async (daemon) => {

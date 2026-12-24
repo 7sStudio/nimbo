@@ -31,17 +31,20 @@ import { bracketsAndGuides } from "./brackets.js";
 import { findRow } from "./findRow.js";
 import type { NamedValue } from "./lineValues.js";
 import { lineValues } from "./lineValues.js";
-import type { AgentLines } from "./marks.js";
-import { agentOf, failedLineOf, hangingIndent, textSelection } from "./marks.js";
+import { agentLinesOf, failedLineOf, hangingIndent, textSelection } from "./marks.js";
 import { promptSpace } from "./promptSpace.js";
+import type { Review } from "./review.js";
+import { reviewOf } from "./review.js";
 import type { EditorSelectionSpan } from "./selectionAction.js";
 import { selectionAction, selectionSpanOf } from "./selectionAction.js";
 
-export type { AgentLines } from "./marks.js";
 export type { EditorSelectionSpan } from "./selectionAction.js";
 import { editorHighlight, editorTheme } from "./theme.js";
 
 export type EditorLanguage = "code" | "markdown";
+
+/** The lines an agent changed (1-based), and its changes as the code shows them (review.ts). */
+export type AgentLines = { readonly lines: readonly number[]; readonly review: Review };
 
 export type EditorOptions = {
   readonly language: EditorLanguage;
@@ -134,6 +137,12 @@ const tabOf = (size: number): Extension => [
 /** Wrapping, and a wrapped line's continuation hanging under its own text (marks.ts). */
 const wrapOf = (wrap: boolean): Extension => (wrap ? [EditorView.lineWrapping, hangingIndent] : []);
 
+/** An agent's edit no one reviewed: its violet line numbers, and its changes in the code. */
+const agentPartsOf = (agent: AgentLines | null | undefined): Extension => [
+  agentLinesOf(agent?.lines ?? []),
+  reviewOf(agent?.review),
+];
+
 const labelOf = (label: string): Extension =>
   EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false" });
 
@@ -223,7 +232,7 @@ function extensionsOf(
     parts.readOnly.of(readOnlyOf(options.readOnly)),
     parts.tab.of(tabOf(options.tabSize)),
     parts.failed.of(failedLineOf(options.failedLine ?? null)),
-    parts.agent.of(agentOf(options.agentLines)),
+    parts.agent.of(agentPartsOf(options.agentLines)),
     parts.lsp.of([]),
     listeners(options),
   ];
@@ -285,15 +294,20 @@ export const reconfigure = {
   failed: (parts: Compartments, line: number | null): TransactionSpec => ({
     effects: parts.failed.reconfigure(failedLineOf(line)),
   }),
-  /** The violet numbers of the lines an agent changed (none: null). */
+  /** The changes of an agent's edit in the code and in the gutter (none: null). */
   agent: (parts: Compartments, agent: AgentLines | null): TransactionSpec => ({
-    effects: parts.agent.reconfigure(agentOf(agent)),
+    effects: parts.agent.reconfigure(agentPartsOf(agent)),
   }),
 };
 
 /** The change that makes the document `text` with the fewest characters replaced, so a caret outside the change
- * stays where it was (an agent's edit to the cell being edited), marked as the store's. */
-export function replaceWith(state: EditorState, text: string): TransactionSpec | null {
+ * stays where it was (an agent's edit to the cell being edited), marked as the store's. `undoable` for one the user
+ * asked for (a change of an agent's edit undone): the editor's undo takes it back. */
+export function replaceWith(
+  state: EditorState,
+  text: string,
+  undoable = false,
+): TransactionSpec | null {
   const old = state.doc.toString();
   if (old === text) return null;
   let start = 0;
@@ -307,7 +321,7 @@ export function replaceWith(state: EditorState, text: string): TransactionSpec |
     end += 1;
   return {
     changes: { from: start, to: old.length - end, insert: text.slice(start, text.length - end) },
-    // the store's text: not the user's typing (never sent back) and not a step of the editor's undo
-    annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
+    // the store's text: not the user's typing (never sent back)
+    annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(undoable)],
   };
 }

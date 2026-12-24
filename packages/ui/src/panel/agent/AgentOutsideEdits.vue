@@ -2,12 +2,14 @@
      chat's own turns are kept or undone on their turn. -->
 <script setup lang="ts">
 import type { CellId } from "@jsnb/core";
+import { Check, FileDiff, Undo2 } from "@lucide/vue";
 import { computed } from "vue";
 
 import { plural } from "../../app/models";
 import { linesOf, overOf, pendingEdit, whenOf, whoOf } from "../../cells/agentEdit";
 import { useCellNames } from "../../cells/names";
 import { useDispatcher } from "../../commands/dispatch";
+import IconButton from "../../primitives/icon-button/IconButton.vue";
 import { useNotebookStore } from "../../store/notebook";
 import { useUiStore } from "../../store/ui";
 import { rowAction, rowButton, wordButton } from "../rows";
@@ -37,7 +39,12 @@ const rows = computed(() =>
   }),
 );
 const writes = computed(() => dispatcher.available("cell.markReviewed", { cell: "c_000000" }));
-const action = [wordButton, rowAction, "ui:group-data-current/row:opacity-100"];
+const action = ["ui:block-6 ui:inline-6", rowAction, "ui:group-data-current/row:opacity-100"];
+const actions = [
+  { id: "cell.markReviewed", label: "Keep", icon: Check },
+  { id: "ui.cell.revert", label: "Undo", icon: Undo2 },
+  { id: "ui.cell.agentDiff", label: "Show Diff", icon: FileDiff },
+];
 
 function act(cell: string, id: string): void {
   ui.select(cell);
@@ -88,31 +95,17 @@ function act(cell: string, id: string): void {
             >
           </span>
         </button>
-        <span v-if="writes" class="ui:flex ui:gap-1 ui:ps-6.5 ui:pbe-1">
-          <button
-            type="button"
+        <span v-if="writes" class="ui:flex ui:gap-0.5 ui:ps-6 ui:pbe-1">
+          <IconButton
+            v-for="each in actions"
+            :key="each.id"
+            :label="each.label"
+            side="top"
             :class="action"
-            :aria-label="`Mark the edit of cell ${String(row.number)} reviewed`"
-            @click="act(row.id, 'cell.markReviewed')"
+            @click="act(row.id, each.id)"
           >
-            Mark reviewed
-          </button>
-          <button
-            type="button"
-            :class="action"
-            :aria-label="`Revert the edit of cell ${String(row.number)}`"
-            @click="act(row.id, 'ui.cell.revert')"
-          >
-            Revert
-          </button>
-          <button
-            type="button"
-            :class="action"
-            :aria-label="`Open the full diff of cell ${String(row.number)}`"
-            @click="act(row.id, 'ui.cell.agentDiff')"
-          >
-            Full diff
-          </button>
+            <component :is="each.icon" class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+          </IconButton>
         </span>
       </li>
     </ul>

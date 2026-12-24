@@ -95,6 +95,10 @@ const editor = {
   "bracket-1": tone("47.72% 0.287 264.4", "#0431fa", "88.68% 0.1822 95.3", "#ffd700"),
   "bracket-2": tone("52.68% 0.1457 143.2", "#2a7f2a", "70.21% 0.1813 328.7", "#da70d6"),
   "bracket-3": tone("42.39% 0.1046 45.6", "#7b3814", "73.98% 0.1449 244.3", "#4db3ff"),
+  // an agent's change in a cell's code: the added lines keep every syntax theme's colours at 4.5:1; a red that did would
+  // hardly show, so the removed lines are in plain ink on theirs
+  "change-added": tone("96.51% 0.0403 153.1", "#e0fce7", "25.04% 0.0435 159.1", "#0c281a"),
+  "change-removed": tone("93.14% 0.0346 24.4", "#ffe0dd", "31.71% 0.0574 14.2", "#4b2529"),
   "diff-removed": fixed("32.87% 0.0882 27.7", "#5a1f1a"),
   "diff-added": fixed("33.28% 0.0568 160.3", "#173f2c"),
   // the text of a diff's removed and added lines on their bands, in the agent edit's card and full diff

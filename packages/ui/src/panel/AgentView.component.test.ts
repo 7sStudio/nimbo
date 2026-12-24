@@ -501,7 +501,7 @@ describe("AgentView review, mentions, acceptance, scroll, and ARIA", () => {
     await flushPromises();
 
     const acceptBtn = wrapper.get('[data-part="agent-accept-turn"]');
-    expect(acceptBtn.text()).toBe("Keep");
+    expect(acceptBtn.attributes("aria-label")).toBe("Keep Changes");
 
     // Once the cell edit is marked reviewed in notebook.mirror, there is nothing left to keep, even after remounting.
     const reviewedCell = cellOf("c_1", "const a = 2;", {

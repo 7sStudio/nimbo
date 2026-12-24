@@ -17,6 +17,7 @@ import {
   languageLsp,
   languageRename,
   notebookBridge,
+  textHash,
   workspaceUpload,
 } from "@jsnb/core";
 import type { ConnectionStatus, SocketClient } from "@jsnb/client";
@@ -312,6 +313,17 @@ export const useNotebookStore = defineStore("notebook", () => {
       attempt(() => client().cell.update({ notebook: notebook(), cell, ...patch })),
     /** cell.revert: the code from before an agent's edits no one reviewed, put back by the server. */
     revert: (cell: CellId) => attempt(() => client().cell.revert({ notebook: notebook(), cell })),
+    /** cell.reviewChange: the change of an agent's edit at `line` kept or undone, on the code the page shows. */
+    reviewChange: (cell: Cell, line: number, decision: "keep" | "undo") =>
+      attempt(() =>
+        client().cell.reviewChange({
+          notebook: notebook(),
+          cell: cell.id,
+          line,
+          decision,
+          base: textHash(cell.source),
+        }),
+      ),
     /** Adds a cell after `after` (null: at the top; undefined: at the end); resolves the new cell. */
     add: async (type: CellType, after?: CellId | null, source = "") =>
       (

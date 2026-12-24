@@ -202,8 +202,7 @@
   cursor: grabbing;
 }
 
-.jsnb-ui[data-dragging] [data-part="add-gap"]:not([data-live], [data-live] *),
-.jsnb-ui[data-dragging] [data-part="agent-card"]:not([data-live], [data-live] *) {
+.jsnb-ui[data-dragging] [data-part="add-gap"]:not([data-live], [data-live] *) {
   visibility: hidden;
 }
 

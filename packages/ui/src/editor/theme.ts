@@ -379,11 +379,54 @@ export const editorTheme = EditorView.theme({
     boxShadow: "inset 0.1875rem 0 0 var(--nimbo-agent)",
     cursor: "default",
   },
-  // ringed while the cell's button for the edit has the keyboard's focus (cells/AgentMarks.vue)
-  ".cm-lineNumbers .cm-gutterElement.cm-agentLine.cm-agentFocus": {
-    outline: "2px solid var(--nimbo-agent)",
-    outlineOffset: "-2px",
+  // the changes of an agent's edit no one reviewed, in the code (review.ts)
+  // over the active line's own band too
+  "& .cm-line.cm-reviewAdded, &.cm-focused .cm-line.cm-reviewAdded": {
+    backgroundColor: "var(--nimbo-change-added)",
   },
+  ".cm-reviewChange": { position: "relative" },
+  // room for the buttons, so a long line wraps before them
+  ".cm-line.cm-reviewUnder, .cm-reviewRemoved": { paddingInlineEnd: "3.5rem" },
+  ".cm-reviewRemoved": {
+    display: "block",
+    backgroundColor: "var(--nimbo-change-removed)",
+    color: "var(--nimbo-fg)",
+    textDecoration: "none",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  // over the end of the change's first line, whose code goes on under them
+  ".cm-reviewActions": {
+    position: "absolute",
+    insetBlockStart: "0",
+    insetInlineEnd: "0",
+    zIndex: "1",
+    display: "flex",
+    gap: "0.125rem",
+  },
+  ".cm-reviewActions button": {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    blockSize: "1.25rem",
+    inlineSize: "1.375rem",
+    padding: "0",
+    border: "1px solid var(--nimbo-border-2)",
+    borderRadius: "var(--nimbo-radius-control)",
+    backgroundColor: "var(--nimbo-code)",
+    color: "var(--nimbo-fg-2)",
+    cursor: "pointer",
+  },
+  ".cm-reviewActions svg": {
+    blockSize: "0.8125rem",
+    inlineSize: "0.8125rem",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+  },
+  ".cm-reviewActions button:hover": { color: "var(--nimbo-fg)", borderColor: "var(--nimbo-agent)" },
   "&.cm-focused .cm-activeLineGutter": {
     backgroundColor: "var(--nimbo-line)",
     color: "var(--nimbo-fg)",

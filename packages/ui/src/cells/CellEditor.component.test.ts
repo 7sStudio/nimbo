@@ -9,7 +9,7 @@ import { defineComponent, h, nextTick, reactive } from "vue";
 import { viewOf } from "../editor/language/host";
 import type { NamedValue } from "../editor/lineValues";
 import type { AgentLines, EditorLanguage } from "../editor/setup";
-import { focusEditor, hasEditor, typeInto } from "../store/typed";
+import { expectUndoable, focusEditor, hasEditor, typeInto } from "../store/typed";
 import type { Caret } from "../store/ui";
 import CellEditor from "./CellEditor.vue";
 import {
@@ -396,7 +396,14 @@ describe("CellEditor off-screen recycling", () => {
     const { wrapper, state, host } = mountEditor({
       cell,
       failedLine: 2,
-      agentLines: { lines: [1], label: "Agent edit" },
+      agentLines: {
+        lines: [1],
+        review: {
+          changes: [{ line: 1, removed: ["const was = 1;"], added: ["first"] }],
+          decide: null,
+          hints: { keep: "", undo: "" },
+        },
+      },
       lineValues: new Map([["x", { name: "x", text: "1", full: "1" }]]),
       diagnostics: [
         {
@@ -501,6 +508,64 @@ describe("CellEditor off-screen recycling", () => {
     expect(pre.classes()).toContain("ui:whitespace-pre-wrap");
     expect(pre.classes()).toContain("ui:wrap-break-word");
     expect(pre.element.textContent).toBe("const line = 1;\n ");
+    wrapper.unmount();
+  });
+});
+
+describe("an agent's edit in the code", () => {
+  const hints = { keep: "Keep Change", undo: "Undo Change" };
+
+  it("shows each change's lines before, with buttons of its own", async () => {
+    const cell = "c_review";
+    const decide = vi.fn();
+    const changes = [
+      { line: 1, removed: ["old one"], added: ["new one"] },
+      { line: 3, removed: ["gone"], added: [] },
+    ];
+    const { wrapper, state } = mountEditor({
+      cell,
+      source: "new one\nkept",
+      editing: true,
+      agentLines: { lines: [1, 2], review: { changes, decide, hints } },
+    });
+    await nextTick();
+    expect(wrapper.findAll(".cm-reviewRemoved").map((el) => el.text())).toEqual([
+      "old one",
+      "gone",
+    ]);
+    expect(wrapper.findAll(".cm-reviewAdded").map((el) => el.text())).toEqual(["new one"]);
+    await wrapper.findAll('[data-part="review-undo"]').at(1)?.trigger("click");
+    await wrapper.findAll('[data-part="review-keep"]').at(0)?.trigger("click");
+    expect(decide.mock.calls).toEqual([
+      [3, "undo"],
+      [1, "keep"],
+    ]);
+
+    // a page that cannot write shows the changes only
+    state.agentLines = { lines: [1, 2], review: { changes, decide: null, hints } };
+    await nextTick();
+    expect(wrapper.findAll(".cm-reviewRemoved")).toHaveLength(2);
+    expect(wrapper.find('[data-part="review-keep"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("lets the editor's undo take back a change undone, and only that", async () => {
+    const cell = "c_review_undo";
+    const { wrapper, state, changes } = mountEditor({ cell, source: "agent", editing: true });
+    await nextTick();
+    const view = viewOf(cell);
+    if (view === undefined) throw new Error("no editor");
+    state.source = "agent again";
+    await nextTick();
+    expect(undo(view)).toBe(false);
+
+    expectUndoable(cell, "mine");
+    state.source = "mine";
+    await nextTick();
+    expect(view.state.doc.toString()).toBe("mine");
+    expect(changes).toEqual([]);
+    expect(undo(view)).toBe(true);
+    expect(changes).toEqual(["agent again"]);
     wrapper.unmount();
   });
 });

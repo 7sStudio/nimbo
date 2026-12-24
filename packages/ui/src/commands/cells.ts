@@ -3,10 +3,10 @@
 // and the output's find and query bar, on the selected cell (run, type, copy and cut on a marked range). Each sends its
 // registry command through the store.
 import type { Cell, CellType } from "@jsnb/core";
-import { textHash } from "@jsnb/core";
+import { changeAt, decideChange, reviewChanges, textHash } from "@jsnb/core";
 
 import { copyText } from "../store/clipboard.js";
-import { typeInto } from "../store/typed.js";
+import { expectUndoable, typeInto } from "../store/typed.js";
 import { useNotebookStore } from "../store/notebook.js";
 import { useUiStore } from "../store/ui.js";
 import { addCommands, positionOf, typeOf } from "./addCell.js";
@@ -15,7 +15,7 @@ import type { OnCell } from "./selected.js";
 import { onSelected } from "./selected.js";
 import { moveBlock, sectionCommands } from "./sections.js";
 
-import type { Command } from "./command.js";
+import type { Args, Command } from "./command.js";
 import { stringArg } from "./command.js";
 
 type Store = ReturnType<typeof useNotebookStore>;
@@ -279,9 +279,38 @@ function reviewCommands(store: Store, ui: Ui): readonly Command[] {
       ui.overlay = { kind: "agentDiff", cell: cell.id };
     },
   );
+  /** The change at `args.line`, else the one at the caret or the next after it, else the first. */
+  const decide = (decision: "keep" | "undo") => (cell: Cell, args?: Args) => {
+    const review = cell.meta.lastEdit?.review;
+    if (review === undefined) return undefined;
+    const { previousSource } = review;
+    const changes = reviewChanges(previousSource, cell.source);
+    const caret = ui.caretAt?.cell === cell.id ? ui.caretAt.line : 1;
+    const change =
+      typeof args?.line === "number"
+        ? changeAt(changes, args.line)
+        : (changeAt(changes, caret) ?? changes.find(({ line }) => line > caret) ?? changes[0]);
+    if (change === undefined) return undefined;
+    const next = decideChange({ previousSource, source: cell.source }, change.line, decision);
+    if (decision === "undo" && next !== null) expectUndoable(cell.id, next.source);
+    return store.reviewChange(cell, change.line, decision);
+  };
+  // what is typed and not sent yet differs from the code the changes are of
+  const settled = () =>
+    pending() &&
+    store.selectedCell !== undefined &&
+    ui.draftOf(store.selectedCell.id) === undefined;
   return [
     { ...revert, when: pending },
     { ...diff, when: pending },
+    {
+      ...onSelected(store)("ui.cell.keepChange", "Keep the agent's change", decide("keep")),
+      when: settled,
+    },
+    {
+      ...onSelected(store)("ui.cell.undoChange", "Undo the agent's change", decide("undo")),
+      when: settled,
+    },
   ];
 }
 

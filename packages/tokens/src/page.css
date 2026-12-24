@@ -63,6 +63,8 @@
     --nimbo-bracket-1: light-dark(oklch(47.72% 0.287 264.4), oklch(88.68% 0.1822 95.3));
     --nimbo-bracket-2: light-dark(oklch(52.68% 0.1457 143.2), oklch(70.21% 0.1813 328.7));
     --nimbo-bracket-3: light-dark(oklch(42.39% 0.1046 45.6), oklch(73.98% 0.1449 244.3));
+    --nimbo-change-added: light-dark(oklch(96.51% 0.0403 153.1), oklch(25.04% 0.0435 159.1));
+    --nimbo-change-removed: light-dark(oklch(93.14% 0.0346 24.4), oklch(31.71% 0.0574 14.2));
     --nimbo-diff-removed: oklch(32.87% 0.0882 27.7);
     --nimbo-diff-added: oklch(33.28% 0.0568 160.3);
     --nimbo-diff-removed-fg: oklch(88.11% 0.0631 29.3);

@@ -1,4 +1,4 @@
-<!-- CellCard: one code cell as a block of the notebook's page: its header row (CellHead), the code on pure white (the failing line's number marked in the gutter), the result one tone down (CellResult: a long one stops at seven lines and scrolls in place, its footer saying which lines are in view; one row in its place while the outputs are hidden, O, or pinned to the inspector, P), the header stuck to the top while the page scrolls through an expanded result, the error its run ended with (RunError, which carries the switch of a server cell that needs a client cell's name), then the install prompt of a missing package and its values view; the gap before the next cell is the list's. Square corners; the selected cell sits in a blue frame with a blue bar at its leading edge, and while it is edited the editor takes the blue frame (cell-block in main.css). The numbers of the lines an agent changed that no one reviewed yet are violet, and hovering or focusing them shows the edit's card over the code (AgentEditCard). Folded, the header row alone, its name column saying what is inside. -->
+<!-- CellCard: one code cell as a block of the notebook's page: its header row (CellHead), the code on pure white (the failing line's number marked in the gutter), the result one tone down (CellResult: a long one stops at seven lines and scrolls in place, its footer saying which lines are in view; one row in its place while the outputs are hidden, O, or pinned to the inspector, P), the header stuck to the top while the page scrolls through an expanded result, the error its run ended with (RunError, which carries the switch of a server cell that needs a client cell's name), then the install prompt of a missing package and its values view; the gap before the next cell is the list's. Square corners; the selected cell sits in a blue frame with a blue bar at its leading edge, and while it is edited the editor takes the blue frame (cell-block in main.css). An agent's edit no one reviewed yet shows its changes in the code, each to keep or undo (AgentMarks). Folded, the header row alone, its name column saying what is inside. -->
 <script setup lang="ts">
 import type { MetaPatch } from "./card";
 import type { CopyEvent, JumpTarget } from "@jsnb/output-view";
@@ -168,7 +168,8 @@ function chatSelection(selection: EditorSelectionSpan): void {
         :cell="props.cell"
         :draft="props.state.draft !== undefined"
         :off="props.page.off"
-        @command="(id) => emit('command', id)"
+        :mac="props.page.mac"
+        @command="(id, args) => emit('command', id, args)"
       >
         <CellEditor
           :source="props.state.draft ?? props.cell.source"

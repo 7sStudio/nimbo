@@ -29,7 +29,7 @@ import {
 import { editorActions } from "../editor/comments";
 import type { EditorAction } from "../commands/command";
 import { keysFor, keyWords } from "../keyboard/keymap";
-import { addTypedEditor } from "../store/typed";
+import { addTypedEditor, wasExpected } from "../store/typed";
 import { stopReveal } from "./reveal";
 import { useEditorLanguage } from "./useEditorLanguage";
 import { placeholderMinBlockSize, useEditorRecycling } from "./useEditorRecycling";
@@ -55,7 +55,7 @@ const props = defineProps<{
   /** The values its lines may show, by name (editor/lineValues.ts places them); none while the text differs from what
    * ran. */
   lineValues?: ReadonlyMap<string, NamedValue>;
-  /** The lines an agent changed that no one reviewed yet: their numbers violet (none: null or absent). */
+  /** An agent's edit no one reviewed yet: its changes drawn in the code, their numbers violet (none: null or absent). */
   agentLines?: AgentLines | null;
   /** The cell's id: a revert of an agent's edit is typed here and the page's comment keys act here (store/typed.ts);
    * a code cell's language service. */
@@ -113,13 +113,11 @@ let underlined = false;
 /** The failing line's mark in the gutter, like the underline, holds until the text changes. */
 let marked = false;
 
-function sameAgentLines(a: AgentLines | null, b: AgentLines | null): boolean {
-  if (a === b) return true;
-  if (a === null || b === null) return false;
-  if (a.label !== b.label || a.lines.length !== b.lines.length) return false;
-  for (let i = 0; i < a.lines.length; i += 1) if (a.lines[i] !== b.lines[i]) return false;
-  return true;
-}
+/** What an agent's edit draws, as text: equal for two edits that draw the same. */
+const agentKey = (agent: AgentLines | null): string =>
+  agent === null
+    ? ""
+    : JSON.stringify([agent.lines, agent.review.changes, agent.review.decide === null]);
 
 /** Clears the underline and the gutter's mark once the text changed; after the update that reported the change, never
  * inside it. */
@@ -339,7 +337,7 @@ watch(
       return;
     }
     if (pending) return;
-    const change = replaceWith(view.state, source);
+    const change = replaceWith(view.state, source, wasExpected(props.cell, source));
     if (change !== null) view.dispatch(change);
     recycling.tryRecycle();
   },
@@ -382,7 +380,7 @@ let lastAgentLines: AgentLines | null = props.agentLines ?? null;
 watch(
   () => props.agentLines ?? null,
   (next) => {
-    if (sameAgentLines(lastAgentLines, next)) return;
+    if (agentKey(lastAgentLines) === agentKey(next)) return;
     lastAgentLines = next;
     if (parts !== undefined) view?.dispatch(reconfigure.agent(parts, next));
   },

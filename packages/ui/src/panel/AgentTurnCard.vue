@@ -7,13 +7,23 @@ import type {
   AgentTurn,
   CellId,
 } from "@jsnb/core";
-import { Check, ChevronRight, KeyRound, LoaderCircle, Play, RotateCcw, X } from "@lucide/vue";
+import {
+  Check,
+  ChevronRight,
+  KeyRound,
+  LoaderCircle,
+  Play,
+  RotateCcw,
+  Undo2,
+  X,
+} from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { CellDisplayMeta } from "../agent/cellMeta";
 import ContextChip from "../agent/ContextChip.vue";
 import SelectionPill from "../agent/SelectionPill.vue";
 import { plural } from "../app/models";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { renderAgentFallback } from "./agentMarkdown";
 import ProviderIcon from "./ProviderIcon.vue";
@@ -473,25 +483,27 @@ function onResponseClick(event: MouseEvent): void {
         />
       </span>
       <span class="ui:ms-auto ui:flex ui:items-center">
-        <button
+        <IconButton
           v-if="!props.accepted"
-          type="button"
+          label="Keep Changes"
+          side="top"
           data-part="agent-accept-turn"
           :disabled="props.running || props.pendingAction"
-          :class="wordButton"
+          class="ui:block-6 ui:inline-6"
           @click="emit('acceptTurn')"
         >
-          Keep
-        </button>
-        <button
-          type="button"
+          <Check class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </IconButton>
+        <IconButton
+          label="Undo Changes"
+          side="top"
           data-part="agent-revert-turn"
           :disabled="props.running || props.pendingAction"
-          :class="[wordButton, 'ui:text-muted ui:hover:text-fg']"
+          class="ui:block-6 ui:inline-6"
           @click="emit('revertTurn')"
         >
-          Undo
-        </button>
+          <Undo2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </IconButton>
       </span>
     </div>
   </article>

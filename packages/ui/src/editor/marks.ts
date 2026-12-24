@@ -112,7 +112,7 @@ export function failedLineOf(line: number | null): Extension {
 }
 
 /** A line number an agent changed: the number itself in its element, so the number gutter draws it in place of its
- * own. The gutter is hidden from assistive technology; the cell's own button names the edit (cells/AgentMarks.vue). */
+ * own. The gutter is hidden from assistive technology; the cell's own buttons name the edit (cells/AgentMarks.vue). */
 class AgentNumber extends GutterMarker {
   override elementClass = "cm-agentLine";
   constructor(readonly number: number) {
@@ -129,11 +129,8 @@ class AgentNumber extends GutterMarker {
   }
 }
 
-/** The lines an agent changed (1-based) and the words that name its edit (its button's name). */
-export type AgentLines = { readonly lines: readonly number[]; readonly label: string };
-
 /** The violet numbers of `lines` (1-based, sorted) an agent changed; a line the text no longer has is left out. */
-function agentLinesOf(lines: readonly number[]): Extension {
+export function agentLinesOf(lines: readonly number[]): Extension {
   if (lines.length === 0) return [];
   return lineNumberMarkers.compute(["doc"], (state) =>
     RangeSet.of<GutterMarker>(
@@ -143,10 +140,6 @@ function agentLinesOf(lines: readonly number[]): Extension {
     ),
   );
 }
-
-/** The violet numbers of `agent`'s lines; nothing for none. */
-export const agentOf = (agent: AgentLines | null | undefined): Extension =>
-  agent === null || agent === undefined ? [] : agentLinesOf(agent.lines);
 
 /** The hang of each depth, for the editor's theme: padding as deep as the hang and the first visual line pulled back
  * out by as much. */

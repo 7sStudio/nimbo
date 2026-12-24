@@ -45,6 +45,21 @@ export function typeInto(cell: string, text: string): boolean {
   return true;
 }
 
+const undoable = new Map<string, string>();
+
+/** The user asked the server for `text` in `cell`: when it comes, the editor's undo can take it back. */
+export const expectUndoable = (cell: string, text: string): void => {
+  undoable.set(cell, text);
+};
+
+/** Whether `text`, come from the server for `cell`, is what the user asked for. */
+export function wasExpected(cell: string | undefined, text: string): boolean {
+  if (cell === undefined) return false;
+  const expected = undoable.get(cell);
+  undoable.delete(cell);
+  return expected === text;
+}
+
 /** True when the page shows an editor for `cell`. */
 export const hasEditor = (cell: string): boolean => editors.has(cell);
 
