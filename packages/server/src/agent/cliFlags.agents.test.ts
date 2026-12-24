@@ -34,16 +34,13 @@ const providers: readonly Provider[] = [
   "opencode",
 ];
 
-/** Every flag nimbo starts a CLI with, and the values it gives them, over all modes and access levels. */
-function flagsOf(provider: Provider): ReadonlyMap<string, ReadonlySet<string>> {
+/** Every flag nimbo starts a CLI with, and the values it gives them, over all modes and access levels; `confined` as
+ * nimbo found the version installed. */
+function flagsOf(provider: Provider, confined: boolean): ReadonlyMap<string, ReadonlySet<string>> {
   const flags = new Map<string, Set<string>>();
   for (const mode of ["agent", "plan", "ask"] as const)
     for (const access of ["notebook", "workspace", "full"] as const)
-      for (const [mcpConfigured, confined] of [
-        [true, true],
-        [true, false],
-        [false, false],
-      ] as const) {
+      for (const mcpConfigured of [true, false]) {
         const args = buildCliArgs(
           {
             provider,
@@ -108,7 +105,9 @@ describe("the agent CLIs", async () => {
 
   for (const provider of providers) {
     const binary = binaries.get(provider);
-    const version = found.find((p) => p.id === provider)?.version ?? "not installed";
+    const info = found.find((p) => p.id === provider);
+    const version = info?.version ?? "not installed";
+    const confined = info?.confined === true;
     it.skipIf(binary === undefined && process.env.NIMBO_AGENT_CLIS !== "all")(
       `${provider} (${version}) still takes every flag nimbo passes`,
       async () => {
@@ -118,7 +117,7 @@ describe("the agent CLIs", async () => {
         expect(entries.length, `no flags read from the help:\n${help}`).toBeGreaterThan(3);
 
         const problems: string[] = [];
-        for (const [flag, values] of flagsOf(provider)) {
+        for (const [flag, values] of flagsOf(provider, confined)) {
           const entry = entries.find(({ names }) => word(flag).test(names));
           if (entry === undefined) {
             problems.push(`${flag} is gone`);
