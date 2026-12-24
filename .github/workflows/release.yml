@@ -136,19 +136,6 @@ jobs:
               --title "nimbo ${TAG}" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
-      # Trusted publishing: npm takes this workflow's own identity (id-token), no token is stored.
-      - name: Publish to npm
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          VER="${TAG#v}"
-          if [ "$(npm view "@7sstudio/nimbo@${VER}" version 2>/dev/null)" = "$VER" ]; then
-            echo "@7sstudio/nimbo@${VER} is already on npm"
-            exit 0
-          fi
-          npm install --global npm@11
-          npm publish "./dist-npm/nimbo-${VER}.tgz" --access public
       - name: Update Homebrew tap (7sStudio/homebrew-nimbo)
         env:
           TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
@@ -179,3 +166,16 @@ jobs:
             echo "Homebrew tap updated to ${TAG}"
           fi
           rm -rf "$RUNNER_TEMP/ssh"
+      # Trusted publishing: npm takes this workflow's own identity (id-token), no token is stored.
+      - name: Publish to npm
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          if [ "$(npm view "@7sstudio/nimbo@${VER}" version 2>/dev/null)" = "$VER" ]; then
+            echo "@7sstudio/nimbo@${VER} is already on npm"
+            exit 0
+          fi
+          npm install --global npm@11
+          npm publish "./dist-npm/nimbo-${VER}.tgz" --access public
