@@ -6,7 +6,7 @@
 
 <p>
 <a href="https://github.com/7sStudio/nimbo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/7sStudio/nimbo?label=release&amp;color=2ea44f"></a>
-<a href="https://github.com/7sStudio/nimbo/actions/workflows/release.yml"><img alt="Release pipeline status" src="https://github.com/7sStudio/nimbo/actions/workflows/release.yml/badge.svg"></a>
+<a href="https://github.com/7sStudio/nimbo/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI status on main" src="https://github.com/7sStudio/nimbo/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-blue"></a>
 <img alt="Platforms: macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey">
 <img alt="Node 24+ LTS" src="https://img.shields.io/badge/Node-24%2B%20LTS-339933?logo=nodedotjs&amp;logoColor=white">
