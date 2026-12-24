@@ -16,6 +16,12 @@ function changeWords(changes: readonly HistoryChange[], moved: boolean): string 
   return `${verb} ${plural(changes.length, "cell")}`;
 }
 
+/** "09:05", with its day when that is not the day of `from`. */
+const whenFrom = (iso: string, from: string): string =>
+  new Date(iso).toDateString() === new Date(from).toDateString()
+    ? clockOf(iso)
+    : `${dayOf(iso)} ${clockOf(iso)}`;
+
 /** What the version did: an agent's by what it was asked; `times` says when the version a restore went back to was. */
 export function versionWords(version: HistoryVersion, times?: ReadonlyMap<number, string>): string {
   const { kind, prompt, changes, moved } = version;
@@ -25,7 +31,9 @@ export function versionWords(version: HistoryVersion, times?: ReadonlyMap<number
     if (changes.length === 1 && only !== undefined && only.change !== "deleted")
       return `Restored ${only.name === "" ? "a cell" : only.name}`;
     const at = version.from === undefined ? undefined : times?.get(version.from);
-    return at === undefined ? "Went back to an earlier version" : `Went back to ${clockOf(at)}`;
+    return at === undefined
+      ? "Went back to an earlier version"
+      : `Went back to ${whenFrom(at, version.at)}`;
   }
   if (kind === "undo")
     return `Undid ${changes.length === 1 ? (changes[0]?.name ?? "") || "a change" : "changes"}`;

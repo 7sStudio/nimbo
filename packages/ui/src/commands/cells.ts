@@ -295,11 +295,12 @@ function reviewCommands(store: Store, ui: Ui): readonly Command[] {
     if (decision === "undo" && next !== null) expectUndoable(cell.id, next.source);
     return store.reviewChange(cell, change.line, decision);
   };
-  // what is typed and not sent yet differs from the code the changes are of
+  // what is typed and not sent yet differs from the code the changes are of; a rendered text shows none of them
   const settled = () =>
     pending() &&
     store.selectedCell !== undefined &&
-    ui.draftOf(store.selectedCell.id) === undefined;
+    ui.draftOf(store.selectedCell.id) === undefined &&
+    (store.selectedCell.type !== "markdown" || ui.mode === "edit");
   return [
     { ...revert, when: pending },
     { ...diff, when: pending },

@@ -73,7 +73,6 @@ const actions = computed<readonly QuickAction[]>(() => {
 function run(quick: QuickAction): void {
   if (props.disabled) return;
   const mode = quick.mode ?? agent.selectedMode;
-  if (quick.mode !== undefined) agent.setMode(quick.mode);
   const selection = quick.useSelection
     ? toAgentSelection(activeSelection.value?.selection)
     : undefined;

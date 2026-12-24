@@ -27,6 +27,14 @@ All notable changes to **nimbo** are documented in this file.
 - An agent that changes a cell's type as well as its code has both to review.
 - The inline prompt on a long selection opens at its first line and stays inside the notebook as you scroll.
 - **App Mode** shows the text of markdown cells folded in the notebook.
+- An agent's edit of a markdown cell can be kept or undone where it is: under the rendered text, or change by change while you edit it.
+- Undoing a turn leaves an earlier turn's changes of the same cell open to review, where it used to accept them.
+- A prompt that could not start is no longer lost: it is back in the composer, or first in the queue.
+- **Stop** ends an HTTP agent's turn at once; it used to finish every tool call of the model's last answer.
+- **Summarize notebook** and **Explain selection** no longer leave the chat in Ask mode.
+- The model menu reads an HTTP endpoint's models again as soon as its address or model changes in Settings.
+- `Option+Shift+N` and other keys type their letter on keyboards that have one there, when nimbo has nothing to do with them.
+- A click on a cell's header in a diff opens the cell in the notebook.
 - **Compare**, for a notebook that changed on disk and in the page, shows the code on both sides again; the cells were empty.
 
 ## [0.9.2]

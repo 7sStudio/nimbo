@@ -1,9 +1,11 @@
 <!-- NotebookDiffView: a notebook's diff, cell by cell (after ReviewNB and GitNotebooks): a summary line ("2 modified, 1 added, 1 removed"), the header's changes with Metadata Changes on, then the changed cells with the unchanged cells around them (notebookDiff.contextCells, one by default) and the rest folded into "N unchanged cells" rows that expand; Show Entire Notebook draws every cell. -->
 <script setup lang="ts">
-import type { NotebookDiff } from "@jsnb/core";
+import type { DiffRow, NotebookDiff } from "@jsnb/core";
 import { ChevronsUpDown } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 
+import { useDispatcher } from "../commands/dispatch";
+import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import type { ChunkAction } from "./chunkActions";
@@ -13,20 +15,23 @@ import { shownRows } from "./notebookRows";
 const props = defineProps<{
   diff: NotebookDiff;
   sideBySide: boolean;
+  /** Its metadata is a cell's title and manual switch, which a version is there to say: always shown. */
+  titles?: boolean;
   /** Stage, Unstage or Discard of one cell's change, on each changed cell's head. */
   actions?: readonly ChunkAction[];
 }>();
 const emit = defineEmits<{
-  command: [id: string, args?: Record<string, unknown>];
   action: [id: string, cell: string];
 }>();
 const settings = useSettingsStore();
 const ui = useUiStore();
+const dispatcher = useDispatcher();
+const book = useNotebookStore();
 const expanded = ref<ReadonlySet<string>>(new Set());
 const options = computed(() => ({
   entire: settings.valueOf("notebookDiff.showEntireNotebook") === true,
   context: Number(settings.valueOf("notebookDiff.contextCells") ?? 1),
-  metadata: settings.valueOf("notebookDiff.showMetadata") === true,
+  metadata: props.titles || settings.valueOf("notebookDiff.showMetadata") === true,
   hideOutputs: settings.valueOf("notebookDiff.hideOutputs") === true,
   raw: settings.valueOf("notebookDiff.rawMarkdown") === true,
 }));
@@ -51,8 +56,15 @@ const expand = (key: string) => {
   expanded.value = new Set([...expanded.value, key]);
 };
 const shown = (value: unknown) => (value === undefined ? "—" : JSON.stringify(value));
-const open = (cell: string) => {
-  emit("command", "ui.git.openFile", { path: ui.diff?.path, cell });
+/** The open notebook is the one compared, and has the cell. */
+const isHere = (row: DiffRow): boolean =>
+  ui.diff?.path === book.mirror.notebook?.path &&
+  book.byId.has((row.after ?? row.before)?.id ?? "");
+const open = async (cell: string): Promise<void> => {
+  // not emitted: closed, this view is gone before the second one
+  void dispatcher.dispatch("ui.page.close");
+  await nextTick(); // the notebook is on the page again
+  void dispatcher.dispatch("ui.select", { cell });
 };
 </script>
 
@@ -83,6 +95,7 @@ const open = (cell: string) => {
         v-else
         :row="item.row"
         :changed="item.changed"
+        :here="isHere(item.row)"
         :side-by-side="props.sideBySide"
         :raw-markdown="options.raw"
         :metadata="options.metadata"

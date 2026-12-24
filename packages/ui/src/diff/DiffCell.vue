@@ -12,6 +12,7 @@ import Tip from "../primitives/tooltip/Tip.vue";
 import type { ChunkAction } from "./chunkActions";
 import LazyPane from "./LazyPane.vue";
 import MarkdownDiff from "./MarkdownDiff.vue";
+import { isLarge } from "./notebookRows";
 import OutputsDiff from "./OutputsDiff.vue";
 
 const props = defineProps<{
@@ -22,6 +23,8 @@ const props = defineProps<{
   metadata: boolean;
   /** Hide Outputs is off: a changed saved run shows under the source. */
   outputs: boolean;
+  /** The notebook has the cell now: a click on the head opens it there. */
+  here: boolean;
   /** Stage, Unstage or Discard of this cell's change, shown on a changed cell's head. */
   actions?: readonly ChunkAction[];
 }>();
@@ -35,13 +38,18 @@ const side = computed(() => props.row.after ?? props.row.before);
 const type = computed(() => side.value?.type ?? "server");
 const source = computed(() => side.value?.source ?? "");
 const name = computed(() => cellName({ type: type.value, source: source.value }, undefined, []));
+const large = computed(() => isLarge(props.row));
 const badge = computed(() => {
   const { status, moved, changes } = props.row;
   if (status === "added") return { text: "Added", tone: "ui:bg-ok-soft" };
   if (status === "removed") return { text: "Removed", tone: "ui:bg-err-soft" };
   if (
     status === "modified" &&
-    (changes.source || changes.type || props.metadata || (props.outputs && changes.outputs))
+    (changes.source ||
+      large.value ||
+      changes.type ||
+      props.metadata ||
+      (props.outputs && changes.outputs))
   )
     return { text: "Modified", tone: "ui:bg-warn-soft" };
   if (moved !== undefined) return { text: "Moved", tone: "ui:bg-accent-soft" };
@@ -86,10 +94,16 @@ const number = computed(() => (side.value?.index ?? 0) + 1);
     class="ui:group ui:flex ui:flex-col ui:border ui:border-border ui:bg-sheet ui:min-inline-0"
   >
     <div class="ui:flex ui:items-stretch ui:bg-head ui:min-inline-0">
-      <Tip label="Open in Notebook" :detail="`Cell ${String(number)}`" side="bottom">
+      <Tip
+        label="Open in Notebook"
+        :detail="`Cell ${String(number)}`"
+        side="bottom"
+        :disabled="!props.here"
+      >
         <button
           type="button"
-          class="ui:flex ui:flex-1 ui:cursor-pointer ui:items-center ui:gap-3 ui:border-0 ui:bg-head ui:px-3 ui:text-start ui:font-inherit ui:text-fg-2 ui:block-7.5 ui:min-inline-0 ui:hover:bg-head-focus"
+          :disabled="!props.here"
+          class="ui:flex ui:flex-1 ui:cursor-pointer ui:items-center ui:gap-3 ui:border-0 ui:bg-head ui:px-3 ui:text-start ui:font-inherit ui:text-fg-2 ui:block-7.5 ui:min-inline-0 ui:enabled:hover:bg-head-focus ui:disabled:cursor-default"
           @click="emit('open', side?.id ?? '')"
         >
           <span class="ui:text-end ui:font-mono ui:text-name ui:font-medium ui:inline-6">{{
@@ -145,8 +159,11 @@ const number = computed(() => (side.value?.index ?? 0) + 1);
       </span>
     </div>
     <div :class="['ui:py-2 ui:pe-3', band]">
+      <p v-if="large" data-part="large" class="ui:m-0 ui:px-3 ui:text-small ui:text-muted">
+        Code over 1 MiB, not kept in history.
+      </p>
       <MarkdownDiff
-        v-if="markdown"
+        v-else-if="markdown"
         :before="sameProse ? null : (props.row.before?.source ?? '')"
         :after="props.row.status === 'removed' ? null : (props.row.after?.source ?? '')"
         :side-by-side="props.sideBySide"

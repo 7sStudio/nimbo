@@ -114,6 +114,21 @@ describe("createShortcuts in the page's overlays", () => {
 });
 
 describe("createShortcuts in fields and editors", () => {
+  it("leaves the editor a letter typed with Option when its command has nothing to do", () => {
+    const review = { previousSource: "a", previousType: "server" as const, lines: [] };
+    const lastEdit = { by: "agent" as const, client: "mcp" as const, at: "", review };
+    const editor = document.createElement("div");
+    editor.className = "cm-editor";
+    document.body.append(editor);
+    const typed = { code: "KeyN", key: "Ń", altKey: true, shiftKey: true, target: editor };
+    showNotebook([cellOf("c_1", "b")]);
+    useUiStore().select("c_1");
+    expect(key(typed)).toBe(false);
+    showNotebook([cellOf("c_1", "b", { meta: { lastEdit } })]);
+    expect(key(typed)).toBe(true);
+    editor.remove();
+  });
+
   it("leaves a text field's keys to it, except ⌘ rows and Escape", () => {
     const input = document.createElement("input");
     document.body.append(input);

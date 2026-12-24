@@ -287,7 +287,8 @@ function takePayload(): Payload | null {
       ...(attached.length === 0 ? {} : { mentions: attached.map((m) => m.mention) }),
     },
     restore: () => {
-      draft.value = raw;
+      // what was written since stays, after it
+      draft.value = draft.value === "" ? raw : `${raw}\n\n${draft.value}`;
       mentions.selected.value = attached;
       if (pinned !== null) agent.pinSelection(pinned);
     },
@@ -306,7 +307,7 @@ async function submit(now = false): Promise<void> {
   }
   emit("sending");
   if (props.running) {
-    await agent.sendNow({ text, ...options });
+    if (!(await agent.sendNow({ text, ...options }))) restore();
     return;
   }
   if (!(await agent.send(text, options))) restore();

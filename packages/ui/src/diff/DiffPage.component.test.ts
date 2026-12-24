@@ -331,3 +331,79 @@ describe("DiffPage Git compare mode & ui.git.diff", () => {
     wrapper.unmount();
   });
 });
+
+describe("DiffPage on a version of local history", () => {
+  it("shows a rename without Metadata Changes, code too large to keep, and opens a cell still there", async () => {
+    const side = (id: string, index: number, more = {}) => ({
+      id,
+      index,
+      type: "server" as const,
+      source: "x",
+      meta: {},
+      ...more,
+    });
+    await startRpcSession("demo.nimbo.ts", () => ({
+      result: {
+        against: "previous",
+        version: {
+          id: 2,
+          at: "2026-01-02T10:00:00.000Z",
+          kind: "edit",
+          by: "user",
+          previous: 1,
+          changes: [],
+          moved: false,
+          latest: true,
+        },
+        notebook: {
+          header: [],
+          rows: [
+            {
+              status: "modified",
+              before: side("c_1", 0, { meta: { title: "old" } }),
+              after: side("c_1", 0, { meta: { title: "new" } }),
+              changes: { meta: [{ key: "title", from: "old", to: "new" }] },
+            },
+            {
+              status: "modified",
+              before: side("c_gone", 1, { source: "", large: true }),
+              after: side("c_gone", 1, { source: "", large: true }),
+              changes: {},
+            },
+          ],
+          stats: { added: 0, removed: 0, modified: 2, moved: 0, unchanged: 0 },
+        },
+      },
+    }));
+    const notebook = showNotebook([cellOf("c_1", "x")]);
+    if (notebook.mirror.notebook !== null)
+      notebook.mirror = {
+        ...notebook.mirror,
+        notebook: { ...notebook.mirror.notebook, path: "demo.nimbo.ts" },
+      };
+    const ui = useUiStore();
+    ui.diff = { path: "demo.nimbo.ts", kind: "history", version: 2 };
+    ui.page = "diff";
+    const wrapper = mount(
+      {
+        components: { TooltipProvider, DiffPage },
+        template: "<TooltipProvider><DiffPage /></TooltipProvider>",
+      },
+      { global: { provide: { [dispatcherKey]: createDispatcher() } } },
+    );
+    await flushPromises();
+    const cells = wrapper.findAll("article");
+    expect(cells.map((cell) => cell.get('[data-part="badge"]').text())).toEqual([
+      "Modified",
+      "Modified",
+    ]);
+    expect(cells[0]?.get("dl").text()).toContain('"old" → "new"');
+    expect(cells[1]?.get('[data-part="large"]').text()).toContain("not kept");
+    expect(cells[1]?.get("button").attributes("disabled")).toBeDefined();
+    await cells[0]?.get("button").trigger("click");
+    await flushPromises();
+    expect(ui.page).not.toBe("diff");
+    expect(ui.selected).toBe("c_1");
+    wrapper.unmount();
+  });
+});

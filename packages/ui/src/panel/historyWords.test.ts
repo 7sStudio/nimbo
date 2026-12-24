@@ -52,6 +52,8 @@ describe("versionWords", () => {
     expect(versionWords(back)).toBe("Went back to an earlier version");
     const at = new Date(2026, 0, 2, 9, 5).toISOString();
     expect(versionWords(back, new Map([[3, at]]))).toBe("Went back to 09:05");
+    const older = new Date(2025, 11, 30, 9, 5).toISOString();
+    expect(versionWords(back, new Map([[3, older]]))).toBe(`Went back to ${dayOf(older)} 09:05`);
     expect(versionWords(version({ kind: "undo", changes }))).toBe("Undid total");
     expect(versionWords(version({ kind: "first", changes }))).toBe("First version");
   });

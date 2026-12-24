@@ -7,6 +7,7 @@ import { loadMarkdown } from "../editor/markdown";
 import { useAgentStore } from "../store/agent";
 import type { CardPage, CardState } from "./card";
 import Tip from "../primitives/tooltip/Tip.vue";
+import AgentMarks from "./AgentMarks.vue";
 import CellHead from "./CellHead.vue";
 import type { CellModel } from "./models";
 
@@ -165,6 +166,16 @@ const toggleSection = () => {
         Empty markdown cell. Press Enter or double click to write.
       </p>
     </div>
+    <AgentMarks
+      v-if="!folded && props.page.app !== true"
+      rendered
+      :cell="props.cell"
+      :draft="props.source !== props.cell.source"
+      :off="props.page.off"
+      :mac="props.page.mac"
+      @dblclick.stop
+      @command="(id, args) => emit('command', id, args)"
+    />
     <button
       v-if="(props.hidden ?? 0) > 0"
       type="button"

@@ -12,6 +12,8 @@ const props = withDefaults(
   defineProps<{
     /** What the button does: its aria-label and the tooltip's text. */
     label: string;
+    /** Its aria-label where several buttons share one label: what this one acts on. */
+    name?: string;
     /** The shortcut shown in the tooltip, in words (`Alt Shift Enter`, keyboard/keymap.ts keyWords). */
     keys?: string;
     /** A few dim words under the label: what it acts on, or when. */
@@ -37,7 +39,7 @@ defineOptions({ inheritAttrs: false });
         type="button"
         v-bind="$attrs"
         data-slot="icon-button"
-        :aria-label="label"
+        :aria-label="name ?? label"
         :aria-pressed="pressed"
         :disabled="disabled"
         :class="

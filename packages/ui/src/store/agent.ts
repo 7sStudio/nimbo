@@ -231,21 +231,23 @@ export const useAgentStore = defineStore("agent", () => {
       if (cached !== undefined) return cached;
     }
     const existing = inFlightModels.get(provider);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined && options?.force !== true) return existing;
 
     const current = session.current;
     if (current === null) return [];
 
     loadingModels.value = true;
-    const request = current.client
+    const latest = (): boolean => inFlightModels.get(provider) === request;
+    const request: Promise<readonly AgentModelInfo[]> = current.client
       .call(agentModels, { provider })
       .then((res) => {
-        modelsByProvider.value = { ...modelsByProvider.value, [provider]: res.models };
+        if (latest())
+          modelsByProvider.value = { ...modelsByProvider.value, [provider]: res.models };
         return res.models;
       })
       .catch((): readonly AgentModelInfo[] => modelsByProvider.value[provider] ?? [])
       .finally(() => {
-        inFlightModels.delete(provider);
+        if (latest()) inFlightModels.delete(provider);
         loadingModels.value = inFlightModels.size > 0;
       });
     inFlightModels.set(provider, request);
@@ -321,6 +323,8 @@ export const useAgentStore = defineStore("agent", () => {
         };
         delete nextCache.http;
         modelsByProvider.value = nextCache;
+        if (panelOpen.value && selectedProvider.value === "http")
+          void loadModels("http", { force: true });
         needsProviderRefresh = true;
       }
 
@@ -518,6 +522,18 @@ export const useAgentStore = defineStore("agent", () => {
     return head;
   }
 
+  /** Sends `item`, taken out of the queue of the notebook at `path`; one that could not start waits there again. */
+  async function sendQueued(
+    item: QueuedAgentPrompt,
+    start: () => Promise<boolean>,
+  ): Promise<boolean> {
+    const path = notebook.mirror.notebook?.path;
+    const sent = await start();
+    if (!sent && notebook.mirror.notebook?.path === path)
+      queuedPrompts.value = [item, ...queuedPrompts.value];
+    return sent;
+  }
+
   function clearQueue(): void {
     queuedPrompts.value = [];
   }
@@ -547,6 +563,8 @@ export const useAgentStore = defineStore("agent", () => {
     });
   }
 
+  /** Stops the turn that runs and sends a prompt, a queued one by its id or the next one, else the one given. False when
+   * it could not start: a queued one is in the queue again, the one given is its caller's to put back. */
   async function sendNow(itemOrId?: string | Omit<QueuedAgentPrompt, "id">): Promise<boolean> {
     let target: QueuedAgentPrompt | undefined;
     if (typeof itemOrId === "string") {
@@ -571,6 +589,14 @@ export const useAgentStore = defineStore("agent", () => {
       if (target === undefined) return false;
     }
 
+    const taken = target;
+    const start = (): Promise<boolean> => stopAndSend(taken);
+    return itemOrId === undefined || typeof itemOrId === "string"
+      ? sendQueued(taken, start)
+      : start();
+  }
+
+  async function stopAndSend(target: QueuedAgentPrompt): Promise<boolean> {
     pendingImmediate = target;
     try {
       if (state.value.running) {
@@ -635,7 +661,7 @@ export const useAgentStore = defineStore("agent", () => {
       if (prevRunning && !nextRunning && pendingImmediate === null) {
         if (lastStatus === "ok" && queuedPrompts.value.length > 0) {
           const next = shiftQueuedPrompt();
-          if (next !== undefined) void dispatchQueued(next);
+          if (next !== undefined) void sendQueued(next, () => dispatchQueued(next));
         }
       }
     },

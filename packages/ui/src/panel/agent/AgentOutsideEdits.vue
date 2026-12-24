@@ -101,6 +101,7 @@ function act(cell: string, id: string): void {
             v-for="each in actions"
             :key="each.id"
             :label="each.label"
+            :name="`${each.label}, cell ${String(row.number)}`"
             side="top"
             :class="action"
             @click="act(row.id, each.id)"

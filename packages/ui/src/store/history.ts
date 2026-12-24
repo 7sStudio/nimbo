@@ -47,25 +47,35 @@ export const useHistoryStore = defineStore("history", () => {
   const cell = ref<CellId | null>(null);
 
   let asked = 0;
-  async function read(limit: number): Promise<void> {
+  /** What the versions shown are of: only a list of the same is added to. */
+  let listed = "";
+  async function read(): Promise<void> {
     const current = session.current;
     if (current === null) return;
     const mine = (asked += 1);
     const text = query.value.trim();
+    const { client, notebook: ref } = current;
+    const of = JSON.stringify([ref, cell.value, text]);
     try {
-      const { client, notebook: ref } = current;
       const [found, deleted] = await Promise.all([
         client.history.list({
           notebook: ref,
-          limit: Math.min(limit, 200),
+          limit: page,
           ...(text === "" ? {} : { query: text }),
           ...(cell.value === null ? {} : { cell: cell.value }),
         }),
         client.history.deletedCells({ notebook: ref }),
       ]);
       if (mine !== asked) return;
-      versions.value = found.versions;
-      more.value = found.more;
+      // the pages read before stay under the newest one
+      const last = found.versions.at(-1);
+      const earlier =
+        of === listed && found.more && last !== undefined
+          ? versions.value.filter((version) => version.id < last.id)
+          : [];
+      listed = of;
+      versions.value = [...found.versions, ...earlier];
+      if (earlier.length === 0) more.value = found.more;
       deletedCells.value = deleted.cells;
       failure.value = null;
     } catch (error) {
@@ -77,8 +87,6 @@ export const useHistoryStore = defineStore("history", () => {
     }
     loaded.value = true;
   }
-
-  const refresh = (): Promise<void> => read(Math.max(page, versions.value.length));
 
   /** The versions before the last one shown, added to them. */
   let reading = false;
@@ -117,12 +125,12 @@ export const useHistoryStore = defineStore("history", () => {
     const stops = [
       watch(
         [() => notebook.mirror.history, () => notebook.mirror.hydrations, cell],
-        () => void refresh(),
+        () => void read(),
         { immediate: true },
       ),
       watch(query, () => {
         clearTimeout(timer);
-        timer = setTimeout(() => void read(page), 200);
+        timer = setTimeout(() => void read(), 200);
       }),
     ];
     return () => {

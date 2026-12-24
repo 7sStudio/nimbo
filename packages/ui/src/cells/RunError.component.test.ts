@@ -26,7 +26,7 @@ const baseProps = {
 };
 
 /** The error of a run under its cell, in the page's tooltips. */
-const mountError = (props: InstanceType<typeof RunError>["$props"]) => {
+const mountError = (props: typeof baseProps & { canFix: boolean; agentBusy?: boolean }) => {
   const wrapper = mount({ render: () => h(TooltipProvider, {}, () => h(RunError, props)) });
   return Object.assign(wrapper, { error: wrapper.getComponent(RunError) });
 };

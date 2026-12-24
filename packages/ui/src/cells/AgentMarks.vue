@@ -1,4 +1,4 @@
-<!-- AgentMarks: around a cell's code, the agent edit no one reviewed yet: the editor draws its changes, each to keep or undo (none while something typed is unsent, the text then differing from what the edit describes), and a row under the code settles them all at once or opens the whole diff. With a single change of the code alone, the code's own buttons say it all: the row then shows only while the keyboard's focus is in it, the editor's buttons being out of the tab order. -->
+<!-- AgentMarks: around a cell's code, the agent edit no one reviewed yet: the editor draws its changes, each to keep or undo (none while something typed is unsent, the text then differing from what the edit describes), and a row under the code settles them all at once or opens the whole diff. Under a rendered text it is the row alone. With a single change of the code alone, the code's own buttons say it all: the row then shows only while the keyboard's focus is in it, the editor's buttons being out of the tab order. -->
 <script setup lang="ts">
 import { reviewChanges } from "@jsnb/core";
 import { Bot, Check, CheckCheck, FileDiff, Undo2 } from "@lucide/vue";
@@ -18,6 +18,8 @@ const props = defineProps<{
   /** The page cannot write here (a view-only tab, no connection). */
   off: boolean;
   mac: boolean;
+  /** No code shows (a rendered text): the row is all there is to settle the edit with. */
+  rendered?: boolean;
 }>();
 const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
 defineSlots<{ default: (scope: { agentLines: AgentLines | null }) => unknown }>();
@@ -60,7 +62,7 @@ const about = computed(() => {
 const typed = computed(
   () => pending.value !== null && pending.value.review.previousType !== props.cell.type,
 );
-const single = computed(() => changes.value.length === 1 && !typed.value);
+const single = computed(() => changes.value.length === 1 && !typed.value && !props.rendered);
 const several = computed(() => changes.value.length + (typed.value ? 1 : 0) > 1);
 const summary = computed(() => {
   const from = pending.value?.review.previousType ?? "";

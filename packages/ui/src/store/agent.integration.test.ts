@@ -132,6 +132,20 @@ describe("the agent store", () => {
       });
       await whenTrue(() => agent.selectedAccess === "workspace");
       expect(countMethod(sent, "agent.providers")).toBe(1);
+
+      // An HTTP endpoint changed while its models show: they are read again from the new one.
+      agent.openPanel();
+      agent.selectedProvider = "http";
+      const before = countMethod(sent, "agent.models");
+      settings.onEvent({
+        type: "settings.changed",
+        notebook: "",
+        seq: 100,
+        ts: new Date().toISOString(),
+        data: { key: "agent.http.model", value: "other", source: "user", user: "other" },
+      });
+      await whenTrue(() => agent.modelsByProvider.http !== undefined);
+      expect(countMethod(sent, "agent.models")).toBe(before + 1);
     });
   });
 

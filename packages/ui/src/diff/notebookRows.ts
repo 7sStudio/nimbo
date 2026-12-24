@@ -27,6 +27,10 @@ export type ShowOptions = {
 const rowKey = (row: DiffRow): string =>
   `${row.status}:${row.before?.id ?? ""}:${row.after?.id ?? ""}`;
 
+/** Whether history did not keep a side's code, too large: nothing says which lines changed. */
+export const isLarge = ({ before, after }: DiffRow): boolean =>
+  before?.large === true || after?.large === true;
+
 /** Whether `row` shows as a change: added, removed, moved, its source or type changed, its meta with Metadata Changes
  * on, its saved run unless Hide Outputs. */
 function isChanged(
@@ -37,6 +41,7 @@ function isChanged(
   const { source, type, meta, outputs } = row.changes;
   return (
     source !== undefined ||
+    (row.status === "modified" && isLarge(row)) ||
     type !== undefined ||
     (metadata && meta !== undefined) ||
     (!hideOutputs && outputs !== undefined)

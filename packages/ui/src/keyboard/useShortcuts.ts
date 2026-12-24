@@ -147,6 +147,10 @@ const acting = (row: Keybinding | undefined, context: KeyContext): Keybinding | 
 const swallowsSave = (combo: string, focus: Focus, context: KeyContext): boolean =>
   context.page === true && combo === "Mod+S" && focus !== "editor";
 
+/** Option with a key of a Mac layout types a character (Option Shift N is Ń on a Polish one). */
+const typesWithOption = ({ key, altKey, metaKey, ctrlKey }: Pressed): boolean =>
+  altKey && !metaKey && !ctrlKey && (key.length === 1 || key === "Dead");
+
 /** Commands that work wherever the focus is (except key capture). */
 const anywhere = new Set<string>();
 
@@ -198,8 +202,17 @@ export function createShortcuts(dispatcher: Dispatcher, options: Options) {
       // that completes no chord is dropped as VS Code drops it, so Cmd K Cmd X never cuts nor Cmd K X types an x
       return pending !== undefined || first !== undefined || swallowsSave(combo, focus, context);
     }
+    const args = bindingArgs(row.args);
+    // with nothing for the command to do, the character is the editor's
+    if (
+      mac &&
+      focus === "editor" &&
+      typesWithOption(event) &&
+      !dispatcher.available(row.command, args)
+    )
+      return false;
     event.preventDefault();
-    void dispatcher.dispatch(row.command, bindingArgs(row.args));
+    void dispatcher.dispatch(row.command, args);
     return true;
   };
 }

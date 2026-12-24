@@ -44,3 +44,38 @@ test("an agent's edit is kept and undone change by change in the code", async ({
   await expect.poll(code).toEqual(["const a = 2;", "//", "const b = 1;"]);
   await expect(changes).toHaveCount(0);
 });
+
+test("an agent's edit of a text is settled under it, or change by change while it is written", async ({
+  page,
+  world,
+}) => {
+  const cell = (...args: readonly string[]) => world.jsnb("cell", ...args, "-n", "demo.jsnb");
+  const text = (first: string, last: string) => `# ${first}\n\nThe middle.\n\n${last}`;
+  const source = text("Sales", "By city.");
+  const added = await cell("add", "--type", "markdown", "--source", source);
+  const id = field(added, "cell", "id");
+  await cell("mark-reviewed", "--cell", id);
+  await cell("update", "--cell", id, "--source", text("Orders", "By country."));
+  await world.open(page);
+
+  const card = page.locator(`[data-cell="${id}"]`);
+  const row = card.locator('[data-part="agent-review"]');
+  await expect(row).toContainText("2 changes");
+  await expect(card.getByRole("heading", { name: "Orders" })).toBeVisible();
+
+  // rendered, no change shows on its own: the keys for one leave it alone
+  await card.getByRole("heading", { name: "Orders" }).click();
+  await page.keyboard.press("Alt+Shift+N");
+  await expect(row).toContainText("2 changes");
+
+  await page.keyboard.press("Enter");
+  await expect(card.locator('[data-part="review-change"]')).toHaveCount(2);
+  await card.getByRole("button", { name: "Undo the change at line 1" }).click();
+  await expect(card.locator('[data-part="review-change"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(card.getByRole("heading", { name: "Sales" })).toBeVisible();
+  await expect(card).toContainText("By country.");
+  await row.getByRole("button", { name: "Undo" }).click();
+  await expect(card).toContainText("By city.");
+  await expect(row).toHaveCount(0);
+});

@@ -6,6 +6,7 @@ import type { Leave } from "../editor/keymap";
 import type { EditorSelectionSpan } from "../editor/setup";
 import { useAgentStore } from "../store/agent";
 import type { CardPage, CardState } from "./card";
+import AgentMarks from "./AgentMarks.vue";
 import CellEditor from "./CellEditor.vue";
 import CellHead from "./CellHead.vue";
 import type { CellModel } from "./models";
@@ -52,29 +53,39 @@ function chatSelection(selection: EditorSelectionSpan): void {
       @command="(id, args) => emit('command', id, args)"
     />
     <CellPromptBar v-if="showInlinePrompt" :cell="props.cell.id" />
-    <CellEditor
-      :source="props.state.draft ?? props.cell.source"
-      language="markdown"
-      :word-wrap="true"
-      :tab-size="props.page.tabSize"
-      :label="`Cell ${props.cell.number} source`"
-      :read-only="props.page.off"
-      :editing="props.cell.editing"
-      :caret="props.state.caret"
-      :pending="props.state.draft !== undefined"
-      :syntax="null"
-      :words="props.page.words"
-      :suggest="props.page.suggest"
-      :cell="props.cell.id"
+    <AgentMarks
+      v-slot="{ agentLines }"
+      :cell="props.cell"
+      :draft="props.state.draft !== undefined"
+      :off="props.page.off"
       :mac="props.page.mac"
-      @change="(text) => emit('change', text)"
-      @focus="emit('focus')"
-      @blur="emit('blur')"
-      @leave="(edge) => emit('leave', edge)"
-      @caret="(line, column) => emit('caret', line, column)"
-      @selection="(sel) => emit('selection', sel)"
-      @edit-selection="editSelection"
-      @chat-selection="chatSelection"
-    />
+      @command="(id, args) => emit('command', id, args)"
+    >
+      <CellEditor
+        :source="props.state.draft ?? props.cell.source"
+        language="markdown"
+        :word-wrap="true"
+        :tab-size="props.page.tabSize"
+        :label="`Cell ${props.cell.number} source`"
+        :read-only="props.page.off"
+        :editing="props.cell.editing"
+        :caret="props.state.caret"
+        :pending="props.state.draft !== undefined"
+        :syntax="null"
+        :words="props.page.words"
+        :suggest="props.page.suggest"
+        :agent-lines="agentLines"
+        :cell="props.cell.id"
+        :mac="props.page.mac"
+        @change="(text) => emit('change', text)"
+        @focus="emit('focus')"
+        @blur="emit('blur')"
+        @leave="(edge) => emit('leave', edge)"
+        @caret="(line, column) => emit('caret', line, column)"
+        @selection="(sel) => emit('selection', sel)"
+        @edit-selection="editSelection"
+        @chat-selection="chatSelection"
+      />
+    </AgentMarks>
   </article>
 </template>

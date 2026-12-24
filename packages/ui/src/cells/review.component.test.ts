@@ -64,6 +64,28 @@ describe("the row under an agent's edit", () => {
   });
 });
 
+describe("an agent's edit of a rendered markdown cell", () => {
+  it("shows its row, even for one change, and not in App Mode", () => {
+    const review = { previousSource: "# a", previousType: "markdown" as const, lines: [] };
+    const cell = cellOf("c_1", "# b", {
+      type: "markdown",
+      meta: { lastEdit: { by: "agent", client: "mcp", at: "2026-01-01T00:00:00.000Z", review } },
+    });
+    const block = (app: boolean, source = "# b") =>
+      mount({
+        render: () =>
+          h(TooltipProvider, {}, () =>
+            h(MarkdownBlock, { cell: modelOf(cell), source, page: pageOf(app), menu: null }),
+          ),
+      });
+    const row = block(false).get('[data-part="agent-review"]');
+    expect(row.text()).toBe("1 change");
+    expect(row.classes().some((name) => name.includes("visually-hidden"))).toBe(false);
+    expect(block(true).find('[data-part="agent-review"]').exists()).toBe(false);
+    expect(block(false, "# typed").find('[data-part="agent-review"]').exists()).toBe(false);
+  });
+});
+
 /** What a markdown cell reads of its page. */
 const pageOf = (app: boolean): CardPage => {
   const page: Pick<CardPage, "app" | "mac" | "off"> = { app, mac: true, off: false };

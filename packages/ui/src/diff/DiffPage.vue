@@ -303,9 +303,9 @@ const icon = "ui:block-3.5 ui:inline-3.5";
         <NotebookDiffView
           :key="`${target.path}:${String(target.version)}:${against}:${target.cell ?? ''}`"
           :diff="versionAnswer.notebook"
+          titles
           :side-by-side="sideBySide"
           :actions="cellActions"
-          @command="(id, args) => emit('command', id, args)"
           @action="restoreCell"
         />
       </template>
@@ -351,7 +351,6 @@ const icon = "ui:block-3.5 ui:inline-3.5";
           :diff="answer.notebook"
           :side-by-side="sideBySide"
           :actions="[]"
-          @command="(id, args) => emit('command', id, args)"
         />
         <template v-else>
           <p

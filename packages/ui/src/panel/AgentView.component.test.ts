@@ -737,6 +737,25 @@ describe("AgentView selection pill, add-context button, follow-up queue, and erg
     );
   });
 
+  it("keeps a prompt that could not start: back in the composer, or first in the queue", async () => {
+    // the panel has no session here: nothing it sends can start
+    const { wrapper, agent } = setupAgentPanel({
+      turns: [makeTurn({ id: "turn_run", status: "running" })],
+      running: true,
+    });
+    await flushPromises();
+    const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
+    await textarea.setValue("A long follow-up");
+    await textarea.trigger("keydown", { key: "Enter", metaKey: true });
+    await flushPromises();
+    expect(textarea.element.value).toBe("A long follow-up");
+
+    const first = agent.enqueuePrompt({ text: "first" });
+    const second = agent.enqueuePrompt({ text: "second" });
+    expect(await agent.sendNow(second?.id)).toBe(false);
+    expect(agent.queuedPrompts).toEqual([second, first]);
+  });
+
   it("cycles Agent -> Plan -> Ask on Shift+Tab, navigates prompt history on Up/Down, and supports /plan, /ask, /context", async () => {
     const { wrapper, agent } = setupAgentPanel({
       turns: [
@@ -835,6 +854,16 @@ describe("AgentView selection pill, add-context button, follow-up queue, and erg
       "Refactor selection",
     ]);
     clean.wrapper.unmount();
+
+    // An action asked in its own mode leaves the composer's as it was.
+    setActivePinia(createPinia());
+    const asked = setupAgentPanel({ turns: [] });
+    await flushPromises();
+    const askSpy = vi.spyOn(asked.agent, "send").mockResolvedValue(true);
+    await asked.wrapper.get('[data-action="summarize-notebook"]').trigger("click");
+    expect(askSpy).toHaveBeenCalledWith(expect.any(String), { mode: "ask" });
+    expect(asked.agent.selectedMode).toBe("agent");
+    asked.wrapper.unmount();
 
     // Failing cell surfaces Fix Cell 2 error chip.
     setActivePinia(createPinia());

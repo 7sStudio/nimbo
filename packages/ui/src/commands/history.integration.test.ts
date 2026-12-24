@@ -61,10 +61,13 @@ it("Show Older clicked twice lists each version once", () =>
     const stop = history.follow();
     await whenTrue(() => history.versions.length === 50);
     await Promise.all([history.older(), history.older()]);
+    // a change reads the newest page again, and keeps the older ones shown under it
+    await daemon.client.cell.update({ notebook, cell: a, source: "one more" });
+    await whenTrue(() => history.versions.length === 56);
     stop();
     const ids = history.versions.map((version) => version.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(55);
+    expect(ids).toHaveLength(56);
     expect(history.more).toBe(false);
   }));
 

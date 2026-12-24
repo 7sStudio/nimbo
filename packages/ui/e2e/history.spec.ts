@@ -209,3 +209,29 @@ homeTest("Home brings back a deleted notebook, or erases it for good", async ({ 
   await page.getByRole("alertdialog").getByRole("button", { name: "Erase" }).click();
   await expect(page.getByTestId("deleted")).toHaveCount(0);
 });
+
+test("a version that only renamed a cell says so, and its cell opens in the notebook", async ({
+  page,
+  world,
+}) => {
+  await agentAdds(world, "server", "const first = 1;");
+  const second = await agentAdds(world, "server", "const second = 2;");
+  await world.jsnb("history", "list", "-n", "demo.jsnb"); // ends the version: the next is another
+  await world.jsnb(
+    ...["cell", "update", "-n", "demo.jsnb", "--cell", second],
+    ...["--meta", '{"title":"The second"}'],
+  );
+  await world.open(page);
+  await settled(page);
+  await showHistory(page);
+  await versions(page).first().getByRole("button").first().click();
+  const change = page.locator("[data-change]");
+  await expect(change).toHaveCount(1);
+  await expect(change).toContainText('"The second"');
+  await change
+    .getByRole("button", { name: /const second|second/u })
+    .first()
+    .click();
+  await expect(page.getByTestId("diff-page")).toHaveCount(0);
+  await expect(page.locator(`[data-cell="${second}"]`)).toHaveAttribute("data-selected", "");
+});
