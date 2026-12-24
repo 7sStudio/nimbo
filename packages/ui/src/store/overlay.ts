@@ -22,6 +22,8 @@ export type Overlay =
   | { readonly kind: "confirmRestart"; readonly running: CellId; readonly all: boolean }
   /** Home asks before deleting a notebook and before closing one whose kernel is busy. */
   | { readonly kind: "confirmNotebook"; readonly action: "delete" | "close"; readonly path: string }
+  /** Clearing the history of the open notebook, or erasing the deleted notebook `id` from it, asks first. */
+  | { readonly kind: "confirmHistory"; readonly path: string; readonly id?: number }
   /** Home's Open folder picker at `path` (the workspace folder without one); `confirm` asks at once whether to leave
    * the open notebooks (a recent folder chosen in the palette while notebooks are open). */
   | { readonly kind: "folderPicker"; readonly path?: string; readonly confirm?: true }

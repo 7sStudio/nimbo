@@ -51,6 +51,7 @@ const views: Readonly<Record<Overlay["kind"], Component>> = {
   agentDiff: lazy(() => import("./AgentDiff.vue")),
   runCompare: lazy(() => import("./RunCompare.vue")),
   confirmNotebook: lazy(() => import("../home/ConfirmNotebook.vue")),
+  confirmHistory: lazy(() => import("./ConfirmHistory.vue")),
   folderPicker: lazy(() => import("../home/FolderPicker.vue")),
   confirmLeave: lazy(() => import("./LeaveDialog.vue")),
   confirmSettings: lazy(() => import("./SettingsLeaveDialog.vue")),

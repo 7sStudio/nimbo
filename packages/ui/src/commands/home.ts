@@ -166,6 +166,39 @@ const deleteNotebook = (home: Home, store: Ui): Command =>
     has(home),
   );
 
+const idArg = (args: Args | undefined): number | undefined =>
+  typeof args?.id === "number" ? args.id : undefined;
+
+/** A notebook deleted lately, brought back and selected, or erased from history, which asks first. */
+const deletedNotebooks = (home: Home, store: Ui): readonly Command[] => [
+  ui(
+    "ui.home.restore",
+    "Restore Deleted Notebook",
+    async (args) => {
+      const id = idArg(args);
+      const path = id === undefined ? undefined : await home.restore(id);
+      if (path === undefined) return;
+      home.folder = "";
+      home.query = "";
+      home.reveal(path);
+      home.selected = path;
+      store.toast({ kind: "success", title: "Notebook restored", text: path });
+    },
+    (args) => idArg(args) !== undefined,
+  ),
+  ui(
+    "ui.home.forget",
+    "Erase Deleted Notebook…",
+    async (args) => {
+      const id = idArg(args);
+      if (id === undefined) return;
+      if (consented(args)) await home.forget(id);
+      else store.overlay = { kind: "confirmHistory", path: stringArg(args, "path") ?? "", id };
+    },
+    (args) => idArg(args) !== undefined,
+  ),
+];
+
 /** Every command of the Home page but the theme toggle (homeDispatch.ts adds it). */
 export function homeCommands(host: HomeHost): readonly Command[] {
   const home = useHomeStore();
@@ -176,6 +209,7 @@ export function homeCommands(host: HomeHost): readonly Command[] {
     closeNotebook(home, store),
     renameNotebook(home),
     deleteNotebook(home, store),
+    ...deletedNotebooks(home, store),
   ];
   return [
     ...files.map(writing),

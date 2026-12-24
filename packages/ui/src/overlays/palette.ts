@@ -29,6 +29,7 @@ const plumbing = new Set([
   "ui.edit.previous",
   "ui.edit.next",
   "ui.kernelLog.open",
+  "ui.history.open", // View: History
 ]);
 
 function entry(command: string, title: string, args?: Args): PaletteEntry {

@@ -6,6 +6,13 @@ type Args = Readonly<Record<string, unknown>>;
 
 /** The registry's public commands in the words a user looks for. */
 export const registryTitles: Readonly<Record<string, string>> = {
+  // what the History view and Home show and do
+  "history.list": "View: History",
+  "history.deletedCells": "View: History",
+  "history.deletedNotebooks": "View: History",
+  "history.diff": "Compare Version",
+  "history.restore": "Restore Version",
+  "history.restoreNotebook": "Restore Deleted Notebook",
   "workspace.info": "Workspace Info",
   "workspace.stop": "Stop Daemon",
   "app.about": "About",
@@ -102,6 +109,7 @@ export const registryTitles: Readonly<Record<string, string>> = {
 const places: readonly (readonly [which: string, title: string])[] = [
   ["explorer", "View: Explorer"],
   ["search", "View: Search"],
+  ["history", "View: History"],
   ["packages", "View: Packages"],
   ["secrets", "View: Secrets"],
   ["agent", "View: Agent"],
@@ -262,6 +270,13 @@ export const keymapTitles: Readonly<Record<string, string>> = {
   "ui.page.close": "Close Editor",
   "ui.diff.open": "Open Changes",
   "ui.git.diff": "Git: Compare Notebook with HEAD",
+  "ui.history.open": "History",
+  "ui.cell.history": "Cell History",
+  "ui.history.diff": "Compare Version",
+  "ui.history.restore": "Restore Version",
+  "ui.history.clear": "Clear History…",
+  "ui.home.restore": "Restore Deleted Notebook",
+  "ui.home.forget": "Erase Deleted Notebook…",
   "ui.diff.next": "Next Change",
   "ui.diff.previous": "Previous Change",
   "ui.home.view.toggle": "Toggle View",

@@ -8,14 +8,22 @@ import OverlayDialog from "../overlays/OverlayDialog.vue";
 import Button from "../primitives/button/Button.vue";
 import { useHomeStore } from "../store/home";
 import type { Overlay } from "../store/overlay";
+import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 
 const props = defineProps<{ overlay: Extract<Overlay, { kind: "confirmNotebook" }> }>();
 const dispatcher = useDispatcher();
 const home = useHomeStore();
 const ui = useUiStore();
+const settings = useSettingsStore();
 const open = computed(() =>
   home.notebooks.some((each) => each.path === props.overlay.path && each.open),
+);
+/** Whether history keeps it for a while. */
+const after = computed(() =>
+  settings.valueOf("history.enabled") === false
+    ? " This cannot be undone."
+    : " Restore it from Recently Deleted.",
 );
 const words = computed(() => {
   const { action, path } = props.overlay;
@@ -23,8 +31,8 @@ const words = computed(() => {
     return {
       title: `Delete ${path}?`,
       description: open.value
-        ? "Its kernel stops, then the file is removed from the workspace. This cannot be undone."
-        : "The file is removed from the workspace. This cannot be undone.",
+        ? `Its kernel stops, then the file is removed from the workspace.${after.value}`
+        : `The file is removed from the workspace.${after.value}`,
       button: "Delete",
     };
   return {

@@ -11,6 +11,7 @@ import { nextTick } from "vue";
 import type { ClusterModel, StatusModel } from "../app/models.js";
 import StatusBar from "../app/StatusBar.vue";
 import { appCommands } from "../commands/app.js";
+import { createDispatcher, dispatcherKey } from "../commands/dispatch.js";
 import { cellOf, showNotebook } from "../fixtures/panels.js";
 import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
 import { useGitStore } from "../store/git.js";
@@ -288,7 +289,10 @@ describe("DiffPage Git compare mode & ui.git.diff", () => {
         components: { TooltipProvider, DiffPage },
         template: "<TooltipProvider><DiffPage /></TooltipProvider>",
       },
-      { attachTo: document.body },
+      {
+        attachTo: document.body,
+        global: { provide: { [dispatcherKey]: createDispatcher() } },
+      },
     );
     await flushPromises();
     await nextTick();

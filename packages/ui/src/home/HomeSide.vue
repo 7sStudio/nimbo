@@ -1,4 +1,4 @@
-<!-- HomeSide: Home's Explorer, as VS Code's: its title with the icon that hides it; the workspace folder's section (its name, its path in the tooltip) with New Notebook, Refresh and Collapse Folders on hover, holding the notebooks as a file tree (FileTree) with the rows' right-click menu; then Running, the open notebooks' kernels with a count, folded while none runs, each row with Stop. A folder picked in the tree narrows the list to it; a notebook picked selects its row; a double click or Enter opens it. -->
+<!-- HomeSide: Home's Explorer, as VS Code's: its title with the icon that hides it; the workspace folder's section (its name, its path in the tooltip) with New Notebook, Refresh and Collapse Folders on hover, holding the notebooks as a file tree (FileTree) with the rows' right-click menu; then Running, the open notebooks' kernels with a count, folded while none runs, each row with Stop; then Recently Deleted, the notebooks local history can bring back, there only when it holds some. A folder picked in the tree narrows the list to it; a notebook picked selects its row; a double click or Enter opens it. -->
 <script setup lang="ts">
 import {
   FilePlus,
@@ -7,13 +7,17 @@ import {
   NotebookText,
   PanelLeftClose,
   RefreshCw,
+  Trash2,
+  Undo2,
 } from "@lucide/vue";
 import { computed, nextTick, watch } from "vue";
 
 import FileTree from "../app/FileTree.vue";
 import RegionHead from "../app/RegionHead.vue";
 import { keysFor, keyWords } from "../keyboard/keymap";
+import { clockOf, dayOf } from "../panel/historyWords";
 import Section from "../panel/Section.vue";
+import { rowAction } from "../panel/rows";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import StopIcon from "../primitives/stop-icon/StopIcon.vue";
 import { useHomeStore } from "../store/home";
@@ -184,6 +188,48 @@ const icon = "ui:block-3.5 ui:inline-3.5";
             @click="emit('command', 'ui.notebook.close', { path: row.path })"
           >
             <StopIcon class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          </IconButton>
+        </li>
+      </ul>
+    </Section>
+    <Section
+      v-if="home.deleted.length > 0"
+      name="deleted"
+      title="Recently Deleted"
+      :count="home.deleted.length"
+    >
+      <ul
+        aria-label="Deleted notebooks"
+        data-testid="deleted"
+        class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0"
+      >
+        <li
+          v-for="row in home.deleted"
+          :key="row.id"
+          :data-path="row.path"
+          class="ui:group/row ui:flex ui:items-center ui:gap-1.5 ui:rounded-small ui:ps-5 ui:pe-1 ui:text-fg-2 ui:block-[1.375rem] ui:hover:bg-well"
+          :title="`${row.path}, deleted ${dayOf(row.at)} ${clockOf(row.at)}`"
+        >
+          <NotebookText
+            class="ui:shrink-0 ui:text-muted ui:block-3.5 ui:inline-3.5"
+            aria-hidden="true"
+          />
+          <span class="ui:flex-1 ui:ellipsis ui:min-inline-0">{{
+            splitPath(row.path).name.replace(/(?:\.nimbo\.ts|\.jsnb)$/u, "")
+          }}</span>
+          <IconButton
+            :label="`Restore ${splitPath(row.path).name}`"
+            :class="['ui:block-5 ui:inline-5', rowAction]"
+            @click="emit('command', 'ui.home.restore', { id: row.id })"
+          >
+            <Undo2 class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            :label="`Erase ${splitPath(row.path).name}…`"
+            :class="['ui:block-5 ui:inline-5', rowAction]"
+            @click="emit('command', 'ui.home.forget', { id: row.id, path: row.path })"
+          >
+            <Trash2 class="ui:block-3 ui:inline-3" aria-hidden="true" />
           </IconButton>
         </li>
       </ul>

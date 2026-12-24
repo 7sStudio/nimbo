@@ -5,7 +5,8 @@
 // of the list (the words searched, the folder picked, the selected row, the row being renamed, the folded folders, the
 // two panels); and the file commands, each through attempt so a failure is a toast and the action resolves undefined.
 // Home attaches no realm and subscribes to the workspace only.
-import type { KernelStatus, NotebookEntry, NotebookSummary } from "@jsnb/core";
+import type { DeletedNotebook, KernelStatus, NotebookEntry, NotebookSummary } from "@jsnb/core";
+import { historyForgetNotebook } from "@jsnb/core";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 
@@ -77,6 +78,15 @@ export const useHomeStore = defineStore("home", () => {
     }
   }
 
+  /** The notebooks local history can bring back; none when it cannot be read, which no one here can act on. */
+  const deleted = ref<readonly DeletedNotebook[]>([]);
+  async function loadDeleted(): Promise<void> {
+    const found = await client()
+      .history.deletedNotebooks({})
+      .catch(() => undefined);
+    deleted.value = found?.notebooks ?? [];
+  }
+
   /** Everything read again: the list, then the summaries of the files that changed, the packages and secrets, and the
    * other reads Home keeps (the recent folders, the examples). */
   async function refresh(): Promise<void> {
@@ -86,6 +96,7 @@ export const useHomeStore = defineStore("home", () => {
       summaries.loadWorkspace(),
       folders.loadRecent(),
       shipped.loadExamples(),
+      loadDeleted(),
     ]);
   }
 
@@ -146,6 +157,16 @@ export const useHomeStore = defineStore("home", () => {
         }
       }),
 
+    deleted,
+    /** Writes a deleted notebook's file again; answers the path it got. */
+    restore: (id: number) =>
+      attempt(async () => (await client().history.restoreNotebook({ id })).path),
+    /** Erases a deleted notebook from history, for good. */
+    forget: async (id: number) => {
+      await attempt(() => client().call(historyForgetNotebook, { id }));
+      await loadDeleted();
+    },
+
     ...folders,
     ...shipped,
     kernels: computed(() => state.value.kernels),
@@ -154,7 +175,9 @@ export const useHomeStore = defineStore("home", () => {
     start: async () => {
       session.session().onWorkspaceEvent((event) => {
         state.value = reduceHome(state.value, event);
-        if (event.type === "notebooks.changed") void summaries.load();
+        if (event.type !== "notebooks.changed") return;
+        void summaries.load();
+        void loadDeleted();
       });
       // after a gap in the workspace stream the kernels' events may be lost: every kernel is read again
       session.session().onWorkspaceGap(() => {

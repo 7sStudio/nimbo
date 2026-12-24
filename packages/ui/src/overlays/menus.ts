@@ -13,6 +13,7 @@ import {
   Copy,
   FoldVertical,
   Hand,
+  History,
   ListTree,
   Monitor,
   Pencil,
@@ -156,6 +157,7 @@ export function cellMenuItems(
     item("Move Up", "ui.cell.moveUp", undefined, { icon: ArrowUp }),
     item("Move Down", "ui.cell.moveDown", undefined, { icon: ArrowDown }),
     item("Copy Cell ID", "ui.cell.copyId", undefined, { icon: Copy }),
+    item("Cell History", "ui.cell.history", undefined, { icon: History }),
     separator,
     item("Delete", "cell.delete", undefined, { destructive: true, icon: Trash2 }),
   ];

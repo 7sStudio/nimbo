@@ -15,6 +15,7 @@ import type { Args, Command } from "./command.js";
 import { stringArg, uiCommand as ui } from "./command.js";
 import { consented } from "./consent.js";
 
+import { historyCommands } from "./history.js";
 import { overlayCommands } from "./overlays.js";
 
 type Ui = ReturnType<typeof useUiStore>;
@@ -243,6 +244,7 @@ export function uiCommands(): readonly Command[] {
     ...panelCommands(store),
     ...selectionCommands(store, notebook),
     ...appCommands(),
+    ...historyCommands(),
     takeOver(),
     copyInspector(notebook, store),
     // drafts flush on pagehide (cells/useDrafts.ts); changes not on disk ask first (LeaveDialog, SettingsLeaveDialog)

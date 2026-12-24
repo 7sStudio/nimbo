@@ -163,6 +163,8 @@ function applied(mirror: Mirror, event: EventEnvelope): Mirror {
       return withOutput(mirror, event);
     case "agent.state":
       return { ...mirror, agent: event.data };
+    case "history.changed":
+      return { ...mirror, history: mirror.history + 1 };
     default:
       return mirror;
   }

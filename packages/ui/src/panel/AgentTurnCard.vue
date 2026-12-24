@@ -10,6 +10,7 @@ import type {
 import {
   Check,
   ChevronRight,
+  History,
   KeyRound,
   LoaderCircle,
   Play,
@@ -27,7 +28,7 @@ import IconButton from "../primitives/icon-button/IconButton.vue";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { renderAgentFallback } from "./agentMarkdown";
 import ProviderIcon from "./ProviderIcon.vue";
-import { wordButton } from "./rows";
+import { rowAction, wordButton } from "./rows";
 
 /** An answer longer than this beside changed cells is folded: the cells say what was done. */
 const LONG_ANSWER = 280;
@@ -59,6 +60,8 @@ const emit = defineEmits<{
   retryWithProvider: [provider: AgentProviderId];
   acceptTurn: [];
   revertTurn: [];
+  /** Shows the notebook as it was before this message, to go back to it. */
+  goBack: [version: number];
   implementPlan: [];
   openSecrets: [];
 }>();
@@ -214,8 +217,22 @@ function onResponseClick(event: MouseEvent): void {
     class="ui:flex ui:flex-col ui:gap-1.5 ui:min-inline-0"
   >
     <div
-      class="ui:flex ui:flex-col ui:gap-1 ui:rounded-card ui:bg-well ui:px-2.5 ui:py-1.5 ui:min-inline-0"
+      class="ui:group/row ui:relative ui:flex ui:flex-col ui:gap-1 ui:rounded-card ui:bg-well ui:px-2.5 ui:py-1.5 ui:min-inline-0"
     >
+      <IconButton
+        v-if="props.turn.before !== undefined && !isRunning"
+        label="Before This Message"
+        detail="Compare or go back"
+        side="top"
+        data-part="agent-go-back"
+        :class="[
+          'ui:absolute ui:inset-e-1 ui:inset-bs-1 ui:bg-well ui:block-6 ui:inline-6',
+          rowAction,
+        ]"
+        @click="emit('goBack', props.turn.before)"
+      >
+        <History class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      </IconButton>
       <div
         v-if="hasContextPills"
         data-part="agent-turn-context"

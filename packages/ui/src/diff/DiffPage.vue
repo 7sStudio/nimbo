@@ -1,19 +1,31 @@
-<!-- DiffPage: compare view for on-disk conflicts (`notebook.compareDisk`) and read-only Git diffs (`git.diff` against HEAD or local branches). -->
+<!-- DiffPage: compare view for on-disk conflicts (`notebook.compareDisk`), read-only Git diffs (`git.diff` against HEAD or local branches) and local history (`history.diff`: a version against the one before it or the notebook now, with Restore for the notebook or one cell). -->
 <script setup lang="ts">
 import type { SocketClient } from "@jsnb/client";
-import type { GitDiff } from "@jsnb/core";
+import type { DiffRow, GitDiff } from "@jsnb/core";
 import { isNotebookFile } from "@jsnb/core";
-import { ArrowDown, ArrowUp, Columns2, GitBranch, GitCompare, Rows2 } from "@lucide/vue";
+import {
+  ArrowDown,
+  ArrowUp,
+  Columns2,
+  GitBranch,
+  GitCompare,
+  History,
+  Rows2,
+  Undo2,
+} from "@lucide/vue";
 import { computed, ref, shallowRef, watch } from "vue";
 
 import PageTab from "../app/PageTab.vue";
+import { useDispatcher } from "../commands/dispatch";
 import { fastScrollIntoView } from "../composables/fastScroll";
+import { authorWords, clockOf, dayOf, versionWords } from "../panel/historyWords";
 import IconButton from "../primitives/icon-button/IconButton.vue";
 import { useGitStore } from "../store/git";
 import { useNotebookStore } from "../store/notebook";
 import { useSettingsStore } from "../store/settings";
 import { useSessionStore } from "../store/socket";
 import { useUiStore } from "../store/ui";
+import type { ChunkAction } from "./chunkActions";
 import DiffGear from "./DiffGear.vue";
 import NotebookDiffView from "./NotebookDiffView.vue";
 import TextDiff from "./TextDiff.vue";
@@ -29,10 +41,15 @@ const git = useGitStore();
 type DiskAnswer = Awaited<ReturnType<SocketClient["notebook"]["compareDisk"]>>;
 const answer = shallowRef<DiskAnswer | null>(null);
 const gitAnswer = shallowRef<GitDiff | null>(null);
+type HistoryAnswer = Awaited<ReturnType<SocketClient["history"]["diff"]>>;
+const versionAnswer = shallowRef<HistoryAnswer | null>(null);
+const dispatcher = useDispatcher();
 const failed = ref(false);
 const version = ref(0);
 const target = computed(() => ui.diff);
 const isGit = computed(() => target.value?.kind === "git");
+const isHistory = computed(() => target.value?.kind === "history");
+const against = computed(() => target.value?.against ?? "previous");
 const activeRef = computed(() => target.value?.ref ?? "HEAD");
 const sideBySide = computed(() => settings.valueOf("diffEditor.renderSideBySide") !== false);
 
@@ -55,6 +72,25 @@ async function load(): Promise<void> {
   const now = target.value;
   if (now === null) return;
   const mine = (asked += 1);
+  if (now.kind === "history" && now.version !== undefined) {
+    const got = await session
+      .session()
+      .client.history.diff({
+        notebook: now.path,
+        version: now.version,
+        against: now.against ?? "previous",
+        content: true,
+        ...(now.cell === undefined ? {} : { cell: now.cell }),
+      })
+      .catch(() => undefined);
+    if (mine !== asked) return;
+    failed.value = got === undefined;
+    answer.value = null;
+    gitAnswer.value = null;
+    versionAnswer.value = got ?? null;
+    return;
+  }
+  versionAnswer.value = null;
   if (now.kind === "git") {
     const refName = now.ref ?? "HEAD";
     if (git.info === null) void git.refresh(now.path);
@@ -78,7 +114,7 @@ async function load(): Promise<void> {
 
   const got = await session
     .session()
-    .client.notebook.compareDisk({ notebook: now.path })
+    .client.notebook.compareDisk({ notebook: now.path, content: true })
     .catch(() => undefined);
   if (mine !== asked) return;
   failed.value = got === undefined;
@@ -89,9 +125,44 @@ async function load(): Promise<void> {
   answer.value = got ?? null;
 }
 
-watch([target, () => book.mirror.external, () => book.mirror.saveState], () => void load(), {
-  immediate: true,
-});
+watch(
+  [
+    target,
+    () => book.mirror.external,
+    () => book.mirror.saveState,
+    () => (isHistory.value ? book.mirror.history : 0),
+  ],
+  () => void load(),
+  { immediate: true },
+);
+
+const againstWords = { previous: "vs. Version Before", now: "vs. Now" } as const;
+function selectAgainst(event: Event): void {
+  const now = target.value;
+  if (now === null || !(event.target instanceof HTMLSelectElement)) return;
+  ui.diff = { ...now, against: event.target.value === "now" ? "now" : "previous" };
+}
+const restores = computed(
+  () => isHistory.value && dispatcher.available("ui.history.restore", { version: 1 }),
+);
+const cellActions = computed<readonly ChunkAction[]>(() =>
+  restores.value ? [{ id: "restoreCell", label: "Restore Cell", icon: "discard" }] : [],
+);
+/** Puts one row's cell back as the version had it; a cell the version deleted, as the one before had it. */
+function restoreCell(_action: string, cell: string): void {
+  const found = versionAnswer.value;
+  if (found === null) return;
+  const row: DiffRow | undefined = found.notebook.rows.find(
+    (each) => (each.after ?? each.before)?.id === cell,
+  );
+  const deleted = against.value === "previous" && row?.after === undefined;
+  const cells =
+    against.value === "now"
+      ? [...new Set([row?.before?.id, row?.after?.id].filter((id) => id !== undefined))]
+      : [cell];
+  const version = deleted ? found.version.previous : found.version.id;
+  if (version !== null) emit("command", "ui.history.restore", { version, cells });
+}
 
 function selectRef(event: Event): void {
   const now = target.value;
@@ -126,6 +197,14 @@ watch(
 );
 const title = computed(() => {
   if (target.value === null) return "";
+  if (isHistory.value) {
+    const version = versionAnswer.value?.version;
+    if (version === undefined) return `${target.value.path} (History)`;
+    const when = `${dayOf(version.at)} ${clockOf(version.at)}`;
+    return against.value === "now"
+      ? `${target.value.path} (${when} \u2194 Now)`
+      : `${target.value.path} (${when})`;
+  }
   return isGit.value
     ? `${target.value.path} (${activeRef.value} \u2194 Working)`
     : `${target.value.path} (On Disk \u2194 Yours)`;
@@ -143,7 +222,7 @@ const icon = "ui:block-3.5 ui:inline-3.5";
     data-testid="diff-page"
   >
     <PageTab
-      :icon="GitCompare"
+      :icon="isHistory ? History : GitCompare"
       :hint="target?.path"
       close-label="Close"
       close-testid="diff-close"
@@ -165,8 +244,30 @@ const icon = "ui:block-3.5 ui:inline-3.5";
             </option>
           </select>
         </div>
+        <div v-if="isHistory" class="ui:flex ui:items-center ui:gap-1.5 ui:ps-2.5">
+          <select
+            data-testid="diff-against"
+            aria-label="Compare with"
+            :value="against"
+            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-bg ui:px-2 ui:text-tiny ui:text-fg ui:block-6"
+            @change="selectAgainst"
+          >
+            <option v-for="(words, key) in againstWords" :key="key" :value="key">
+              {{ words }}
+            </option>
+          </select>
+        </div>
         <span class="ui:flex-1" />
         <div class="ui:flex ui:items-center ui:gap-0.5 ui:pe-2">
+          <IconButton
+            v-if="restores && target?.cell === undefined && versionAnswer?.version.latest === false"
+            label="Restore Notebook"
+            data-testid="diff-restore"
+            class="ui:block-6 ui:inline-6"
+            @click="emit('command', 'ui.history.restore', { version: versionAnswer.version.id })"
+          >
+            <Undo2 :class="icon" aria-hidden="true" />
+          </IconButton>
           <IconButton label="Previous Change" class="ui:block-6 ui:inline-6" @click="step(-1)">
             <ArrowUp :class="icon" aria-hidden="true" />
           </IconButton>
@@ -187,8 +288,27 @@ const icon = "ui:block-3.5 ui:inline-3.5";
     </PageTab>
     <div ref="body" class="ui:flex-1 ui:overflow-y-auto ui:min-block-0">
       <p v-if="failed" class="ui:m-0 ui:p-6 ui:text-small ui:text-muted">
-        The diff could not be read.
+        {{ isHistory ? "History no longer has this version." : "The diff could not be read." }}
       </p>
+      <template v-else-if="isHistory && versionAnswer !== null && target !== null">
+        <p
+          data-testid="diff-version"
+          class="ui:m-0 ui:flex ui:items-baseline ui:gap-1.5 ui:px-6 ui:pbs-4 ui:text-ui ui:text-fg"
+        >
+          <span class="ui:shrink-0 ui:text-muted">{{ authorWords(versionAnswer.version) }}</span>
+          <span class="ui:wrap-anywhere ui:min-inline-0">{{
+            versionAnswer.version.prompt ?? versionWords(versionAnswer.version)
+          }}</span>
+        </p>
+        <NotebookDiffView
+          :key="`${target.path}:${String(target.version)}:${against}:${target.cell ?? ''}`"
+          :diff="versionAnswer.notebook"
+          :side-by-side="sideBySide"
+          :actions="cellActions"
+          @command="(id, args) => emit('command', id, args)"
+          @action="restoreCell"
+        />
+      </template>
       <template v-else-if="isGit && gitAnswer !== null && target !== null">
         <p
           v-if="gitAnswer.before === gitAnswer.after"

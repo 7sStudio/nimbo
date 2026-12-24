@@ -226,6 +226,9 @@ function jumpCell(cell: string | undefined): void {
           @retry-with-provider="(provider) => retryWithProvider(turn, provider)"
           @accept-turn="settleTurn(turn.id, 'keep')"
           @revert-turn="settleTurn(turn.id, 'undo')"
+          @go-back="
+            (version) => dispatcher.dispatch('ui.history.diff', { version, against: 'now' })
+          "
           @implement-plan="implementPlan"
           @open-secrets="dispatcher.dispatch('ui.panel.open', { which: 'secrets' })"
         />

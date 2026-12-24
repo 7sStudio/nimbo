@@ -37,14 +37,14 @@ const source = computed(() => side.value?.source ?? "");
 const name = computed(() => cellName({ type: type.value, source: source.value }, undefined, []));
 const badge = computed(() => {
   const { status, moved, changes } = props.row;
-  if (status === "added") return { text: "Added", tone: "ui:text-ok-text ui:bg-ok-soft" };
-  if (status === "removed") return { text: "Removed", tone: "ui:text-err-text ui:bg-err-soft" };
+  if (status === "added") return { text: "Added", tone: "ui:bg-ok-soft" };
+  if (status === "removed") return { text: "Removed", tone: "ui:bg-err-soft" };
   if (
     status === "modified" &&
     (changes.source || changes.type || props.metadata || (props.outputs && changes.outputs))
   )
-    return { text: "Modified", tone: "ui:text-warn-text ui:bg-warn-soft" };
-  if (moved !== undefined) return { text: "Moved", tone: "ui:text-accent-text ui:bg-accent-soft" };
+    return { text: "Modified", tone: "ui:bg-warn-soft" };
+  if (moved !== undefined) return { text: "Moved", tone: "ui:bg-accent-soft" };
   return null;
 });
 const moved = computed(() =>
@@ -121,7 +121,7 @@ const number = computed(() => (side.value?.index ?? 0) + 1);
             v-if="badge !== null"
             data-part="badge"
             :class="[
-              'ui:rounded-small ui:px-1.5 ui:text-tiny ui:leading-5 ui:font-medium',
+              'ui:rounded-small ui:px-1.5 ui:text-tiny ui:leading-5 ui:font-medium ui:text-fg',
               badge.tone,
             ]"
             >{{ badge.text }}</span

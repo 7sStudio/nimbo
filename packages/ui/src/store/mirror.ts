@@ -52,6 +52,8 @@ export type Mirror = {
   readonly autoRun: { readonly running: CellId | null; readonly pending: readonly CellId[] };
   /** Live in-UI agent state (agent.state events and initial hydration). */
   readonly agent: AgentNotebookState;
+  /** Counts the changes of local history heard of (history.changed). */
+  readonly history: number;
   /** Incremented each time notebook.get hydrates or re-hydrates the mirror. */
   readonly hydrations: number;
 };
@@ -71,6 +73,7 @@ export const emptyMirror: Mirror = {
   recovered: null,
   autoRun: { running: null, pending: [] },
   agent: emptyAgentState,
+  history: 0,
   hydrations: 0,
 };
 
