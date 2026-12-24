@@ -5,6 +5,7 @@ import type { EditorView as View } from "@codemirror/view";
 import { EditorView } from "@codemirror/view";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { setPromptSpace } from "../editor/promptSpace";
 import type { Suggest, Word } from "../editor/completion";
 import type { Leave } from "../editor/keymap";
 import type { NamedValue } from "../editor/lineValues";
@@ -271,6 +272,9 @@ onMounted(() => {
       focus: () => {
         ensureMounted();
         view?.contentDOM.focus({ preventScroll: true });
+      },
+      promptSpace: (space) => {
+        view?.dispatch({ effects: setPromptSpace.of(space) });
       },
       selectionRect: (from, to) => {
         if (view === undefined) return null;

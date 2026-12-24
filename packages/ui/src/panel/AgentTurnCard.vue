@@ -1,4 +1,4 @@
-<!-- AgentTurnCard: memoized chat turn card with context pills, collapsible tool steps, plan approval action, and changed-cell diff jump pills. -->
+<!-- AgentTurnCard: one exchange: what was asked, what the agent is doing on one line, its short answer, and the cells it changed to keep or undo. -->
 <script setup lang="ts">
 import type {
   AgentMention,
@@ -7,18 +7,7 @@ import type {
   AgentTurn,
   CellId,
 } from "@jsnb/core";
-import {
-  Check,
-  ChevronDown,
-  ChevronRight,
-  FileDiff,
-  KeyRound,
-  LoaderCircle,
-  Play,
-  RotateCcw,
-  Undo2,
-  X,
-} from "@lucide/vue";
+import { Check, ChevronRight, KeyRound, LoaderCircle, Play, RotateCcw, X } from "@lucide/vue";
 import { computed, ref } from "vue";
 
 import type { CellDisplayMeta } from "../agent/cellMeta";
@@ -28,8 +17,10 @@ import { plural } from "../app/models";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { renderAgentFallback } from "./agentMarkdown";
 import ProviderIcon from "./ProviderIcon.vue";
+import { wordButton } from "./rows";
 
-const LIVE_EXPANDED_MAX_STEPS = 3;
+/** An answer longer than this beside changed cells is folded: the cells say what was done. */
+const LONG_ANSWER = 280;
 
 const props = withDefaults(
   defineProps<{
@@ -42,10 +33,13 @@ const props = withDefaults(
     readOnly: boolean;
     pendingAction?: boolean;
     accepted?: boolean;
+    /** The turn went to another provider than the one before it. */
+    showProvider?: boolean;
   }>(),
   {
     pendingAction: false,
     accepted: false,
+    showProvider: false,
   },
 );
 
@@ -59,8 +53,8 @@ const emit = defineEmits<{
   openSecrets: [];
 }>();
 
-const runningStepsOverride = ref<boolean | null>(null);
-const finishedStepsExpanded = ref(false);
+const stepsExpanded = ref(false);
+const answerExpanded = ref(false);
 
 // Memoize markdown HTML per (turn.id, turn.text, renderMarkdown) so typing or streaming other turns never re-parses.
 let lastHtmlId = "";
@@ -84,13 +78,20 @@ const renderedHtml = computed(() => {
   return html;
 });
 
-const stepsExpanded = computed(() => {
-  if (props.turn.status === "running") {
-    if (runningStepsOverride.value !== null) return runningStepsOverride.value;
-    return props.turn.steps.length <= LIVE_EXPANDED_MAX_STEPS;
-  }
-  return finishedStepsExpanded.value;
-});
+const workingDots = [
+  "ui:motion-safe:animate-agent-dot-1",
+  "ui:motion-safe:animate-agent-dot-2",
+  "ui:motion-safe:animate-agent-dot-3",
+];
+const isRunning = computed(() => props.turn.status === "running");
+const hasChanges = computed(() => (props.turn.changedCells ?? []).length > 0);
+/** "Done." beside the changed cells says nothing more. */
+const showAnswer = computed(
+  () => props.turn.text !== "" && !(hasChanges.value && /^\W*done\W*$/iu.test(props.turn.text)),
+);
+const answerFolds = computed(
+  () => hasChanges.value && !isRunning.value && props.turn.text.length > LONG_ANSWER,
+);
 
 const lastStepSummary = computed(() => props.turn.steps.at(-1)?.summary ?? "");
 const hasStepError = computed(() => props.turn.steps.some((step) => step.status === "error"));
@@ -122,23 +123,10 @@ const changedCellChips = computed(() =>
   }),
 );
 
-const primaryDiffCell = computed<CellId | null>(() => {
-  const changed = props.turn.changedCells;
-  if (changed === undefined || changed.length === 0) return null;
-  const withPending = changed.find((id) => props.diffSummaryById?.has(id) === true);
-  return withPending ?? changed[0] ?? null;
-});
-
-function formatEffortLabel(level: string): string {
-  if (level === "") return "";
-  if (level.toLowerCase() === "xhigh") return "XHigh";
-  return `${level[0]?.toUpperCase() ?? ""}${level.slice(1)}`;
-}
-
-function formatModeLabel(mode: AgentTurn["mode"]): string {
-  if (mode === "plan") return "Plan";
-  if (mode === "ask") return "Ask";
-  return "";
+/** A changed cell opens its diff while its edit waits for review, else the cell. */
+function openChanged(cell: CellId): void {
+  if (props.diffSummaryById?.has(cell) === true) emit("openDiff", cell);
+  else emit("jumpCell", cell);
 }
 
 function mentionDisplay(mention: AgentMention): {
@@ -197,14 +185,6 @@ function onMentionSelect(cellId: CellId | undefined): void {
   if (cellId !== undefined) emit("jumpCell", cellId);
 }
 
-function toggleSteps(): void {
-  if (props.turn.status === "running") {
-    runningStepsOverride.value = !stepsExpanded.value;
-    return;
-  }
-  finishedStepsExpanded.value = !finishedStepsExpanded.value;
-}
-
 function onResponseClick(event: MouseEvent): void {
   const target = event.target;
   if (!(target instanceof Element)) return;
@@ -221,9 +201,11 @@ function onResponseClick(event: MouseEvent): void {
     data-part="agent-turn"
     :data-status="props.turn.status"
     :data-mode="props.turn.mode"
-    class="ui:flex ui:flex-col ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-2 ui:min-inline-0"
+    class="ui:flex ui:flex-col ui:gap-1.5 ui:min-inline-0"
   >
-    <div class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0">
+    <div
+      class="ui:flex ui:flex-col ui:gap-1 ui:rounded-card ui:bg-well ui:px-2.5 ui:py-1.5 ui:min-inline-0"
+    >
       <div
         v-if="hasContextPills"
         data-part="agent-turn-context"
@@ -251,78 +233,83 @@ function onResponseClick(event: MouseEvent): void {
         />
       </div>
 
+      <span
+        v-if="props.turn.mode === 'plan' || props.turn.mode === 'ask'"
+        data-part="agent-turn-mode"
+        class="ui:text-tiny ui:text-muted"
+        >{{ props.turn.mode === "plan" ? "Plan" : "Ask" }}</span
+      >
       <p
         data-part="agent-turn-prompt"
-        class="ui:m-0 ui:text-tiny ui:font-medium ui:wrap-anywhere ui:whitespace-pre-wrap ui:text-fg ui:min-inline-0"
+        class="ui:m-0 ui:text-ui ui:wrap-anywhere ui:whitespace-pre-wrap ui:text-fg ui:min-inline-0"
       >
         {{ props.turn.prompt }}
       </p>
-
-      <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:min-inline-0">
-        <span
-          v-if="props.turn.mode === 'plan' || props.turn.mode === 'ask'"
-          data-part="agent-turn-mode"
-          class="ui:rounded-control ui:bg-client-soft ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:font-medium ui:text-client-text"
-        >
-          {{ formatModeLabel(props.turn.mode) }}
-        </span>
-        <span
-          data-part="agent-turn-provider"
-          class="ui:inline-flex ui:items-center ui:gap-1 ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-        >
-          <ProviderIcon
-            :provider="props.turn.provider"
-            class="ui:shrink-0 ui:text-muted ui:block-3 ui:inline-3"
-          />
-          <span>{{ props.turn.provider }}</span>
-        </span>
-        <span
-          v-if="props.turn.model !== undefined && props.turn.model !== ''"
-          class="ui:max-w-36 ui:truncate ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-          >{{ props.turn.model }}</span
-        >
-        <span
-          v-if="props.turn.effort !== undefined && props.turn.effort !== ''"
-          data-part="agent-turn-effort"
-          class="ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:font-mono ui:text-tiny ui:text-muted"
-          >{{ formatEffortLabel(props.turn.effort) }}</span
-        >
-      </div>
     </div>
 
-    <div v-if="props.turn.steps.length > 0" class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0">
+    <span
+      v-if="props.showProvider"
+      data-part="agent-turn-provider"
+      class="ui:inline-flex ui:items-center ui:gap-1 ui:px-1 ui:text-tiny ui:text-muted"
+    >
+      <ProviderIcon :provider="props.turn.provider" class="ui:shrink-0 ui:block-3 ui:inline-3" />
+      {{ props.turn.model ?? props.turn.provider }}
+    </span>
+
+    <div
+      v-if="isRunning || props.turn.steps.length > 0"
+      class="ui:flex ui:flex-col ui:gap-1 ui:min-inline-0"
+    >
       <button
         type="button"
         data-part="agent-steps-toggle"
         :aria-expanded="stepsExpanded"
-        class="ui:inline-flex ui:w-fit ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:text-tiny ui:text-muted ui:max-inline-full ui:min-inline-0 ui:hover:bg-well ui:hover:text-fg"
-        @click="toggleSteps"
+        :disabled="props.turn.steps.length === 0"
+        :class="[
+          'ui:inline-flex ui:w-fit ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border-0 ui:bg-transparent ui:px-1 ui:text-tiny ui:text-muted ui:block-5 ui:max-inline-full ui:min-inline-0 ui:enabled:hover:text-fg ui:disabled:cursor-default',
+          isRunning ? 'ui:text-fg-2' : '',
+        ]"
+        @click="stepsExpanded = !stepsExpanded"
       >
-        <ChevronDown
-          v-if="stepsExpanded"
-          class="ui:shrink-0 ui:block-3 ui:inline-3"
-          aria-hidden="true"
-        />
-        <ChevronRight v-else class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
-        <LoaderCircle
-          v-if="props.turn.status === 'running'"
-          class="ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3 ui:motion-safe:animate-spin"
-          aria-hidden="true"
-        />
+        <span
+          v-if="isRunning"
+          data-part="agent-working"
+          role="status"
+          aria-live="polite"
+          class="ui:inline-flex ui:shrink-0 ui:items-center ui:gap-0.5"
+        >
+          <span class="ui:visually-hidden">Working</span>
+          <span
+            v-for="dot in workingDots"
+            :key="dot"
+            data-part="agent-working-dot"
+            aria-hidden="true"
+            :class="[
+              'ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:opacity-28',
+              dot,
+            ]"
+          />
+        </span>
         <X
           v-else-if="hasStepError"
           class="ui:shrink-0 ui:text-err ui:block-3 ui:inline-3"
           aria-hidden="true"
         />
-        <Check v-else class="ui:shrink-0 ui:text-ok ui:block-3 ui:inline-3" aria-hidden="true" />
-        <span class="ui:shrink-0">{{ plural(props.turn.steps.length, "step") }}</span>
-        <span
-          v-if="props.turn.status === 'running' && !stepsExpanded && lastStepSummary !== ''"
-          data-part="agent-steps-latest"
-          class="ui:truncate ui:text-muted ui:min-inline-0"
-        >
-          · {{ lastStepSummary }}
-        </span>
+        <span class="ui:truncate" data-part="agent-steps-latest">{{
+          isRunning
+            ? lastStepSummary === ""
+              ? "Thinking"
+              : lastStepSummary
+            : plural(props.turn.steps.length, "step")
+        }}</span>
+        <ChevronRight
+          v-if="props.turn.steps.length > 0"
+          :class="[
+            'ui:shrink-0 ui:opacity-60 ui:block-3 ui:inline-3',
+            stepsExpanded ? 'ui:rotate-90' : '',
+          ]"
+          aria-hidden="true"
+        />
       </button>
 
       <ul
@@ -375,13 +362,27 @@ function onResponseClick(event: MouseEvent): void {
       </ul>
     </div>
 
-    <div
-      v-if="props.turn.text !== ''"
-      data-part="agent-response"
-      class="ui:prose ui:text-tiny ui:max-inline-full ui:min-inline-0"
-      @click="onResponseClick"
-      v-html="renderedHtml"
-    />
+    <div v-if="showAnswer" class="ui:flex ui:flex-col ui:items-start ui:min-inline-0">
+      <div
+        data-part="agent-response"
+        :class="[
+          'ui:prose ui:px-1 ui:text-ui ui:max-inline-full ui:min-inline-0',
+          answerFolds && !answerExpanded ? 'ui:line-clamp-3' : '',
+        ]"
+        @click="onResponseClick"
+        v-html="renderedHtml"
+      />
+      <button
+        v-if="answerFolds"
+        type="button"
+        data-part="agent-response-more"
+        :aria-expanded="answerExpanded"
+        :class="[wordButton, 'ui:text-muted']"
+        @click="answerExpanded = !answerExpanded"
+      >
+        {{ answerExpanded ? "Less" : "More" }}
+      </button>
+    </div>
 
     <div
       v-if="props.turn.error !== undefined"
@@ -442,20 +443,21 @@ function onResponseClick(event: MouseEvent): void {
       </button>
     </div>
 
-    <div v-if="props.turn.reverted === true" class="ui:flex ui:items-center ui:gap-1.5 ui:pt-0.5">
-      <span
-        data-part="agent-turn-reverted"
-        class="ui:inline-flex ui:items-center ui:rounded-control ui:bg-well ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-muted"
-      >
-        Reverted
-      </span>
-    </div>
-
-    <div
-      v-else-if="!props.readOnly && props.turn.status !== 'running' && changedCellChips.length > 0"
-      class="ui:flex ui:flex-col ui:gap-1.5 ui:pt-0.5"
+    <span
+      v-if="props.turn.reverted === true"
+      data-part="agent-turn-reverted"
+      class="ui:px-1 ui:text-tiny ui:text-muted"
     >
-      <div data-part="agent-changed-cells" class="ui:flex ui:flex-wrap ui:items-center ui:gap-1">
+      Undone
+    </span>
+    <div
+      v-else-if="!props.readOnly && !isRunning && hasChanges"
+      class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:px-1"
+    >
+      <span
+        data-part="agent-changed-cells"
+        class="ui:flex ui:flex-wrap ui:items-center ui:gap-1 ui:min-inline-0"
+      >
         <ContextChip
           v-for="chip in changedCellChips"
           :key="chip.cellId"
@@ -467,68 +469,30 @@ function onResponseClick(event: MouseEvent): void {
           :title="chip.title"
           size="xs"
           clickable
-          @select="emit('jumpCell', chip.cellId)"
+          @select="openChanged(chip.cellId)"
         />
-      </div>
-
-      <div class="ui:flex ui:flex-wrap ui:items-center ui:gap-1.5">
+      </span>
+      <span class="ui:ms-auto ui:flex ui:items-center">
         <button
+          v-if="!props.accepted"
           type="button"
           data-part="agent-accept-turn"
-          :disabled="props.running || props.pendingAction || props.accepted"
-          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-ok/40 ui:bg-ok-soft ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-ok-text ui:hover:border-ok ui:disabled:cursor-default ui:disabled:opacity-50"
+          :disabled="props.running || props.pendingAction"
+          :class="wordButton"
           @click="emit('acceptTurn')"
         >
-          <Check class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-          {{ props.accepted ? "Accepted" : "Accept all" }}
+          Keep
         </button>
         <button
           type="button"
           data-part="agent-revert-turn"
           :disabled="props.running || props.pendingAction"
-          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-err/50 ui:hover:text-err ui:disabled:cursor-default ui:disabled:opacity-50"
+          :class="[wordButton, 'ui:text-muted ui:hover:text-fg']"
           @click="emit('revertTurn')"
         >
-          <Undo2 class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-          Undo turn
+          Undo
         </button>
-        <button
-          v-if="primaryDiffCell !== null"
-          type="button"
-          data-part="agent-diff-turn"
-          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2 ui:py-0.5 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-agent/60 ui:hover:text-fg"
-          @click="emit('openDiff', primaryDiffCell)"
-        >
-          <FileDiff class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-          Diff
-        </button>
-      </div>
-    </div>
-
-    <div
-      v-if="props.turn.status === 'running'"
-      data-part="agent-working"
-      role="status"
-      aria-live="polite"
-      class="ui:flex ui:items-center ui:gap-1.5 ui:pt-0.5 ui:text-tiny ui:text-muted"
-    >
-      <span class="ui:inline-flex ui:items-center ui:gap-0.5" aria-hidden="true">
-        <span
-          data-part="agent-working-dot"
-          class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-1 ui:motion-safe:opacity-28"
-        />
-        <span
-          data-part="agent-working-dot"
-          class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-2 ui:motion-safe:opacity-28"
-        />
-        <span
-          data-part="agent-working-dot"
-          class="ui:shrink-0 ui:rounded-pill ui:bg-agent ui:opacity-70 ui:block-1 ui:inline-1 ui:motion-safe:animate-agent-dot-3 ui:motion-safe:opacity-28"
-        />
       </span>
-      <span>{{
-        props.turn.steps.length === 0 && props.turn.text === "" ? "Thinking" : "Working"
-      }}</span>
     </div>
   </article>
 </template>

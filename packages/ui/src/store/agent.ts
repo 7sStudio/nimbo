@@ -1,14 +1,13 @@
 // Pinia store for the live in-UI notebook agent: detected providers, per-provider model lists,
 // active run status, inline cell prompt, turn checkpoints, and prompt/cancel/reset actions.
 import type {
+  AgentAccess,
   AgentMention,
   AgentMode,
   AgentModelInfo,
   AgentProviderId,
   AgentProviderInfo,
-  AgentScope,
   AgentSelection,
-  AgentToolMode,
   CellId,
 } from "@jsnb/core";
 import {
@@ -39,8 +38,7 @@ export type AgentSendOptions = {
   readonly effort?: string | null;
   readonly mentions?: readonly AgentMention[];
   readonly provider?: AgentProviderId;
-  readonly scope?: AgentScope;
-  readonly tools?: AgentToolMode;
+  readonly access?: AgentAccess;
   readonly mode?: AgentMode;
 };
 
@@ -77,7 +75,6 @@ export const useAgentStore = defineStore("agent", () => {
 
   const providers = ref<readonly AgentProviderInfo[]>([]);
   const selectedProvider = ref<AgentProviderId | null>(null);
-  const selectedScope = ref<AgentScope>("notebook");
   const selectedMode = ref<AgentMode>("agent");
   const modelsByProvider = ref<Partial<Record<AgentProviderId, readonly AgentModelInfo[]>>>({});
   const selectedModel = ref<string | null>(null);
@@ -99,37 +96,31 @@ export const useAgentStore = defineStore("agent", () => {
 
   const state = computed(() => notebook.mirror.agent);
   const availableProviders = computed(() => providers.value.filter((p) => p.available));
-  const selectedTools = computed<AgentToolMode>(() =>
-    settings.valueOf("agent.tools") === "all" ? "all" : "core",
-  );
+  const selectedAccess = computed<AgentAccess>(() => {
+    const value = settings.valueOf("agent.access");
+    return value === "workspace" || value === "full" ? value : "notebook";
+  });
 
-  async function setTools(mode: AgentToolMode): Promise<void> {
-    const prev = settings.values["agent.tools"];
+  /** Kept in the user's settings: shown at once, taken back when the daemon refuses it. */
+  async function setAccess(access: AgentAccess): Promise<void> {
+    const prev = settings.values["agent.access"];
     settings.values = {
       ...settings.values,
-      "agent.tools": {
-        ...prev,
-        value: mode,
-        source: "user",
-        user: mode,
-      },
+      "agent.access": { ...prev, value: access, source: "user", user: access },
     };
     const current = session.current;
     if (current === null) return;
     try {
       await current.client.call(settingsSet, {
-        key: "agent.tools",
-        value: mode,
+        key: "agent.access",
+        value: access,
         scope: "user",
       });
     } catch {
-      if (prev === undefined) {
-        const next = { ...settings.values };
-        Reflect.deleteProperty(next, "agent.tools");
-        settings.values = next;
-      } else {
-        settings.values = { ...settings.values, "agent.tools": prev };
-      }
+      const next = { ...settings.values };
+      if (prev === undefined) Reflect.deleteProperty(next, "agent.access");
+      else next["agent.access"] = prev;
+      settings.values = next;
     }
   }
 
@@ -212,7 +203,6 @@ export const useAgentStore = defineStore("agent", () => {
       ) {
         selectedProvider.value = res.defaultProvider;
       }
-      selectedScope.value = res.defaultScope;
     } catch {
       // Keep previous list if daemon is momentarily unreachable.
     } finally {
@@ -297,14 +287,13 @@ export const useAgentStore = defineStore("agent", () => {
     () =>
       [
         settings.valueOf("agent.provider"),
-        settings.valueOf("agent.scope"),
         settings.valueOf("agent.http.baseUrl"),
         settings.valueOf("agent.http.model"),
         settings.valueOf("agent.model"),
       ] as const,
     (
-      [nextProvider, nextScope, nextBaseUrl, nextHttpModel, nextModel],
-      [prevProvider, prevScope, prevBaseUrl, prevHttpModel, prevModel],
+      [nextProvider, nextBaseUrl, nextHttpModel, nextModel],
+      [prevProvider, prevBaseUrl, prevHttpModel, prevModel],
     ) => {
       let needsProviderRefresh = false;
       let applyDefault = false;
@@ -321,14 +310,6 @@ export const useAgentStore = defineStore("agent", () => {
             applyDefault = true;
           }
         }
-      }
-
-      if (
-        prevScope !== undefined &&
-        nextScope !== prevScope &&
-        (nextScope === "notebook" || nextScope === "workspace")
-      ) {
-        selectedScope.value = nextScope;
       }
 
       if (
@@ -368,8 +349,7 @@ export const useAgentStore = defineStore("agent", () => {
     const provider = opts.provider ?? selectedProvider.value;
     const model = opts.model !== undefined ? opts.model : selectedModel.value;
     const effort = opts.effort !== undefined ? opts.effort : selectedEffort.value;
-    const scope = opts.scope ?? selectedScope.value;
-    const tools = opts.tools ?? selectedTools.value;
+    const access = opts.access ?? selectedAccess.value;
     const mode = opts.mode ?? selectedMode.value;
     const selection = opts.selection === undefined ? undefined : toWireSelection(opts.selection);
 
@@ -381,8 +361,7 @@ export const useAgentStore = defineStore("agent", () => {
         ...(opts.cell === undefined ? {} : { cell: opts.cell }),
         ...(selection === undefined ? {} : { selection }),
         ...(provider === null ? {} : { provider }),
-        scope,
-        tools,
+        access,
         mode,
         ...(model === null || model === "" ? {} : { model }),
         ...(effort === null || effort === "" ? {} : { effort }),
@@ -421,7 +400,13 @@ export const useAgentStore = defineStore("agent", () => {
     const path = notebook.mirror.notebook?.path;
     if (current === null || path === undefined) return false;
     try {
-      await current.client.call(agentRevertTurn, { notebook: path, runId });
+      const { kept } = await current.client.call(agentRevertTurn, { notebook: path, runId });
+      if (kept.length > 0)
+        ui.toast({
+          kind: "info",
+          title: kept.length === 1 ? "1 cell kept" : `${String(kept.length)} cells kept`,
+          text: "Changed since the turn, or its earlier code held a secret.",
+        });
       return true;
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
@@ -472,10 +457,6 @@ export const useAgentStore = defineStore("agent", () => {
     } catch {
       // Ignore reset errors.
     }
-  }
-
-  function setScope(scope: AgentScope): void {
-    selectedScope.value = scope;
   }
 
   function setMode(mode: AgentMode): void {
@@ -685,13 +666,11 @@ export const useAgentStore = defineStore("agent", () => {
     providers,
     availableProviders,
     selectedProvider,
-    selectedScope,
-    setScope,
     selectedMode,
     setMode,
     cycleMode,
-    selectedTools,
-    setTools,
+    selectedAccess,
+    setAccess,
     modelsByProvider,
     selectedModel,
     selectedEffort,

@@ -44,6 +44,8 @@ const props = defineProps<{
   /** Where the result shows: under its cell (the page draws the height cap's control, ResultFooter) or in the
    * inspector's Pinned result group (the viewer's own Expand, no inset). */
   place?: "cell" | "inspector";
+  /** App Mode: the results alone, without their toolbars. */
+  bare?: boolean;
 }>();
 const emit = defineEmits<{
   meta: [patch: MetaPatch];
@@ -112,6 +114,7 @@ const expandDepth = computed(() => {
 const options = computed(() => ({
   maxHeight: props.maxHeight,
   expandControl: !inCell.value,
+  header: !props.bare,
   view: defaultView.value,
   expandDepth: expandDepth.value,
 }));
@@ -159,8 +162,12 @@ forwardOutputKeys({
     ref="list"
     data-part="outputs"
     :class="[
-      'ui:flex ui:flex-col ui:gap-2 ui:bg-result ui:pbs-2 ui:pbe-2.25',
-      inCell ? 'ui:ps-(--nimbo-cell-inset) ui:pe-4' : 'ui:px-2',
+      'ui:flex ui:flex-col ui:gap-2',
+      props.bare
+        ? ''
+        : inCell
+          ? 'ui:bg-result ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:pbs-2 ui:pbe-2.25'
+          : 'ui:bg-result ui:px-2 ui:pbs-2 ui:pbe-2.25',
     ]"
   >
     <div

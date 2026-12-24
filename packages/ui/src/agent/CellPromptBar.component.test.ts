@@ -138,11 +138,13 @@ describe("CellPromptBar", () => {
     wrapper.unmount();
   });
 
-  it("floats above the selection when editor geometry is available, flips below near the top edge, and docks when widened", async () => {
+  it("stands above the selection in room the editor makes for it, and docks when widened", async () => {
     const agent = useAgentStore();
     const ui = useUiStore();
     agent.providers = [{ id: "claude", name: "Claude Code", kind: "cli", available: true }];
-    let currentRect = {
+    const barHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(70);
+    const rooms: (number | null)[] = [];
+    const currentRect = {
       top: 520,
       bottom: 580,
       left: 340,
@@ -155,6 +157,7 @@ describe("CellPromptBar", () => {
       run: () => false,
       focus: () => undefined,
       selectionRect: () => currentRect,
+      promptSpace: (space) => rooms.push(space?.height ?? null),
     });
     try {
       agent.openInline("c_sel1", sampleSelection);
@@ -177,8 +180,8 @@ describe("CellPromptBar", () => {
       );
       expect(floatingBar).not.toBeNull();
       expect(floatingBar?.dataset.floating).toBe("true");
-      expect(floatingBar?.dataset.floatingSide).toBe("above");
-      expect(Number.parseFloat(floatingBar?.style.top ?? "0")).toBeLessThan(currentRect.top);
+      expect(Number.parseFloat(floatingBar?.style.top ?? "0")).toBe(currentRect.top - 70 - 8);
+      expect(rooms).toEqual([86]);
       expect(Number.parseFloat(floatingBar?.style.left ?? "0")).toBeGreaterThanOrEqual(320);
 
       // Focus inside the teleported floating bar stays with the owning cell (never exits edit mode).
@@ -192,29 +195,15 @@ describe("CellPromptBar", () => {
         }),
       ).toBe("stay");
 
-      // Near the top of the viewport, flip cleanly below the selection.
-      currentRect = {
-        top: 96,
-        bottom: 136,
-        left: 340,
-        right: 680,
-        editorLeft: 320,
-        editorRight: 960,
-      };
-      agent.openInline("c_sel1", { ...sampleSelection, startLine: 1, endLine: 2 });
-      await flushPromises();
-      expect(floatingBar?.dataset.floatingSide).toBe("below");
-      expect(Number.parseFloat(floatingBar?.style.top ?? "0")).toBeGreaterThanOrEqual(
-        currentRect.bottom,
-      );
-
       // Widening to the whole cell removes floating mode and docks back into the cell card.
       floatingBar?.querySelector<HTMLButtonElement>('[data-part="selection-pill-remove"]')?.click();
       await flushPromises();
       const dockedBar = wrapper.get('[data-part="cell-prompt-bar"]');
       expect(dockedBar.attributes("data-floating")).toBeUndefined();
+      expect(rooms.at(-1)).toBeNull();
       wrapper.unmount();
     } finally {
+      barHeight.mockRestore();
       unregister();
     }
   });

@@ -28,7 +28,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
     "
   >
     <span
-      class="ui:pointer-events-none ui:absolute ui:inset-s-2 ui:flex ui:items-center ui:justify-center ui:block-3.5 ui:inline-3.5"
+      class="ui:pointer-events-none ui:absolute ui:inset-s-2 ui:inset-bs-1/2 ui:flex ui:-translate-y-1/2 ui:items-center ui:justify-center ui:block-3.5 ui:inline-3.5"
     >
       <DropdownMenuItemIndicator>
         <slot name="indicator-icon">

@@ -15,3 +15,6 @@ export const wordButton =
  * tab order and in the accessibility tree, only hidden from sight while the row is at rest. The row is a group/row. */
 export const rowAction =
   "ui:opacity-0 ui:group-hover/row:opacity-100 ui:group-has-[:focus-visible]/row:opacity-100 ui:focus-visible:opacity-100";
+/** A quiet word in the agent's composer that opens a menu: its mode, its model. */
+export const composerTrigger =
+  "ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border-0 ui:bg-transparent ui:px-1 ui:text-tiny ui:font-medium ui:text-fg-2 ui:block-6 ui:hover:bg-well ui:hover:text-fg ui:data-[state=open]:bg-well ui:disabled:cursor-default ui:disabled:opacity-50";

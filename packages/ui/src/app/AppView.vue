@@ -44,6 +44,8 @@ const { cells, page, stateOf } = useCells(
   isMac(navigator.userAgent),
 );
 
+const appPage = computed(() => ({ ...page.value, app: true }));
+
 const title = computed(() => {
   const path = store.mirror.notebook?.path ?? "";
   return path === "" ? "nimbo" : stripNotebookExtension(path.split("/").at(-1) ?? path);
@@ -121,10 +123,10 @@ const showResult = (entry: (typeof shownEntries.value)[number]): boolean => {
 </script>
 
 <template>
-  <div class="jsnb-ui ui:bg-ground ui:font-sans ui:text-ui ui:text-fg ui:min-block-dvh">
+  <div class="jsnb-ui ui:bg-result ui:font-sans ui:text-ui ui:text-fg ui:min-block-dvh">
     <TooltipProvider>
       <header
-        class="ui:sticky ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-ground/90 ui:px-6 ui:py-2.5 ui:backdrop-blur-sm"
+        class="ui:sticky ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-result/90 ui:px-6 ui:py-2.5 ui:backdrop-blur-sm"
       >
         <span class="ui:text-title ui:font-medium ui:text-fg">{{ title }}</span>
         <div class="ui:flex ui:items-center ui:gap-2">
@@ -153,13 +155,15 @@ const showResult = (entry: (typeof shownEntries.value)[number]): boolean => {
           </a>
         </div>
       </header>
-      <main class="ui:mx-auto ui:flex ui:flex-col ui:gap-4 ui:px-6 ui:py-6 ui:max-inline-[60rem]">
+      <main
+        class="ui:mx-auto ui:flex ui:flex-col ui:gap-6 ui:px-6 ui:py-8 ui:[--nimbo-cell-inset:0rem] ui:max-inline-[60rem]"
+      >
         <template v-for="entry in shownEntries" :key="entry.cell.id">
           <MarkdownBlock
             v-if="entry.cell.type === 'markdown'"
             :cell="entry.cell"
             :source="entry.cell.source"
-            :page="page"
+            :page="appPage"
             :menu="entry.state.menu"
             :section="store.sections.heads.has(entry.cell.id)"
             :hidden="hiddenCount(entry.cell.id)"
@@ -172,7 +176,7 @@ const showResult = (entry: (typeof shownEntries.value)[number]): boolean => {
           >
             <CellResult
               :cell="entry.cell"
-              :page="page"
+              :page="appPage"
               :state="entry.state"
               @command="(id, args) => runCellCommand(entry.cell.id, id, args)"
               @meta="(patch) => updateCellMeta(entry.cell.id, patch)"
@@ -187,7 +191,7 @@ const showResult = (entry: (typeof shownEntries.value)[number]): boolean => {
               :line="failedLineOf(entry.cell)"
               :col="failedColOf(entry.cell)"
               :in-client="entry.state.inClient"
-              :off="page.off"
+              :off="appPage.off"
               :can-fix="false"
               @command="(id, args) => runCellCommand(entry.cell.id, id, args)"
               @copy-text="copyTextToast"

@@ -1,5 +1,5 @@
 // Journey: selecting code near the bottom of a long cell and opening inline AI edit (Mod+Shift+K)
-// floats the prompt popover right above the selected text without scrolling back to the cell top.
+// puts the prompt right above the selected text, covering no code, without scrolling back to the cell top.
 import { expect, test } from "./world.js";
 
 function longCellSource(lines: number): string {
@@ -11,7 +11,7 @@ function longCellSource(lines: number): string {
   return body.join("\n");
 }
 
-test("inline AI edit floats above selected lines at the bottom of a long cell without jumping scroll", async ({
+test("inline AI edit makes room above the selected lines at the bottom of a long cell without jumping scroll", async ({
   page,
   world,
 }) => {
@@ -56,9 +56,6 @@ test("inline AI edit floats above selected lines at the bottom of a long cell wi
   await expect(actionPill).toBeVisible();
 
   const scrollBefore = await scroller.evaluate((el) => el.scrollTop);
-  const lineBox = await targetLine.boundingBox();
-  expect(lineBox).not.toBeNull();
-
   // Open inline AI edit with Mod+Shift+K.
   await page.keyboard.press("ControlOrMeta+Shift+K");
 
@@ -71,14 +68,22 @@ test("inline AI edit floats above selected lines at the bottom of a long cell wi
   const scrollAfter = await scroller.evaluate((el) => el.scrollTop);
   expect(Math.abs(scrollAfter - scrollBefore)).toBeLessThanOrEqual(4);
 
-  // The floating prompt popover sits directly above the selected lines and inside the viewport.
-  const barBox = await promptBar.boundingBox();
-  expect(barBox).not.toBeNull();
-  if (barBox !== null && lineBox !== null) {
-    expect(barBox.y + barBox.height).toBeLessThanOrEqual(lineBox.y + 4);
-    expect(lineBox.y - (barBox.y + barBox.height)).toBeLessThanOrEqual(32);
-    expect(barBox.y).toBeGreaterThanOrEqual(80);
-  }
+  // The prompt sits between the line before the selection and its first line, inside the viewport.
+  const before = page
+    .locator('[data-part="editor"] .cm-line')
+    .filter({ hasText: "const line_129 =" })
+    .first();
+  await expect
+    .poll(async () => {
+      const [bar, above, line] = await Promise.all(
+        [promptBar, before, targetLine].map((part) => part.boundingBox()),
+      );
+      if (!bar || !above || !line) return "missing";
+      if (bar.y < above.y + above.height - 1) return "over the line before";
+      return bar.y + bar.height > line.y + 1 ? "over the selection" : "between";
+    })
+    .toBe("between");
+  await expect(promptBar).toBeInViewport({ ratio: 1 });
 
   // Pressing Escape closes the floating prompt without jumping scroll either.
   await page.keyboard.press("Escape");

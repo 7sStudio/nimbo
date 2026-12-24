@@ -1,6 +1,5 @@
-<!-- AgentView: full interactive chat side panel for driving the notebook live with local CLI or HTTP agents,
-     featuring unified Mode/Scope/Tools popover, ranked fuzzy @ mentions, live selection pill, non-blocking
-     follow-up queue, Shift+Tab mode cycling, prompt history, /context transparency, and memoized turn cards. -->
+<!-- AgentView: the chat that drives the notebook with a local CLI or an HTTP agent: the turns, the edits other agents
+     left to review, and one composer box holding the context, the prompt, the mode, the model and send. -->
 <script setup lang="ts">
 import type {
   AgentMention,
@@ -17,7 +16,6 @@ import {
   AtSign,
   CornerDownLeft,
   Layers,
-  ListPlus,
   Settings,
   Square,
   SquarePen,
@@ -48,12 +46,13 @@ import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import { useWorkspaceStore } from "../store/workspace";
 import AgentMentionMenu from "./AgentMentionMenu.vue";
+import AgentModelMenu from "./AgentModelMenu.vue";
 import AgentModeMenu from "./AgentModeMenu.vue";
 import type { SlashCommandIcon } from "./AgentSlashMenu.vue";
 import AgentSlashMenu from "./AgentSlashMenu.vue";
 import AgentTurnCard from "./AgentTurnCard.vue";
 import { loadAgentMarkdown } from "./agentMarkdown";
-import { rowAction, rowButton, wordButton } from "./rows";
+import { composerTrigger, rowAction, rowButton, wordButton } from "./rows";
 import type { MentionCandidate, MentionGroup, MentionToken } from "./useMentionPicker";
 import {
   buildMentionCandidates,
@@ -102,6 +101,9 @@ type QuickAction = {
 
 const MAX_LCS_LINES = 250;
 
+const roundButton =
+  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-pill ui:border-0 ui:p-0 ui:block-6 ui:inline-6 ui:focus-on-fill ui:disabled:cursor-default ui:disabled:opacity-35";
+
 const dispatcher = useDispatcher();
 const agent = useAgentStore();
 const store = useNotebookStore();
@@ -112,7 +114,7 @@ const names = useCellNames();
 
 const draft = ref("");
 const input = ref<HTMLTextAreaElement | null>(null);
-const modeMenu = ref<{ openMenu: () => void; focusTrigger: () => void } | null>(null);
+const modelMenu = ref<{ openMenu: () => void } | null>(null);
 const timeline = ref<HTMLElement | null>(null);
 const renderMarkdown = shallowRef<((source: string) => string) | null>(null);
 
@@ -164,7 +166,6 @@ const isCliFallback = computed(
     selectedProviderInfo.value?.transport === "cli" &&
     selectedProviderInfo.value.mcpConfigured === false,
 );
-const mcpConnected = computed(() => selectedProviderInfo.value?.mcpConfigured === true);
 const canAutoInstallMcp = computed(() => {
   if (!isCliFallback.value) return false;
   const id = selectedProviderInfo.value?.id;
@@ -264,8 +265,12 @@ const activeSelectionCellLabel = computed(() => {
 
 const composerPlaceholder = computed(() =>
   running.value
-    ? "Queue a follow-up… (Enter to queue, Cmd/Ctrl Enter to send now)"
-    : "Ask Nimbo Agent… (/ commands, @ mentions)",
+    ? "Queue a follow-up"
+    : agent.selectedMode === "ask"
+      ? "Ask a question"
+      : agent.selectedMode === "plan"
+        ? "Describe what to plan"
+        : "Build, fix or change something",
 );
 
 const slashQuery = computed<string | null>(() => {
@@ -380,7 +385,7 @@ const filteredSlashCommands = computed<readonly SlashCommandCandidate[]>(() => {
     {
       key: "plan",
       command: "/plan",
-      description: "Switch to Plan mode (read-only step-by-step planning)",
+      description: "Plan before changing anything",
       icon: "plan",
       badge: agent.selectedMode === "plan" ? "active" : undefined,
       active: agent.selectedMode === "plan",
@@ -390,7 +395,7 @@ const filteredSlashCommands = computed<readonly SlashCommandCandidate[]>(() => {
     {
       key: "ask",
       command: "/ask",
-      description: "Switch to Ask mode (read-only questions)",
+      description: "Ask without changing anything",
       icon: "ask",
       badge: agent.selectedMode === "ask" ? "active" : undefined,
       active: agent.selectedMode === "ask",
@@ -400,7 +405,7 @@ const filteredSlashCommands = computed<readonly SlashCommandCandidate[]>(() => {
     {
       key: "context",
       command: "/context",
-      description: "Show active notebook context, selection, and mode",
+      description: "Show what the agent is given",
       icon: "context",
       searchText: "context summary cells selection mentions scope",
       action: { kind: "context" },
@@ -622,10 +627,15 @@ async function refreshMentionVariables(): Promise<void> {
   }
 }
 
+/** The cells the turns above already offer to keep or undo. */
+const inTurns = computed(
+  () => new Set(turns.value.flatMap((turn) => (turn.reverted ? [] : (turn.changedCells ?? [])))),
+);
+/** What is left to review: the edits of agents outside this chat. */
 const rows = computed(() =>
   store.cellsInOrder.flatMap((cell, at) => {
     const edit = pendingEdit(cell.meta);
-    if (edit === null) return [];
+    if (edit === null || inTurns.value.has(cell.id)) return [];
     const when = whenOf(edit.at);
     return [
       {
@@ -676,24 +686,18 @@ function buildContextSummary(): string {
 
   const modeWord =
     agent.selectedMode === "plan" ? "Plan" : agent.selectedMode === "ask" ? "Ask" : "Agent";
-  const scopeWord =
-    agent.selectedScope === "workspace"
-      ? "Workspace"
-      : mcpConnected.value
-        ? "Notebook (MCP)"
-        : isCliFallback.value
-          ? "Notebook (CLI)"
-          : "Notebook";
-  const toolsWord = agent.selectedTools === "all" ? "Full tools" : "Safe tools";
-  parts.push(`Mode: ${modeWord} / ${scopeWord} / ${toolsWord}`);
-  return `Context: ${parts.join(" · ")}`;
+  const accessWord =
+    agent.selectedAccess === "full"
+      ? "Full Auto"
+      : agent.selectedAccess === "workspace"
+        ? "Workspace"
+        : "Notebook";
+  parts.push(`${modeWord}, ${accessWord}`);
+  return parts.join(" · ");
 }
 
-function modeAnnouncement(mode: AgentMode): string {
-  if (mode === "plan") return "Mode: Plan — read-only planning";
-  if (mode === "ask") return "Mode: Ask — read-only Q&A";
-  return "Mode: Agent — edit, run, and verify cells";
-}
+const modeAnnouncement = (mode: AgentMode): string =>
+  mode === "plan" ? "Plan" : mode === "ask" ? "Ask" : "Agent";
 
 function toAgentSelection(sel: EditorSelection | null | undefined): AgentSelection | undefined {
   if (sel === null || sel === undefined) return undefined;
@@ -827,8 +831,7 @@ function executeSlashCommand(item: SlashCommandCandidate): void {
   if (cmd.kind === "model-focus") {
     draft.value = "";
     void nextTick(() => {
-      modeMenu.value?.openMenu();
-      modeMenu.value?.focusTrigger();
+      modelMenu.value?.openMenu();
     });
     return;
   }
@@ -1420,7 +1423,7 @@ function onModelSelect(model: string | null): void {
   agent.selectedModel = model;
 }
 
-function onEffortSelect(effort: string | null): void {
+function onEffortSelect(effort: string): void {
   agent.setEffort(effort);
 }
 
@@ -1456,7 +1459,7 @@ function openSecrets(): void {
     <span class="ui:ms-auto ui:flex ui:items-center ui:gap-0.5">
       <Tip
         v-if="(turns.length > 0 || agent.queuedPrompts.length > 0) && !running"
-        label="Clear chat (/new · /clear)"
+        label="New Chat"
         side="bottom"
       >
         <button
@@ -1491,15 +1494,16 @@ function openSecrets(): void {
       class="ui:flex ui:flex-1 ui:flex-col ui:gap-2.5 ui:overflow-y-auto ui:px-2.5 ui:py-2.5 ui:min-block-0 ui:min-inline-0"
       @scroll="onTimelineScroll"
     >
-      <div v-if="turns.length > 0" class="ui:flex ui:flex-col ui:gap-2.5 ui:min-inline-0">
+      <div v-if="turns.length > 0" class="ui:flex ui:flex-col ui:gap-4 ui:min-inline-0">
         <AgentTurnCard
-          v-for="turn in turns"
+          v-for="(turn, at) in turns"
           :key="turn.id"
           :turn="turn"
           :render-markdown="renderMarkdown"
           :cell-meta-by-id="cellMetaById"
           :diff-summary-by-id="diffSummaryById"
           :other-providers="otherProviders(turn.provider)"
+          :show-provider="turns[at - 1]?.provider !== turn.provider && at > 0"
           :running="running"
           :read-only="readOnly"
           :pending-action="pendingTurnAction === turn.id"
@@ -1518,13 +1522,6 @@ function openSecrets(): void {
         v-else
         class="ui:flex ui:flex-1 ui:flex-col ui:items-start ui:justify-center ui:gap-2 ui:px-1 ui:py-4 ui:text-tiny ui:text-muted"
       >
-        <p class="ui:m-0 ui:font-medium ui:text-fg-2">Ask Nimbo Agent to build, run, or debug.</p>
-        <p class="ui:m-0">
-          Creates and edits cells, installs npm packages, runs code, and fixes errors live in this
-          notebook. Type <span class="ui:font-mono ui:text-fg-2">/</span> for commands,
-          <span class="ui:font-mono ui:text-fg-2">@</span> to attach context, or
-          <span class="ui:font-mono ui:text-fg-2">Shift+Tab</span> to switch mode.
-        </p>
         <div
           v-if="!readOnly && quickActions.length > 0"
           data-part="agent-quick-actions"
@@ -1622,11 +1619,10 @@ function openSecrets(): void {
       </section>
     </div>
 
-    <!-- Pinned interactive chat composer dock -->
     <div
       v-if="!readOnly"
       data-part="agent-composer"
-      class="ui:relative ui:flex ui:shrink-0 ui:flex-col ui:gap-1.5 ui:border-t ui:border-border ui:bg-sheet ui:p-2"
+      class="ui:relative ui:flex ui:shrink-0 ui:flex-col ui:gap-1.5 ui:px-2 ui:pbe-2"
     >
       <!-- Queued follow-up prompts -->
       <div
@@ -1640,8 +1636,7 @@ function openSecrets(): void {
           data-part="agent-queued-item"
           class="ui:flex ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:px-1.5 ui:py-1 ui:text-tiny ui:min-inline-0"
         >
-          <span class="ui:shrink-0 ui:font-medium ui:text-muted">Queued:</span>
-          <span class="ui:flex-1 ui:truncate ui:text-fg ui:min-inline-0"> "{{ item.text }}" </span>
+          <span class="ui:flex-1 ui:truncate ui:text-fg-2 ui:min-inline-0">{{ item.text }}</span>
           <span
             v-if="item.mode === 'plan' || item.mode === 'ask'"
             class="ui:shrink-0 ui:rounded-control ui:bg-client-soft ui:px-1 ui:font-mono ui:text-kbd ui:text-client-text"
@@ -1692,38 +1687,6 @@ function openSecrets(): void {
         </button>
       </div>
 
-      <!-- Structured context pills: active selection pill + attached @mentions -->
-      <div
-        v-if="activeSelection !== null || composerMentionChips.length > 0"
-        data-part="agent-context-strip"
-        class="ui:flex ui:flex-wrap ui:items-center ui:gap-1"
-      >
-        <SelectionPill
-          v-if="activeSelection !== null"
-          :selection="activeSelection.selection"
-          :cell-label="activeSelectionCellLabel"
-          :pinned="activeSelection.pinned"
-          clickable
-          removable
-          @select="jumpCell(activeSelection.selection.cell)"
-          @remove="dismissActiveSelection"
-        />
-        <ContextChip
-          v-for="chip in composerMentionChips"
-          :key="chip.key"
-          :kind="chip.kind"
-          :label="chip.label"
-          :detail="chip.detail"
-          :cell-type="chip.cellType"
-          :has-error="chip.hasError"
-          :title="chip.title"
-          :clickable="chip.clickable"
-          removable
-          @select="chip.cellId !== undefined ? jumpCell(chip.cellId) : undefined"
-          @remove="removeMention(chip.key)"
-        />
-      </div>
-
       <p
         v-if="slashNotice !== null"
         role="status"
@@ -1752,8 +1715,39 @@ function openSecrets(): void {
           @hover="(index) => (activeMentionIndex = index)"
         />
         <div
-          class="ui:flex ui:items-end ui:gap-1.5 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-1.5 ui:has-focus-visible:border-agent/60"
+          data-part="agent-composer-box"
+          class="ui:flex ui:flex-col ui:gap-1 ui:rounded-card ui:border ui:border-border-2 ui:bg-sheet ui:p-1.5 ui:has-[textarea:focus-visible]:border-agent/60"
         >
+          <div
+            v-if="activeSelection !== null || composerMentionChips.length > 0"
+            data-part="agent-context-strip"
+            class="ui:flex ui:flex-wrap ui:items-center ui:gap-1"
+          >
+            <SelectionPill
+              v-if="activeSelection !== null"
+              :selection="activeSelection.selection"
+              :cell-label="activeSelectionCellLabel"
+              :pinned="activeSelection.pinned"
+              clickable
+              removable
+              @select="jumpCell(activeSelection.selection.cell)"
+              @remove="dismissActiveSelection"
+            />
+            <ContextChip
+              v-for="chip in composerMentionChips"
+              :key="chip.key"
+              :kind="chip.kind"
+              :label="chip.label"
+              :detail="chip.detail"
+              :cell-type="chip.cellType"
+              :has-error="chip.hasError"
+              :title="chip.title"
+              :clickable="chip.clickable"
+              removable
+              @select="chip.cellId !== undefined ? jumpCell(chip.cellId) : undefined"
+              @remove="removeMention(chip.key)"
+            />
+          </div>
           <textarea
             ref="input"
             v-model="draft"
@@ -1768,46 +1762,80 @@ function openSecrets(): void {
             data-part="agent-prompt-input"
             aria-label="Ask Nimbo agent"
             :placeholder="composerPlaceholder"
-            class="ui:flex-1 ui:resize-none ui:overflow-y-auto ui:border-0 ui:bg-transparent ui:px-1 ui:py-0.5 ui:font-sans ui:text-ui ui:text-fg ui:max-block-36 ui:placeholder:text-muted ui:focus-visible:outline-transparent"
+            class="ui:resize-none ui:overflow-y-auto ui:border-0 ui:bg-transparent ui:px-1.5 ui:py-1 ui:font-sans ui:text-ui ui:text-fg ui:max-block-36 ui:placeholder:text-muted ui:focus-visible:outline-transparent"
             @input="onInput"
             @click="syncMentionToken"
             @keydown="onKeydown"
             @keyup="onKeyup"
           />
-          <div class="ui:flex ui:shrink-0 ui:items-center ui:gap-1">
-            <Tip
-              v-if="running && draft.trim() !== '' && hasProvider"
-              label="Queue follow-up (Enter)"
-              side="top"
+          <div class="ui:flex ui:items-center ui:gap-0.5 ui:min-inline-0">
+            <template v-if="hasProvider">
+              <AgentModeMenu
+                :mode="agent.selectedMode"
+                :access="agent.selectedAccess"
+                :needs-shell="isCliFallback"
+                :can-connect="canAutoInstallMcp"
+                :connecting="agent.installingMcp"
+                @update:mode="agent.setMode"
+                @update:access="(access) => void agent.setAccess(access)"
+                @connect="onInstallMcp"
+              />
+              <AgentModelMenu
+                ref="modelMenu"
+                :providers="agent.availableProviders"
+                :provider="agent.selectedProvider"
+                :models="providerModels"
+                :model="agent.selectedModel"
+                :default-model-label="defaultModelLabel"
+                :efforts="agent.availableEfforts"
+                :effort="agent.selectedEffort"
+                :format-effort="formatEffortLabel"
+                :disabled="running"
+                @update:provider="onProviderSelect"
+                @update:model="onModelSelect"
+                @update:effort="onEffortSelect"
+              />
+            </template>
+            <button
+              v-else
+              type="button"
+              data-part="agent-configure"
+              :class="composerTrigger"
+              @click="openSettings"
             >
+              <Settings class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
+              Set up an agent
+            </button>
+            <span class="ui:ms-auto" />
+            <Tip label="Add Context" side="top">
               <button
                 type="button"
-                data-part="agent-queue-send"
-                aria-label="Queue follow-up"
-                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-agent/40 ui:bg-agent-soft ui:p-1.5 ui:text-agent ui:hover:border-agent"
-                @click="enqueueCurrentDraft"
+                data-part="agent-add-context"
+                aria-label="Add context"
+                :class="[composerTrigger, 'ui:shrink-0']"
+                @click="insertAtTrigger"
               >
-                <ListPlus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+                <AtSign class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
               </button>
             </Tip>
-            <Tip v-if="running" label="Stop agent" side="top">
+            <Tip v-if="running && draft.trim() === ''" label="Stop" side="top">
               <button
                 type="button"
                 data-part="agent-stop"
                 aria-label="Stop agent"
-                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-err/40 ui:bg-err/10 ui:p-1.5 ui:text-err ui:hover:bg-err/20"
+                :class="[roundButton, 'ui:bg-fg ui:text-sheet']"
                 @click="agent.cancel()"
               >
-                <Square class="ui:fill-current ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+                <Square class="ui:fill-current ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
               </button>
             </Tip>
-            <Tip v-else label="Send message" side="top">
+            <Tip v-else :label="running ? 'Queue' : 'Send'" side="top">
               <button
                 type="button"
-                data-part="agent-send"
-                aria-label="Send message"
+                :data-part="running ? 'agent-queue-send' : 'agent-send'"
+                :aria-label="running ? 'Queue follow-up' : 'Send message'"
                 :disabled="draft.trim() === '' || !hasProvider"
-                class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-agent ui:p-1.5 ui:text-fill-fg ui:focus-on-fill ui:disabled:cursor-not-allowed ui:disabled:opacity-40"
+                :class="[roundButton, 'ui:bg-agent ui:text-fill-fg']"
                 @click="submit"
               >
                 <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
@@ -1815,59 +1843,6 @@ function openSecrets(): void {
             </Tip>
           </div>
         </div>
-      </div>
-
-      <div class="ui:flex ui:items-center ui:gap-1 ui:text-tiny ui:text-muted ui:min-inline-0">
-        <template v-if="hasProvider">
-          <AgentModeMenu
-            ref="modeMenu"
-            :mode="agent.selectedMode"
-            :scope="agent.selectedScope"
-            :tools="agent.selectedTools"
-            :providers="agent.availableProviders"
-            :provider="agent.selectedProvider"
-            :models="providerModels"
-            :model="agent.selectedModel"
-            :default-model-label="defaultModelLabel"
-            :efforts="agent.availableEfforts"
-            :effort="agent.selectedEffort"
-            :format-effort="formatEffortLabel"
-            :mcp-connected="mcpConnected"
-            :is-cli-fallback="isCliFallback"
-            :can-auto-install-mcp="canAutoInstallMcp && agent.selectedProvider !== null"
-            :installing-mcp="agent.installingMcp"
-            :running="running"
-            @update:mode="agent.setMode"
-            @update:scope="agent.setScope"
-            @update:tools="(tools) => void agent.setTools(tools)"
-            @update:provider="onProviderSelect"
-            @update:model="onModelSelect"
-            @update:effort="onEffortSelect"
-            @install-mcp="onInstallMcp"
-          />
-          <Tip label="Add context (@cell, @errors, @variable, @file)" side="top">
-            <button
-              type="button"
-              data-part="agent-add-context"
-              aria-label="Add context"
-              class="ui:ms-auto ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border ui:border-border ui:bg-ground ui:p-0.5 ui:text-muted ui:hover:border-border-2 ui:hover:text-fg"
-              @click="insertAtTrigger"
-            >
-              <AtSign class="ui:block-3 ui:inline-3" aria-hidden="true" />
-            </button>
-          </Tip>
-        </template>
-        <template v-else>
-          <span class="ui:text-tiny">No local agent CLI found.</span>
-          <button
-            type="button"
-            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border ui:bg-ground ui:px-1.5 ui:py-0.5 ui:text-tiny ui:text-fg ui:hover:bg-well"
-            @click="openSettings"
-          >
-            <Settings class="ui:block-3 ui:inline-3" aria-hidden="true" />
-            Configure
-          </button>
-        </template>
       </div>
     </div>
   </div>

@@ -54,7 +54,7 @@ function makeTurn(patch: Partial<AgentTurn> = {}): AgentTurn {
     provider: "claude",
     model: "sonnet",
     effort: "high",
-    scope: "notebook",
+    access: "notebook",
     status: "ok",
     startedAt: "2026-01-01T00:00:00.000Z",
     endedAt: "2026-01-01T00:00:02.000Z",
@@ -132,17 +132,12 @@ describe("AgentView header", () => {
 });
 
 describe("AgentView dynamic effort picker", () => {
-  it("shows, updates, preserves/resets, and hides the Effort submenu inside AgentModeMenu per selected model", async () => {
+  it("shows, updates, preserves/resets, and hides the Effort submenu in the model menu per selected model", async () => {
     const { wrapper, agent } = setupAgentPanel({ selectedModel: null });
     await flushPromises();
 
-    // No native footer <select> clutter exists.
-    expect(wrapper.find('[data-part="agent-provider-select"]').exists()).toBe(false);
-    expect(wrapper.find('[data-part="agent-model-select"]').exists()).toBe(false);
-    expect(wrapper.find('[data-part="agent-effort-select"]').exists()).toBe(false);
-
     // Ambiguous Default across multiple models: no effort submenu shown.
-    const trigger = wrapper.get('[data-part="agent-mode-trigger"]');
+    const trigger = wrapper.get('[data-part="agent-model-trigger"]');
     await trigger.trigger("keydown", { key: "Enter" });
     await flushPromises();
     await nextTick();
@@ -186,13 +181,6 @@ describe("AgentView dynamic effort picker", () => {
     expect(document.body.querySelector('[data-part="agent-effort-subtrigger"]')).toBeNull();
     expect(agent.selectedEffort).toBeNull();
   });
-
-  it("displays the turn effort badge alongside the model when present", async () => {
-    const { wrapper } = setupAgentPanel({ turns: [makeTurn({ effort: "max" })] });
-    await flushPromises();
-
-    expect(wrapper.get('[data-part="agent-turn-effort"]').text()).toBe("Max");
-  });
 });
 
 describe("AgentView slash command menu", () => {
@@ -201,7 +189,7 @@ describe("AgentView slash command menu", () => {
     await flushPromises();
 
     const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
-    expect(textarea.attributes("placeholder")).toBe("Ask Nimbo Agent… (/ commands, @ mentions)");
+    expect(textarea.attributes("placeholder")).toBe("Build, fix or change something");
 
     // Typing "/" opens the slash menu with effort levels and commands.
     await textarea.setValue("/");
@@ -260,15 +248,15 @@ describe("AgentView slash command menu", () => {
     expect(agent.queuedPrompts).toEqual([]);
     expect(textarea.element.value).toBe("");
 
-    // "/model" opens the unified AgentModeMenu popover.
+    // "/model" opens the model menu.
     await textarea.setValue("/model");
     await nextTick();
     await textarea.trigger("keydown", { key: "Enter" });
     await flushPromises();
     await nextTick();
-    expect(document.body.querySelector('[data-part="agent-mode-popover"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-part="agent-model-popover"]')).not.toBeNull();
     document.body
-      .querySelector('[data-part="agent-mode-popover"]')
+      .querySelector('[data-part="agent-model-popover"]')
       ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await flushPromises();
     await nextTick();
@@ -338,188 +326,40 @@ describe("AgentView slash command menu", () => {
 });
 
 describe("AgentView collapsible tool-call steps", () => {
-  it("shows unified steps toggle expanded for <= 3 running steps (collapsible) and collapsed for finished turns", async () => {
-    const runningTurn = makeTurn({
-      id: "turn_running",
-      status: "running",
-      text: "",
-      steps: [
-        { id: "rs1", tool: "cell.read", summary: "Read cell 1", cell: "c_1", status: "ok" },
-        { id: "rs2", tool: "cell.run", summary: "Running cell 2", cell: "c_2", status: "running" },
-      ],
-    });
-    const finishedTurn = makeTurn({
-      id: "turn_done",
-      status: "ok",
-    });
-
-    const { wrapper, calls } = setupAgentPanel({
-      turns: [finishedTurn, runningTurn],
-      running: true,
-    });
-    await flushPromises();
-
-    const articles = wrapper.findAll('[data-part="agent-turn"]');
-    expect(articles).toHaveLength(2);
-
-    const doneArticle = articles[0];
-    const runningArticle = articles[1];
-    expect(doneArticle).toBeDefined();
-    expect(runningArticle).toBeDefined();
-    if (doneArticle === undefined || runningArticle === undefined) return;
-
-    // Running turn with <= 3 steps: unified toggle shown and expanded by default.
-    const runningToggle = runningArticle.get('[data-part="agent-steps-toggle"]');
-    expect(runningToggle.attributes("aria-expanded")).toBe("true");
-    expect(runningToggle.text()).toContain("2 steps");
-    expect(runningArticle.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
-    expect(runningArticle.findAll('[data-part="agent-step"]')).toHaveLength(2);
-
-    // Clicking the running toggle collapses it and previews the latest step summary inline.
-    await runningToggle.trigger("click");
-    await nextTick();
-    expect(runningToggle.attributes("aria-expanded")).toBe("false");
-    expect(runningArticle.findAll('[data-part="agent-step"]')).toHaveLength(0);
-    expect(runningArticle.get('[data-part="agent-steps-latest"]').text()).toContain(
-      "Running cell 2",
-    );
-
-    // Finished turn: collapsed by default with toggle showing "3 steps" and no working footer.
-    expect(doneArticle.find('[data-part="agent-working"]').exists()).toBe(false);
-    const toggle = doneArticle.get('[data-part="agent-steps-toggle"]');
-    expect(toggle.attributes("aria-expanded")).toBe("false");
-    expect(toggle.text()).toContain("3 steps");
-    expect(doneArticle.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
-    expect(doneArticle.findAll('[data-part="agent-step"]')).toHaveLength(0);
-
-    // Clicking toggle expands all 3 steps and lets user jump to a step's cell.
-    await toggle.trigger("click");
-    await nextTick();
-    expect(toggle.attributes("aria-expanded")).toBe("true");
-    const steps = doneArticle.findAll('[data-part="agent-step"]');
-    expect(steps).toHaveLength(3);
-
-    await steps[0]?.get("button").trigger("click");
-    expect(calls).toContainEqual(["ui.select", { cell: "c_1" }]);
-
-    // Clicking toggle again collapses them.
-    await toggle.trigger("click");
-    await nextTick();
-    expect(toggle.attributes("aria-expanded")).toBe("false");
-    expect(doneArticle.findAll('[data-part="agent-step"]')).toHaveLength(0);
-  });
-
-  it("shows Thinking with 3 animated dots at the bottom of a running turn before steps or output arrive", async () => {
-    const runningTurn = makeTurn({
-      id: "turn_thinking",
-      status: "running",
-      text: "",
-      steps: [],
-    });
-    const { wrapper } = setupAgentPanel({
-      turns: [runningTurn],
-      running: true,
-    });
-    await flushPromises();
-
-    const article = wrapper.get('[data-part="agent-turn"]');
-    const working = article.get('[data-part="agent-working"]');
-    expect(working.attributes("role")).toBe("status");
-    expect(working.text()).toContain("Thinking");
-    expect(working.findAll('[data-part="agent-working-dot"]')).toHaveLength(3);
-    expect(article.find('[data-part="agent-steps-toggle"]').exists()).toBe(false);
-    expect(article.find('[data-part="agent-steps-list"]').exists()).toBe(false);
-  });
-
-  it("auto-collapses running turns with > 3 steps behind the unified toggle with latest summary and collapses cleanly on finish", async () => {
-    const fiveSteps = [
+  it("says what the agent is doing on one line, the steps one click away, then how many there were", async () => {
+    const steps = [
       { id: "s1", tool: "cell.read", summary: "Read cell 1", cell: "c_1", status: "ok" as const },
-      { id: "s2", tool: "cell.read", summary: "Read cell 2", cell: "c_2", status: "ok" as const },
-      { id: "s3", tool: "cell.edit", summary: "Edit cell 1", cell: "c_1", status: "ok" as const },
-      { id: "s4", tool: "cell.run", summary: "Run cell 1", cell: "c_1", status: "ok" as const },
-      {
-        id: "s5",
-        tool: "cell.run",
-        summary: "Running cell 2",
-        cell: "c_2",
-        status: "running" as const,
-      },
+      { id: "s2", tool: "cell.run", summary: "Running cell 2", status: "running" as const },
     ];
-    const runningTurn = makeTurn({
-      id: "turn_long",
-      status: "running",
-      text: "",
-      steps: fiveSteps,
-    });
-
-    const { wrapper, notebook } = setupAgentPanel({
-      turns: [runningTurn],
+    const turn = (patch: Partial<AgentTurn>) => makeTurn({ id: "turn_run", text: "", ...patch });
+    const { wrapper, notebook, calls } = setupAgentPanel({
+      turns: [turn({ status: "running", steps: [] })],
       running: true,
     });
     await flushPromises();
-
     const article = wrapper.get('[data-part="agent-turn"]');
-
-    // > 3 steps while running: auto-collapsed behind unified toggle showing count + latest summary.
     const toggle = article.get('[data-part="agent-steps-toggle"]');
-    expect(toggle.attributes("aria-expanded")).toBe("false");
-    expect(toggle.text()).toContain("5 steps");
-    expect(article.get('[data-part="agent-steps-latest"]').text()).toContain("Running cell 2");
-    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(0);
+    expect(toggle.text()).toContain("Thinking");
+    expect(article.get('[data-part="agent-working"]').attributes("role")).toBe("status");
 
-    // Working indicator sits at the bottom of the turn card with 3 dot spans.
-    const working = article.get('[data-part="agent-working"]');
-    expect(working.attributes("role")).toBe("status");
-    expect(working.text()).toContain("Working");
-    expect(working.findAll('[data-part="agent-working-dot"]')).toHaveLength(3);
-    expect(article.element.lastElementChild).toBe(working.element);
-
-    // Clicking the unified toggle expands all 5 steps while still running and preserves user choice across new steps.
-    await toggle.trigger("click");
-    await nextTick();
-    expect(toggle.attributes("aria-expanded")).toBe("true");
-    expect(article.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
-    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(5);
-
-    const sixSteps = [
-      ...fiveSteps.map((step) => ({ ...step, status: "ok" as const })),
-      {
-        id: "s6",
-        tool: "cell.read",
-        summary: "Verify output",
-        cell: "c_2",
-        status: "running" as const,
-      },
-    ];
     notebook.setAgentState({
       ...emptyAgentState,
       running: true,
-      turns: [makeTurn({ id: "turn_long", status: "running", text: "", steps: sixSteps })],
+      turns: [turn({ status: "running", steps })],
     });
     await nextTick();
-    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(6);
-
-    // Finishing the turn hides Working and collapses cleanly behind "6 steps" despite manual expansion while running.
-    notebook.setAgentState({
-      ...emptyAgentState,
-      running: false,
-      turns: [
-        makeTurn({
-          id: "turn_long",
-          status: "ok",
-          text: "All cells updated.",
-          steps: sixSteps.map((step) => ({ ...step, status: "ok" as const })),
-        }),
-      ],
-    });
-    await nextTick();
-
-    expect(article.find('[data-part="agent-working"]').exists()).toBe(false);
-    expect(article.find('[data-part="agent-steps-latest"]').exists()).toBe(false);
-    const finishedToggle = article.get('[data-part="agent-steps-toggle"]');
-    expect(finishedToggle.attributes("aria-expanded")).toBe("false");
-    expect(finishedToggle.text()).toContain("6 steps");
+    expect(toggle.text()).toContain("Running cell 2");
     expect(article.findAll('[data-part="agent-step"]')).toHaveLength(0);
+    await toggle.trigger("click");
+    expect(article.findAll('[data-part="agent-step"]')).toHaveLength(2);
+    await article.get('[data-part="agent-step"] button').trigger("click");
+    expect(calls).toContainEqual(["ui.select", { cell: "c_1" }]);
+    await toggle.trigger("click");
+
+    notebook.setAgentState({ ...emptyAgentState, turns: [turn({ status: "ok", steps })] });
+    await nextTick();
+    expect(article.find('[data-part="agent-working"]').exists()).toBe(false);
+    expect(toggle.text()).toBe("2 steps");
   });
 
   it("attaches a Tip tooltip with step.detail on steps that carry failure details", async () => {
@@ -553,49 +393,36 @@ describe("AgentView collapsible tool-call steps", () => {
     expect(errTip?.props()).toMatchObject({ disabled: false, label: detail, side: "top" });
   });
 
-  it("renders monochrome provider icons in both the composer selector and turn provider badges", async () => {
+  it("names the provider of a turn only when it changed", async () => {
     const { wrapper } = setupAgentPanel({
-      turns: [makeTurn({ id: "turn_ag", provider: "antigravity" })],
+      turns: [makeTurn({ id: "t1" }), makeTurn({ id: "t2", provider: "antigravity" })],
     });
     await flushPromises();
-
     const composerIcon = wrapper.get('[data-part="agent-composer"] [data-part="provider-icon"]');
     expect(composerIcon.attributes("data-provider")).toBe("claude");
-
-    const badgeIcon = wrapper.get('[data-part="agent-turn-provider"] [data-part="provider-icon"]');
-    expect(badgeIcon.attributes("data-provider")).toBe("antigravity");
+    const named = wrapper.findAll('[data-part="agent-turn-provider"] [data-part="provider-icon"]');
+    expect(named.map((icon) => icon.attributes("data-provider"))).toEqual(["antigravity"]);
   });
 });
 
-describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA", () => {
-  it("toggles between Safe tools (core) and Full tools (all) via the unified AgentModeMenu popover", async () => {
-    const { wrapper, agent } = setupAgentPanel();
+describe("AgentView review, mentions, acceptance, scroll, and ARIA", () => {
+  it("lists for review only the edits made outside the chat", async () => {
+    const review = { previousSource: "", previousType: "server" as const, lines: [] };
+    const lastEdit = {
+      by: "agent",
+      client: "mcp",
+      at: "2026-01-01T00:00:00.000Z",
+      review,
+    } as const;
+    const { wrapper } = setupAgentPanel({
+      cells: [
+        cellOf("c_1", "const a = 1;", { meta: { lastEdit } }),
+        cellOf("c_2", "const b = 2;", { meta: { lastEdit } }),
+      ],
+      turns: [makeTurn({ changedCells: ["c_1"] })],
+    });
     await flushPromises();
-
-    const trigger = wrapper.get('[data-part="agent-mode-trigger"]');
-    expect(trigger.text()).toContain("Agent · Claude Code");
-    expect(agent.selectedTools).toBe("core");
-
-    await trigger.trigger("keydown", { key: "Enter" });
-    await flushPromises();
-    await nextTick();
-
-    const coreRadio = document.body.querySelector<HTMLElement>('[data-part="agent-tools-core"]');
-    const allRadio = document.body.querySelector<HTMLElement>('[data-part="agent-tools-all"]');
-    expect(coreRadio?.getAttribute("aria-checked")).toBe("true");
-    expect(allRadio?.getAttribute("aria-checked")).toBe("false");
-
-    allRadio?.click();
-    await flushPromises();
-    await nextTick();
-    expect(agent.selectedTools).toBe("all");
-    expect(trigger.text()).toContain("Agent · Claude Code · Full");
-
-    coreRadio?.click();
-    await flushPromises();
-    await nextTick();
-    expect(agent.selectedTools).toBe("core");
-    expect(trigger.text()).toContain("Agent · Claude Code");
+    expect(wrapper.text()).toContain("1 edit to review");
   });
 
   it("keeps @label inline in draft when picking an @mention and wires combobox ARIA attributes", async () => {
@@ -659,10 +486,9 @@ describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA",
     await flushPromises();
 
     const acceptBtn = wrapper.get('[data-part="agent-accept-turn"]');
-    expect(acceptBtn.text()).toContain("Accept all");
-    expect(acceptBtn.attributes("disabled")).toBeUndefined();
+    expect(acceptBtn.text()).toBe("Keep");
 
-    // Once the cell edit is marked reviewed in notebook.mirror, button shows Accepted even after remounting.
+    // Once the cell edit is marked reviewed in notebook.mirror, there is nothing left to keep, even after remounting.
     const reviewedCell = cellOf("c_1", "const a = 2;", {
       meta: {
         lastEdit: {
@@ -680,16 +506,14 @@ describe("AgentView tool access picker, mentions, acceptance, scroll, and ARIA",
           : { ...notebook.mirror.notebook, cells: [reviewedCell] },
     };
     await nextTick();
-    expect(acceptBtn.text()).toContain("Accepted");
+    expect(wrapper.find('[data-part="agent-accept-turn"]').exists()).toBe(false);
 
     // Simulate switching away and back to AgentView.
     wrapper.unmount();
     const remounted = mountPanel(AgentView);
     await flushPromises();
-    expect(remounted.wrapper.get('[data-part="agent-accept-turn"]').text()).toContain("Accepted");
-    expect(
-      remounted.wrapper.get('[data-part="agent-accept-turn"]').attributes("disabled"),
-    ).toBeDefined();
+    expect(remounted.wrapper.find('[data-part="agent-accept-turn"]').exists()).toBe(false);
+    expect(remounted.wrapper.find('[data-part="agent-revert-turn"]').exists()).toBe(true);
     remounted.wrapper.unmount();
   });
 
@@ -833,9 +657,7 @@ describe("AgentView selection pill, add-context button, follow-up queue, and erg
 
     const textarea = wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]');
     expect(textarea.attributes("disabled")).toBeUndefined();
-    expect(textarea.attributes("placeholder")).toBe(
-      "Queue a follow-up… (Enter to queue, Cmd/Ctrl Enter to send now)",
-    );
+    expect(textarea.attributes("placeholder")).toBe("Queue a follow-up");
 
     // Enter while running enqueues prompt and shows queue pill.
     await textarea.setValue("Add a chart next");
@@ -921,7 +743,7 @@ describe("AgentView selection pill, add-context button, follow-up queue, and erg
     await nextTick();
     const banner = wrapper.get('[data-part="agent-context-banner"]');
     expect(banner.text()).toContain("2 cells");
-    expect(banner.text()).toContain("Notebook (MCP)");
+    expect(banner.text()).toContain("Agent, Notebook");
     await banner.get('[data-part="agent-context-banner-close"]').trigger("click");
     await nextTick();
     expect(wrapper.find('[data-part="agent-context-banner"]').exists()).toBe(false);
@@ -939,7 +761,7 @@ describe("AgentView selection pill, add-context button, follow-up queue, and erg
     );
   });
 
-  it("shows contextual empty-state quick actions and supports 1-click Implement plan + Diff on turns", async () => {
+  it("shows contextual empty-state quick actions and supports 1-click Implement plan on turns", async () => {
     const clean = setupAgentPanel({ turns: [] });
     await flushPromises();
     expect(clean.wrapper.findAll('[data-part="agent-quick-action"]').map((b) => b.text())).toEqual([

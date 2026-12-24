@@ -1,4 +1,4 @@
-<!-- CellPromptBar: inline cell- or selection-scoped agent prompt bar (Mod+Shift+K or floating Edit pill); floats above selected text so long cells never jump back to the top. -->
+<!-- CellPromptBar: inline cell- or selection-scoped agent prompt bar (Mod+Shift+K or floating Edit pill); stands above the selected lines in room the editor makes for it. -->
 <script setup lang="ts">
 import type { AgentSelection, CellId } from "@jsnb/core";
 import { ArrowUp, Sparkles, X } from "@lucide/vue";
@@ -9,7 +9,7 @@ import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
 import type { EditorSelection } from "../store/fold";
 import { useNotebookStore } from "../store/notebook";
-import { editorSelectionRect, focusEditor } from "../store/typed";
+import { editorPromptSpace, editorSelectionRect, focusEditor } from "../store/typed";
 import { useUiStore } from "../store/ui";
 import { cellHasError } from "./cellMeta";
 import SelectionPill from "./SelectionPill.vue";
@@ -25,12 +25,10 @@ type FloatingPlacement = {
   readonly top: number;
   readonly left: number;
   readonly width: number;
-  readonly side: "above" | "below";
 };
 
 const FLOATING_GAP = 8;
 const EDGE_MARGIN = 8;
-const TOP_SAFE_MARGIN = 88;
 const MAX_FLOATING_WIDTH = 544;
 const MIN_FLOATING_WIDTH = 280;
 const FALLBACK_BAR_HEIGHT = 76;
@@ -97,23 +95,22 @@ function measureFloating(): void {
 
   const barHeight =
     bar.value !== null && bar.value.offsetHeight > 0 ? bar.value.offsetHeight : FALLBACK_BAR_HEIGHT;
-  const aboveTop = rect.top - barHeight - FLOATING_GAP;
-  const belowTop = rect.bottom + FLOATING_GAP;
+  floatingPlacement.value = { top: rect.top - barHeight - FLOATING_GAP, left, width };
+}
 
-  let top: number;
-  let side: "above" | "below";
-  if (aboveTop >= TOP_SAFE_MARGIN) {
-    top = Math.min(aboveTop, viewportHeight - barHeight - EDGE_MARGIN);
-    side = "above";
-  } else if (belowTop + barHeight <= viewportHeight - EDGE_MARGIN) {
-    top = Math.max(TOP_SAFE_MARGIN, belowTop);
-    side = "below";
-  } else {
-    top = TOP_SAFE_MARGIN;
-    side = "above";
-  }
-
-  floatingPlacement.value = { top, left, width, side };
+/** The room the bar has in the editor: made for its height, measured again once it is there. */
+let room: { readonly cell: CellId; readonly at: number; readonly height: number } | null = null;
+function makeRoom(): void {
+  const sel = activeSelection.value;
+  const height = bar.value === null || !floating.value ? 0 : bar.value.offsetHeight;
+  const next =
+    sel === null || height === 0
+      ? null
+      : { cell: props.cell, at: sel.from, height: height + FLOATING_GAP * 2 };
+  if (next?.at === room?.at && next?.height === room?.height) return;
+  editorPromptSpace(props.cell, next);
+  room = next;
+  scheduleMeasure();
 }
 
 let rafId = 0;
@@ -151,10 +148,11 @@ watch(
     if (sel !== null && floatingPlacement.value !== null) {
       startTracking();
       void nextTick(() => {
-        measureFloating();
+        makeRoom();
         input.value?.focus({ preventScroll: true });
       });
     } else {
+      makeRoom();
       stopTracking();
     }
   },
@@ -164,7 +162,7 @@ watch(
 watch(
   () => draft.value.trim() === "",
   () => {
-    if (floating.value) void nextTick(measureFloating);
+    if (floating.value) void nextTick(makeRoom);
   },
 );
 
@@ -213,9 +211,7 @@ const presets = computed<readonly QuickPreset[]>(() => {
 });
 
 const placeholder = computed(() =>
-  activeSelection.value !== null
-    ? "Edit selection… (Enter to run, Esc to close)"
-    : "Edit or fix this cell… (Enter to run, Esc to close)",
+  activeSelection.value !== null ? "Edit these lines" : "Edit this cell",
 );
 
 const busy = computed(() => agent.state.running || agent.sending);
@@ -223,14 +219,16 @@ const busy = computed(() => agent.state.running || agent.sending);
 onMounted(() => {
   measureFloating();
   void nextTick(() => {
-    measureFloating();
+    makeRoom();
     input.value?.focus({ preventScroll: true });
     input.value?.select();
+    bar.value?.scrollIntoView({ block: "nearest" });
   });
 });
 
 onBeforeUnmount(() => {
   stopTracking();
+  if (room !== null) editorPromptSpace(props.cell, null);
 });
 
 function toAgentSelection(selection: EditorSelection): AgentSelection {
@@ -303,7 +301,6 @@ function applyPreset(preset: QuickPreset): void {
       data-part="cell-prompt-bar"
       :data-prompt-cell="props.cell"
       :data-floating="floating ? 'true' : undefined"
-      :data-floating-side="floatingPlacement?.side"
       :style="floatingStyle"
       :class="[
         'ui:flex ui:flex-col ui:gap-1.5 ui:px-3',

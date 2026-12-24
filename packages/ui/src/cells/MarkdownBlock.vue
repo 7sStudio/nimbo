@@ -100,10 +100,14 @@ const toggleSection = () => {
     :data-selected="props.cell.selected ? '' : undefined"
     :data-current="props.cell.current ? '' : undefined"
     :data-folded="folded ? '' : undefined"
-    class="ui:group/cell ui:cell-block ui:flex ui:flex-col ui:min-inline-0"
+    :class="[
+      'ui:group/cell ui:flex ui:flex-col ui:min-inline-0',
+      props.page.app === true ? '' : 'ui:cell-block',
+    ]"
     @dblclick="emit('edit')"
   >
     <CellHead
+      v-if="props.page.app !== true"
       :cell="props.cell"
       :about="about"
       :mac="props.page.mac"
@@ -115,10 +119,15 @@ const toggleSection = () => {
     <CellPromptBar v-if="showInlinePrompt" :cell="props.cell.id" />
     <div
       v-if="!folded"
-      class="ui:relative ui:bg-sheet ui:ps-(--nimbo-cell-inset) ui:pe-6 ui:pbs-3 ui:pbe-3.5"
+      :class="[
+        'ui:relative',
+        props.page.app === true
+          ? ''
+          : 'ui:bg-sheet ui:ps-(--nimbo-cell-inset) ui:pe-6 ui:pbs-3 ui:pbe-3.5',
+      ]"
     >
       <Tip
-        v-if="props.section"
+        v-if="props.section && props.page.app !== true"
         :label="collapsed ? 'Expand Section' : 'Collapse Section'"
         side="left"
       >

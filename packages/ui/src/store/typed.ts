@@ -23,6 +23,8 @@ type Editor = {
   readonly focus: () => void;
   /** Viewport rect of `[from, to]` in the cell's editor; null when unavailable or unmounted. */
   readonly selectionRect?: (from: number, to: number) => SelectionRect | null;
+  /** Makes room of `height` px above the line holding `at`, the code from there on in view; null takes it back. */
+  readonly promptSpace?: (space: { readonly at: number; readonly height: number } | null) => void;
 };
 
 const editors = new Map<string, Editor>();
@@ -56,6 +58,12 @@ export function focusEditor(cell: string): boolean {
   editor?.focus();
   return editor !== undefined;
 }
+
+/** Makes room for a prompt in `cell`'s editor, or takes it back. */
+export const editorPromptSpace = (
+  cell: string,
+  space: { readonly at: number; readonly height: number } | null,
+): void => editors.get(cell)?.promptSpace?.(space);
 
 /** Viewport geometry of `[from, to]` in `cell`'s editor; null when unavailable. */
 export const editorSelectionRect = (cell: string, from: number, to: number): SelectionRect | null =>

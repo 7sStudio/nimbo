@@ -33,6 +33,7 @@ import type { NamedValue } from "./lineValues.js";
 import { lineValues } from "./lineValues.js";
 import type { AgentLines } from "./marks.js";
 import { agentOf, failedLineOf, hangingIndent, textSelection } from "./marks.js";
+import { promptSpace } from "./promptSpace.js";
 import type { EditorSelectionSpan } from "./selectionAction.js";
 import { selectionAction, selectionSpanOf } from "./selectionAction.js";
 
@@ -213,6 +214,7 @@ function extensionsOf(
       editShortcut: options.editShortcut,
       chatShortcut: options.chatShortcut,
     }),
+    promptSpace,
     syntaxHighlighting(editorHighlight),
     editorTheme,
     parts.language.of(initialGrammar ?? []),

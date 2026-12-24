@@ -81,7 +81,7 @@ function arrangeColumns(layout: ColumnLayout): void {
         {{ value.checked.value.message }}
       </p>
       <template v-else-if="shown.input.value">
-        <OutputHeader :out="out" :chrome="chrome" />
+        <OutputHeader v-if="options?.header !== false" :out="out" :chrome="chrome" />
         <OutputBody
           ref="body"
           v-model:selection="chrome.selection.value"

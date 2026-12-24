@@ -48,6 +48,8 @@ export type CardPage = {
   readonly suggest: () => Suggest;
   /** Writes are off on this page: the editor is read-only and the toolbar's actions are off. */
   readonly off: boolean;
+  /** App Mode: the prose and the results alone, without a cell's head or a result's toolbar. */
+  readonly app?: boolean;
   readonly loadMore: (
     cell: string,
     index: number,

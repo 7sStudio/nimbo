@@ -42,7 +42,7 @@ function makeTurn(patch: Partial<AgentTurn> = {}): AgentTurn {
     prompt: "Update chart",
     provider: "claude",
     model: "sonnet",
-    scope: "notebook",
+    access: "notebook",
     status: "ok",
     startedAt: "2026-01-01T00:00:00.000Z",
     endedAt: "2026-01-01T00:00:02.000Z",
@@ -189,32 +189,52 @@ describe("AgentTurnCard", () => {
     wrapper.unmount();
   });
 
-  it("renders clickable changedCells jump pills with diff line counts and a Diff button", async () => {
+  it("opens the diff of a changed cell still to review, and the cell itself once it is not", async () => {
     const onJump = vi.fn();
     const onDiff = vi.fn();
-    const diffSummaries = new Map<CellId, string>([["c_2", "+4/-1"]]);
-
     const { wrapper } = mountCard({
       turn: makeTurn({ changedCells: ["c_1", "c_2"] }),
       renderMarkdown: (s: string) => `<p>${s}</p>`,
-      diffSummaryById: diffSummaries,
+      diffSummaryById: new Map<CellId, string>([["c_2", "+4/-1"]]),
       onJumpCell: onJump,
       onOpenDiff: onDiff,
     });
-
-    const changed = wrapper.get('[data-part="agent-changed-cells"]');
-    const pills = changed.findAll('[data-part="context-chip"]');
-    expect(pills).toHaveLength(2);
-    expect(pills[0]?.text()).toContain("Cell 1");
-    expect(pills[1]?.text()).toContain("Cell 2");
-    expect(pills[1]?.text()).toContain("+4/-1");
-
+    const pills = wrapper.findAll('[data-part="agent-changed-cells"] [data-part="context-chip"]');
+    expect(pills.map((pill) => pill.text())).toEqual([
+      expect.stringContaining("Cell 1"),
+      expect.stringContaining("+4/-1"),
+    ]);
+    await pills[0]?.trigger("click");
     await pills[1]?.trigger("click");
-    expect(onJump).toHaveBeenCalledWith("c_2");
-
-    await wrapper.get('[data-part="agent-diff-turn"]').trigger("click");
+    expect(onJump).toHaveBeenCalledWith("c_1");
     expect(onDiff).toHaveBeenCalledWith("c_2");
-
     wrapper.unmount();
+  });
+
+  it("keeps the answer short beside changed cells: none for Done, folded when long", async () => {
+    const render = (s: string) => `<p>${s}</p>`;
+    const done = mountCard({
+      turn: makeTurn({ changedCells: ["c_1"], text: "Done." }),
+      renderMarkdown: render,
+    });
+    expect(done.wrapper.find('[data-part="agent-response"]').exists()).toBe(false);
+    done.wrapper.unmount();
+
+    const long = mountCard({
+      turn: makeTurn({ changedCells: ["c_1"], text: "word ".repeat(100) }),
+      renderMarkdown: render,
+    });
+    const answer = long.wrapper.get('[data-part="agent-response"]');
+    expect(answer.classes()).toContain("ui:line-clamp-3");
+    await long.wrapper.get('[data-part="agent-response-more"]').trigger("click");
+    expect(answer.classes()).not.toContain("ui:line-clamp-3");
+    long.wrapper.unmount();
+
+    const asked = mountCard({
+      turn: makeTurn({ text: "word ".repeat(100) }),
+      renderMarkdown: render,
+    });
+    expect(asked.wrapper.find('[data-part="agent-response-more"]').exists()).toBe(false);
+    asked.wrapper.unmount();
   });
 });

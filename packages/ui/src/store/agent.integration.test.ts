@@ -122,15 +122,15 @@ describe("the agent store", () => {
       await whenTrue(() => agent.availableEfforts.length === 0);
       expect(agent.selectedEffort).toBeNull();
 
-      expect(agent.selectedScope).toBe("notebook");
+      expect(agent.selectedAccess).toBe("notebook");
       settings.onEvent({
         type: "settings.changed",
         notebook: "",
         seq: 99,
         ts: new Date().toISOString(),
-        data: { key: "agent.scope", value: "workspace", source: "user", user: "workspace" },
+        data: { key: "agent.access", value: "workspace", source: "user", user: "workspace" },
       });
-      await whenTrue(() => agent.selectedScope === "workspace");
+      await whenTrue(() => agent.selectedAccess === "workspace");
       expect(countMethod(sent, "agent.providers")).toBe(1);
     });
   });
@@ -155,7 +155,7 @@ describe("the agent store", () => {
               id: "turn_persisted_1",
               prompt: "hello from before restart",
               provider: "claude",
-              scope: "notebook",
+              access: "notebook",
               status: "ok",
               startedAt: "2026-01-01T00:00:00.000Z",
               endedAt: "2026-01-01T00:00:01.000Z",
@@ -202,17 +202,15 @@ describe("the agent store", () => {
       });
       await whenTrue(() => store.cellsInOrder.some((c) => c.id === added.id));
 
-      // Mode & scope controls
+      // Mode and access, the access kept in the settings
       expect(agent.selectedMode).toBe("agent");
       expect(agent.cycleMode()).toBe("plan");
       expect(agent.cycleMode()).toBe("ask");
       expect(agent.cycleMode()).toBe("agent");
       agent.setMode("plan");
       expect(agent.selectedMode).toBe("plan");
-      agent.setScope("workspace");
-      expect(agent.selectedScope).toBe("workspace");
-      agent.setScope("notebook");
-      expect(agent.selectedScope).toBe("notebook");
+      await agent.setAccess("full");
+      expect(agent.selectedAccess).toBe("full");
 
       // Selection pinning, dismissal, and inline selection
       const sel: EditorSelection = {
@@ -278,7 +276,7 @@ describe("the agent store", () => {
             id: "ag_err",
             prompt: "failing run",
             provider: "claude",
-            scope: "notebook",
+            access: "notebook",
             status: "running",
             startedAt: "2026-01-01T00:00:00.000Z",
             steps: [],
@@ -296,7 +294,7 @@ describe("the agent store", () => {
             id: "ag_err",
             prompt: "failing run",
             provider: "claude",
-            scope: "notebook",
+            access: "notebook",
             status: "error",
             startedAt: "2026-01-01T00:00:00.000Z",
             steps: [],
@@ -323,7 +321,7 @@ describe("the agent store", () => {
             id: "ag_ok",
             prompt: "good run",
             provider: "claude",
-            scope: "notebook",
+            access: "notebook",
             status: "running",
             startedAt: "2026-01-01T00:00:00.000Z",
             steps: [],
@@ -341,7 +339,7 @@ describe("the agent store", () => {
             id: "ag_ok",
             prompt: "good run",
             provider: "claude",
-            scope: "notebook",
+            access: "notebook",
             status: "ok",
             startedAt: "2026-01-01T00:00:00.000Z",
             steps: [],

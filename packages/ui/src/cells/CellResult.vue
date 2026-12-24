@@ -91,6 +91,7 @@ const functionSource = (name: string) => props.page.functionSource(props.cell.id
     :routes="props.state.routes"
     :source="props.cell.source"
     :place="props.place"
+    :bare="props.page.app === true"
     @meta="(patch) => emit('meta', patch)"
     @copy="(event) => emit('copy', event)"
     @jump="(target) => emit('jump', target)"

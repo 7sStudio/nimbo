@@ -32,6 +32,8 @@ export type OutputViewOptions = {
   readonly hints?: readonly HintHook[];
   readonly notTransferable?: boolean;
   readonly expandControl?: boolean;
+  /** False hides the row above the output (its kind, its size, its views and actions). */
+  readonly header?: boolean;
 };
 
 /** `outputs.maxHeightPx`. */
