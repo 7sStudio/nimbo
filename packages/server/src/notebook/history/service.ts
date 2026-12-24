@@ -330,16 +330,7 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
     beginTurn: (session: Session, turn: Turn) => {
       const recorder = recorders.get(session)?.recorder;
       const before = recorder?.mark() ?? null;
-      recorder?.turn(turn);
-      let over = false;
-      return {
-        before,
-        end: (): void => {
-          if (over) return;
-          over = true;
-          recorder?.turn(undefined);
-        },
-      };
+      return { before, end: recorder?.turn(turn) ?? (() => undefined) };
     },
     /** Reads the notebook's versions, what is not written yet written; undefined when history has none. */
     read: <T>(

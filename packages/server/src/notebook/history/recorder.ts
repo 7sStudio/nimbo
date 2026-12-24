@@ -185,10 +185,16 @@ export function createRecorder(options: RecorderOptions, known: readonly History
         return null;
       }
     },
-    /** The agent's changes from here on are `next`'s; undefined once its turn is over. */
-    turn: (next: Turn | undefined): void => {
+    /** The agent's changes from here on are `next`'s, until the answer is called; once another turn began, it does
+     * nothing: a turn stopped by a reset may settle after the next one started. */
+    turn: (next: Turn): (() => void) => {
       end();
       turn = next;
+      return () => {
+        if (turn !== next) return;
+        end();
+        turn = undefined;
+      };
     },
     /** Makes `work`'s changes one version of its own that reads as `as`. */
     grouped: <T>(as: Group, work: () => T): T => {

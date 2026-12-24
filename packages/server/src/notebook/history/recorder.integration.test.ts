@@ -194,12 +194,17 @@ describe("a chat turn", () => {
       edit("you", ["c_000001", "mine"]);
       const before = recorder.mark();
       expect(store.cells(before ?? 0).map((cell) => cell.source)).toEqual(["mine"]);
-      recorder.turn({ run: "ag_1", prompt: "add b", agent: "claude", writesFiles: true });
+      const over = recorder.turn({
+        run: "ag_1",
+        prompt: "add b",
+        agent: "claude",
+        writesFiles: true,
+      });
       edit("claude", ["c_000001", "mine"], ["c_000002", "b"]);
       edit("file", ["c_000001", "mine"], ["c_000002", "b2"]);
       edit("you", ["c_000001", "mine too"], ["c_000002", "b2"]);
       edit("claude", ["c_000001", "mine too"], ["c_000002", "b3"]);
-      recorder.turn(undefined);
+      over();
       edit("claude", ["c_000001", "mine too"], ["c_000002", "outside the chat"]);
       recorder.end();
       expect(versions()).toEqual([
@@ -209,6 +214,19 @@ describe("a chat turn", () => {
         "ag_1: mine too|b3",
         "claude: mine too|outside the chat",
       ]);
+    }));
+
+  it("stopped by a reset, it may settle late and takes nothing from the next one", () =>
+    world(({ edit, versions, recorder }) => {
+      const turn = { prompt: "x", agent: "claude", writesFiles: false };
+      const stale = recorder.turn({ ...turn, run: "ag_1" });
+      edit("claude", ["c_000001", "a"]);
+      const over = recorder.turn({ ...turn, run: "ag_2" });
+      stale();
+      edit("claude", ["c_000001", "b"]);
+      over();
+      over();
+      expect(versions()).toEqual(["ag_1: a", "ag_2: b"]);
     }));
 
   it("can go back to an empty notebook", () =>

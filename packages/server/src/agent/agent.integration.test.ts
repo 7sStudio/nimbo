@@ -689,6 +689,10 @@ describe("live HTTP agent driver", () => {
           prompt: "Turn A",
           provider: "http",
         });
+        // the first request is A's: a reset that came before it would leave B's in its place, held for good
+        await vi.waitFor(() => {
+          expect(pendingRes).toHaveLength(1);
+        });
         await daemon.client.call(agentReset, { notebook: "race-test.nimbo.ts" });
         const turnB = await daemon.client.call(agentPrompt, {
           notebook: "race-test.nimbo.ts",
