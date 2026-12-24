@@ -21,7 +21,7 @@ const open = computed(() =>
 );
 /** Whether history keeps it for a while. */
 const after = computed(() =>
-  settings.valueOf("history.enabled") === false
+  settings.valueOf("history.enabled") === false || !home.historyWorks
     ? " This cannot be undone."
     : " Restore it from Recently Deleted.",
 );

@@ -3,6 +3,7 @@
 // command names its notebook with `path`, or acts on the selected row. Delete always asks, and so does closing a busy
 // kernel (store/overlay.ts `confirmNotebook`); an open notebook is closed before it is deleted, and renamed as it
 // is, its kernel running on. Opening and creating land on the notebook's page.
+import { partWords } from "../store/history.js";
 import { useHomeStore } from "../store/home.js";
 import { notebookPageUrl } from "../store/address.js";
 import { useUiStore } from "../store/ui.js";
@@ -176,13 +177,19 @@ const deletedNotebooks = (home: Home, store: Ui): readonly Command[] => [
     "Restore Deleted Notebook",
     async (args) => {
       const id = idArg(args);
-      const path = id === undefined ? undefined : await home.restore(id);
-      if (path === undefined) return;
+      const returned = id === undefined ? undefined : await home.restore(id);
+      if (returned === undefined) return;
+      const { path } = returned;
+      const { text } = partWords(returned);
       home.folder = "";
       home.query = "";
       home.reveal(path);
       home.selected = path;
-      store.toast({ kind: "success", title: "Notebook restored", text: path });
+      store.toast({
+        kind: "success",
+        title: "Notebook restored",
+        text: text === undefined ? path : `${path}. ${text}`,
+      });
     },
     (args) => idArg(args) !== undefined,
   ),

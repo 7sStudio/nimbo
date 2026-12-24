@@ -45,6 +45,21 @@ const cellName = computed(() => {
   const now = names.value.get(history.cell) ?? "";
   return now === "" ? (known ?? history.cell) : now;
 });
+/** What Restore brings back from a row: the version, or in one cell's history that cell, as it was before when the
+ * version deleted it; null when there is nothing to bring back. */
+function restoreArgs(version: HistoryVersion): Record<string, unknown> | null {
+  if (history.cell === null) return version.latest ? null : { version: version.id };
+  const cells = [history.cell];
+  const deleted = version.changes.some(
+    (each) => each.cell === history.cell && each.change === "deleted",
+  );
+  if (!deleted) return version.latest ? null : { version: version.id, cells };
+  return version.previous === null ? null : { version: version.previous, cells };
+}
+const restore = (version: HistoryVersion): void => {
+  const args = restoreArgs(version);
+  if (args !== null) void dispatcher.dispatch("ui.history.restore", args);
+};
 const writes = computed(() => dispatcher.available("ui.history.restore", { version: 1 }));
 const searching = computed(() => history.query.trim() !== "");
 const detail = (version: HistoryVersion): string => {
@@ -149,7 +164,7 @@ const small = "ui:block-5 ui:inline-5";
                 :class="[
                   rowEnd,
                   'ui:flex ui:items-center ui:gap-1.5',
-                  writes && !version.latest
+                  writes && restoreArgs(version) !== null
                     ? 'ui:group-hover/row:invisible ui:group-has-[:focus-visible]/row:invisible'
                     : '',
                 ]"
@@ -169,16 +184,11 @@ const small = "ui:block-5 ui:inline-5";
             </button>
           </Tip>
           <IconButton
-            v-if="writes && !version.latest"
+            v-if="writes && restoreArgs(version) !== null"
             :label="history.cell === null ? 'Restore Notebook' : 'Restore Cell'"
             side="top"
             :class="[small, rowAction, 'ui:absolute ui:inset-e-1']"
-            @click="
-              dispatcher.dispatch('ui.history.restore', {
-                version: version.id,
-                ...(history.cell === null ? {} : { cells: [history.cell] }),
-              })
-            "
+            @click="restore(version)"
           >
             <Undo2 class="ui:block-3 ui:inline-3" aria-hidden="true" />
           </IconButton>

@@ -80,11 +80,14 @@ export const useHomeStore = defineStore("home", () => {
 
   /** The notebooks local history can bring back; none when it cannot be read, which no one here can act on. */
   const deleted = ref<readonly DeletedNotebook[]>([]);
+  /** History answers: a notebook deleted now can come back. */
+  const historyWorks = ref(false);
   async function loadDeleted(): Promise<void> {
     const found = await client()
       .history.deletedNotebooks({})
       .catch(() => undefined);
     deleted.value = found?.notebooks ?? [];
+    historyWorks.value = found !== undefined;
   }
 
   /** Everything read again: the list, then the summaries of the files that changed, the packages and secrets, and the
@@ -158,9 +161,9 @@ export const useHomeStore = defineStore("home", () => {
       }),
 
     deleted,
-    /** Writes a deleted notebook's file again; answers the path it got. */
-    restore: (id: number) =>
-      attempt(async () => (await client().history.restoreNotebook({ id })).path),
+    historyWorks,
+    /** Writes a deleted notebook's file again; answers the path it got and what did not come back whole. */
+    restore: (id: number) => attempt(() => client().history.restoreNotebook({ id })),
     /** Erases a deleted notebook from history, for good. */
     forget: async (id: number) => {
       await attempt(() => client().call(historyForgetNotebook, { id }));

@@ -38,6 +38,18 @@ test("what was deleted, changed or lost comes back, and going back is undone", a
   await showHistory(page);
   await expect(versions(page)).toHaveCount(2);
 
+  // the deleted cell's own history: the version that deleted it brings it back, and only that cell
+  const lost = page.getByRole("list", { name: "Deleted cells" }).getByRole("button").first();
+  await lost.click();
+  await expect(page.getByTestId("history-cell")).toContainText("average");
+  await versions(page).first().hover();
+  await versions(page).first().getByRole("button", { name: "Restore Cell" }).click();
+  await expect(cells(page)).toHaveCount(3);
+  await expect.poll(() => codeOf(page, 1)).toEqual(["const total = 2;", "total"]);
+  await toasts(page, "Cell restored").last().getByRole("button", { name: "Undo" }).click();
+  await expect(cells(page)).toHaveCount(2);
+  await page.getByTestId("history-cell").click();
+
   // the deleted cell, in its place
   const deleted = page.getByRole("list", { name: "Deleted cells" }).getByRole("listitem");
   await expect(deleted).toHaveCount(1);

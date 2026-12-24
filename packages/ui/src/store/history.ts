@@ -13,6 +13,22 @@ import { useUiStore } from "./ui.js";
 
 const page = 50;
 
+const cellsOf = (count: number): string => (count === 1 ? "1 cell" : `${String(count)} cells`);
+
+/** What did not come back as it was, as a toast's text. */
+export function partWords(done: {
+  readonly kept?: readonly CellId[];
+  readonly masked: readonly CellId[];
+}): { readonly text?: string } {
+  const kept = done.kept?.length ?? 0;
+  const masked = done.masked.length;
+  const words = [
+    ...(masked > 0 ? [`${cellsOf(masked)} with *** for a secret or data not kept`] : []),
+    ...(kept > 0 ? [`${cellsOf(kept)} left as is: history lacks the whole code`] : []),
+  ];
+  return words.length === 0 ? {} : { text: words.join(". ") };
+}
+
 export const useHistoryStore = defineStore("history", () => {
   const session = useSessionStore();
   const notebook = useNotebookStore();
@@ -65,7 +81,17 @@ export const useHistoryStore = defineStore("history", () => {
   const refresh = (): Promise<void> => read(Math.max(page, versions.value.length));
 
   /** The versions before the last one shown, added to them. */
+  let reading = false;
   async function older(): Promise<void> {
+    if (reading) return;
+    reading = true;
+    try {
+      await readOlder();
+    } finally {
+      reading = false;
+    }
+  }
+  async function readOlder(): Promise<void> {
     const last = versions.value.at(-1);
     const current = session.current;
     if (last === undefined || current === null || !more.value) return;
@@ -112,8 +138,6 @@ export const useHistoryStore = defineStore("history", () => {
     undoing = false,
   ): Promise<void> {
     const { client, notebook: ref } = session.session();
-    const before = (await attempt(() => client.history.list({ notebook: ref, limit: 1 })))
-      ?.versions[0]?.id;
     const done = await attempt(() =>
       client.history.restore({
         notebook: ref,
@@ -122,18 +146,13 @@ export const useHistoryStore = defineStore("history", () => {
       }),
     );
     if (done === undefined) return;
+    const touched = [...done.changed, ...done.masked];
     if (undoing) {
       ui.toast({ kind: "info", title: "Restore undone" });
       return;
     }
-    const count = done.kept.length;
-    const text =
-      count === 0
-        ? {}
-        : {
-            text: `${count === 1 ? "1 cell" : `${String(count)} cells`} kept: history hides a secret`,
-          };
-    if (done.version === null) {
+    const text = partWords(done);
+    if (touched.length === 0) {
       ui.toast({ kind: "info", title: "Nothing to restore", ...text });
       return;
     }
@@ -141,15 +160,16 @@ export const useHistoryStore = defineStore("history", () => {
       kind: "success",
       title: cells === undefined ? "Notebook restored" : "Cell restored",
       ...text,
-      ...(before === undefined
-        ? {}
-        : {
-            action: {
-              label: "Undo",
-              command: "ui.history.restore",
-              args: { version: before, undoing: true },
-            },
-          }),
+      action: {
+        label: "Undo",
+        command: "ui.history.restore",
+        // only the cells a cell's restore changed: the user or an agent may have gone on with others since
+        args: {
+          version: done.before,
+          undoing: true,
+          ...(cells === undefined ? {} : { cells: touched }),
+        },
+      },
     });
   }
 
