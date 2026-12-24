@@ -107,7 +107,8 @@ function removedByAnchor(
   return anchored;
 }
 
-function statsOf(rows: readonly DiffRow[]): NotebookDiff["stats"] {
+/** What `rows` add up to. */
+export function statsOf(rows: readonly DiffRow[]): NotebookDiff["stats"] {
   const count = (status: DiffRow["status"]) => rows.filter((row) => row.status === status).length;
   return {
     added: count("added"),

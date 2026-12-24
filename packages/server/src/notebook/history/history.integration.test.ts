@@ -114,6 +114,8 @@ describe("what each change leaves", () => {
         (await listOf(daemon, { cell: b })).map((each) => each.id),
       );
       expect(await listOf(daemon, { query: "nowhere" })).toEqual([]);
+      // b's code, looked for in a's history, is not a's
+      expect(await listOf(daemon, { cell: a, query: "betathing" })).toEqual([]);
       const paged: number[] = [];
       let before: number | undefined;
       for (;;) {
@@ -155,9 +157,34 @@ describe("what each change leaves", () => {
       expect(one.notebook.rows.map((row) => [row.before?.source, row.after?.source])).toEqual([
         ["one\ntwo", "one\n2"],
       ]);
+      expect(one.notebook.stats).toMatchObject({ modified: 1, removed: 0 });
       await expect(diff(99_999)).rejects.toThrow(/no longer has version 99999/u);
     }));
 });
+
+it("says when a cell's code was too large to keep, and only when it changed", () =>
+  withDaemon(async (daemon) => {
+    await daemon.client.notebook.create({ path: notebook });
+    const { you } = people(daemon);
+    const big = `// ${"x".repeat(1_100_000)}`;
+    const a = (await you.cell.add({ notebook, type: "server", source: big })).cell.id;
+    await listOf(daemon);
+    await you.cell.add({ notebook, type: "server", source: "other" });
+    await listOf(daemon);
+    await you.cell.update({ notebook, cell: a, source: `${big}y` });
+    const [changed, added] = await listOf(daemon);
+    const rowOf = async (version: number | undefined) =>
+      (
+        await daemon.client.history.diff({ notebook, version: version ?? 0, content: true })
+      ).notebook.rows.find((row) => row.after?.id === a);
+    expect(await rowOf(changed?.id)).toMatchObject({
+      status: "modified",
+      before: { large: true, source: "" },
+      after: { large: true, source: "" },
+      changes: {},
+    });
+    expect((await rowOf(added?.id))?.status).toBe("unchanged");
+  }));
 
 describe("bringing back", () => {
   it("a whole version, exactly, as a version of its own that can be undone", () =>

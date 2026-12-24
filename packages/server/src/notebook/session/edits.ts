@@ -237,6 +237,18 @@ export function markReviewed(context: SessionContext, cell: CellId): CellRecord 
   return restamp(context, record, reviewed(edit));
 }
 
+/** The code of an edit no one reviewed was put back by undoing a later one: it is still to review, as it was. */
+export function reopenReview(
+  context: SessionContext,
+  cell: CellId,
+  edit: FileEditInfo,
+): CellRecord {
+  const record = context.cells.require(cell);
+  if (edit.review === undefined) return record;
+  const { previousSource, previousType } = edit.review;
+  return restamp(context, record, { ...reviewed(edit), review: { previousSource, previousType } });
+}
+
 /** As cell.reviewChange's parsed input carries it. */
 export type ReviewChangeInput = {
   readonly cell: CellId;

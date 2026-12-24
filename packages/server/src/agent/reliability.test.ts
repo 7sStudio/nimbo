@@ -443,6 +443,52 @@ describe("httpDriver staging and access", () => {
     expect(seenInPlan).not.toContain("notebook_run");
   });
 
+  it.each(["openai", "anthropic"] as const)(
+    "a stop during a round's first tool call runs none of the others (%s)",
+    async (format) => {
+      const controller = new AbortController();
+      const calls = ["one", "two", "three"];
+      const input = { notebook: "a.nimbo.ts" };
+      const answer =
+        format === "openai"
+          ? {
+              choices: [
+                {
+                  message: {
+                    role: "assistant",
+                    content: null,
+                    tool_calls: calls.map((id) => ({
+                      id,
+                      type: "function",
+                      function: { name: "notebook_get", arguments: JSON.stringify(input) },
+                    })),
+                  },
+                },
+              ],
+            }
+          : { content: calls.map((id) => ({ type: "tool_use", id, name: "notebook_get", input })) };
+      let ran = 0;
+      await expect(
+        runHttpAgent({
+          settings: { ...httpSettings, "agent.http.format": format },
+          model: "test-model",
+          systemPrompt: "sys",
+          turnPrompt: "hi",
+          conversation: { messages: [] },
+          dispatch: () => {
+            ran += 1;
+            controller.abort();
+            return Promise.resolve({ ok: true, result: {} });
+          },
+          signal: controller.signal,
+          callbacks: noopCallbacks,
+          fetchImpl: () => Promise.resolve(Response.json(answer)),
+        }),
+      ).rejects.toThrow(/abort/iu);
+      expect(ran).toBe(1);
+    },
+  );
+
   it("does not corrupt conversation.messages when aborted mid-turn after a tool call", async () => {
     const conversation: HttpConversation = {
       messages: [

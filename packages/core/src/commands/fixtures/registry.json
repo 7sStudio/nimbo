@@ -2095,6 +2095,10 @@
                       "source": {
                         "type": "string"
                       },
+                      "large": {
+                        "type": "boolean",
+                        "const": true
+                      },
                       "meta": {
                         "type": "object",
                         "propertyNames": {
@@ -2124,6 +2128,10 @@
                       },
                       "source": {
                         "type": "string"
+                      },
+                      "large": {
+                        "type": "boolean",
+                        "const": true
                       },
                       "meta": {
                         "type": "object",
@@ -11753,6 +11761,10 @@
                       "source": {
                         "type": "string"
                       },
+                      "large": {
+                        "type": "boolean",
+                        "const": true
+                      },
                       "meta": {
                         "type": "object",
                         "propertyNames": {
@@ -11782,6 +11794,10 @@
                       },
                       "source": {
                         "type": "string"
+                      },
+                      "large": {
+                        "type": "boolean",
+                        "const": true
                       },
                       "meta": {
                         "type": "object",

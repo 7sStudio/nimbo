@@ -5,6 +5,7 @@ import type {
   CellId,
   DeletedCell,
   DeletedNotebook,
+  DiffRow,
   DocumentCell,
   HistoryVersion,
   IdGenerator,
@@ -16,6 +17,7 @@ import {
   HistoryUnavailable,
   InvalidParams,
   NotebookNotFound,
+  statsOf,
   textHash,
   VersionNotFound,
 } from "@jsnb/core";
@@ -96,6 +98,32 @@ const isStored = (stored: readonly StoredCell[], cells: readonly HistoryCell[]):
       was.stamp === textHash(cell.source)
     );
   });
+
+/** A side's cell: one over history's size has no code, only the stamp of what it was. */
+type Side = HistoryCell & Partial<Pick<StoredCell, "stamp" | "form">>;
+
+/** `row` without a line diff where a side's code was too large to keep: it says so, and whether the code changed. */
+function withLarge(
+  row: DiffRow,
+  was: ReadonlyMap<string, Side>,
+  is: ReadonlyMap<string, Side>,
+): DiffRow {
+  const before = row.before === undefined ? undefined : was.get(row.before.id);
+  const after = row.after === undefined ? undefined : is.get(row.after.id);
+  if (before?.form !== "large" && after?.form !== "large") return row;
+  const changes = { ...row.changes, source: undefined };
+  const stamp = (side: Side | undefined) => side && (side.stamp ?? textHash(side.source));
+  const paired = row.status === "modified" || row.status === "unchanged";
+  const changed =
+    changes.type !== undefined || changes.meta !== undefined || stamp(before) !== stamp(after);
+  return {
+    ...row,
+    status: paired ? (changed ? "modified" : "unchanged") : row.status,
+    ...(row.before && before?.form === "large" ? { before: { ...row.before, large: true } } : {}),
+    ...(row.after && after?.form === "large" ? { after: { ...row.after, large: true } } : {}),
+    changes,
+  };
+}
 
 const hourMs = 3_600_000;
 /** How often `.env` is looked at for new secrets. */
@@ -388,7 +416,7 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
       const found = store.list(
         row,
         { before: input.before, cell: input.cell, limit: input.limit + 1 },
-        input.query === undefined ? undefined : store.holding(input.query),
+        input.query === undefined ? undefined : store.holding(input.query, input.cell),
       );
       const latest = store.latest(row)?.id;
       return {
@@ -410,14 +438,14 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
       const version = versionIn(row, input.version);
       const cells = store.cells(version.id);
       const previous = store.previous(version.notebook, version.id);
-      const masked = (cell: HistoryCell): HistoryCell => ({
+      const masked = (cell: Side): Side => ({
         ...cell,
         source: options.secrets.redact(cell.source),
       });
       // the oldest version kept: the notebook's beginning when it added every cell, else what came before is gone
       const began = store.changes(version.id).filter((each) => each.change === "added").length;
       const old = began === cells.length ? null : cells;
-      const [before, after] =
+      const [before, after]: readonly [readonly Side[] | null, readonly Side[]] =
         input.against === "now"
           ? [cells, await cellsNow(input.notebook)]
           : [previous === null ? old : store.cells(previous), cells];
@@ -425,15 +453,18 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
         before && documentOf(before.map(masked)),
         documentOf(after.map(masked)),
       );
-      const about = (diff: NotebookDiff): NotebookDiff =>
-        input.cell === undefined
-          ? diff
-          : {
-              ...diff,
-              rows: diff.rows.filter(
-                (each) => each.before?.id === input.cell || each.after?.id === input.cell,
-              ),
-            };
+      const byId = (cells: readonly Side[]) => new Map(cells.map((cell) => [cell.id, cell]));
+      const was = byId(before ?? []);
+      const is = byId(after);
+      const about = (diff: NotebookDiff): NotebookDiff => {
+        const rows = diff.rows
+          .filter(
+            ({ before: old, after: now }) =>
+              input.cell === undefined || old?.id === input.cell || now?.id === input.cell,
+          )
+          .map((row) => withLarge(row, was, is));
+        return { ...diff, rows, stats: statsOf(rows) };
+      };
       return {
         version: shown(version, store.latest(version.notebook)?.id),
         against: input.against,

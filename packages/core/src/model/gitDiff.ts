@@ -33,6 +33,8 @@ export const DiffCellSide = z
     index: z.number().int().nonnegative(),
     type: CellType,
     source: z.string().optional(),
+    /** History did not keep the code, it was over its size: `source` is empty and no lines are compared. */
+    large: z.literal(true).optional(),
     meta: z.record(z.string(), z.unknown()),
   })
   .readonly();

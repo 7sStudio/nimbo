@@ -408,8 +408,8 @@ export function createStore(
         if (rows.length < 200) return found;
       }
     },
-    /** A test for the versions that wrote or deleted a cell holding `query`, whatever its case. */
-    holding: (query: string): ((version: number) => boolean) => {
+    /** A test for the versions that wrote or deleted a cell holding `query`, whatever its case; `cell` alone when given. */
+    holding: (query: string, cell?: string): ((version: number) => boolean) => {
       const needle = query.toLowerCase();
       const known = new Map<number, boolean>();
       const holds = (row: Row): boolean => {
@@ -424,7 +424,8 @@ export function createStore(
       };
       return (version) =>
         db
-          .all("SELECT text, name FROM change WHERE version = ?", version)
+          .all("SELECT text, name, cell FROM change WHERE version = ?", version)
+          .filter((row) => cell === undefined || row.cell === cell)
           .some((row) => str(row.name).toLowerCase().includes(needle) || holds(row));
     },
     /** The deletions of the notebook's cells, the latest first, each with the code the cell had. */

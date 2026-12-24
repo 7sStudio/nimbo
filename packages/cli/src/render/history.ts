@@ -58,7 +58,9 @@ function rowText({ status, before, after, changes, moved }: DiffRow): string {
       )
       .join(""),
   );
-  return `${cell?.id ?? ""} ${what}${type}\n${meta.join("")}${lines.join("  …\n")}`;
+  const large =
+    before?.large === true || after?.large === true ? "  code too large to keep in history\n" : "";
+  return `${cell?.id ?? ""} ${what}${type}\n${meta.join("")}${large}${lines.join("  …\n")}`;
 }
 
 function listText(output: unknown): string | undefined {
@@ -95,7 +97,11 @@ function restoreText(output: unknown): string | undefined {
   const as = version === null ? "" : ` as version ${String(version)}`;
   return [
     ...(touched.length === 0 ? [] : [`Restored${as}: ${touched.join(" ")}\n`]),
-    ...(masked.length === 0 ? [] : [`A secret in them is now ***: ${masked.join(" ")}\n`]),
+    ...(masked.length === 0
+      ? []
+      : [
+          `Not whole, with *** for a secret or empty for code too large to keep: ${masked.join(" ")}\n`,
+        ]),
     ...(kept.length === 0
       ? []
       : [`Left as they are, history has not their whole code: ${kept.join(" ")}\n`]),

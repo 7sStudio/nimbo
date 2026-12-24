@@ -222,6 +222,7 @@ async function runOpenAiLoop(
     }
 
     for (let i = 0; i < toolCalls.length; i++) {
+      input.signal.throwIfAborted(); // a stop ends the batch, not only the next request
       const call = asObj(toolCalls[i]);
       if (call === null) continue;
       const fn = asObj(prop(call, "function"));
@@ -333,6 +334,7 @@ async function runAnthropicLoop(
 
     const toolResults: unknown[] = [];
     for (const tu of toolUses) {
+      input.signal.throwIfAborted();
       const result = await runToolCall(
         byTool,
         input.dispatch,

@@ -125,11 +125,14 @@ function redactCheckpoint(
     beforeCells: checkpoint.beforeCells.map((entry) => {
       const metaParsed = CellMetaSchema.safeParse(redactJsonValue(entry.meta, redact));
       const source = redact(entry.source);
+      const meta = metaParsed.success ? metaParsed.data : {};
+      // a review whose earlier code held a secret cannot be offered again: undoing it would write the mask
+      const whole = JSON.stringify(meta.lastEdit) === JSON.stringify(entry.meta.lastEdit);
       return {
         id: entry.id,
         type: entry.type,
         source,
-        meta: metaParsed.success ? metaParsed.data : {},
+        meta: whole ? meta : { ...meta, lastEdit: undefined },
         ...(source === entry.source && entry.redacted !== true ? {} : { redacted: true }),
       };
     }),

@@ -71,7 +71,15 @@ export function createTurnJournal(
         }
         (after === null ? deletedIds : editedIds).push(id);
         const at = beforeCells.findIndex((cell) => cell.id === id);
-        if (at !== -1) beforeCells[at] = before;
+        const started = beforeCells[at];
+        // still the code the turn found: the review it had then comes back with it
+        const lastEdit =
+          started !== undefined && same(started, before) ? started.meta.lastEdit : undefined;
+        if (at !== -1)
+          beforeCells[at] =
+            lastEdit?.review === undefined
+              ? before
+              : { ...before, meta: { ...before.meta, lastEdit } };
         else {
           const follows = beforeCells.findIndex((cell) => cell.id === previous);
           beforeCells.splice(follows + 1, 0, before);

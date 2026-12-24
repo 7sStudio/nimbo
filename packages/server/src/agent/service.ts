@@ -763,6 +763,10 @@ export function createAgentService(options: {
       const skipped: CellId[] = [];
       let reverted = 0;
 
+      const reopen = ({ id, meta }: (typeof checkpoint.beforeCells)[number]): void => {
+        if (meta.lastEdit?.review !== undefined) session.reopenReview(id, meta.lastEdit);
+      };
+
       const undo = (): void => {
         // 1. Re-add cells deleted during this turn in their original order, preserving all non-lastEdit metadata.
         for (let i = 0; i < checkpoint.beforeCells.length; i++) {
@@ -784,6 +788,7 @@ export function createAgentService(options: {
           if (Object.keys(restMeta).length > 0) {
             session.update({ cell: entry.id, meta: restMeta }, editor);
           }
+          reopen(entry);
           currentIds.add(entry.id);
           reverted += 1;
         }
@@ -806,6 +811,8 @@ export function createAgentService(options: {
           }
           if (current.source !== before.source || current.type !== before.type) {
             session.update({ cell: id, source: before.source, type: before.type }, editor);
+            // an earlier edit is to review again, unless the user has kept it since, with this turn's
+            if (current.meta.lastEdit?.review !== undefined) reopen(before);
             reverted += 1;
           }
         }

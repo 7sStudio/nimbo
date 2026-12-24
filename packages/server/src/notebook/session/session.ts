@@ -1,6 +1,6 @@
 // The daemon's notebook session: one per open notebook, holding the notebook file's state, the
 // cells' status, the graph and stale flags, the autosave, the kernel and the queries; its parts share its context.
-import type { Cell, CellId, NotebookState } from "@jsnb/core";
+import type { Cell, CellId, EditInfo, NotebookState } from "@jsnb/core";
 import { textHash } from "@jsnb/core";
 import type { KernelSecrets } from "@jsnb/kernel-node";
 
@@ -23,6 +23,7 @@ import {
   isRecalled,
   markReviewed,
   moveCell,
+  reopenReview,
   revertCell,
   reviewChange,
   updateCell,
@@ -78,6 +79,8 @@ export type Session = SessionRuns & {
   /** The cell's code came back, by the editor's undo or redo, to one its review went through. */
   readonly isRecalled: (cell: CellId) => boolean;
   readonly markReviewed: (cell: CellId) => Cell;
+  /** `edit`, whose code the cell has again, is to review as it was. */
+  readonly reopenReview: (cell: CellId, edit: EditInfo) => Cell;
   readonly move: (cell: CellId, after: CellId | null, editor: Editor) => readonly CellId[];
   readonly remove: (cell: CellId, editor: Editor) => void;
   /** Hears every change of a cell's code, with who made it; answers the way to stop. */
@@ -159,6 +162,7 @@ function edits(context: SessionContext, state: ExternalState) {
     },
     isRecalled: (cell: CellId) => isRecalled(context, cell),
     markReviewed: (cell: CellId) => api(markReviewed(context, cell)),
+    reopenReview: (cell: CellId, edit: EditInfo) => api(reopenReview(context, cell, edit)),
     move: (cell: CellId, after: CellId | null, editor: Editor) =>
       moveCell(context, cell, after, editor),
   };

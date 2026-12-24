@@ -208,6 +208,35 @@ it("undoes a turn whole after one of its changes was undone and that taken back"
     expect(await sources(daemon)).toEqual(["a\n-\nb"]);
   }));
 
+it("undoing a turn leaves an earlier turn's changes of the same cell to review", () =>
+  withChat(async (daemon) => {
+    const you = daemon.socket({ client: "ui" });
+    const { cell } = await you.cell.add({ notebook, type: "server", source: "a\n-\nb" });
+    const { cell: kept } = await you.cell.add({ notebook, type: "server", source: "x" });
+    const both = (source: string, other: string): ToolCall[] => [
+      { name: "cell_update", input: { cell: cell.id, source } },
+      { name: "cell_update", input: { cell: kept.id, source: other } },
+    ];
+    const first = await ask(daemon, "first", both("A\n-\nb", "y"));
+    const second = await ask(daemon, "second", both("A\n-\nB", "z"));
+    const editOf = async (id: string) =>
+      (await daemon.client.cell.get({ notebook, cell: id })).cell.meta.lastEdit;
+    await daemon.client.call(agentRevertTurn, { notebook, runId: second.id });
+    expect(await sources(daemon)).toEqual(["A\n-\nb", "y"]);
+    expect(await editOf(cell.id)).toMatchObject({
+      by: "agent",
+      review: { previousSource: "a\n-\nb", lines: [{ from: 1, to: 1 }] },
+    });
+    expect(await daemon.client.call(agentAcceptTurn, { notebook, runId: first.id })).toEqual({
+      accepted: 2,
+    });
+    const third = await ask(daemon, "third", both("A\n-\nB", "z"));
+    await daemon.client.cell.markReviewed({ notebook, cell: kept.id });
+    await daemon.client.call(agentRevertTurn, { notebook, runId: third.id });
+    expect((await editOf(kept.id))?.review).toBeUndefined();
+    expect((await editOf(cell.id))?.review).toBeUndefined();
+  }));
+
 it("a turn already put back by hand is undone, not kept", () =>
   withChat(async (daemon) => {
     const you = daemon.socket({ client: "ui" });
