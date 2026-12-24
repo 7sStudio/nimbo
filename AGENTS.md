@@ -17,6 +17,7 @@ Guidance for contributors and coding agents. Nimbo is a local notebook for JavaS
 ## Conventions
 
 - **Units**: sizes in `rem`, `em`, `%`, and viewport utilities via Tailwind; `px` only for hairlines, outlines, and shadows. CSS custom properties are prefixed `--nimbo-*`.
+- **Icons before words**: an action in the UI is an icon button (`IconButton`), its tooltip saying the word and the shortcut. Never a bare word as a button. Words stay only beside an icon, where it is the main action of an empty state or a dialog's answer, or where no icon is clear enough; the icon goes first. One icon means one thing across the app: look for the one already used before picking another. Toolbars group their icons in one surface, with a separator between kinds.
 - **Comments**: sparse, only for non-obvious "why". Never reference doc paths or section numbers in comments.
 - **No artificial file-size limits**: split modules for clarity, not arbitrary line counts. Keep the UI bundle under the size tripwire (`node tools/size.mjs`).
 - **Tests**: test tricky logic (kernel, transform, graph, bridge, format, query engine, security boundaries) against real components, never mocks of our own packages. Verify the UI live with Playwright.
