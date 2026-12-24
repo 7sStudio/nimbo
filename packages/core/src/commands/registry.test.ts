@@ -266,21 +266,21 @@ describe("the input schemas", () => {
       commandByName("agent.prompt")?.input.safeParse({
         notebook: "d",
         prompt: "explain",
-        tools: "core",
+        access: "notebook",
       }).success,
     ).toBe(true);
     expect(
       commandByName("agent.prompt")?.input.safeParse({
         notebook: "d",
         prompt: "explain",
-        tools: "all",
+        access: "full",
       }).success,
     ).toBe(true);
     expect(
       commandByName("agent.prompt")?.input.safeParse({
         notebook: "d",
         prompt: "explain",
-        tools: "unsafe",
+        access: "unsafe",
       }).success,
     ).toBe(false);
     expect(

@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import type { InstallMethod, Settings, UpdateCheck } from "@jsnb/core";
-import { productName, productVersion } from "@jsnb/core";
+import { productName, productPackage, productVersion } from "@jsnb/core";
 import { z } from "zod";
 
 const DEFAULT_RELEASE_API_URL = "https://api.github.com/repos/7sStudio/nimbo/releases/latest";
@@ -81,11 +81,11 @@ export function isNewerVersion(current: string, latest: string): boolean {
 const isGlobalNpmPath = (normalized: string): boolean => {
   if (normalized.includes("/_npx/")) return false;
   return (
-    normalized.includes("/lib/node_modules/nimbo/") ||
-    normalized.includes("/AppData/Roaming/npm/node_modules/nimbo/") ||
-    normalized.includes("/nodejs/node_modules/nimbo/") ||
-    normalized.includes("/.volta/tools/image/packages/nimbo/") ||
-    normalized.includes("/.volta/tools/shared/nimbo/")
+    normalized.includes(`/lib/node_modules/${productPackage}/`) ||
+    normalized.includes(`/AppData/Roaming/npm/node_modules/${productPackage}/`) ||
+    normalized.includes(`/nodejs/node_modules/${productPackage}/`) ||
+    normalized.includes(`/.volta/tools/image/packages/${productPackage}/`) ||
+    normalized.includes(`/.volta/tools/shared/${productPackage}/`)
   );
 };
 

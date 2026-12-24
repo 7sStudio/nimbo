@@ -11908,7 +11908,7 @@
   },
   {
     "name": "agent.revertTurn",
-    "description": "Undo the agent's own cell changes of a turn; cells changed since, and the user's edits, are kept.",
+    "description": "Undo an agent turn's own changes, never the user's.",
     "tags": {
       "mutating": true,
       "destructive": false,

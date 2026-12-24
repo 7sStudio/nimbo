@@ -1,5 +1,5 @@
-// Builds a self-contained, publishable `nimbo` npm package tarball in `dist-npm/` suitable for npmjs,
-// corporate Artifactory mirrors, `npx nimbo`, and Homebrew (`7sStudio/homebrew-nimbo`).
+// Builds the self-contained, publishable `@7sstudio/nimbo` npm package tarball in `dist-npm/` suitable for npmjs,
+// corporate Artifactory mirrors, `npx @7sstudio/nimbo`, and Homebrew (`7sStudio/homebrew-nimbo`).
 // Internal `@jsnb/*` packages are bundled in `node_modules/@jsnb/*` via `bundleDependencies`, while
 // standard third-party runtime dependencies (esbuild, typescript, pele, etc.) remain regular `dependencies`
 // so native binaries match each user's OS/CPU and corporate mirrors resolve them normally.
@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -34,10 +35,9 @@ const internalPackages = [
   "ui",
 ];
 
-// Read version from @jsnb/core's built product.js (fallback to root package.json).
+// The name and the version come from @jsnb/core's built product.js.
 const coreProduct = await import(join(root, "packages/core/dist/product.js"));
-const version =
-  typeof coreProduct.productVersion === "string" ? coreProduct.productVersion : "0.3.2";
+const { productPackage, productVersion: version } = coreProduct;
 
 // Collect third-party Node runtime dependencies from all server/CLI packages.
 const nodeRuntimePackages = [
@@ -113,11 +113,16 @@ const sortedDeps = Object.fromEntries(
 );
 
 const rootPkg = {
-  name: "nimbo",
+  name: productPackage,
   version,
   description:
     "Local full-stack JavaScript & TypeScript notebook: Node.js server cells, browser client cells, typed RPC bridge, SQL, Mermaid, App Mode, CLI & MCP.",
   license: "Apache-2.0",
+  homepage: "https://github.com/7sStudio/nimbo",
+  repository: { type: "git", url: "git+https://github.com/7sStudio/nimbo.git" },
+  bugs: "https://github.com/7sStudio/nimbo/issues",
+  keywords: ["notebook", "typescript", "javascript", "jupyter", "repl", "mcp", "ai", "agents"],
+  publishConfig: { access: "public" },
   type: "module",
   engines: { node: ">=24.0.0 <26.0.0 || >=26.15.1" },
   bin: { nimbo: "./bin/nimbo.js" },
@@ -134,7 +139,9 @@ const packOut = execFileSync("npm", ["pack", "--pack-destination", outRoot], {
 }).trim();
 rmSync(join(outRoot, ".npm-cache"), { recursive: true, force: true });
 
-const tarball = join(outRoot, packOut.split("\n").at(-1)?.trim() ?? `nimbo-${version}.tgz`);
+// npm names the file after the scope too; the release, the formula and the docs call it nimbo-<version>.tgz
+const tarball = join(outRoot, `nimbo-${version}.tgz`);
+renameSync(join(outRoot, packOut.split("\n").at(-1).trim()), tarball);
 const sha256 = createHash("sha256").update(readFileSync(tarball)).digest("hex");
 const formula = [
   "class Nimbo < Formula",

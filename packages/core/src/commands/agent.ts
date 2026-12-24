@@ -86,8 +86,7 @@ export const agentReset = defineCommand({
 
 export const agentRevertTurn = defineCommand({
   name: "agent.revertTurn",
-  description:
-    "Undo the agent's own cell changes of a turn; cells changed since, and the user's edits, are kept.",
+  description: "Undo an agent turn's own changes, never the user's.",
   input: z.object({
     notebook: NotebookRef,
     runId: z.string().min(1),

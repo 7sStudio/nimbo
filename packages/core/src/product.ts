@@ -6,6 +6,9 @@
 /** The command and the product: what the launcher, the help and the installer call it. */
 export const productName = "nimbo";
 
+/** Its package on npm: the plain name belongs to an unrelated package there. */
+export const productPackage = "@7sstudio/nimbo";
+
 /** An Ed25519 public key a release may be signed with: its short id and its SubjectPublicKeyInfo DER in base64. */
 export type SigningKey = { readonly id: string; readonly key: string };
 
@@ -17,7 +20,7 @@ const stamped: {
   readonly date: string;
   readonly keys: readonly SigningKey[];
 } = {
-  version: "0.8.1",
+  version: "0.9.0",
   commit: "",
   date: "",
   keys: [],

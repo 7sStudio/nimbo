@@ -17,7 +17,7 @@ const fileOf = (root: string, ref: string): string => {
 };
 
 /** A kept run with the textHash of the code it belongs to: other code, edited while the notebook was closed, has none. */
-export type KeptRun = { readonly code: string; readonly run: SavedRun };
+type KeptRun = { readonly code: string; readonly run: SavedRun };
 export type KeptRuns = ReadonlyMap<CellId, KeptRun>;
 
 const File = z.object({ cells: z.record(z.string(), z.unknown()) });

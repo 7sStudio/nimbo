@@ -41,24 +41,28 @@ describe("detectInstallMethod and upgradeCommandOf", () => {
       "homebrew",
     );
     expect(
-      detectInstallMethod("/Users/dev/Library/pnpm/global/5/node_modules/nimbo/dist/main.js"),
+      detectInstallMethod(
+        "/Users/dev/Library/pnpm/global/5/node_modules/@7sstudio/nimbo/dist/main.js",
+      ),
     ).toBe("pnpm");
-    expect(detectInstallMethod("/home/dev/.config/yarn/global/node_modules/nimbo/index.js")).toBe(
-      "yarn",
+    expect(
+      detectInstallMethod("/home/dev/.config/yarn/global/node_modules/@7sstudio/nimbo/index.js"),
+    ).toBe("yarn");
+    expect(
+      detectInstallMethod("/home/dev/.bun/install/global/node_modules/@7sstudio/nimbo/index.js"),
+    ).toBe("bun");
+    expect(detectInstallMethod("/usr/local/lib/node_modules/@7sstudio/nimbo/dist/main.js")).toBe(
+      "npm",
     );
-    expect(detectInstallMethod("/home/dev/.bun/install/global/node_modules/nimbo/index.js")).toBe(
-      "bun",
-    );
-    expect(detectInstallMethod("/usr/local/lib/node_modules/nimbo/dist/main.js")).toBe("npm");
     expect(
       detectInstallMethod(String.raw`C:\Users\dev\AppData\Roaming\npm\node_modules\nimbo\main.js`),
     ).toBe("npm");
-    expect(detectInstallMethod("/Users/dev/.npm/_npx/abcdef/node_modules/nimbo/dist/main.js")).toBe(
-      "source",
-    );
-    expect(detectInstallMethod("/Users/dev/my-project/node_modules/nimbo/dist/main.js")).toBe(
-      "source",
-    );
+    expect(
+      detectInstallMethod("/Users/dev/.npm/_npx/abcdef/node_modules/@7sstudio/nimbo/dist/main.js"),
+    ).toBe("source");
+    expect(
+      detectInstallMethod("/Users/dev/my-project/node_modules/@7sstudio/nimbo/dist/main.js"),
+    ).toBe("source");
     expect(detectInstallMethod("/Users/dev/jsnotebook/packages/server/dist/main.js")).toBe(
       "source",
     );
@@ -225,7 +229,7 @@ describe("createUpdateChecker", () => {
     const checker = createUpdateChecker({
       readSettings: () => ({ "updates.mode": "auto" }),
       currentVersion: "0.5.2",
-      modulePath: "/usr/local/lib/node_modules/nimbo/dist/main.js",
+      modulePath: "/usr/local/lib/node_modules/@7sstudio/nimbo/dist/main.js",
       releaseApiUrl: "https://example.test/releases/latest",
       now: () => new Date(clockMs),
       fetchImpl: () => {

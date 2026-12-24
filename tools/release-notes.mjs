@@ -112,7 +112,7 @@ const installBlock = usesCurlInstaller
       "Upgrade: `nimbo upgrade` or `brew upgrade nimbo`",
     ].join("\n")
   : [
-      "Install: `npm install -g nimbo` or `brew install 7sStudio/nimbo/nimbo`",
+      "Install: `npm install -g @7sstudio/nimbo` or `brew install 7sStudio/nimbo/nimbo`",
       "Upgrade: `nimbo upgrade` or `brew upgrade nimbo`",
     ].join("\n");
 

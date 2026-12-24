@@ -2,7 +2,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { productName, productVersion } from "@jsnb/core";
+import { productName, productPackage, productVersion } from "@jsnb/core";
 
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
@@ -37,11 +37,11 @@ Examples:
 const isGlobalNpmPath = (normalized: string): boolean => {
   if (normalized.includes("/_npx/")) return false;
   return (
-    normalized.includes("/lib/node_modules/nimbo/") ||
-    normalized.includes("/AppData/Roaming/npm/node_modules/nimbo/") ||
-    normalized.includes("/nodejs/node_modules/nimbo/") ||
-    normalized.includes("/.volta/tools/image/packages/nimbo/") ||
-    normalized.includes("/.volta/tools/shared/nimbo/")
+    normalized.includes(`/lib/node_modules/${productPackage}/`) ||
+    normalized.includes(`/AppData/Roaming/npm/node_modules/${productPackage}/`) ||
+    normalized.includes(`/nodejs/node_modules/${productPackage}/`) ||
+    normalized.includes(`/.volta/tools/image/packages/${productPackage}/`) ||
+    normalized.includes(`/.volta/tools/shared/${productPackage}/`)
   );
 };
 
@@ -52,16 +52,16 @@ export function detectInstallMethod(modulePath: string): UpgradePlan {
     return { method: "homebrew", command: "brew", args: ["upgrade", "7sStudio/nimbo/nimbo"] };
   }
   if (normalized.includes("/pnpm/global/")) {
-    return { method: "pnpm", command: "pnpm", args: ["add", "-g", "nimbo@latest"] };
+    return { method: "pnpm", command: "pnpm", args: ["add", "-g", `${productPackage}@latest`] };
   }
   if (normalized.includes("/yarn/global/")) {
-    return { method: "yarn", command: "yarn", args: ["global", "add", "nimbo@latest"] };
+    return { method: "yarn", command: "yarn", args: ["global", "add", `${productPackage}@latest`] };
   }
   if (normalized.includes("/.bun/install/global/")) {
-    return { method: "bun", command: "bun", args: ["add", "-g", "nimbo@latest"] };
+    return { method: "bun", command: "bun", args: ["add", "-g", `${productPackage}@latest`] };
   }
   if (isGlobalNpmPath(normalized)) {
-    return { method: "npm", command: "npm", args: ["install", "-g", "nimbo@latest"] };
+    return { method: "npm", command: "npm", args: ["install", "-g", `${productPackage}@latest`] };
   }
   return { method: "source", command: "", args: [] };
 }
