@@ -25,7 +25,7 @@ const parsed = (doc: string, extensions: Parameters<typeof EditorState.create>[0
     extensions: [javascript({ typescript: true }), extensions.extensions ?? []],
   });
   ensureSyntaxTree(state, state.doc.length, 5000);
-  return state;
+  return state.update({}).state; // the state takes the whole tree: made on a busy machine, it holds a part of it
 };
 const open = (state: EditorState) => {
   view = new EditorView({ parent: document.body, state });

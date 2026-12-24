@@ -78,6 +78,8 @@ test("the same cell changed on disk and here is a conflict, reloaded from its ba
   await shot(page, "conflict");
   await click(page, "Compare");
   await expect(page.getByTestId("diff-page")).toContainText("On Disk");
+  // both sides' code, not only that it differs
+  await expect(page.locator("[data-change] .cm-content")).toHaveText(["3", "2"]);
   await page.getByTestId("diff-close").click();
   await click(page, "Reload from disk");
   await expect(banner(page, "conflict")).toHaveCount(0);
