@@ -18,12 +18,12 @@ Nimbo is a local JavaScript/TypeScript notebook: **server cells** run in a persi
 | `client` | Typed HTTP/WS API client + shared Node daemon discovery helpers |
 | `ui` | Event-sourced Vue 3 workbench (lazy-mounted CodeMirror 6, Home, Settings, Keybindings, Diff, and `?app` App Mode) |
 | `cli` | `nimbo` CLI (`open`, `app`, `run`, `ls`, `outputs`, `check`, `add`, `export`, `mcp`, `stop`) |
-| `mcp` | Stdio MCP server strictly enforcing 26 curated core tools by default (`--tools=all` for full registry; mirrored by the Live Agent UI's **Safe tools** vs **Full tools** toggle) |
+| `mcp` | Stdio MCP server with a curated core set by default (`--tools=readonly` to look only, `--tools=all` for the full registry); the Live Agent picks the set from `agent.access` and its mode |
 
 ## File Format & Workspace Layout
 
-- **Canonical format**: `.nimbo.ts` — valid TypeScript with `// %% [server]`, `// %% [client]`, and `// %% [markdown]` (`/* ... */`) cell markers. Legacy `.jsnb` JSON files remain readable and writable.
-- **Transient UI/review state**: Stored in gitignored `.nimbo/state/<hash>.json` so collapsing cells, changing output views, or marking agent reviews never dirties `.nimbo.ts` source files.
+- **Canonical format**: `.nimbo.ts` — valid TypeScript with `// %% [server]`, `// %% [client]`, and `// %% [markdown]` (`/* ... */`) cell markers. Every cell has an id: one the file lacks is written to it the first time the notebook opens. Legacy `.jsnb` JSON files remain readable and writable.
+- **State beside the file**: the last outputs (redacted), collapsed cells, output views and agent reviews live in gitignored `.nimbo/state/`, so none of them changes a `.nimbo.ts`.
 - **Secrets**: Values live in `.env` (never committed); flags live in `.nimbo/secrets.json` (pending acceptance when cloned).
 
 ## Security Boundaries

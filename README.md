@@ -10,7 +10,8 @@
 <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-blue"></a>
 <img alt="Platforms: macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey">
 <img alt="Node 24+ LTS" src="https://img.shields.io/badge/Node-24%2B%20LTS-339933?logo=nodedotjs&amp;logoColor=white">
-<img alt="Status: early, version 0.6" src="https://img.shields.io/badge/status-early%20(0.6)-orange">
+<a href="https://www.npmjs.com/package/@7sstudio/nimbo"><img alt="npm version" src="https://img.shields.io/npm/v/%407sstudio%2Fnimbo?color=cb3837"></a>
+<img alt="Status: early" src="https://img.shields.io/badge/status-early-orange">
 </p>
 
 <p>
@@ -26,30 +27,30 @@
 </div>
 
 ```sh
-npx nimbo                       # try immediately (or: npm install -g nimbo / brew install 7sStudio/nimbo/nimbo)
+npm install -g @7sstudio/nimbo  # or: brew install 7sStudio/nimbo/nimbo
 nimbo open hello.nimbo.ts       # a plain-text TypeScript notebook in your browser
 nimbo mcp install               # let your coding agent work in it too
 ```
 
-<img alt="nimbo at a glance, a Jupyter-style notebook for JavaScript and TypeScript, in fourteen cards. Server and browser, one notebook: client cells in the page call what server cells in Node export, with their types. Ask your data: tree, grid or raw, with Filter and JSONPath queries plus built-in SQLite SQL. A cell is an endpoint: route() answers real HTTP. Typed across cells: hover, completion, rename. Charts, controls and App Mode: React TSX, Vue 3, reactive sliders, charts, and one-click App Mode. Dark and light themes. Secrets stay secret: from .env, shown as ***. One line to install: npx, npm, or Homebrew on Node 24+ LTS, works behind corporate proxies. Built for agents: Live In-UI Agent (Claude, Cursor, Codex, Gemini) plus 26-tool MCP, edits wait for review. Keyboard first: VS Code and Jupyter keys, Live Agent, and format. Stale, never re-run: Run Stale catches up. Any npm package: a missing import offers to install it. Diffs cell by cell: .nimbo.ts is plain TS, export HTML. Local, no telemetry: a token per workspace, no account, Apache-2.0." src="docs/assets/readme/bento-dark.png">
+<img alt="nimbo at a glance, a Jupyter-style notebook for JavaScript and TypeScript, in fourteen cards. Server and browser, one notebook: client cells in the page call what server cells in Node export, with their types. Ask your data: tree, grid, raw or chart, with Filter, JSONPath and built-in SQLite. A notebook is an app: App Mode hides the code and shows controls, charts, React and Vue. A cell is an endpoint: route() answers real HTTP. Typed across cells: hover, completion, rename. Dark and light themes. Secrets stay secret: from .env, shown as ***. One line to install: npm or Homebrew on Node 24 and up. Ask, and watch it built: Claude, Codex, Cursor or Gemini in the page or over MCP, each change kept or undone. Keyboard first: VS Code and Jupyter keys. Stale, never re-run: Run Stale catches up. Any npm package: a missing import offers to install it. Just TypeScript: .nimbo.ts opens and diffs anywhere. Local, no telemetry: a token per workspace, no account, Apache-2.0." src="docs/assets/readme/bento-dark.png">
 
 <details>
 <summary>The cards as text</summary>
 
 - **Server and browser. One notebook.** Client cells in the page call what server cells in Node export, with their
   types.
-- **Ask your data.** Tree, grid or raw, with Filter and JSONPath queries — plus built-in SQLite SQL.
+- **Ask your data.** Tree, grid, raw or chart, with Filter, JSONPath and built-in SQLite.
+- **A notebook is an app.** App Mode hides the code: controls, charts, React and Vue, live in one click.
 - **A cell is an endpoint.** `route()` answers real HTTP.
 - **Typed across cells.** Hover, completion, rename.
-- **Charts, controls & App Mode.** React TSX, Vue 3, reactive sliders, charts, and one-click App Mode.
 - **Dark. Light.** Both themes, and several code colour themes.
 - **Secrets stay secret.** From `.env`, shown as `***`.
-- **One line to install.** `npx`, `npm`, or Homebrew on Node 24+ LTS. Works behind corporate proxies.
-- **Built for agents.** Live In-UI Agent (Claude, Cursor, Codex, Gemini) + 26-tool MCP. Edits wait for review.
-- **Keyboard first.** VS Code and Jupyter keys, Live Agent, and format.
+- **One line to install.** npm or Homebrew, on Node 24 and up. `upgrade` and `doctor` built in.
+- **Ask, and watch it built.** Claude, Codex, Cursor or Gemini, in the page or over MCP. Keep or undo each change.
+- **Keyboard first.** VS Code and Jupyter keys, and a shortcuts editor.
 - **Stale, never re-run.** Run Stale catches up.
 - **Any npm package.** A missing import offers to install it.
-- **Diffs cell by cell.** `.nimbo.ts` is plain TypeScript. Export to HTML, TS, or App.
+- **Just TypeScript.** `.nimbo.ts` opens and diffs anywhere.
 - **Local. No telemetry.** A token per workspace, no account. Apache-2.0.
 
 </details>
@@ -96,12 +97,12 @@ place to run code, a typed bridge between the two, and a plain-text file that di
 - **TypeScript that knows the whole notebook.** Completion, hover, diagnostics, formatting, and rename work across
   cells and across the bridge, honoring your workspace's `tsconfig.json` and `node_modules`.
 - **Look at data, then ask it questions.** Every result opens as a tree, a grid, or raw JSON with a Filter & JSONPath
-  query bar, built-in SQLite SQL, zero-dependency charts, and one-click **App Mode**.
+  query bar, built-in SQLite SQL, one-click charts, and **App Mode**.
 - **Serve it.** `route("POST /webhook", handler)` turns a cell into an HTTP endpoint you can `curl` or point a webhook
   at.
 - **Built for humans and agents.** Describe what you want in the **Live In-UI Agent** (`Cmd/Ctrl+L`) using your local
-  authenticated CLI (Claude Code, Cursor, Codex, Gemini, OpenCode — zero API keys) or connect any coding agent over a
-  curated 26-tool MCP server; every edit is marked for review or revert.
+  authenticated CLI (Claude Code, Cursor, Codex, Gemini, OpenCode — zero API keys) or connect any coding agent over
+  MCP; every edit is yours to keep or undo.
 
 ## Install
 
@@ -109,20 +110,18 @@ Requires **Node.js 24+ LTS** on macOS or Linux. Works out of the box behind corp
 
 ```sh
 # Try immediately with npx
-npx nimbo
+npx @7sstudio/nimbo
 
 # Or install globally with npm / pnpm
-npm install -g nimbo
+npm install -g @7sstudio/nimbo
 
 # Or install via Homebrew (macOS / Linux)
 brew install 7sStudio/nimbo/nimbo
 ```
 
-You can also install directly from a GitHub Release tarball (handy in air-gapped or corporate environments):
-
-```sh
-npm install -g https://github.com/7sStudio/nimbo/releases/latest/download/nimbo-0.6.0.tgz
-```
+The package is `@7sstudio/nimbo` and the command is `nimbo`; plain `nimbo` on npm is an unrelated package. For an
+air-gapped machine, each [release](https://github.com/7sStudio/nimbo/releases/latest) also has the package as a `.tgz`
+to `npm install -g`.
 
 Check your installation and optionally register the MCP server with your coding agents:
 
@@ -292,9 +291,10 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   cell, live, for progress bars and dashboards fed by a loop or a timer.
 - **HTTP routes** with standard `Request` and `Response`, served at `/n/<notebook>/<path>`; every request is logged
   under its cell and in the Activity log.
-- Reload or leave the page and come back: the kernel keeps its state and the outputs stay; run client cells again to rebuild what they drew. Notebooks autosave.
+- Reload or leave the page and come back: the kernel keeps its state and the outputs stay, after a restart of nimbo
+  too; run client cells again to rebuild what they drew. Notebooks autosave.
 
-<img alt="Two cells: a server cell exports totalsByRegion, and a client cell awaits it and draws four bars with their totals; the Inspector's Bridge section shows the function's TypeScript signature, its caller cell 4 and the last call." src="docs/assets/readme/bridge-server-and-client-cells.png">
+<img alt="Two cells: a server cell exports totalsByRegion, and a client cell awaits it and draws four bars; the Inspector's Bridge section shows the function's TypeScript signature, its caller cell 4 and the last call." src="docs/assets/readme/bridge-server-and-client-cells.png">
 
 ### Explore data
 
@@ -302,13 +302,12 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   to JSON, NDJSON, CSV or HTML, full screen.
 - A **query bar** with interactive **Filter** chips and RFC 9535 **JSONPath** (`$[?@.amount > 250]`); pin a query to
   keep it on the cell.
-- Built-in **SQL** in server cells via Node's native SQLite (`sql`), plus `display.table()`, zero-dependency SVG
-  `display.chart()`, and `display.http()` request/response cards with automatic secret redaction.
+- Built-in **SQL** in server cells via Node's native SQLite (`sql`), plus `display.table()`, `display.chart()`, and `display.http()` request/response cards with automatic secret redaction.
 - Large values stay usable: the page receives the first part, the daemon keeps the whole value for queries and
   downloads.
 - The **Inspector** lists every name the server and the page define, with the cell that defined it.
 
-<img alt="A grid of 240 sales records with the query bar open in JSONPath mode; the query filters amounts over 250 and shows 50 matching rows." src="docs/assets/readme/output-viewer-query.png">
+<img alt="A grid of 240 sales records with the query bar open in JSONPath mode; the query keeps the amounts over 250 and shows 70 matching rows." src="docs/assets/readme/output-viewer-query.png">
 
 ### Build UIs and App Mode
 
@@ -322,21 +321,22 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
 - Timers, listeners, mounted roots, and routes a cell registers are cleaned up when it runs again (`dispose(fn)` for
   your own). `display.iframe()` isolates a cell when needed.
 
-<img alt="Nimbo App Mode showing a clean interactive dashboard with reactive controls, a data table, and a live bar chart." src="docs/assets/readme/app-mode.png">
+<img alt="A notebook in App Mode: a title, a diagram, a table and an HTTP response without any code, with controls below." src="docs/assets/readme/app-mode.png">
 
 ### Work with agents
 
-- **Live In-UI Agent** (`Cmd/Ctrl+L` floating bar, `Cmd/Ctrl+Shift+K` inline cell prompt, empty-notebook starter hero,
-  and one-click **Fix with Agent** on cell errors): describe what you want and watch cells appear, packages install, and
-  code run and self-debug with full error stacks right in front of you.
+- **Live In-UI Agent** (`Cmd/Ctrl+L`): describe what you want and watch cells appear, packages install and code run in
+  front of you. It answers in a line, since the cells show the rest, and lists what it changed to **Keep** or **Undo**;
+  Undo takes back the agent's changes only, never what you wrote meanwhile. Select code and press `Cmd/Ctrl+Shift+K` to
+  edit just those lines, or click **Fix with Agent** on a failing cell.
+- **Agent, Plan or Ask**, and how far it may go: **Notebook** (its cells), **Workspace** (your files too) or **Full
+  Auto** (everything, without asking, in every mode). Plan and Ask change nothing unless Full Auto is on.
 - **Zero API keys required**: nimbo auto-detects local authenticated coding CLIs (**Claude Code**, **Antigravity CLI
   (`agy`)**, **Cursor CLI / Grok Build**, **Codex**, **Gemini CLI**, **OpenCode**) and wires them straight to
   `nimbo mcp`, or connects via HTTP to OpenAI-compatible / Ollama / corporate gateways and Anthropic endpoints.
-- Every operation goes through one command registry exposed as a `nimbo` subcommand and a curated **26-tool MCP server**
-  (strict `"core"` mode by default; `--tools=all` opts into the full registry): add, edit, move, format, and run cells,
-  read outputs as JSON, query them, type-check, rename, install packages, and check secrets. In the Live Agent panel,
-  switch between **Safe tools** (the curated 26 notebook tools) and **Full tools** (the full public registry) at any time
-  via the tool-access toggle (`agent.tools`).
+- Every operation goes through one command registry, as a `nimbo` subcommand and as an **MCP** tool: add, edit, patch,
+  move, format, search and run cells, read outputs as JSON, query them, type-check, rename, install packages, and check
+  secrets. MCP serves a curated core set by default; `--tools=readonly` only looks and `--tools=all` serves everything.
 - Each cell records who edited it last: you (the page, or the CLI with no agent named) or an agent (Live Agent, MCP, or
   the CLI naming one). An agent's edit that you have not reviewed keeps the code it replaced, marks the changed lines
   and offers **Mark reviewed**, **Revert** and **Full diff**; the Agent view streams live tool steps, surfaces missing
@@ -347,14 +347,15 @@ claude-code over MCP"` in `nimbo outputs` and HTML exports.
   text, its sanitised HTML with `--html`, and a PNG of it with `--image`, drawn by the tab or the headless page holding
   it. With `nimbo config set realm.headless true`, an agent working alone runs client cells in headless Chrome/Chromium.
 
-<img alt="The Agent view lists one edit to review: cell 3, orderTotal, lines 1, 4 to 5 and 7 changed by claude-code over MCP, with Mark reviewed, Revert and Full diff; in the notebook those lines carry a purple bar." src="docs/assets/readme/agent-edit-review.png">
+<img alt="The Agent chat: a question answered in one line, then a request to count paid orders only; under it, Cell 3 with 4 lines added and 2 removed, Keep and Undo; in the notebook the changed lines carry a purple bar." src="docs/assets/readme/agent-edit-review.png">
 
 ### Plain-text files and exports
 
 - A **`.nimbo.ts`** notebook is a valid plain-text TypeScript file separated by `// %% [server]`, `// %% [client]`, and
   `// %% [markdown]` markers. Open notebooks directly in VS Code, Cursor, or Neovim and review clean, line-by-line
-  `git diff`s with zero merge-tool setup.
-- Secrets never enter the notebook file; transient UI state (collapsed cells, pinned views, agent review diffs) lives in
+  `git diff`s with zero merge-tool setup. Every cell has an id: write a cell by hand without one and nimbo adds it when
+  it opens the file.
+- Secrets never enter the notebook file; the last outputs, collapsed cells, pinned views and agent reviews live in
   gitignored `.nimbo/state/`.
 - `nimbo export` writes a notebook as a standalone single-file HTML page (`nimbo export page.html`), App Mode HTML
   (`nimbo export app.html --app`), or plain TypeScript (`nimbo export script.ts --ts`).
@@ -384,7 +385,7 @@ nimbo mcp install
 ```
 
 It adds nimbo to Claude Code (user scope) and VS Code when they are installed, and prints the JSON entry for Claude
-Desktop, Cursor and other MCP clients. By default `nimbo mcp` exposes **26 focused core tools** (`notebook_*`, `cell_*`,
+Desktop, Cursor and other MCP clients. By default `nimbo mcp` exposes a **focused core set** (`notebook_*`, `cell_*`,
 `kernel_*`, `language_diagnostics`, `language_rename`, `packages_add`, `secrets_list`, etc.) to keep prompt context
 lean; pass `--tools=all` (or `NIMBO_MCP_TOOLS=all`) to expose every public command.
 
@@ -459,7 +460,7 @@ nimbo examples copy --name 06-app-dashboard && nimbo open 06-app-dashboard.nimbo
 | `nimbo search <query>`                            | Search the npm registry                                         |
 | `nimbo export page.html [--app \| --ts]`          | Export as standalone HTML, App Mode HTML, or plain TypeScript   |
 | `nimbo config set ui.theme dark`                  | Change a setting (`--user` or `--workspace`)                    |
-| `nimbo mcp [--tools=core\|all]`                   | Run the MCP server over stdio (26 core tools by default)        |
+| `nimbo mcp [--tools=core\|readonly\|all]`         | Run the MCP server over stdio (the core tools by default)       |
 | `nimbo stop`                                      | Stop nimbo for this workspace                                   |
 
 `nimbo --help` lists everything; `nimbo <command> --help` gives each one's flags. The CLI reference is in
@@ -514,7 +515,7 @@ Architecture notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status and roadmap
 
-nimbo is early (version 0.6). The kernel, the bridge, routes, the output viewer and query engine, plain-text `.nimbo.ts`
+nimbo is early. The kernel, the bridge, routes, the output viewer and query engine, plain-text `.nimbo.ts`
 format, React TSX / Vue 3 support, App Mode, Live Agent, the CLI, and the MCP server are built and tested against the
 real components (Node kernel, language service, Playwright browser journeys). Expect rough edges in the UI and changes
 before 1.0.
@@ -539,8 +540,8 @@ Or update / uninstall directly with your package manager:
 
 ```sh
 # npm
-npm update -g nimbo
-npm uninstall -g nimbo
+npm update -g @7sstudio/nimbo
+npm uninstall -g @7sstudio/nimbo
 
 # Homebrew
 brew upgrade 7sStudio/nimbo/nimbo

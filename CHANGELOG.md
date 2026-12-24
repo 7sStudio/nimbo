@@ -2,6 +2,31 @@
 
 All notable changes to **nimbo** are documented in this file.
 
+## [0.9.0]
+
+### New
+
+- **On npm as `@7sstudio/nimbo`**: `npm install -g @7sstudio/nimbo`; the command is still `nimbo`. The plain `nimbo` package on npm is not this project: if you installed it, run `npm uninstall -g nimbo` first.
+- **Full Auto**: one access setting (`agent.access`: Notebook, Workspace, Full Auto) replaces scope and tool access. Full Auto lets the agent do anything without asking, in Plan and Ask too.
+- **Outputs come back**: a `.nimbo.ts` opens with its last outputs, kept redacted in `.nimbo/state/` and never in the file (`outputs.save: never` keeps none).
+
+### Improved
+
+- **Agent chat**: one composer box with a mode menu and a model menu, one line for what the agent is doing, answers of a sentence after an edit, and **Keep** or **Undo** beside the changed cells.
+- **Inline edit** (`Cmd/Ctrl+Shift+K`) opens in room of its own above the selected lines and covers no code.
+- **App Mode** shows prose and results only, without cell heads, sizes or toolbars.
+- `sql.load` reads tables of `.sqlite` and `.db` files, and `sql.from` keeps any column name.
+
+### Fixed
+
+- **Undo of an agent's turn** takes back the agent's changes only: cells you edited or added meanwhile stay, and code that held a secret is never replaced by `***`.
+- **Code above the first `// %%` marker** is kept as a cell instead of being dropped at the next save.
+- **Every cell has an id**: a cell without one, with an invalid one or with another cell's gets its own in the file when it is opened, and an editor that drops the ids no longer duplicates the cells.
+- **Ask and Plan are read-only** with Claude, Antigravity, Cursor, Codex, Gemini and OpenCode, by each one's own read-only mode, unless Full Auto is on.
+- An agent stopped mid-turn, or an HTTP agent after a restart, keeps the conversation; two tabs can no longer start two runs at once.
+- `display.chart()` as a cell's last line no longer prints `SVGSVGElement {}` under the chart.
+- An exported `.ts` script runs outside nimbo when it uses `display` or `env`.
+
 ## [0.8.1]
 
 ### Improved

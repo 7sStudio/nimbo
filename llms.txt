@@ -1,26 +1,26 @@
 # nimbo
 
-> nimbo is a local, Jupyter-style notebook for JavaScript and TypeScript (v0.6+, Apache-2.0, macOS and Linux, Node 24+ LTS). Server cells run in a persistent Node.js kernel, client cells run in the browser page, and a client cell calls exported server functions through a typed RPC bridge while secrets stay on the server.
+> nimbo is a local, Jupyter-style notebook for JavaScript and TypeScript (Apache-2.0, macOS and Linux, Node 24+ LTS). Server cells run in a persistent Node.js kernel, client cells run in the browser page, and a client cell calls exported server functions through a typed RPC bridge while secrets stay on the server.
 
 ## Overview
 
-- **Plain-text `.nimbo.ts` format**: Valid TypeScript files separated by `// %% [server]`, `// %% [client]`, and `// %% [markdown]` (`/* ... */`) cell markers for clean `git diff`s and editor compatibility. Legacy `.jsnb` JSON notebooks remain readable and writable. Transient UI and review state lives in gitignored `.nimbo/state/`.
+- **Plain-text `.nimbo.ts` format**: Valid TypeScript files separated by `// %% [server]`, `// %% [client]`, and `// %% [markdown]` (`/* ... */`) cell markers for clean `git diff`s and editor compatibility. Legacy `.jsnb` JSON notebooks remain readable and writable. The last outputs, UI and review state live in gitignored `.nimbo/state/`.
 - **Persistent Node 24+ server kernel**: Top-level `await`, cross-cell bindings, same-thread inspector interrupt (preserving kernel state), transitive workspace hot-reload (`./lib/*.ts`), built-in native Node SQLite (`sql`), HTTP endpoints (`route("POST /path", handler)` served at `/n/<notebook>/...`), and `emit()` push events.
 - **Browser client realm & App Mode**: Client cells support React TSX (`react/jsx-runtime`), Vue 3 single-file components (`.vue`), CSS imports, SVG/ECharts charts (`display.chart()`), Mermaid diagrams (`display.mermaid()`), reactive controls (`display.slider()`, `display.select()`, `display.input()`, `display.checkbox()`), and one-click **App Mode** (`nimbo app` / `?app`) to run notebooks as clean local web apps.
 - **TypeScript across cells**: Workspace-aware completion, hover, signature help, go to definition, diagnostics (`nimbo check`), formatting (`Alt+Shift+F` / `editor.formatOnRun`), and cross-cell / cross-bridge rename honoring `tsconfig.json`.
 - **Output viewer & query engines (`@jsnb/query-json`)**: Tree, grid, raw, and chart views with interactive **Filter** chips, RFC 9535 **JSONPath** (`$[?@.amount > 250]`), and isolated Worker-backed plain-JS expression queries (`createJsExprEngine`), plus export to JSON, NDJSON, CSV, HTML, App Mode HTML, or plain TypeScript.
 - **Secrets & `.env` trust**: Values live in `.env` (never committed) and are redacted from outputs, logs, bridge results, exports, and agent reads. Flags (`Live`, `Public`, `Show in outputs`) live in `.nimbo/secrets.json` (names only) with pending-acceptance trust for cloned repositories and automatic live-key prefix protection.
-- **Live In-UI Agent, 26-tool MCP & CLI**: Built-in **Live Agent** (`Cmd/Ctrl+L`, inline `Cmd/Ctrl+Shift+K`, empty-notebook starter hero, one-click Fix with Agent) requires zero API keys by wiring local authenticated CLIs (Claude Code, Antigravity `agy`, Cursor, Codex, Gemini CLI, OpenCode) straight to `nimbo mcp`, or connects via HTTP to OpenAI-compatible, Ollama, or Anthropic gateways. Switch between **Safe tools** (`agent.tools: "core"`, 26 curated notebook tools) and **Full tools** (`"all"`). Every operation goes through one command registry exposed as the `nimbo` CLI (`--json`) and the stdio MCP server (`nimbo mcp`, strictly enforcing 26 curated core tools by default; `--tools=all` opts into the full registry). Agent edits are marked for review, diff, or revert.
+- **Live In-UI Agent, MCP & CLI**: Built-in **Live Agent** (`Cmd/Ctrl+L`, inline `Cmd/Ctrl+Shift+K`, empty-notebook starter hero, one-click Fix with Agent) requires zero API keys by wiring local authenticated CLIs (Claude Code, Antigravity `agy`, Cursor, Codex, Gemini CLI, OpenCode) straight to `nimbo mcp`, or connects via HTTP to OpenAI-compatible, Ollama, or Anthropic gateways. Modes are **Agent**, **Plan** and **Ask** (the last two read-only); access is **Notebook**, **Workspace** or **Full Auto** (`agent.access`), which lifts every limit in every mode. Every operation goes through one command registry exposed as the `nimbo` CLI (`--json`) and the stdio MCP server (`nimbo mcp`, a curated core set by default; `--tools=all` opts into the full registry). Agent edits are marked for review, diff, or revert.
 - **Local-first**: Daemon listens strictly on `127.0.0.1` with constant-time workspace tokens and per-port `HttpOnly; SameSite=Strict` cookies. No account and no telemetry.
 
 ## Install & Quick Start
 
 ```sh
 # Try immediately
-npx nimbo
+npx @7sstudio/nimbo
 
 # Install globally
-npm i -g nimbo
+npm i -g @7sstudio/nimbo
 
 # Or install via Homebrew (macOS / Linux)
 brew install 7sStudio/nimbo/nimbo
