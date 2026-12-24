@@ -10,7 +10,7 @@ All notable changes to **nimbo** are documented in this file.
 - **Go back to before any message** in the agent chat: the clock on a message compares the notebook with how it was, and restores it. **Undo** on a turn now works long after the chat forgot what the turn changed.
 - History lives on your machine, outside the project, for 30 days or 100 MB a workspace (`history.keepDays`, `history.maxMegabytes`, `history.enabled`). Outputs are not kept, and the secrets in `.env` are kept as their names, not their values.
 - Agents and scripts have `nimbo history list`, `diff`, `restore`, `deleted-cells`, `deleted-notebooks` and `restore-notebook`, the first three also in the default MCP tools. No command lets an agent erase history, or change how long it is kept.
-- **Keep or undo an agent's edit change by change**, right in the code: the lines it removed show in red over the lines it added in green, each change with a check to keep it and an arrow to undo it (`Alt+Shift+Y`, `Alt+Shift+N` at the caret), and the same for the whole cell under its code. `Cmd/Ctrl+Z` takes an undone change back, and **Undo** in the chat still undoes the whole turn. Agents and scripts have `nimbo cell review-change`.
+- **Keep or undo an agent's edit change by change**, right in the code: the lines it removed show in red over the lines it added in green, each change with a check to keep it and an arrow to undo it (`Alt+Shift+Y`, `Alt+Shift+N` at the caret), and the same for the whole cell under its code. `Cmd/Ctrl+Z` takes an undone change back, with the changes still open left open, and **Undo** in the chat still undoes the whole turn. Agents and scripts have `nimbo cell review-change`.
 
 ### Improved
 
@@ -18,6 +18,14 @@ All notable changes to **nimbo** are documented in this file.
 
 ### Fixed
 
+- **OpenCode 2** answers in the chat, with its steps and its errors, needs no setup, and with Notebook access has nimbo's tools and nothing else.
+- **Notebook access is only offered where it is kept.** Antigravity, Cursor, Gemini and Grok can run commands and edit files whatever they are told, so the menu says Workspace for them.
+- **Connect Nimbo MCP** writes a command that a nimbo upgrade does not break, and is offered again when an earlier one did.
+- In the chat, **Keep** shows for the edits an agent made in the file itself, no longer accepts an edit made outside the chat since, and such an edit is listed for review.
+- **Undo** on a turn no longer says "kept" for a cell you already put back.
+- An agent that changes a cell's type as well as its code has both to review.
+- The inline prompt on a long selection opens at its first line and stays inside the notebook as you scroll.
+- **App Mode** shows the text of markdown cells folded in the notebook.
 - **Compare**, for a notebook that changed on disk and in the page, shows the code on both sides again; the cells were empty.
 
 ## [0.9.2]

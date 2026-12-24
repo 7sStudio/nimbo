@@ -329,7 +329,9 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   Undo takes back the agent's changes only, never what you wrote meanwhile. Select code and press `Cmd/Ctrl+Shift+K` to
   edit just those lines, or click **Fix with Agent** on a failing cell.
 - **Agent, Plan or Ask**, and how far it may go: **Notebook** (its cells), **Workspace** (your files too) or **Full
-  Auto** (everything, without asking, in every mode). Plan and Ask change nothing unless Full Auto is on.
+  Auto** (everything, without asking, in every mode). Plan and Ask change nothing unless Full Auto is on. Claude Code,
+  Codex, OpenCode 2 and HTTP endpoints can be held to the notebook; the other CLIs have a shell whatever they are told,
+  so the menu shows **Workspace** for them.
 - **Zero API keys required**: nimbo auto-detects local authenticated coding CLIs (**Claude Code**, **Antigravity CLI
   (`agy`)**, **Cursor CLI / Grok Build**, **Codex**, **Gemini CLI**, **OpenCode**) and wires them straight to
   `nimbo mcp`, or connects via HTTP to OpenAI-compatible / Ollama / corporate gateways and Anthropic endpoints.
