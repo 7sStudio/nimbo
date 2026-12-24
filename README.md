@@ -358,11 +358,10 @@ claude-code over MCP"` in `nimbo outputs` and HTML exports.
   **Cell History** in a cell's menu shows one cell alone.
 - In the chat, the clock on any message shows the notebook as it was **before that message**, to compare or go back to.
 - Agents have it as well (`nimbo history`, `history_list`, `history_diff`, `history_restore`): ask one to bring back the
-  cell you deleted yesterday. None of them can erase it.
+  cell you deleted yesterday. No command lets them erase it, and only you can change how long it is kept.
 - It stays on your machine, outside the project (`~/.local/share/nimbo/history`), so `git clean` or a fresh clone does not
   lose it and it is never shared with the folder. Versions go after 30 days, or past 100 MB a workspace, the oldest first
-  (`history.keepDays`, `history.maxMegabytes`, `history.enabled`). Outputs are not kept, and values from `.env` are never
-  written to it.
+  (`history.keepDays`, `history.maxMegabytes`, `history.enabled`, in your own settings). Outputs are not kept. A secret in `.env` is kept as its name, not its value, and one you move there from a cell is taken out of the older versions too; a value shorter than `secrets.minLength` (8) is not treated as a secret.
 
 <img alt="The History view lists a notebook's versions of the day: cells you added and deleted, what Claude was asked, an edit made by another program, each with its lines added and removed. One of Claude's versions is open beside it, the old code of a cell on the left and the new on the right. A deleted cell waits below the list." src="docs/assets/readme/local-history.png">
 

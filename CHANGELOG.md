@@ -8,8 +8,8 @@ All notable changes to **nimbo** are documented in this file.
 
 - **Local history**: nimbo keeps every version of a notebook by itself, with who made each one: you, an agent (and what it was asked) or another program. The new **History** view lists them by day, shows what each changed, and brings back the whole notebook, one cell, or a cell you deleted; a restore can be undone. Search finds code that is gone, **Cell History** is in every cell's menu, and Home has **Recently Deleted** notebooks.
 - **Go back to before any message** in the agent chat: the clock on a message compares the notebook with how it was, and restores it. **Undo** on a turn now works long after the chat forgot what the turn changed.
-- History lives on your machine, outside the project, for 30 days or 100 MB a workspace (`history.keepDays`, `history.maxMegabytes`, `history.enabled`). Outputs are not kept, and values from `.env` are never written to it.
-- Agents and scripts have `nimbo history list`, `diff`, `restore`, `deleted-cells`, `deleted-notebooks` and `restore-notebook`, the first three also in the default MCP tools. None can erase history.
+- History lives on your machine, outside the project, for 30 days or 100 MB a workspace (`history.keepDays`, `history.maxMegabytes`, `history.enabled`). Outputs are not kept, and the secrets in `.env` are kept as their names, not their values.
+- Agents and scripts have `nimbo history list`, `diff`, `restore`, `deleted-cells`, `deleted-notebooks` and `restore-notebook`, the first three also in the default MCP tools. No command lets an agent erase history, or change how long it is kept.
 - **Keep or undo an agent's edit change by change**, right in the code: the lines it removed show in red over the lines it added in green, each change with a check to keep it and an arrow to undo it (`Alt+Shift+Y`, `Alt+Shift+N` at the caret), and the same for the whole cell under its code. `Cmd/Ctrl+Z` takes an undone change back, and **Undo** in the chat still undoes the whole turn. Agents and scripts have `nimbo cell review-change`.
 
 ### Improved
