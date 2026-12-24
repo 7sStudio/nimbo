@@ -16,6 +16,7 @@ export const mutatingCommands = [
   "cell.move",
   "cell.patch",
   "cell.revert",
+  "cell.reviewChange",
   "cell.run",
   "cell.update",
   "examples.copy",
