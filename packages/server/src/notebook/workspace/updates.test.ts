@@ -55,7 +55,9 @@ describe("detectInstallMethod and upgradeCommandOf", () => {
       "npm",
     );
     expect(
-      detectInstallMethod(String.raw`C:\Users\dev\AppData\Roaming\npm\node_modules\nimbo\main.js`),
+      detectInstallMethod(
+        String.raw`C:\Users\dev\AppData\Roaming\npm\node_modules\@7sstudio\nimbo\main.js`,
+      ),
     ).toBe("npm");
     expect(
       detectInstallMethod("/Users/dev/.npm/_npx/abcdef/node_modules/@7sstudio/nimbo/dist/main.js"),
