@@ -2,7 +2,7 @@
 
 All notable changes to **nimbo** are documented in this file.
 
-## [Unreleased]
+## [0.9.2]
 
 ### Improved
 
@@ -11,7 +11,7 @@ All notable changes to **nimbo** are documented in this file.
 ### Fixed
 
 - **Codex** runs in a folder that is not a git repository, and takes the effort you pick the way its current version expects.
-- **Grok** gets the model you pick, runs Ask and Plan in its own read-only mode, and lists its current models.
+- **Grok** gets the model you pick, runs Ask and Plan in its own read-only mode, and lists its current models. In Agent mode it works without stopping to ask for approval, as Cursor and Gemini do.
 
 ## [0.9.1]
 
