@@ -17,6 +17,7 @@ type World = {
   readonly edit: (who: "you" | "claude" | "codex" | "file", ...cells: [string, string][]) => void;
   readonly versions: () => string[];
   readonly wrote: (number | null)[];
+  readonly failures: unknown[];
   enabled: boolean;
 };
 
@@ -44,6 +45,7 @@ async function world(run: (world: World) => void): Promise<void> {
     const notebook = store.add("a.nimbo.ts");
     let cells: readonly HistoryCell[] = [];
     const wrote: (number | null)[] = [];
+    const failures: unknown[] = [];
     const recorder = createRecorder(
       {
         store,
@@ -53,9 +55,7 @@ async function world(run: (world: World) => void): Promise<void> {
         timing: defaultTiming,
         enabled: () => made.enabled,
         wrote: (latest) => wrote.push(latest),
-        failed: (error) => {
-          throw error;
-        },
+        failed: (error) => failures.push(error),
       },
       null,
     );
@@ -63,6 +63,7 @@ async function world(run: (world: World) => void): Promise<void> {
       store,
       recorder,
       enabled: true,
+      failures,
       wrote,
       edit: (who, ...next) => {
         cells = next.map(([id, source]) => ({
@@ -237,6 +238,64 @@ describe("a chat turn", () => {
       expect(recorder.mark()).toBe(before);
     }));
 });
+
+it("turned off in the middle of a version, what came after is not taken for kept", () =>
+  world((made) => {
+    const { edit, recorder, store } = made;
+    edit("you", ["c_000001", "kept"]);
+    wait(1100);
+    made.enabled = false;
+    edit("you", ["c_000001", "not kept"]);
+    wait(1100);
+    made.enabled = true;
+    const before = recorder.mark();
+    expect(store.cells(before ?? 0).map((cell) => cell.source)).toEqual(["not kept"]);
+    expect(store.changes(before ?? 0)).toMatchObject([{ change: "edited" }]);
+  }));
+
+it("a write that failed is made up for by the next", () =>
+  world((made) => {
+    const { edit, recorder, store, versions } = made;
+    edit("you", ["c_000001", "a"]);
+    wait(1100);
+    const { write } = store;
+    Object.assign(store, {
+      write: () => {
+        throw new Error("the disk is full");
+      },
+    });
+    edit("you", ["c_000001", "a"], ["c_000002", "b"]);
+    wait(1100);
+    recorder.end();
+    Object.assign(store, { write });
+    expect(made.failures).toHaveLength(1);
+    const before = recorder.mark();
+    expect(store.cells(before ?? 0)).toHaveLength(2);
+    expect(versions()).toEqual(["user: a", "user: a|b"]);
+  }));
+
+it("a restore keeps what it replaces even when turned off, and does nothing when it cannot", () =>
+  world((made) => {
+    const { edit, recorder, store, versions } = made;
+    edit("you", ["c_000001", "old"]);
+    recorder.end();
+    made.enabled = false;
+    edit("you", ["c_000001", "work"]);
+    const before = recorder.restoring(1, () => {
+      edit("you", ["c_000001", "old"]);
+    });
+    expect(store.cells(before ?? 0).map((cell) => cell.source)).toEqual(["work"]);
+    expect(versions()).toEqual(["user: old", "user: work", "user: old"]);
+    edit("you", ["c_000001", "more work"]);
+    Object.assign(store, {
+      write: () => {
+        throw new Error("the disk is full");
+      },
+    });
+    let ran = false;
+    expect(recorder.restoring(1, () => (ran = true))).toBeNull();
+    expect(ran).toBe(false);
+  }));
 
 it("turned off keeps nothing, and turned on again keeps all there is", () =>
   world((made) => {

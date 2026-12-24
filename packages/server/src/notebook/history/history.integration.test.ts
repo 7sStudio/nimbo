@@ -1,7 +1,7 @@
 // Local history through a real daemon: what each client's changes leave, looking back, bringing back a notebook, a
 // cell, a deleted notebook, and the files and folders that move, go or break meanwhile.
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 
 import type { HistoryVersion } from "@jsnb/core";
 import {
@@ -230,6 +230,24 @@ describe("bringing back", () => {
       expect(await sources(daemon)).toEqual(["a", "b", "C"]);
     }));
 
+  it("a cell that only moved goes back to its place, and no other does", () =>
+    withDaemon(async (daemon) => {
+      await daemon.client.notebook.create({ path: notebook });
+      const { you } = people(daemon);
+      const add = async (source: string) =>
+        (await you.cell.add({ notebook, type: "server", source })).cell.id;
+      const [a, b] = [await add("a"), await add("b"), await add("c"), await add("d")];
+      const version = (await listOf(daemon))[0]?.id ?? 0;
+      await you.cell.move({ notebook, cell: a, after: null });
+      await you.cell.move({ notebook, cell: a, after: await add("e") });
+      await you.cell.update({ notebook, cell: b, source: "B" });
+      expect(await sources(daemon)).toEqual(["B", "c", "d", "e", "a"]);
+      await you.history.restore({ notebook, version, cells: [b] });
+      expect(await sources(daemon)).toEqual(["b", "c", "d", "e", "a"]);
+      expect((await you.history.restore({ notebook, version, cells: [a] })).changed).toEqual([a]);
+      expect(await sources(daemon)).toEqual(["a", "b", "c", "d", "e"]);
+    }));
+
   it("lists the deleted cells, each with the version that brings it back", () =>
     withDaemon(async (daemon) => {
       await daemon.client.notebook.create({ path: notebook });
@@ -446,12 +464,14 @@ describe("over restarts and files that move", () => {
       expect(await lines(daemon, notebook)).toEqual(["user edit +other"]);
       expect(await call(historyRestoreNotebook, { id: idOf(notebook) })).toEqual({
         path: "a-2.nimbo.ts",
+        masked: [],
       });
       expect(await readFile(ws.path("a-2.nimbo.ts"), "utf8")).toBe(text);
       await daemon.client.notebook.open({ path: "a-2.nimbo.ts" });
       expect(await lines(daemon, "a-2.nimbo.ts")).toEqual(["user edit +a"]);
       expect(await call(historyRestoreNotebook, { id: idOf("sub/b.jsnb") })).toEqual({
         path: "sub/b.jsnb",
+        masked: [],
       });
       await daemon.client.notebook.open({ path: "sub/b.jsnb" });
       expect(await sources(daemon, "sub/b.jsnb")).toEqual(["const b = 1;"]);
@@ -494,7 +514,32 @@ describe("over restarts and files that move", () => {
     }));
 });
 
+it("how long it is kept is the user's alone: no agent and no shared settings file shortens it", () =>
+  withDaemon(async (daemon) => {
+    const { you, agent } = people(daemon);
+    const cli = daemon.http({ client: "cli", agent: "codex" });
+    const days = { key: "history.keepDays", value: 1 } as const;
+    for (const client of [agent, cli])
+      await expect(client.settings.set({ ...days, scope: "user" })).rejects.toThrow(
+        /Only the user/u,
+      );
+    await expect(you.settings.set({ ...days, scope: "workspace" })).rejects.toMatchObject({
+      code: -32602,
+    });
+    await you.settings.set({ ...days, value: 60, scope: "user" });
+    expect((await you.settings.get({ key: days.key })).values[days.key]?.value).toBe(60);
+  }));
+
 describe("when history cannot be kept", () => {
+  it("a notebook that cannot be read is deleted all the same", () =>
+    withDaemon(async (daemon, ws) => {
+      await mkdir(ws.path("sub"));
+      await writeFile(ws.path("sub/locked.nimbo.ts"), "// %% server\n1\n");
+      await chmod(ws.path("sub/locked.nimbo.ts"), 0o000);
+      await daemon.client.notebook.delete({ path: "sub/locked.nimbo.ts" });
+      expect(existsSync(ws.path("sub/locked.nimbo.ts"))).toBe(false);
+    }));
+
   it("notebooks work as ever, and its commands say why", () =>
     withWorkspace(async (ws) => {
       await writeFile(ws.path("blocked"), ""); // a file where the folder would be
@@ -521,10 +566,10 @@ describe("when history cannot be kept", () => {
       const { you } = people(daemon);
       const { cell } = await you.cell.add({ notebook, type: "server", source: "one" });
       expect(await listOf(daemon)).toHaveLength(1);
-      await daemon.client.settings.set({ key: "history.enabled", value: false });
+      await daemon.client.settings.set({ key: "history.enabled", value: false, scope: "user" });
       await you.cell.update({ notebook, cell: cell.id, source: "two" });
       expect((await listOf(daemon)).map(line)).toEqual(["user edit +one"]);
-      await daemon.client.settings.set({ key: "history.enabled", value: true });
+      await daemon.client.settings.set({ key: "history.enabled", value: true, scope: "user" });
       await you.cell.update({ notebook, cell: cell.id, source: "three" });
       expect((await listOf(daemon)).map(line)).toEqual(["user edit ~three", "user edit +one"]);
       await unlink(ws.path(notebook)).catch(() => undefined);

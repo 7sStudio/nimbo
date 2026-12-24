@@ -98,6 +98,8 @@ const isStored = (stored: readonly StoredCell[], cells: readonly HistoryCell[]):
   });
 
 const hourMs = 3_600_000;
+/** How often `.env` is looked at for new secrets. */
+const secretsMs = 5000;
 
 export type History = ReturnType<typeof createHistory>;
 
@@ -134,6 +136,27 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
       if (dropped > 0) log.info({ dropped }, "local history let go of its oldest versions");
     });
   };
+
+  /** The `.env` whose secrets the kept code was last looked through for. */
+  let looked: string | undefined;
+  let looking = false;
+  /** A value typed into a cell, then moved to `.env`, is a secret from then on in the older versions too. A part of
+   * the texts at a time, so nothing waits for it. */
+  const hideNewSecrets = (): void => {
+    const now = JSON.stringify(options.secrets.values());
+    if (opened === undefined || looking || now === looked) return;
+    looked = now;
+    looking = true;
+    const step = (from: number): void => {
+      const next = quietly("hide the secrets new to .env", (store) => store.hideSecrets(from, 200));
+      if (next !== undefined && next !== null && !closed) setImmediate(step, next);
+      else looking = false;
+    };
+    step(0);
+  };
+  let closed = false;
+  const secretsTimer = setInterval(hideNewSecrets, secretsMs);
+  secretsTimer.unref();
   const timer = setInterval(prune, hourMs);
   timer.unref();
 
@@ -303,6 +326,7 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
   };
 
   prune();
+  hideNewSecrets();
 
   return {
     /** Records `session`'s changes from here on, first what changed in its file since history last saw it. */
@@ -311,8 +335,14 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
     /** A closed notebook's file is about to be deleted: history sees it once more. */
     deleting: async (ref: string, path: string): Promise<void> => {
       if (opened === undefined || !enabled()) return;
-      const read = await readNotebook(path);
-      if (read.kind === "missing") return;
+      const read = await readNotebook(path).catch((error: unknown) => {
+        log.warn(
+          { err: error, notebook: ref },
+          "a notebook is deleted that history could not read",
+        );
+        return undefined;
+      });
+      if (read?.kind !== "read") return;
       quietly("record the notebook before it was deleted", (store) => {
         catchUp(store, ref, loadDocument(read.text, ref, options.ids).records.map(historyCell));
       });
@@ -415,17 +445,25 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
       session: Session,
       input: { readonly version: number; readonly cells?: readonly CellId[] | undefined },
       editor: Editor,
-    ): Promise<Restored & { readonly version: number | null }> => {
+    ): Promise<Restored & { readonly version: number | null; readonly before: number }> => {
       const row = await rowNow(session.ref);
       const store = usable();
       const version = versionIn(row, input.version);
       const cells = store.cells(version.id);
-      const before = store.latest(version.notebook)?.id;
-      const done = grouped(session, { kind: "restore", from: version.id }, () =>
-        restoreCells(session, cells, input.cells, editor),
+      const now = session.context.cells.list().map(historyCell);
+      const moved = diffNotebooks(documentOf(cells), documentOf(now)).rows.flatMap((each) =>
+        each.moved === undefined || each.after === undefined ? [] : [each.after.id],
       );
+      let done: Restored = { changed: [], kept: [], masked: [] };
+      const recorder = recorders.get(session)?.recorder;
+      const before = recorder?.restoring(version.id, () => {
+        done = restoreCells(session, cells, input.cells, new Set(moved), editor);
+      });
+      // without the notebook as it is in history, a restore could lose it
+      if (before === undefined || before === null)
+        throw new HistoryUnavailable({ path: options.dir });
       const made = store.latest(version.notebook)?.id;
-      return { ...done, version: made === undefined || made === before ? null : made };
+      return { ...done, before, version: made === undefined || made === before ? null : made };
     },
 
     deletedCells: async (
@@ -474,8 +512,12 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
         })
         .sort((a, b) => b.at.localeCompare(a.at));
     },
-    /** Writes the deleted notebook `id` again, at `to` or where it was; answers the path it got. */
-    returnNotebook: async (id: number, to?: string): Promise<string> => {
+    /** Writes the deleted notebook `id` again, at `to` or where it was; answers the path it got, and the cells whose
+     * code is not whole. */
+    returnNotebook: async (
+      id: number,
+      to?: string,
+    ): Promise<{ readonly path: string; readonly masked: CellId[] }> => {
       const store = usable();
       const row = store.gone().find((each) => each.id === id);
       const last = row === undefined ? undefined : store.latest(row.id);
@@ -483,10 +525,10 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
         throw new InvalidParams({
           issues: [{ path: ["id"], message: "history has no deleted notebook with this id" }],
         });
-      const cells = store.cells(last.id).map(documentCell);
-      const path = await writeReturned(options.root, to ?? row.path, cells);
+      const cells = store.cells(last.id);
+      const path = await writeReturned(options.root, to ?? row.path, cells.map(documentCell));
       store.move(id, path, at());
-      return path;
+      return { path, masked: cells.filter((each) => each.form !== "whole").map(({ id }) => id) };
     },
 
     clear: async (notebook: string): Promise<void> => {
@@ -509,6 +551,8 @@ function createHistory(options: HistoryOptions, opened: HistoryStore | undefined
     },
 
     close: (): void => {
+      closed = true;
+      clearInterval(secretsTimer);
       clearInterval(timer);
       stopListening();
       for (const { recorder, stop } of recorders.values()) {

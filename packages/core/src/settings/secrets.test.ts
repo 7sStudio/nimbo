@@ -209,10 +209,11 @@ describe("noteProblem", () => {
 describe("the secrets settings", () => {
   const secretKeys = settingsKeys.filter((name) => name.startsWith("secrets."));
 
-  it("are every one user-only (alongside agent.access, agent.http.* and updates.mode)", () => {
+  it("are every one user-only (alongside history.*, agent.access, agent.http.* and updates.mode)", () => {
     const userOnlyKeys = settingsKeys.filter(
       (name) =>
         name.startsWith("secrets.") ||
+        name.startsWith("history.") ||
         name === "agent.access" ||
         name.startsWith("agent.http.") ||
         name === "updates.mode",

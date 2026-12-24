@@ -12177,7 +12177,7 @@
   },
   {
     "name": "history.restore",
-    "description": "Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history hides a secret in them.",
+    "description": "Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history has not their whole code; masked: back with *** for a secret.",
     "tags": {
       "mutating": true,
       "destructive": false,
@@ -12245,9 +12245,14 @@
               "type": "null"
             }
           ]
+        },
+        "before": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
         }
       },
-      "required": ["changed", "kept", "masked", "version"],
+      "required": ["changed", "kept", "masked", "version", "before"],
       "additionalProperties": false
     }
   },
@@ -12380,7 +12385,7 @@
   },
   {
     "name": "history.restoreNotebook",
-    "description": "Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there.",
+    "description": "Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there. masked names the cells with *** where a secret was, or empty when too large to keep.",
     "tags": {
       "mutating": true,
       "destructive": false,
@@ -12410,9 +12415,16 @@
       "properties": {
         "path": {
           "type": "string"
+        },
+        "masked": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^c_[0-9a-z]{6}$"
+          }
         }
       },
-      "required": ["path"],
+      "required": ["path", "masked"],
       "additionalProperties": false
     }
   },

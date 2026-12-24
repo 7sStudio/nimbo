@@ -89,16 +89,16 @@ function restoreText(output: unknown): string | undefined {
   const parsed = historyRestore.output.safeParse(output);
   if (!parsed.success) return undefined;
   const { changed, kept, masked, version } = parsed.data;
-  if (version === null && kept.length === 0)
+  const touched = [...changed, ...masked];
+  if (touched.length === 0 && kept.length === 0)
     return "Nothing to restore: the notebook is already so.\n";
+  const as = version === null ? "" : ` as version ${String(version)}`;
   return [
-    ...(version === null
-      ? []
-      : [`Restored as version ${String(version)}: ${[...changed, ...masked].join(" ")}\n`]),
+    ...(touched.length === 0 ? [] : [`Restored${as}: ${touched.join(" ")}\n`]),
     ...(masked.length === 0 ? [] : [`A secret in them is now ***: ${masked.join(" ")}\n`]),
     ...(kept.length === 0
       ? []
-      : [`Left as they are, history hides a secret in them: ${kept.join(" ")}\n`]),
+      : [`Left as they are, history has not their whole code: ${kept.join(" ")}\n`]),
   ].join("");
 }
 

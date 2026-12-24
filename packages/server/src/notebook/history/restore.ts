@@ -1,6 +1,6 @@
 // Bringing cells back as a version had them, through the session's own edits, so the kernel, the review marks, the
-// autosave and every follower see a restore as they see any change. A cell whose kept code has a secret masked, or was
-// too large to keep, stays as it is; deleted, it comes back with what was kept of it.
+// autosave and every follower see a restore as they see any change. A cell whose kept code has a secret masked stays as
+// it is, or deleted, comes back with *** in the secret's place; one too large to keep has nothing to come back with.
 import type { CellId } from "@jsnb/core";
 import { CellNotFound, textHash } from "@jsnb/core";
 
@@ -23,11 +23,12 @@ function placeOf(
   return null;
 }
 
-/** Puts the notebook, or its cells `only`, back to `cells`. */
+/** Puts the notebook, or its cells `only`, back to `cells`; `moved` are the cells that changed places since. */
 export function restoreCells(
   session: Session,
   cells: readonly StoredCell[],
   only: readonly CellId[] | undefined,
+  moved: ReadonlySet<CellId>,
   editor: Editor,
 ): Restored {
   const done: Restored = { changed: [], kept: [], masked: [] };
@@ -46,6 +47,10 @@ export function restoreCells(
     if (!chosen(cell.id)) return;
     const { id, type, source, title, manual } = cell;
     const now = records().get(id);
+    if (now === undefined && cell.form === "large") {
+      done.kept.push(id);
+      return;
+    }
     if (now === undefined) {
       const after = placeOf(cells, at, new Set(records().order()));
       session.add({ id, type, source, after }, editor);
@@ -56,6 +61,10 @@ export function restoreCells(
         );
       (cell.form === "whole" ? done.changed : done.masked).push(id);
       return;
+    }
+    if (only !== undefined && moved.has(id)) {
+      session.move(id, placeOf(cells, at, new Set(records().order())), editor);
+      done.changed.push(id);
     }
     const code = textHash(now.source) !== cell.stamp || now.type !== type;
     const named = now.meta.title !== title || (now.meta.manual === true) !== manual;
@@ -72,7 +81,7 @@ export function restoreCells(
       },
       editor,
     );
-    done.changed.push(id);
+    if (!done.changed.includes(id)) done.changed.push(id);
   });
   if (only === undefined) reorder(session, cells, editor, done);
   return done;

@@ -44,7 +44,7 @@ export const historyDiff = defineCommand({
 export const historyRestore = defineCommand({
   name: "history.restore",
   description:
-    "Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history hides a secret in them.",
+    "Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history has not their whole code; masked: back with *** for a secret.",
   input: z.object({
     notebook: NotebookRef,
     version,
@@ -56,6 +56,8 @@ export const historyRestore = defineCommand({
     masked: z.array(CellId),
     /** The version the restore made, null when it changed nothing. */
     version: version.nullable(),
+    /** The version that has the notebook as it was: restoring it undoes the restore. */
+    before: version,
   }),
   tags: { mutating: true, idempotent: true },
 });
@@ -79,9 +81,10 @@ export const historyDeletedNotebooks = defineCommand({
 export const historyRestoreNotebook = defineCommand({
   name: "history.restoreNotebook",
   description:
-    "Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there.",
+    "Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there. masked names the cells with *** where a secret was, or empty when too large to keep.",
   input: z.object({ id: z.number().int().positive(), to: NotebookRef.optional() }),
-  output: z.object({ path: z.string() }),
+  /** `masked`: the cells whose code did not come back whole. */
+  output: z.object({ path: z.string(), masked: z.array(CellId) }),
   tags: { mutating: true },
 });
 

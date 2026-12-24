@@ -182,6 +182,8 @@ it("undoes a turn the chat no longer has the notebook of, and leaves what you ch
     const done = await later.client.call(agentRevertTurn, { notebook, runId: turn.id });
     expect(done).toMatchObject({ kept: [d], reverted: 4 });
     expect(await sources(later)).toEqual(["a", "b\n2\n3", "c", "D, mine"]);
+    const [last] = (await later.client.history.list({ notebook })).versions;
+    expect(last).toMatchObject({ by: "user", kind: "undo" });
   }));
 
 it("keeps its versions when the chat is cleared", () =>

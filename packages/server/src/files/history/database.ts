@@ -52,6 +52,12 @@ CREATE INDEX change_cell ON change (cell, version);
 PRAGMA user_version = ${String(schemaVersion)};
 `;
 
+/** Whether a text is still used is asked at every write: without these each answer reads every version. */
+const indexes = `
+CREATE INDEX IF NOT EXISTS cell_text ON cell (text);
+CREATE INDEX IF NOT EXISTS change_text ON change (text);
+`;
+
 /** node:sqlite says once per process that it is experimental on the Node releases before it settled; a daemon's user has
  * no use for that line. */
 async function loadSqlite(): Promise<typeof Sqlite> {
@@ -129,6 +135,7 @@ function connect(sqlite: typeof Sqlite, path: string): Database {
     const version = numberOf(db.prepare("PRAGMA user_version").get()?.user_version);
     if (version > schemaVersion) throw new NewerHistory(path);
     if (version === 0) db.exec(`BEGIN; ${schema} COMMIT;`);
+    db.exec(indexes);
     return wrap(db);
   } catch (error) {
     db.close();

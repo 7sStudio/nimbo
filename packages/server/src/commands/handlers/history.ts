@@ -31,9 +31,9 @@ export function historyHandlers({ workspace }: Services): readonly Bound[] {
     })),
     bind(historyDeletedNotebooks, () => ({ notebooks: history.deletedNotebooks() })),
     bind(historyRestoreNotebook, async ({ id, to }) => {
-      const path = await history.returnNotebook(id, to);
+      const returned = await history.returnNotebook(id, to);
       await notebooks.listChanged();
-      return { path };
+      return returned;
     }),
     bind(historyClear, async ({ notebook }) => {
       await history.clear(notebook);

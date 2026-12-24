@@ -291,13 +291,13 @@ const history = (call: Caller) =>
     list: bind(call, historyList),
     /** Show what a version changed, or how it differs from the notebook now. Compared with the version before it, or with against now, with the notebook as it is: what restoring that version would undo. The hunks say what changed; content adds each cell's whole source. */
     diff: bind(call, historyDiff),
-    /** Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history hides a secret in them. */
+    /** Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history has not their whole code; masked: back with *** for a secret. */
     restore: bind(call, historyRestore),
     /** List the cells deleted from the notebook, the latest first. Each with its code and the last version that held it: history.restore with that version and the cell brings it back. */
     deletedCells: bind(call, historyDeletedCells),
     /** List the workspace's deleted notebooks that history still holds. The latest first, those deleted outside nimbo included. */
     deletedNotebooks: bindOptional(call, historyDeletedNotebooks, {}),
-    /** Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there. */
+    /** Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there. masked names the cells with *** where a secret was, or empty when too large to keep. */
     restoreNotebook: bind(call, historyRestoreNotebook),
   }) as const;
 

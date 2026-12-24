@@ -752,66 +752,70 @@ export function createAgentService(options: {
       const skipped: CellId[] = [];
       let reverted = 0;
 
-      // 1. Re-add cells deleted during this turn in their original order, preserving all non-lastEdit metadata.
-      for (let i = 0; i < checkpoint.beforeCells.length; i++) {
-        const entry = checkpoint.beforeCells[i];
-        if (entry === undefined || !deletedSet.has(entry.id) || currentIds.has(entry.id)) continue;
-        let after: CellId | null = null;
-        for (let j = i - 1; j >= 0; j--) {
-          const prev = checkpoint.beforeCells[j];
-          if (prev !== undefined && currentIds.has(prev.id)) {
-            after = prev.id;
-            break;
+      const undo = (): void => {
+        // 1. Re-add cells deleted during this turn in their original order, preserving all non-lastEdit metadata.
+        for (let i = 0; i < checkpoint.beforeCells.length; i++) {
+          const entry = checkpoint.beforeCells[i];
+          if (entry === undefined || !deletedSet.has(entry.id) || currentIds.has(entry.id))
+            continue;
+          let after: CellId | null = null;
+          for (let j = i - 1; j >= 0; j--) {
+            const prev = checkpoint.beforeCells[j];
+            if (prev !== undefined && currentIds.has(prev.id)) {
+              after = prev.id;
+              break;
+            }
           }
-        }
-        session.add({ id: entry.id, type: entry.type, source: entry.source, after }, editor);
-        const restMeta = Object.fromEntries(
-          Object.entries(entry.meta).filter(([key]) => key !== "lastEdit"),
-        );
-        if (Object.keys(restMeta).length > 0) {
-          session.update({ cell: entry.id, meta: restMeta }, editor);
-        }
-        currentIds.add(entry.id);
-        reverted += 1;
-      }
-
-      // 2. Restore cells edited during this turn only if unmodified since the turn ended.
-      const currentById = new Map(session.state().cells.map((c) => [c.id, c]));
-      for (const id of checkpoint.editedIds) {
-        const before = beforeById.get(id);
-        const current = currentById.get(id);
-        if (before === undefined || current === undefined) continue;
-        const stamp = afterStamps?.[id];
-        if (
-          before.redacted === true ||
-          (stamp !== undefined &&
-            (textHash(current.source) !== stamp.hash || current.type !== stamp.type))
-        ) {
-          skipped.push(id);
-          continue;
-        }
-        if (current.source !== before.source || current.type !== before.type) {
-          session.update({ cell: id, source: before.source, type: before.type }, editor);
+          session.add({ id: entry.id, type: entry.type, source: entry.source, after }, editor);
+          const restMeta = Object.fromEntries(
+            Object.entries(entry.meta).filter(([key]) => key !== "lastEdit"),
+          );
+          if (Object.keys(restMeta).length > 0) {
+            session.update({ cell: entry.id, meta: restMeta }, editor);
+          }
+          currentIds.add(entry.id);
           reverted += 1;
         }
-      }
 
-      // 3. Delete cells added during this turn only if unmodified since the turn ended.
-      for (const id of checkpoint.addedIds) {
-        const current = currentById.get(id);
-        if (!currentIds.has(id) || current === undefined) continue;
-        const stamp = afterStamps?.[id];
-        if (
-          stamp !== undefined &&
-          (textHash(current.source) !== stamp.hash || current.type !== stamp.type)
-        ) {
-          skipped.push(id);
-          continue;
+        // 2. Restore cells edited during this turn only if unmodified since the turn ended.
+        const currentById = new Map(session.state().cells.map((c) => [c.id, c]));
+        for (const id of checkpoint.editedIds) {
+          const before = beforeById.get(id);
+          const current = currentById.get(id);
+          if (before === undefined || current === undefined) continue;
+          const stamp = afterStamps?.[id];
+          if (
+            before.redacted === true ||
+            (stamp !== undefined &&
+              (textHash(current.source) !== stamp.hash || current.type !== stamp.type))
+          ) {
+            skipped.push(id);
+            continue;
+          }
+          if (current.source !== before.source || current.type !== before.type) {
+            session.update({ cell: id, source: before.source, type: before.type }, editor);
+            reverted += 1;
+          }
         }
-        session.remove(id, editor);
-        currentIds.delete(id);
-        reverted += 1;
-      }
+
+        // 3. Delete cells added during this turn only if unmodified since the turn ended.
+        for (const id of checkpoint.addedIds) {
+          const current = currentById.get(id);
+          if (!currentIds.has(id) || current === undefined) continue;
+          const stamp = afterStamps?.[id];
+          if (
+            stamp !== undefined &&
+            (textHash(current.source) !== stamp.hash || current.type !== stamp.type)
+          ) {
+            skipped.push(id);
+            continue;
+          }
+          session.remove(id, editor);
+          currentIds.delete(id);
+          reverted += 1;
+        }
+      };
+      options.workspace.history.grouped(session, { kind: "undo" }, undo);
 
       if (skipped.length > 0) {
         options.log.warn(

@@ -10,6 +10,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { openPlace } from "./place.js";
+import type { Secrets } from "./secretText.js";
 import { withoutSecrets, withSecrets } from "./secretText.js";
 import type { HistoryCell, HistoryStore } from "./store.js";
 import { createStore } from "./store.js";
@@ -26,7 +27,11 @@ const cell = (id: string, source: string, more: Partial<HistoryCell> = {}): Hist
 const noSecrets = { redact: (text: string) => text, values: () => ({}) };
 const user = { by: "user" } as const;
 
-async function storeOf(ws: Workspace, root: string, secrets = noSecrets): Promise<HistoryStore> {
+async function storeOf(
+  ws: Workspace,
+  root: string,
+  secrets: Secrets = noSecrets,
+): Promise<HistoryStore> {
   const jsnbDir = join(root, ".nimbo");
   await mkdir(jsnbDir, { recursive: true });
   return createStore(
@@ -319,6 +324,40 @@ describe("what history keeps", () => {
         expect((await readFile(ws.path("history", file))).includes(needle)).toBe(false);
     }));
 });
+
+it("a secret that .env gets later leaves the versions that had it typed in, which still come back", () =>
+  withWorkspace(async (ws) => {
+    await mkdir(ws.path("project"));
+    const token = "tok-typed-before-env";
+    let env: Record<string, string> = {};
+    const secrets = {
+      values: () => env,
+      redact: (text: string) => (env.TOKEN === undefined ? text : text.replaceAll(token, "***")),
+    };
+    const store = await storeOf(ws, ws.path("project"), secrets);
+    const notebook = store.add("a.nimbo.ts");
+    const write = (source: string, before: string | null) =>
+      store.write(notebook, {
+        at: "2026-01-01T00:00:00.000Z",
+        kind: "edit",
+        author: { by: "agent", prompt: `use ${token}` },
+        cells: [cell("c_000001", source)],
+        before: before === null ? null : [cell("c_000001", before)],
+      });
+    const sources = Array.from({ length: 7 }, (_, n) => `// ${token}\nv${String(n)}`);
+    const ids = sources.map((source, n) => write(source, sources[n - 1] ?? null));
+    env = { TOKEN: token };
+    write(sources[2] ?? "", null); // the same code, kept without it already
+    for (let from: number | null = 0; from !== null;) from = store.hideSecrets(from, 3);
+    expect(ids.map((id) => store.cells(id)[0]?.source)).toEqual(sources);
+    expect(store.list(notebook, { limit: 9 }).map((each) => each.author.prompt)).toEqual(
+      Array.from({ length: 8 }, () => "use ***"),
+    );
+    store.erase(store.add("other"));
+    store.close();
+    for (const file of await readdir(ws.path("history")))
+      expect((await readFile(ws.path("history", file))).includes(token)).toBe(false);
+  }));
 
 describe("secrets", () => {
   const values = { TOKEN: "tok-1234567890", LONGER: "tok-1234567890-more", OLD: "" };

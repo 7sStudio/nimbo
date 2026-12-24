@@ -49,6 +49,8 @@ type Open = {
   readonly startedAt: number;
   touchedAt: number;
   id: number | null;
+  /** The cells last written under `id`. */
+  held: readonly HistoryCell[] | null;
 };
 
 const editing: Group = { kind: "edit" };
@@ -72,12 +74,15 @@ export function createRecorder(options: RecorderOptions, known: readonly History
   let turn: Turn | undefined;
   let group = editing;
   let soon: ReturnType<typeof setTimeout> | undefined;
+  /** A restore is under way: what it replaces is kept even with history off. */
+  let restoring = false;
+  const keeps = (): boolean => restoring || options.enabled();
 
   const write = (): void => {
     clearTimeout(soon);
     if (!dirty || open === undefined) return;
     dirty = false;
-    if (!options.enabled()) return;
+    if (!keeps()) return;
     try {
       const notebook = options.notebook();
       const was = open.id;
@@ -85,6 +90,7 @@ export function createRecorder(options: RecorderOptions, known: readonly History
         // back to where the version started: there is nothing to tell
         if (was !== null) store.drop(was);
         open.id = null;
+        open.held = null;
       } else {
         const input = {
           at: new Date(open.touchedAt).toISOString(),
@@ -95,6 +101,7 @@ export function createRecorder(options: RecorderOptions, known: readonly History
           before: ended,
         };
         open.id = store.write(notebook, input, was ?? undefined);
+        open.held = current;
       }
       options.wrote(store.latest(notebook)?.id ?? null);
     } catch (error) {
@@ -106,8 +113,32 @@ export function createRecorder(options: RecorderOptions, known: readonly History
   const end = (): void => {
     write();
     if (open === undefined) return;
-    if (open.id !== null) ended = current;
+    ended = open.held ?? ended; // a change that could not be written is told with the next one
     open = undefined;
+  };
+
+  /** Ends the version under way; answers the version that holds the notebook as it is, made when there is none. */
+  const mark = (): number | null => {
+    end();
+    if (!keeps()) return null;
+    try {
+      const notebook = options.notebook();
+      const latest = store.latest(notebook);
+      if (latest !== undefined && ended !== null && sameCells(ended, current)) return latest.id;
+      const id = store.write(notebook, {
+        at: options.now().toISOString(),
+        kind: ended === null ? "first" : "edit",
+        author: { by: "user" },
+        cells: current,
+        before: ended,
+      });
+      ended = current;
+      options.wrote(id);
+      return id;
+    } catch (error) {
+      options.failed(error);
+      return null;
+    }
   };
 
   const authorOf = (editor: Editor): Author => {
@@ -137,6 +168,18 @@ export function createRecorder(options: RecorderOptions, known: readonly History
       at - open.startedAt > timing.spanMs ||
       loses(next));
 
+  /** Makes `work`'s changes one version of its own that reads as `as`. */
+  const grouped = <T>(as: Group, work: () => T): T => {
+    end();
+    group = as;
+    try {
+      return work();
+    } finally {
+      end();
+      group = editing;
+    }
+  };
+
   return {
     /** `editor` changed the notebook. */
     touch: (editor: Editor): void => {
@@ -145,7 +188,7 @@ export function createRecorder(options: RecorderOptions, known: readonly History
       const at = options.now().getTime();
       const author = authorOf(editor);
       if (over(at, author, next)) end();
-      open ??= { author, group, startedAt: at, touchedAt: at, id: null };
+      open ??= { author, group, startedAt: at, touchedAt: at, id: null, held: null };
       open.touchedAt = at;
       current = next;
       if (!dirty) dirtySince = at;
@@ -162,29 +205,7 @@ export function createRecorder(options: RecorderOptions, known: readonly History
     /** Writes what there is; the version goes on. */
     write,
     end,
-    /** Ends the version under way; answers the version that holds the notebook as it is, made when there is none. */
-    mark: (): number | null => {
-      end();
-      if (!options.enabled()) return null;
-      try {
-        const notebook = options.notebook();
-        const latest = store.latest(notebook);
-        if (latest !== undefined && ended !== null && sameCells(ended, current)) return latest.id;
-        const id = store.write(notebook, {
-          at: options.now().toISOString(),
-          kind: ended === null ? "first" : "edit",
-          author: { by: "user" },
-          cells: current,
-          before: ended,
-        });
-        ended = current;
-        options.wrote(id);
-        return id;
-      } catch (error) {
-        options.failed(error);
-        return null;
-      }
-    },
+    mark,
     /** The agent's changes from here on are `next`'s, until the answer is called; once another turn began, it does
      * nothing: a turn stopped by a reset may settle after the next one started. */
     turn: (next: Turn): (() => void) => {
@@ -196,15 +217,17 @@ export function createRecorder(options: RecorderOptions, known: readonly History
         turn = undefined;
       };
     },
-    /** Makes `work`'s changes one version of its own that reads as `as`. */
-    grouped: <T>(as: Group, work: () => T): T => {
-      end();
-      group = as;
+    grouped,
+    /** Runs `work`, which brings version `from` back, once a version holds the notebook as it is, with history off too;
+     * answers that version, or null, `work` not run, when there can be none. */
+    restoring: (from: number, work: () => void): number | null => {
+      restoring = true;
       try {
-        return work();
+        const before = mark();
+        if (before !== null) grouped({ kind: "restore", from }, work);
+        return before;
       } finally {
-        end();
-        group = editing;
+        restoring = false;
       }
     },
     /** The history was erased: what there is now is where it starts again. */

@@ -74,6 +74,11 @@ const int = (value: SQLOutputValue | undefined): number => Number(value ?? 0);
 const optional = (value: SQLOutputValue | undefined): string | undefined =>
   typeof value === "string" ? value : undefined;
 
+const keyOf = (form: number, stamp: string, kept: string): Buffer =>
+  createHash("sha256")
+    .update(`${String(form)}${stamp}${kept}`)
+    .digest();
+
 const inflate = (body: SQLOutputValue | undefined): string =>
   body instanceof Uint8Array ? inflateRawSync(body).toString("utf8") : "";
 
@@ -140,9 +145,7 @@ export function createStore(
     const stamp = textHash(source);
     const form = source.length > maxText ? large : 0;
     const kept = form === large ? "" : withoutSecrets(source, secrets).body;
-    const key = createHash("sha256")
-      .update(`${String(form)}${stamp}${kept}`)
-      .digest();
+    const key = keyOf(form, stamp, kept);
     const known = db.get("SELECT id FROM text WHERE key = ?", key);
     if (known !== undefined) return int(known.id);
     return db.run(
@@ -152,6 +155,36 @@ export function createStore(
       form,
       deflateRawSync(kept),
     );
+  };
+
+  const hideInText = (row: Row): void => {
+    const body = inflate(row.body);
+    if (redact(body) === body) return;
+    const [stamp, form, id] = [str(row.stamp), int(row.form), int(row.id)];
+    const text = withSecrets(body, stamp, secrets.values());
+    const kept = text.whole ? withoutSecrets(text.source, secrets).body : redact(body);
+    const key = keyOf(form, stamp, kept);
+    const known = db.get("SELECT id FROM text WHERE key = ? AND id <> ?", key, id);
+    if (known === undefined) {
+      db.run("UPDATE text SET key = ?, body = ? WHERE id = ?", key, deflateRawSync(kept), id);
+      return;
+    }
+    db.run("UPDATE cell SET text = ? WHERE text = ?", int(known.id), id);
+    db.run("UPDATE change SET text = ? WHERE text = ?", int(known.id), id);
+    db.run("DELETE FROM text WHERE id = ?", id);
+  };
+
+  const hideInWords = (): void => {
+    for (const row of db.all("SELECT DISTINCT name FROM change")) {
+      const name = str(row.name);
+      if (redact(name) !== name)
+        db.run("UPDATE change SET name = ? WHERE name = ?", redact(name), name);
+    }
+    for (const row of db.all("SELECT DISTINCT prompt FROM version WHERE prompt IS NOT NULL")) {
+      const prompt = str(row.prompt);
+      if (redact(prompt) !== prompt)
+        db.run("UPDATE version SET prompt = ? WHERE prompt = ?", redact(prompt), prompt);
+    }
   };
 
   const dropUnused = (ids: Iterable<number>): void => {
@@ -452,7 +485,8 @@ export function createStore(
         dropVersionRows(replaces);
         db.run("UPDATE version SET at = ?, moved = ? WHERE id = ?", input.at, moved, replaces);
         writeCells(replaces, input);
-        dropUnused(old);
+        const now = textsOf(replaces);
+        dropUnused([...old].filter((id) => !now.has(id)));
         return replaces;
       }),
     /** Takes a version away: what it changed is back as it was. */
@@ -504,6 +538,19 @@ export function createStore(
       db.shrink();
       return dropped;
     },
+    /** Takes the secrets `.env` holds now out of `count` texts after `from`, and with the first of them out of the
+     * names and prompts; answers where to go on, null at the end. */
+    hideSecrets: (from: number, count: number): number | null =>
+      db.atomic(() => {
+        if (from === 0) hideInWords();
+        const rows = db.all(
+          "SELECT id, stamp, form, body FROM text WHERE id > ? ORDER BY id LIMIT ?",
+          from,
+          count,
+        );
+        for (const row of rows) hideInText(row);
+        return rows.length < count ? null : int(rows.at(-1)?.id);
+      }),
     size: () => db.size(),
     close: () => {
       db.close();
