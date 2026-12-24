@@ -80,7 +80,6 @@ function measureFloating(): void {
     return;
   }
   const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
   const maxW = Math.min(
     MAX_FLOATING_WIDTH,
     Math.max(MIN_FLOATING_WIDTH, viewportWidth - EDGE_MARGIN * 2),

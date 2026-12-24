@@ -50,9 +50,11 @@ const label = computed(() =>
     ? providerName.value
     : (props.models.find((each) => each.id === props.model)?.label ?? props.model),
 );
-/** "Claude Opus" beside Claude's own mark is "Opus". */
+/** Beside the provider's own mark, "Claude Opus" is "Opus" and "Claude Code" is "Claude". */
 const shortLabel = computed(() =>
-  props.model === null ? label.value : label.value.replace(/^(?:Claude|Gemini) (?=\S)/u, ""),
+  props.model === null
+    ? label.value.replace(/ (?:Code|CLI)$/u, "")
+    : label.value.replace(/^(?:Claude|Gemini) (?=\S)/u, ""),
 );
 const options = computed<readonly Option[]>(() => [
   { id: "", label: props.defaultModelLabel },
@@ -90,7 +92,10 @@ const pickProvider = (value: unknown) => {
           class="ui:shrink-0 ui:block-3 ui:inline-3"
         />
         <span class="ui:truncate">{{ shortLabel }}</span>
-        <ChevronDown class="ui:shrink-0 ui:opacity-60 ui:block-3 ui:inline-3" aria-hidden="true" />
+        <ChevronDown
+          class="ui:shrink-0 ui:opacity-60 ui:block-2.5 ui:inline-2.5"
+          aria-hidden="true"
+        />
       </button>
     </DropdownMenuTrigger>
 

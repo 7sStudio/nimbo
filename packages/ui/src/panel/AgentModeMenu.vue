@@ -54,7 +54,7 @@ const hint = "ui:ps-6 ui:text-tiny ui:tracking-normal";
 const full = computed(() => props.access === "full");
 /** An agent that needs its shell has at least the workspace. */
 const shownAccess = computed(() =>
-  props.needsShell === true && props.access === "notebook" ? "workspace" : props.access,
+  props.needsShell && props.access === "notebook" ? "workspace" : props.access,
 );
 const active = computed(() => modes.find((each) => each.id === props.mode) ?? modes[0]);
 
@@ -85,7 +85,10 @@ const pickAccess = (value: unknown) => {
           aria-hidden="true"
         />
         <span>{{ active.label }}</span>
-        <ChevronDown class="ui:shrink-0 ui:opacity-60 ui:block-3 ui:inline-3" aria-hidden="true" />
+        <ChevronDown
+          class="ui:shrink-0 ui:opacity-60 ui:block-2.5 ui:inline-2.5"
+          aria-hidden="true"
+        />
       </button>
     </DropdownMenuTrigger>
 
@@ -112,10 +115,10 @@ const pickAccess = (value: unknown) => {
             aria-hidden="true"
           />
           {{ each.label }}
-          <DropdownMenuShortcut :class="hint" v-if="each.id !== 'agent' && !full"
+          <DropdownMenuShortcut v-if="each.id !== 'agent' && !full" :class="hint"
             >read-only</DropdownMenuShortcut
           >
-          <DropdownMenuShortcut :class="hint" v-else-if="each.id === 'agent'"
+          <DropdownMenuShortcut v-else-if="each.id === 'agent'" :class="hint"
             >Shift Tab</DropdownMenuShortcut
           >
         </DropdownMenuRadioItem>
