@@ -5,6 +5,9 @@ import { extname, resolve } from "node:path";
 import type { SQLInputValue } from "node:sqlite";
 import { DatabaseSync } from "node:sqlite";
 
+/** A column keeps the name its data gives it, whatever its characters. */
+const quoteColumn = (name: string): string => `"${name.replaceAll('"', '""')}"`;
+
 type SqlRow = Record<string, unknown>;
 
 export type SqlFunction = {
@@ -193,13 +196,13 @@ export function createSql(cwd: string): SqlFunction {
     }
     const defs = cols.map((col) => {
       const sample = records.slice(0, 200).map((r) => r[col]);
-      return `${quoteId(col)} ${columnType(sample)}`;
+      return `${quoteColumn(col)} ${columnType(sample)}`;
     });
     const database = db();
     database.exec(`DROP TABLE IF EXISTS ${quoted}; CREATE TABLE ${quoted} (${defs.join(", ")});`);
     const placeholders = cols.map(() => "?").join(", ");
     const insert = database.prepare(
-      `INSERT INTO ${quoted} (${cols.map(quoteId).join(", ")}) VALUES (${placeholders})`,
+      `INSERT INTO ${quoted} (${cols.map(quoteColumn).join(", ")}) VALUES (${placeholders})`,
     );
     database.exec("BEGIN");
     try {
@@ -214,6 +217,20 @@ export function createSql(cwd: string): SqlFunction {
 
   const load = (table: string, filePath: string) => {
     const full = resolve(cwd, filePath);
+    if (/\.(?:sqlite3?|db)$/iu.test(full)) {
+      const file = new DatabaseSync(full, { readOnly: true });
+      try {
+        return from(
+          table,
+          file
+            .prepare(`SELECT * FROM ${quoteId(table)}`)
+            .all()
+            .map(toPlainRow),
+        );
+      } finally {
+        file.close();
+      }
+    }
     const raw = readFileSync(full, "utf8");
     const ext = extname(full).toLowerCase();
     if (ext === ".csv") return from(table, parseDelimited(raw, ","));

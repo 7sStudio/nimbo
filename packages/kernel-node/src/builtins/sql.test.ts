@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -20,6 +21,18 @@ function tempDir(): string {
 }
 
 describe("createSql queries", () => {
+  it("keeps any column name, and loads a table of a SQLite file", () => {
+    const sql = createSql(process.cwd());
+    sql.from("people", [{ "first name": "Ada", 'a "b"': 1 }]);
+    expect(sql`SELECT "first name" FROM people`).toEqual([{ "first name": "Ada" }]);
+
+    const dir = tempDir();
+    const file = new DatabaseSync(join(dir, "shop.sqlite"));
+    file.exec("CREATE TABLE orders (id INTEGER); INSERT INTO orders VALUES (7)");
+    file.close();
+    expect(createSql(dir).load("orders", "shop.sqlite")).toEqual({ table: "orders", rows: 1 });
+  });
+
   it("uses StatementSync.columns() so commented SELECTs return rows and 'returning' string literals run as writes", () => {
     const sql = createSql(tempDir());
     sql.exec("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT)");
