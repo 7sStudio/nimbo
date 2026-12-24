@@ -1,5 +1,6 @@
 <!-- KernelLogTab: the bottom panel's Kernel log tab: the log file's path with Copy path and Refresh, then its last lines from kernel.log, mono and scrollable with the last ones in view, a note when earlier lines are not shown, "Could not read the log" when the daemon refused. Read when the tab opens and on Refresh. -->
 <script setup lang="ts">
+import { Copy, RefreshCw } from "@lucide/vue";
 import { nextTick, ref } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
@@ -8,8 +9,8 @@ import { useNotebookStore } from "../store/notebook";
 import { useUiStore } from "../store/ui";
 import type { KernelLog } from "./kernelLog";
 import { kernelLogOf } from "./kernelLog";
-import { wordButton } from "./rows";
 import { whenStarted } from "./whenStarted";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const dispatcher = useDispatcher();
 const ui = useUiStore();
@@ -36,10 +37,16 @@ whenStarted(useNotebookStore(), read);
           class="ui:ellipsis ui:font-mono ui:text-tiny ui:text-muted ui:min-inline-0"
           >{{ log.path }}</code
         >
-        <button type="button" :class="wordButton" @click="copyText(ui, log.path, 'the path')">
-          Copy path
-        </button>
-        <button type="button" :class="wordButton" @click="read">Refresh</button>
+        <IconButton
+          label="Copy Path"
+          class="ui:block-6 ui:inline-6"
+          @click="copyText(ui, log.path, 'the path')"
+        >
+          <Copy class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </IconButton>
+        <IconButton label="Refresh" class="ui:block-6 ui:inline-6" @click="read">
+          <RefreshCw class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </IconButton>
         <span v-if="log.truncated" class="ui:text-tiny ui:text-muted">Earlier lines not shown</span>
       </div>
       <pre

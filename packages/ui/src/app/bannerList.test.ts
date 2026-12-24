@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BannerFacts } from "./bannerList.js";
 import { bannersOf } from "./bannerList.js";
+import { noticeIcon } from "./noticeIcons.js";
 
 const calm: BannerFacts = {
   kernelExit: null,
@@ -137,5 +138,22 @@ describe("a notebook another client closed", () => {
       expect(lost?.text).toContain("no longer answers");
       expect(lost?.text).not.toContain("follows");
     }
+  });
+
+  it("gives every button an icon", () => {
+    const banners = [
+      { kernelExit: "" },
+      { save: "failed" },
+      { save: "conflict" },
+      { closed: true },
+      { stopped: true },
+      { connection: "viewOnly" },
+      { installing: { names: ["a"], line: null, action: "add" } },
+    ].flatMap((facts) => bannersOf({ ...calm, ...(facts as Partial<BannerFacts>) }));
+    const bare = banners
+      .flatMap((banner) => banner.actions)
+      .filter((action) => noticeIcon(action) === undefined)
+      .map((action) => action.label);
+    expect(bare).toEqual([]);
   });
 });

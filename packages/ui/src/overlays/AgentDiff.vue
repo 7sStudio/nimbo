@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import type { DiffLine } from "@jsnb/core";
 import { lineDiff } from "@jsnb/core";
+import { Check, Undo2 } from "@lucide/vue";
 import { computed, watch } from "vue";
 
 import { linesOf, overOf, pendingEdit, whenOf, whoOf } from "../cells/agentEdit";
@@ -92,8 +93,12 @@ function act(id: string): void {
     </div>
     <template #footer>
       <template v-if="writes">
-        <Button @click="act('ui.cell.revert')">Undo</Button>
-        <Button @click="act('cell.markReviewed')">Keep</Button>
+        <Button @click="act('ui.cell.revert')"
+          ><Undo2 class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />Undo</Button
+        >
+        <Button @click="act('cell.markReviewed')"
+          ><Check class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />Keep</Button
+        >
       </template>
       <Button @click="ui.overlay = null">Close</Button>
     </template>

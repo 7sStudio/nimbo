@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import type { SecretInfo } from "@jsnb/core";
 import { isLiveKey, secretNamePattern, secretNoteMax } from "@jsnb/core";
-import { Copy, Info, Plus, TriangleAlert } from "@lucide/vue";
+import { Check, Copy, Info, Pencil, Plus, TriangleAlert } from "@lucide/vue";
 import { computed, nextTick, ref, watch } from "vue";
 
 import { runsOff } from "../app/useShell";
@@ -21,7 +21,7 @@ import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import type { SecretFlagChange } from "../store/workspace";
 import { useWorkspaceStore } from "../store/workspace";
-import { note, rowAction, rowEnd, wordButton } from "./rows";
+import { note, rowAction, rowEnd } from "./rows";
 import { readersOf } from "./secretUses";
 import { envExpression, publicEnvName, usage } from "./usage";
 import { whenStarted } from "./whenStarted";
@@ -230,15 +230,9 @@ const checkLabel =
         </TooltipContent>
       </Tooltip>
       <span class="ui:flex-1" />
-      <button
-        type="button"
-        aria-label="Add secret"
-        :class="[wordButton, 'ui:bg-sheet']"
-        :disabled="off"
-        @click="open()"
-      >
-        <Plus class="ui:block-3 ui:inline-3" aria-hidden="true" />Add
-      </button>
+      <IconButton label="Add Secret" :disabled="off" class="ui:block-6 ui:inline-6" @click="open()">
+        <Plus class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      </IconButton>
     </div>
 
     <p
@@ -291,16 +285,15 @@ const checkLabel =
           class="ui:absolute ui:inset-e-1 ui:flex ui:items-center ui:gap-0.5 ui:rounded-control ui:bg-sheet ui:ps-1"
           :class="rowAction"
         >
-          <button
+          <IconButton
             v-if="secret.pending.length > 0"
-            type="button"
-            :aria-label="`Accept ${secret.pending.join(' and ')} for ${secret.name}`"
-            :class="[wordButton, 'ui:text-accent-text']"
+            :label="`Accept ${secret.pending.join(' and ')} for ${secret.name}`"
+            class="ui:text-accent-text ui:block-5 ui:inline-5"
             :disabled="off"
             @click="accept(secret)"
           >
-            Accept
-          </button>
+            <Check class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          </IconButton>
           <IconButton
             label="Copy as Code"
             :detail="secret.client ? 'Server and Client Cells' : 'Server Cells'"
@@ -309,15 +302,14 @@ const checkLabel =
             @click="copy(secret.name)"
             ><Copy class="ui:block-3 ui:inline-3" aria-hidden="true"
           /></IconButton>
-          <button
-            type="button"
-            :aria-label="`Edit ${secret.name}`"
-            :class="wordButton"
+          <IconButton
+            :label="`Edit ${secret.name}`"
             :disabled="off"
+            class="ui:block-5 ui:inline-5"
             @click="open(secret)"
           >
-            Edit
-          </button>
+            <Pencil class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          </IconButton>
         </span>
       </li>
     </ul>

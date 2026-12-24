@@ -2,7 +2,7 @@
      chat's own turns are kept or undone on their turn. -->
 <script setup lang="ts">
 import type { CellId } from "@jsnb/core";
-import { Check, FileDiff, Undo2 } from "@lucide/vue";
+import { Check, FileDiff, ListFilter, Undo2 } from "@lucide/vue";
 import { computed } from "vue";
 
 import { plural } from "../../app/models";
@@ -12,7 +12,7 @@ import { useDispatcher } from "../../commands/dispatch";
 import IconButton from "../../primitives/icon-button/IconButton.vue";
 import { useNotebookStore } from "../../store/notebook";
 import { useUiStore } from "../../store/ui";
-import { rowAction, rowButton, wordButton } from "../rows";
+import { rowAction, rowButton } from "../rows";
 
 /** The cells the chat's turns already offer to keep or undo. */
 const props = defineProps<{ inTurns: ReadonlySet<CellId> }>();
@@ -59,14 +59,15 @@ function act(cell: string, id: string): void {
   >
     <div class="ui:flex ui:items-center ui:gap-2 ui:px-0.5 ui:block-7">
       <span class="ui:font-semibold">{{ plural(rows.length, "edit") }} to review</span>
-      <button
-        type="button"
-        :aria-pressed="ui.filter === 'agentEdits'"
-        :class="[wordButton, 'ui:ms-auto ui:aria-pressed:bg-sheet']"
+      <IconButton
+        label="Show Only These"
+        side="top"
+        :pressed="ui.filter === 'agentEdits'"
+        class="ui:ms-auto ui:block-6 ui:inline-6 ui:aria-pressed:bg-sheet"
         @click="dispatcher.dispatch('ui.filter.agentEdits')"
       >
-        Show only these
-      </button>
+        <ListFilter class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      </IconButton>
     </div>
     <ul aria-label="Agent edits to review" class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0">
       <li

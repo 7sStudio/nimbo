@@ -1,7 +1,7 @@
 <!-- PackagesSection: npm package search (300ms debounced, immediate on Enter, monotonic sequence guard) and the workspace's installed packages. Multiple names, a version, a path or a URL install directly; a failed search or a registry without search explains why and falls back to Enter installing the exact name. Progress lines show during add/remove, missing packages from failed runs offer Install, and each installed row offers Copy Import and Remove. -->
 <script setup lang="ts">
 import { isPackageQuery } from "@jsnb/core";
-import { Copy, Info, LoaderCircle, Search, X } from "@lucide/vue";
+import { Copy, Download, Info, LoaderCircle, Search, Trash2, X } from "@lucide/vue";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 
 import { runsOff } from "../app/useShell";
@@ -20,7 +20,7 @@ import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
 import type { SearchAnswer } from "../store/workspace";
 import { shownName as shown, useWorkspaceStore } from "../store/workspace";
-import { note, rowAction, rowEnd, wordButton } from "./rows";
+import { note, rowAction, rowEnd } from "./rows";
 import { importLine, usage } from "./usage";
 import { whenStarted } from "./whenStarted";
 
@@ -325,15 +325,14 @@ whenStarted(notebook, workspace.refreshPackages);
                 :title="each.name"
                 >{{ each.name }}</span
               >
-              <button
-                type="button"
-                :aria-label="`Add ${each.name}`"
-                :class="[wordButton, 'ui:bg-sheet']"
+              <IconButton
+                :label="`Install ${each.name}`"
                 :disabled="busy || off"
+                class="ui:block-5 ui:inline-5"
                 @click="addResult(each.name)"
               >
-                Add
-              </button>
+                <Download class="ui:block-3 ui:inline-3" aria-hidden="true" />
+              </IconButton>
             </p>
             <p class="ui:m-0 ui:flex ui:items-center ui:gap-1.5 ui:text-tiny ui:text-muted">
               <span v-if="each.version !== undefined">{{ each.version }}</span>
@@ -384,13 +383,13 @@ whenStarted(notebook, workspace.refreshPackages);
           {{ workspace.failure.action === "add" ? "Could not install" : "Could not remove" }}
           {{ workspace.failure.names.map(shown).join(", ") }}
         </span>
-        <button
-          type="button"
-          :class="[wordButton, 'ui:bg-sheet']"
+        <IconButton
+          label="Dismiss"
+          class="ui:block-5 ui:inline-5"
           @click="workspace.failure = null"
         >
-          Dismiss
-        </button>
+          <X class="ui:block-3 ui:inline-3" aria-hidden="true" />
+        </IconButton>
       </p>
       <p class="ui:m-0 ui:font-mono ui:wrap-anywhere ui:text-fg">{{ workspace.failure.error }}</p>
     </div>
@@ -408,14 +407,14 @@ whenStarted(notebook, workspace.refreshPackages);
           <span class="ui:flex-1 ui:ellipsis ui:font-mono ui:text-[0.71875rem] ui:text-fg">{{
             name
           }}</span>
-          <button
-            type="button"
-            :class="[wordButton, 'ui:bg-sheet']"
+          <IconButton
+            :label="`Install ${name}`"
             :disabled="busy || off"
+            class="ui:block-5 ui:inline-5"
             @click="install([name])"
           >
-            Install {{ name }}
-          </button>
+            <Download class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          </IconButton>
         </li>
       </ul>
     </div>
@@ -487,15 +486,14 @@ whenStarted(notebook, workspace.refreshPackages);
             @click="copyText(ui, importLine(each.name), 'the import')"
             ><Copy class="ui:block-3 ui:inline-3" aria-hidden="true"
           /></IconButton>
-          <button
-            type="button"
-            :aria-label="`Remove ${each.name}`"
-            :class="[wordButton, rowAction]"
+          <IconButton
+            :label="`Remove ${each.name}`"
+            :class="[rowAction, 'ui:block-5 ui:inline-5']"
             :disabled="busy || off"
             @click="dispatcher.dispatch('ui.packages.remove', { names: [each.name] })"
           >
-            Remove
-          </button>
+            <Trash2 class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          </IconButton>
         </li>
       </ul>
       <p v-else :class="note">No packages installed</p>

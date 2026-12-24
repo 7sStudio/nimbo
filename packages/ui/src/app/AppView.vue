@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import type { CellId } from "@jsnb/core";
 import { stripNotebookExtension } from "@jsnb/core";
+import { Download, FastForward, LoaderCircle, Pencil } from "@lucide/vue";
 import { computed, defineAsyncComponent, inject, watchEffect } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
@@ -12,6 +13,8 @@ import MarkdownBlock from "../cells/MarkdownBlock.vue";
 import type { CellModel } from "../cells/models";
 import { outputHostKey } from "../cells/outputHost";
 import { useCells } from "../cells/useCells";
+import IconButton from "../primitives/icon-button/IconButton.vue";
+import Tip from "../primitives/tooltip/Tip.vue";
 import TooltipProvider from "../primitives/tooltip/TooltipProvider.vue";
 import { copyText } from "../store/clipboard";
 import { useContainersStore } from "../store/containers";
@@ -61,6 +64,9 @@ const editUrl = computed(() => {
   const query = params.toString();
   return `${location.pathname}${query === "" ? "" : `?${query}`}`;
 });
+
+const running = computed(() => cells.value.some((cell) => cell.status === "running"));
+const icon = "ui:block-4 ui:inline-4";
 
 const rerunAll = () => {
   void dispatcher.dispatch("notebook.run", { select: "all" });
@@ -126,33 +132,40 @@ const showResult = (entry: (typeof shownEntries.value)[number]): boolean => {
   <div class="jsnb-ui ui:bg-result ui:font-sans ui:text-ui ui:text-fg ui:min-block-dvh">
     <TooltipProvider>
       <header
-        class="ui:sticky ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-result/90 ui:px-6 ui:py-2.5 ui:backdrop-blur-sm"
+        class="ui:sticky ui:inset-bs-0 ui:z-(--nimbo-z-toolbar) ui:flex ui:items-center ui:justify-between ui:border-b ui:border-border ui:bg-result/90 ui:px-6 ui:py-1.75 ui:backdrop-blur-sm"
       >
         <span class="ui:text-title ui:font-medium ui:text-fg">{{ title }}</span>
-        <div class="ui:flex ui:items-center ui:gap-2">
-          <button
-            type="button"
+        <div
+          role="toolbar"
+          aria-label="App"
+          class="ui:shadow-xs ui:flex ui:items-center ui:gap-0.5 ui:rounded-card ui:border ui:border-border ui:bg-sheet ui:p-0.5"
+        >
+          <IconButton
+            :label="running ? 'Running' : 'Run All'"
+            :disabled="running || appPage.off"
             data-testid="app-rerun"
-            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:hover:bg-well"
             @click="rerunAll"
           >
-            Re-run
-          </button>
-          <button
-            type="button"
-            data-testid="app-export"
-            class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:hover:bg-well"
-            @click="exportApp"
-          >
-            Export HTML
-          </button>
-          <a
-            :href="editUrl"
-            data-testid="app-edit"
-            class="ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-2.5 ui:py-1 ui:text-ui ui:text-fg ui:no-underline ui:hover:bg-well"
-          >
-            Edit notebook
-          </a>
+            <component
+              :is="running ? LoaderCircle : FastForward"
+              :class="[icon, 'ui:text-hot', running ? 'ui:motion-safe:animate-spin' : '']"
+              aria-hidden="true"
+            />
+          </IconButton>
+          <IconButton label="Export as HTML" data-testid="app-export" @click="exportApp">
+            <Download :class="icon" aria-hidden="true" />
+          </IconButton>
+          <span class="ui:mx-0.5 ui:self-stretch ui:border-s ui:border-border" aria-hidden="true" />
+          <Tip label="Edit Notebook" side="bottom">
+            <a
+              :href="editUrl"
+              aria-label="Edit Notebook"
+              data-testid="app-edit"
+              class="ui:inline-flex ui:items-center ui:justify-center ui:rounded-control ui:text-muted ui:block-7 ui:inline-7 ui:hover:bg-well ui:hover:text-fg ui:motion-safe:transition-colors"
+            >
+              <Pencil :class="icon" aria-hidden="true" />
+            </a>
+          </Tip>
         </div>
       </header>
       <main

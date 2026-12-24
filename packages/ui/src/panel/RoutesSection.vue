@@ -1,5 +1,6 @@
 <!-- RoutesSection: the inspector's Routes group: the HTTP routes server cells declared that are listening right now. Each has its method and path, the number of requests it has answered, the cell that registered it (a click goes to it) and its address with Copy URL, from kernel.routes on open and routes.changed after; -->
 <script setup lang="ts">
+import { Copy } from "@lucide/vue";
 import type { Route } from "@jsnb/core";
 import { computed, watch } from "vue";
 
@@ -11,6 +12,7 @@ import { useUiStore } from "../store/ui";
 import Section from "./Section.vue";
 import { wordButton } from "./rows";
 import { usage } from "./usage";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const dispatcher = useDispatcher();
 const store = useNotebookStore();
@@ -63,14 +65,13 @@ watch(
             data-testid="route-url"
             >{{ route.url.replace(/^https?:\/\//u, "") }}</span
           >
-          <button
-            type="button"
-            :class="wordButton"
-            :aria-label="`Copy URL of ${route.spec}`"
+          <IconButton
+            :label="`Copy URL of ${route.spec}`"
+            class="ui:block-5 ui:inline-5"
             @click="copy(route)"
           >
-            Copy URL
-          </button>
+            <Copy class="ui:block-3 ui:inline-3" aria-hidden="true" />
+          </IconButton>
         </div>
       </li>
     </ul>

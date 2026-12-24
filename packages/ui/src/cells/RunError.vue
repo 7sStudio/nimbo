@@ -3,11 +3,18 @@
 import type { ErrorInfo } from "@jsnb/core";
 import type { JumpTarget } from "@jsnb/output-view";
 import { OutputView } from "@jsnb/output-view";
-import { ChevronDown, ChevronRight, Sparkles, TriangleAlert } from "@lucide/vue";
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  CornerDownRight,
+  Sparkles,
+  TriangleAlert,
+} from "@lucide/vue";
 import { computed, defineAsyncComponent, ref } from "vue";
 
-import { wordButton } from "../panel/rows";
 import { caretLine, detailsWords, errorText } from "./errorWords";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const SwitchPrompt = defineAsyncComponent(() => import("./SwitchPrompt.vue"));
 
@@ -57,7 +64,6 @@ const output = computed(() => ({
   error: props.error,
   when: "run" as const,
 }));
-const action = `${wordButton} ui:text-small`;
 </script>
 
 <template>
@@ -97,15 +103,14 @@ const action = `${wordButton} ui:text-small`;
           <Sparkles class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
           Fix with Agent
         </button>
-        <button
-          type="button"
-          :class="action"
-          class="ui:shrink-0"
+        <IconButton
+          label="Copy Error"
           data-testid="copy-error"
+          class="ui:block-6 ui:inline-6"
           @click="emit('copyText', errorText(props.error), 'the error')"
         >
-          Copy error
-        </button>
+          <Copy class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+        </IconButton>
       </div>
     </div>
     <SwitchPrompt
@@ -124,14 +129,14 @@ const action = `${wordButton} ui:text-small`;
       <pre
         data-part="error-excerpt"
         class="ui:m-0 ui:overflow-x-auto ui:font-mono ui:whitespace-pre ui:text-fg ui:min-inline-0">{{ quoted.text }}<template v-if="quoted.caret !== null">{{ "\n" }}<span class="ui:text-err">{{ quoted.caret }}</span></template></pre>
-      <button
+      <IconButton
         v-if="syntax"
-        type="button"
-        :class="[wordButton, 'ui:font-sans']"
+        label="Go to Line"
+        class="ui:block-5 ui:inline-5"
         @click="emit('jump', { cell: props.cell, line: quoted.line, col: props.col ?? 1 })"
       >
-        Jump
-      </button>
+        <CornerDownRight class="ui:block-3 ui:inline-3" aria-hidden="true" />
+      </IconButton>
     </div>
     <button
       type="button"

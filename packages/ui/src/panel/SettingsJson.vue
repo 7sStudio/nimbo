@@ -1,5 +1,6 @@
 <!-- SettingsJson: Settings (JSON) or Keyboard Shortcuts (JSON) (`kind`), the user's or the workspace's settings.json or keybindings.json itself in an editor, as VS Code opens them: its path over it, the text as written (comments and keys nimbo does not know included), Save (Cmd S in the editor) writing it whole once it parses and its values are valid; a refusal says why under the path and writes nothing. A change made elsewhere shows while the view holds no unsaved text; unsaved text is never replaced, Revert loads the file, and a Save over a file changed on disk since asks for a second Save. -->
 <script setup lang="ts">
+import { Save, Undo2 } from "@lucide/vue";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { syntaxHighlighting } from "@codemirror/language";
@@ -8,11 +9,11 @@ import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 
 import { editorHighlight, editorTheme } from "../editor/theme";
-import Button from "../primitives/button/Button.vue";
 import type { Scope } from "../store/settings";
 import { useKeybindingsStore } from "../store/keybindings";
 import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const props = withDefaults(
   defineProps<{ scope: Scope; off: boolean; kind?: "settings" | "keybindings" }>(),
@@ -180,22 +181,24 @@ const keybindingDrafts = new Map<string, string>();
         :title="path"
         >{{ path }}</span
       >
-      <Button
+      <IconButton
         v-if="dirty"
-        size="sm"
+        label="Revert"
         data-testid="settings-json-revert"
         :disabled="props.off"
         @click="reload(true)"
-        >Revert</Button
       >
-      <Button
-        size="sm"
-        variant="primary"
+        <Undo2 class="ui:block-4 ui:inline-4" aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        label="Save"
         data-testid="settings-json-save"
         :disabled="!dirty || props.off"
+        :class="dirty ? 'ui:text-accent-text' : ''"
         @click="save"
-        >Save</Button
       >
+        <Save class="ui:block-4 ui:inline-4" aria-hidden="true" />
+      </IconButton>
     </div>
     <p
       v-if="error !== null"

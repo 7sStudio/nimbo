@@ -1,7 +1,7 @@
 <!-- HistoryView: the notebook's local history: its versions by day, each with who made it (you, an agent, another program), what it did and when; a click shows what it changed in the diff editor, its arrow brings the notebook back to it. A text narrows the list to the versions whose cells held it; Cell History to one cell's. Below, the cells deleted from the notebook, each brought back alone. -->
 <script setup lang="ts">
 import type { HistoryVersion } from "@jsnb/core";
-import { Bot, FileText, Search, Trash2, Undo2, User, X } from "@lucide/vue";
+import { Bot, ChevronDown, FileText, Search, Trash2, Undo2, User, X } from "@lucide/vue";
 import { computed, onBeforeUnmount } from "vue";
 
 import TypeIcon from "../cells/TypeIcon.vue";
@@ -202,6 +202,7 @@ const small = "ui:block-5 ui:inline-5";
       :class="[wordButton, 'ui:self-start ui:text-muted']"
       @click="history.older()"
     >
+      <ChevronDown class="ui:block-3 ui:inline-3" aria-hidden="true" />
       Show Older
     </button>
     <Section

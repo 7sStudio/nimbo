@@ -254,8 +254,10 @@ describe("AboutDialog compact layout & update checks", () => {
       "Could not check for updates (offline)",
     );
     expect(
-      document.body.querySelector('[data-testid="about-check-updates"]')?.textContent,
-    ).toContain("Retry");
+      document.body
+        .querySelector('[data-testid="about-check-updates"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Retry");
 
     wrapper.unmount();
   });

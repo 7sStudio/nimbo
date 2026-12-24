@@ -197,7 +197,7 @@ describe("PackagesSection fallbacks and actions", () => {
     );
     expect(wrapper.find('[data-testid="search-fallback"]').exists()).toBe(true);
 
-    await wrapper.get('button[aria-label="Add internal-pkg"]').trigger("click");
+    await wrapper.get('button[aria-label="Install internal-pkg"]').trigger("click");
     await flushPromises();
     expect(calls).toContainEqual(["ui.packages.install", { names: ["internal-pkg"] }]);
 

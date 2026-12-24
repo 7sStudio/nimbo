@@ -14,6 +14,7 @@ All notable changes to **nimbo** are documented in this file.
 
 ### Improved
 
+- **App Mode** has a small toolbar of icons (Run All, Export as HTML, Edit Notebook) in place of its three words, and buttons across the app are icons that say their name and shortcut when you point at them. Notices keep their words, with an icon before them.
 - The list of MCP tools is smaller for the agents that read it, even with three more of them.
 
 ### Fixed

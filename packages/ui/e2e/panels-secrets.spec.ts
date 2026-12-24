@@ -12,7 +12,7 @@ import { expect, setTheme, test } from "./world.js";
 
 /** The form refuses a name the dotenv rule does not take, then sets STRIPE_KEY; its value is never in the page. */
 async function addOne(page: Page, secrets: Locator, form: Locator): Promise<void> {
-  await secrets.getByRole("button", { name: "Add secret" }).click();
+  await secrets.getByRole("button", { name: "Add Secret" }).click();
   await expect(form.getByRole("textbox", { name: "Name" })).toBeFocused();
   await form.getByRole("textbox", { name: "Name" }).fill("bad name");
   await expect(form).toContainText("A-Z, 0-9 and _, starting with a letter");

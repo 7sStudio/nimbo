@@ -1,11 +1,12 @@
 <!-- RouteRequests: a route cell's result (POST /webhook cell): for each route it registered that is listening, one line with the count of requests it answered, its address and Copy URL (the route's spec first when the cell has several), then one row per request the cell's outputs hold: when it came, its HTTP status, how long its handler took (the kernel times it) and the event type its body named. -->
 <script setup lang="ts">
+import { Copy } from "@lucide/vue";
 import { computed } from "vue";
 
 import { plural } from "../app/models";
-import { wordButton } from "../panel/rows";
 import type { RouteHits } from "./routeHits";
 import { durationText } from "./runWords";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const props = defineProps<{ routes: readonly RouteHits[] }>();
 const emit = defineEmits<{ copyText: [text: string, what: string] }>();
@@ -46,14 +47,13 @@ const statusTone = (status: number | null) =>
       <span data-testid="route-url" class="ui:ellipsis ui:font-mono ui:min-inline-0">{{
         route.url.replace(/^https?:\/\//u, "")
       }}</span>
-      <button
-        type="button"
-        :class="[wordButton, 'ui:ms-auto']"
-        :aria-label="`Copy URL of ${route.spec}`"
+      <IconButton
+        :label="`Copy URL of ${route.spec}`"
+        class="ui:ms-auto ui:block-5 ui:inline-5"
         @click="emit('copyText', route.url, 'the URL')"
       >
-        Copy URL
-      </button>
+        <Copy class="ui:block-3 ui:inline-3" aria-hidden="true" />
+      </IconButton>
     </div>
     <ol
       v-if="hits.length > 0"

@@ -1,16 +1,17 @@
 <!-- CellResult: a cell's result where it shows, under its cell or in the inspector's Pinned result group: its outputs (CellOutputs) and, under a cell, the footer of a long one (ResultFooter: which lines are in view, Pin to inspector, Expand or the cap again, Fold). A result pinned to the inspector leaves one row in its place under the cell, saying so, with Show in inspector and "Unpin, show here"; a client cell's live elements then live in the inspector, since one page holds them once. It reports the lines in view to its card, whose header says them while it stays at the top. -->
 <script setup lang="ts">
+import { PanelRight, PinOff } from "@lucide/vue";
 import type { MetaPatch } from "./card";
 import type { CopyEvent, JumpTarget, LoadMoreRequest } from "@jsnb/output-view";
 import { computed, ref, watch } from "vue";
 
-import { wordButton } from "../panel/rows";
 import type { CardPage, CardState } from "./card";
 import CellOutputs from "./CellOutputs.vue";
 import type { CellModel } from "./models";
 import ResultFooter from "./ResultFooter.vue";
 import type { Lines } from "./resultLines";
 import { capLines, useResultLines } from "./resultLines";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -61,17 +62,21 @@ const functionSource = (name: string) => props.page.functionSource(props.cell.id
     class="ui:flex ui:items-center ui:gap-4 ui:bg-result ui:py-1.5 ui:ps-(--nimbo-cell-inset) ui:pe-4 ui:text-tiny ui:text-muted"
   >
     <span class="ui:ellipsis ui:min-inline-0">Result pinned to the inspector</span>
-    <span class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:gap-2">
-      <button
-        type="button"
-        :class="[wordButton, 'ui:bg-sheet ui:px-2 ui:hover:bg-well']"
+    <span class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:gap-0.5">
+      <IconButton
+        label="Show in Inspector"
+        class="ui:block-6 ui:inline-6"
         @click="emit('command', 'ui.panel.open', { which: 'pinned' })"
       >
-        Show in inspector
-      </button>
-      <button type="button" :class="wordButton" @click="emit('command', 'ui.cell.pin')">
-        Unpin, show here
-      </button>
+        <PanelRight class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        label="Unpin"
+        class="ui:block-6 ui:inline-6"
+        @click="emit('command', 'ui.cell.pin')"
+      >
+        <PinOff class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      </IconButton>
     </span>
   </div>
   <CellOutputs

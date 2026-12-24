@@ -131,4 +131,21 @@ describe("AppView (?app)", () => {
     expect(calls).toContainEqual(["ui.cell.pin"]);
     wrapper.unmount();
   });
+
+  it("has its actions as icons that say what they do, and spins while the cells run", async () => {
+    showNotebook([cellOf("c_run001", "1", { status: "running" })], [], true);
+    const { wrapper } = mountPanel(AppView);
+    await flushPromises();
+    const actions = wrapper.get('[role="toolbar"]').findAll("button, a");
+    expect(actions.map((each) => [each.attributes("aria-label"), each.text()])).toEqual([
+      ["Running", ""],
+      ["Export as HTML", ""],
+      ["Edit Notebook", ""],
+    ]);
+    expect(actions[0]?.attributes("disabled")).toBeDefined();
+    showNotebook([cellOf("c_run001", "1", { status: "ok" })], [], true);
+    await flushPromises();
+    expect(wrapper.get('[data-testid="app-rerun"]').attributes("aria-label")).toBe("Run All");
+    wrapper.unmount();
+  });
 });

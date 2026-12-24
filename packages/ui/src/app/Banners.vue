@@ -5,6 +5,7 @@ import type { Component } from "vue";
 
 import Button from "../primitives/button/Button.vue";
 import type { BannerModel, BannerTone } from "./models";
+import { noticeIcon } from "./noticeIcons";
 
 const props = defineProps<{ banners: readonly BannerModel[] }>();
 const emit = defineEmits<{ command: [id: string, args?: Record<string, unknown>] }>();
@@ -58,7 +59,12 @@ const marks: Record<BannerTone, { readonly icon: Component; readonly tone: strin
           size="sm"
           :variant="action.primary ? 'primary' : 'default'"
           @click="emit('command', action.command, action.args)"
-          >{{ action.label }}</Button
+          ><component
+            :is="noticeIcon(action)"
+            v-if="noticeIcon(action)"
+            class="ui:block-3 ui:inline-3"
+            aria-hidden="true"
+          />{{ action.label }}</Button
         >
       </div>
     </div>

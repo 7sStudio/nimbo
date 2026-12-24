@@ -2,12 +2,13 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import { ToastAction, ToastClose, ToastDescription, ToastRoot, ToastTitle } from "reka-ui";
+import type { Component } from "vue";
 
 const props = defineProps<{
   title: string;
   description?: string;
-  /** The action's label and the words a screen reader hears for it (Reka's altText). */
-  action?: { readonly label: string; readonly alt: string };
+  /** The action's label, the words a screen reader hears for it (Reka's altText) and the icon before the label. */
+  action?: { readonly label: string; readonly alt: string; readonly icon?: Component };
   /** A second answer's label (Later), after the action. */
   secondary?: string;
   /** Stays until one of its own buttons or its close answers it. */
@@ -50,9 +51,15 @@ defineEmits<{ act: []; second: [] }>();
     <ToastAction v-if="props.action" :alt-text="props.action.alt" as-child>
       <button
         type="button"
-        class="ui:cursor-pointer ui:rounded-control ui:border ui:border-border-2 ui:bg-surface ui:px-2 ui:text-small ui:font-medium ui:block-6 ui:hover:bg-surface-2"
+        class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-surface ui:px-2 ui:text-small ui:font-medium ui:block-6 ui:hover:bg-surface-2"
         @click="$emit('act')"
       >
+        <component
+          :is="props.action.icon"
+          v-if="props.action.icon"
+          class="ui:block-3 ui:inline-3"
+          aria-hidden="true"
+        />
         {{ props.action.label }}
       </button>
     </ToastAction>

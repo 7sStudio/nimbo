@@ -1,5 +1,6 @@
 <!-- ConsoleTab: the bottom panel's Console (store/consoleLog.ts): every line the cells printed, on the server and in the page, one row per line under a column header: the time, the level in words (output, error output, uncaught), where it ran (server or page), the cell it came from (a button that goes to it) and the text in the mono font. Above them a filter field, the three level switches (square, pressed when shown) and Clear; the newest line stays in view while the list is at its end. -->
 <script setup lang="ts">
+import { CircleSlash } from "@lucide/vue";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import { useDispatcher } from "../commands/dispatch";
@@ -8,7 +9,8 @@ import { useConsoleStore } from "../store/consoleLog";
 import { useNotebookStore } from "../store/notebook";
 import { timeOf } from "./activityLines";
 import Tip from "../primitives/tooltip/Tip.vue";
-import { note, wordButton } from "./rows";
+import { note } from "./rows";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const log = useConsoleStore();
 const store = useNotebookStore();
@@ -100,14 +102,14 @@ const switchClass =
       <span class="ui:ms-auto ui:text-tiny ui:text-muted"
         >{{ shown.length }} of {{ log.lines.length }}</span
       >
-      <button
-        type="button"
-        :class="wordButton"
+      <IconButton
+        label="Clear Console"
         :disabled="log.lines.length === 0"
+        class="ui:block-6 ui:inline-6"
         @click="log.clear"
       >
-        Clear
-      </button>
+        <CircleSlash class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+      </IconButton>
     </div>
     <div role="row" :class="[grid, 'ui:shrink-0 ui:text-tiny ui:text-muted ui:block-5']">
       <span role="columnheader">Time</span>

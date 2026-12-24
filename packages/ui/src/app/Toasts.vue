@@ -4,6 +4,7 @@ import type { Toast as ToastModel } from "../store/toasts";
 import Toast from "../primitives/toast/Toast.vue";
 import ToastProvider from "../primitives/toast/ToastProvider.vue";
 import ToastViewport from "../primitives/toast/ToastViewport.vue";
+import { noticeIcon } from "./noticeIcons";
 
 const props = defineProps<{ toasts: readonly ToastModel[] }>();
 const emit = defineEmits<{
@@ -34,7 +35,13 @@ function second(toast: ToastModel): void {
         :data-kind="toast.kind"
         :title="toast.title"
         :description="toast.text"
-        :action="toast.action && { label: toast.action.label, alt: toast.action.label }"
+        :action="
+          toast.action && {
+            label: toast.action.label,
+            alt: toast.action.label,
+            icon: noticeIcon(toast.action),
+          }
+        "
         :secondary="toast.secondary?.label"
         :duration="toast.sticky ? Infinity : undefined"
         :sticky="toast.sticky === true"

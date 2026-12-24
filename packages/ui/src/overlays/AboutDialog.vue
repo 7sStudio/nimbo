@@ -17,6 +17,7 @@ import { useUiStore } from "../store/ui";
 import { useUpdatesStore } from "../store/updates";
 import { useWorkspaceStore } from "../store/workspace";
 import { focusBack } from "./anchor";
+import IconButton from "../primitives/icon-button/IconButton.vue";
 
 const props = defineProps<{ overlay: Extract<Overlay, { kind: "about" }> }>();
 const ui = useUiStore();
@@ -247,14 +248,15 @@ function returnFocus(event: Event): void {
               <Check class="ui:shrink-0 ui:text-ok ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
               <span>You're up to date</span>
             </span>
-            <Button
-              variant="ghost"
-              size="sm"
+            <IconButton
+              label="Check Again"
+              side="left"
+              class="ui:block-6 ui:inline-6"
               data-testid="about-check-updates"
               @click="void updates.check(true)"
             >
-              Check again
-            </Button>
+              <RefreshCw class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </IconButton>
           </div>
 
           <div
@@ -264,14 +266,15 @@ function returnFocus(event: Event): void {
             <span class="ui:text-tiny ui:text-muted ui:min-inline-0">
               {{ updates.result.error ?? "Could not check for updates." }}
             </span>
-            <Button
-              variant="ghost"
-              size="sm"
+            <IconButton
+              label="Retry"
+              side="left"
+              class="ui:block-6 ui:inline-6"
               data-testid="about-check-updates"
               @click="void updates.check(true)"
             >
-              Retry
-            </Button>
+              <RefreshCw class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
+            </IconButton>
           </div>
 
           <div v-else class="ui:flex ui:items-center ui:justify-between ui:gap-2">
@@ -296,7 +299,9 @@ function returnFocus(event: Event): void {
       </div>
 
       <DialogFooter class="ui:pt-1">
-        <Button data-testid="about-copy" @click="copyDetails">Copy</Button>
+        <Button data-testid="about-copy" @click="copyDetails"
+          ><Copy class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />Copy</Button
+        >
         <Button variant="primary" data-autofocus @click="close">OK</Button>
       </DialogFooter>
     </DialogContent>

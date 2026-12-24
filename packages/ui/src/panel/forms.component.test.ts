@@ -37,15 +37,15 @@ const secretsWith = (answer: unknown, live = true) => {
   useWorkspaceStore().secrets = ["API_KEY", "ONE", "OTHER"].map((name) => ({ name, ...plain }));
   return mountPanel(SecretsSection, { answer });
 };
-const add = 'button[aria-label="Add secret"]';
+const add = 'button[aria-label="Add Secret"]';
 
 describe("SecretsSection", () => {
   it("names each secret as code reads it and says which cells read it", () => {
     const { wrapper } = secretsWith({});
     expect(wrapper.findAll('ul[aria-label="Secrets"] li').map((li) => li.text())).toEqual([
-      "env.API_KEYcells 1, 3 Edit",
-      "env.ONEcell 3 Edit",
-      "env.OTHERunused Edit",
+      "env.API_KEYcells 1, 3",
+      "env.ONEcell 3",
+      "env.OTHERunused",
     ]);
   });
 
