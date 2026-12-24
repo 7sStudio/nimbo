@@ -10,6 +10,7 @@ Guidance for contributors and coding agents. Nimbo is a local notebook for JavaS
   - `./node_modules/.bin/tsc -b packages/<pkg>` (and `./node_modules/.bin/vue-tsc --noEmit -p packages/ui/tsconfig.json` for UI);
   - `./node_modules/.bin/vitest run --project <project>` (see `tools/vitest-projects.ts`);
   - `./node_modules/.bin/playwright test --project browser-mbp14 -g <journey>` for live UI flows.
+- `pnpm test:agents` checks the flags nimbo passes to the agent CLIs installed on this machine against their own help; `.github/workflows/agent-clis.yml` does it every day with the latest of all of them.
 - `pnpm lint`, `pnpm knip`, and `pnpm depcruise` check style, unused code, and package boundaries (`.dependency-cruiser.cjs`).
 - `pnpm run ci` (`tools/ci.sh`) runs the full verification pipeline.
 

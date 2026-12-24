@@ -49,8 +49,8 @@ const curatedByProvider: Readonly<Partial<Record<AgentProviderId, readonly Agent
     { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
   ],
   grok: [
-    { id: "grok-3", label: "Grok 3" },
-    { id: "grok-3-mini", label: "Grok 3 Mini" },
+    { id: "grok-4.6", label: "Grok 4.6" },
+    { id: "grok-4.5", label: "Grok 4.5" },
   ],
 };
 

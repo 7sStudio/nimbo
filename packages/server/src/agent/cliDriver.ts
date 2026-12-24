@@ -469,9 +469,20 @@ function permissionArgs(input: ArgsInput): string[] {
     case "opencode":
       return readOnly ? ["--agent", "plan"] : ["--auto"];
     case "grok":
-      return [];
+      return readOnly ? ["--permission-mode", "plan"] : ["--always-approve"];
   }
 }
+
+/** Where each CLI documents the flags a turn is started with. */
+export const helpArgs: Readonly<Record<CliRunInput["provider"], readonly string[]>> = {
+  claude: ["--help"],
+  antigravity: ["--help"],
+  cursor: ["--help"],
+  codex: ["exec", "--help"],
+  gemini: ["--help"],
+  grok: ["--help"],
+  opencode: ["run", "--help"],
+};
 
 /** Builds provider-specific CLI arguments, including optional `--model`, `--effort`, and `--resume`. */
 export function buildCliArgs(input: ArgsInput, mcpConfigPath: string, mcp: McpCommand): string[] {
@@ -518,19 +529,21 @@ export function buildCliArgs(input: ArgsInput, mcpConfigPath: string, mcp: McpCo
       return [
         "exec",
         "--json",
+        // a notebook's folder need not be a git repository, which Codex otherwise refuses to run in
+        "--skip-git-repo-check",
         "-c",
         `mcp_servers.nimbo.command=${JSON.stringify(mcp.command)}`,
         "-c",
         `mcp_servers.nimbo.args=${JSON.stringify([...mcp.args])}`,
         ...permissions,
         ...modelArgs,
-        ...(effort === "" ? [] : ["-c", `model_reasoning_effort=${effort}`]),
+        ...(effort === "" ? [] : ["--effort", effort]),
         combinedPrompt,
       ];
     case "gemini":
       return ["-p", combinedPrompt, "--output-format", "stream-json", ...permissions, ...modelArgs];
     case "grok":
-      return ["-p", combinedPrompt];
+      return ["-p", combinedPrompt, ...permissions, ...modelArgs];
     case "opencode": {
       const variant = model !== "" && effort !== "" ? `${model}#${effort}` : model;
       return [

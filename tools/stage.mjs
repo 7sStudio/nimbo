@@ -111,7 +111,7 @@ if (runner === "playwright") {
 
 if (runner !== "vitest" && runner !== "playwright") {
   console.error(
-    "usage: node tools/stage.mjs vitest <unit|integration|contract|security> | playwright <browser|acceptance>",
+    "usage: node tools/stage.mjs vitest <unit|integration|contract|security|agents> | playwright <browser|acceptance>",
   );
   process.exit(2);
 }

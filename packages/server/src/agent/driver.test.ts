@@ -323,17 +323,24 @@ describe("buildCliArgs", () => {
     );
     expect(argsOf({ provider: "claude" })).not.toContain("--resume");
     expect(argsOf({ provider: "antigravity", sessionId: "agy-1" })).toContain("--resume agy-1");
-    expect(argsOf({ provider: "codex", effort: "high" })).toContain(
-      "-c model_reasoning_effort=high",
-    );
+    expect(argsOf({ provider: "codex", effort: "high" })).toContain("--effort high");
+    expect(argsOf({ provider: "grok", model: "grok-4.6" })).toContain("--model grok-4.6");
     expect(argsOf({ provider: "opencode", model: "a/b", effort: "high" })).toContain(
       "--model a/b#high",
     );
   });
 
   const letsLoose =
-    /--force|--auto\b|yolo|acceptEdits|dangerously|workspace-write|--full-auto|--mode auto/;
-  const providers = ["claude", "antigravity", "cursor", "codex", "gemini", "opencode"] as const;
+    /--force|--auto\b|yolo|acceptEdits|dangerously|workspace-write|--full-auto|--mode auto|--always-approve/;
+  const providers = [
+    "claude",
+    "antigravity",
+    "cursor",
+    "codex",
+    "gemini",
+    "grok",
+    "opencode",
+  ] as const;
 
   it("runs Ask and Plan in the CLI's own read-only mode, whatever the agent may do otherwise", () => {
     for (const provider of providers)

@@ -1,231 +1,62 @@
 <!-- AgentView: the chat that drives the notebook with a local CLI or an HTTP agent: the turns, the edits other agents
-     left to review, and one composer box holding the context, the prompt, the mode, the model and send. -->
+     left to review, and the composer under them. -->
 <script setup lang="ts">
-import type {
-  AgentMention,
-  AgentMode,
-  AgentProviderId,
-  AgentSelection,
-  AgentTurn,
-  Binding,
-  Cell,
-  CellId,
-} from "@jsnb/core";
-import {
-  ArrowUp,
-  AtSign,
-  CornerDownLeft,
-  Layers,
-  Settings,
-  Square,
-  SquarePen,
-  X,
-} from "@lucide/vue";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import type { AgentProviderId, AgentTurn, CellId } from "@jsnb/core";
+import { Settings, SquarePen } from "@lucide/vue";
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 
 import type { CellDisplayMeta } from "../agent/cellMeta";
-import {
-  cellDisplayMeta,
-  cellHasError,
-  formatSelectionRange,
-  selectionKey,
-} from "../agent/cellMeta";
-import ContextChip from "../agent/ContextChip.vue";
-import SelectionPill from "../agent/SelectionPill.vue";
-import { plural } from "../app/models";
+import { cellDisplayMeta } from "../agent/cellMeta";
 import { runsOff } from "../app/useShell";
-import { linesOf, overOf, pendingEdit, whenOf, whoOf } from "../cells/agentEdit";
+import { pendingEdit } from "../cells/agentEdit";
 import { useCellNames } from "../cells/names";
 import { useDispatcher } from "../commands/dispatch";
 import { remPx } from "../composables/useResize";
 import Tip from "../primitives/tooltip/Tip.vue";
 import { useAgentStore } from "../store/agent";
-import type { EditorSelection } from "../store/fold";
 import { useNotebookStore } from "../store/notebook";
-import { useSettingsStore } from "../store/settings";
 import { useUiStore } from "../store/ui";
-import { useWorkspaceStore } from "../store/workspace";
-import AgentMentionMenu from "./AgentMentionMenu.vue";
-import AgentModelMenu from "./AgentModelMenu.vue";
-import AgentModeMenu from "./AgentModeMenu.vue";
-import type { SlashCommandIcon } from "./AgentSlashMenu.vue";
-import AgentSlashMenu from "./AgentSlashMenu.vue";
+import AgentComposer from "./agent/AgentComposer.vue";
+import AgentOutsideEdits from "./agent/AgentOutsideEdits.vue";
+import AgentQuickActions from "./agent/AgentQuickActions.vue";
+import { diffLineSummary } from "./agent/diffSummary";
 import AgentTurnCard from "./AgentTurnCard.vue";
 import { loadAgentMarkdown } from "./agentMarkdown";
-import { composerTrigger, rowAction, rowButton, wordButton } from "./rows";
-import type { MentionCandidate, MentionGroup, MentionToken } from "./useMentionPicker";
-import {
-  buildMentionCandidates,
-  extractMentionToken,
-  rankAndGroupMentions,
-} from "./useMentionPicker";
 import ViewHead from "./ViewHead.vue";
 
-type SelectedMention = {
-  readonly key: string;
-  readonly chipLabel: string;
-  readonly detail: string;
-  readonly mention: AgentMention;
-};
-
-type SlashCommandAction =
-  | { readonly kind: "mode"; readonly mode: AgentMode }
-  | { readonly kind: "context" }
-  | { readonly kind: "effort"; readonly level: string }
-  | { readonly kind: "model-focus" }
-  | { readonly kind: "model"; readonly modelId: string | null; readonly label: string }
-  | { readonly kind: "fix" }
-  | { readonly kind: "explain" }
-  | { readonly kind: "run" }
-  | { readonly kind: "new" };
-
-type SlashCommandCandidate = {
-  readonly key: string;
-  readonly command: string;
-  readonly description: string;
-  readonly icon: SlashCommandIcon;
-  readonly badge?: string;
-  readonly active?: boolean;
-  readonly searchText: string;
-  readonly action: SlashCommandAction;
-};
-
-type QuickAction = {
-  readonly id: string;
-  readonly label: string;
-  readonly prompt: string;
-  readonly mode?: AgentMode;
-  readonly mentions?: readonly AgentMention[];
-  readonly useSelection?: boolean;
-};
-
-const MAX_LCS_LINES = 250;
-
-const roundButton =
-  "ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-pill ui:border-0 ui:p-0 ui:block-6 ui:inline-6 ui:focus-on-fill ui:disabled:cursor-default ui:disabled:opacity-35";
+const headButton =
+  "ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg";
 
 const dispatcher = useDispatcher();
 const agent = useAgentStore();
 const store = useNotebookStore();
-const workspace = useWorkspaceStore();
-const settings = useSettingsStore();
 const ui = useUiStore();
 const names = useCellNames();
 
-const draft = ref("");
-const input = ref<HTMLTextAreaElement | null>(null);
-const modelMenu = ref<{ openMenu: () => void } | null>(null);
-const timeline = ref<HTMLElement | null>(null);
+const composer = ref<{ clear: () => void } | null>(null);
 const renderMarkdown = shallowRef<((source: string) => string) | null>(null);
-
-const selectedMentions = ref<readonly SelectedMention[]>([]);
-const mentionToken = ref<MentionToken | null>(null);
-const mentionDismissedAt = ref<number | null>(null);
-const activeMentionIndex = ref(0);
-const slashDismissedFor = ref<string | null>(null);
-const activeSlashIndex = ref(0);
-const slashNotice = ref<string | null>(null);
-const contextBanner = ref<string | null>(null);
-let slashNoticeTimer: ReturnType<typeof setTimeout> | null = null;
-const liveBindings = shallowRef<readonly Binding[]>([]);
-const loadingVariables = ref(false);
-
-const historyCursor = ref<number | null>(null);
-const stashedDraft = ref("");
-
-const pendingTurnAction = ref<string | null>(null);
-const acceptedTurns = ref<ReadonlySet<string>>(new Set());
-const stickToBottom = ref(true);
-
 void loadAgentMarkdown().then((loaded) => {
   renderMarkdown.value = loaded;
 });
 
 const turns = computed(() => agent.state.turns);
 const running = computed(() => agent.state.running || agent.sending);
-const hasProvider = computed(() => agent.availableProviders.length > 0);
 const readOnly = computed(() => runsOff(store));
+const canSend = computed(
+  () => !running.value && !readOnly.value && agent.availableProviders.length > 0,
+);
 
-const configuredModel = computed(() => {
-  const m = settings.valueOf("agent.model");
-  return typeof m === "string" && m.trim() !== "" ? m.trim() : null;
-});
-const providerModels = computed(() =>
-  agent.selectedProvider === null ? [] : (agent.modelsByProvider[agent.selectedProvider] ?? []),
-);
-const defaultModelLabel = computed(() => {
-  if (configuredModel.value !== null) return `Default (${configuredModel.value})`;
-  if (agent.loadingModels && providerModels.value.length === 0) return "Default (loading…)";
-  return "Default";
-});
-const selectedProviderInfo = computed(
-  () => agent.availableProviders.find((p) => p.id === agent.selectedProvider) ?? null,
-);
-const isCliFallback = computed(
+const cellMetaById = computed<ReadonlyMap<CellId, CellDisplayMeta>>(
   () =>
-    selectedProviderInfo.value?.transport === "cli" &&
-    selectedProviderInfo.value.mcpConfigured === false,
+    new Map(
+      store.cellsInOrder.map((cell, at) => {
+        const problems = store.mirror.diagnostics.get(cell.id)?.length ?? 0;
+        const failed = store.lastExecutionOf(cell.id)?.error !== undefined;
+        const meta = cellDisplayMeta(cell, at + 1, names.value.get(cell.id), problems);
+        return [cell.id, failed ? { ...meta, hasError: true } : meta];
+      }),
+    ),
 );
-const canAutoInstallMcp = computed(() => {
-  if (!isCliFallback.value) return false;
-  const id = selectedProviderInfo.value?.id;
-  return id === "antigravity" || id === "cursor" || id === "opencode";
-});
-
-const cellMetaById = computed<ReadonlyMap<CellId, CellDisplayMeta>>(() => {
-  const map = new Map<CellId, CellDisplayMeta>();
-  for (let i = 0; i < store.cellsInOrder.length; i += 1) {
-    const cell = store.cellsInOrder[i];
-    if (cell === undefined) continue;
-    const diagCount = store.mirror.diagnostics.get(cell.id)?.length ?? 0;
-    const execErr = store.lastExecutionOf(cell.id)?.error !== undefined;
-    const base = cellDisplayMeta(cell, i + 1, names.value.get(cell.id), diagCount);
-    map.set(cell.id, execErr && !base.hasError ? { ...base, hasError: true } : base);
-  }
-  return map;
-});
-
-function diffLineSummary(previousSource: string, currentSource: string): string {
-  const prev = previousSource === "" ? [] : previousSource.split("\n");
-  const curr = currentSource === "" ? [] : currentSource.split("\n");
-
-  let common = 0;
-  if (prev.length <= MAX_LCS_LINES && curr.length <= MAX_LCS_LINES) {
-    let row = new Uint16Array(curr.length + 1);
-    for (let i = 1; i <= prev.length; i += 1) {
-      const next = new Uint16Array(curr.length + 1);
-      const prevLine = prev[i - 1];
-      for (let j = 1; j <= curr.length; j += 1) {
-        if (prevLine === curr[j - 1]) {
-          next[j] = (row[j - 1] ?? 0) + 1;
-        } else {
-          const up = row[j] ?? 0;
-          const left = next[j - 1] ?? 0;
-          next[j] = up > left ? up : left;
-        }
-      }
-      row = next;
-    }
-    common = row[curr.length] ?? 0;
-  } else {
-    const counts = new Map<string, number>();
-    for (const line of prev) counts.set(line, (counts.get(line) ?? 0) + 1);
-    for (const line of curr) {
-      const count = counts.get(line) ?? 0;
-      if (count > 0) {
-        common += 1;
-        counts.set(line, count - 1);
-      }
-    }
-  }
-
-  const added = curr.length - common;
-  const removed = prev.length - common;
-  if (added === 0 && removed === 0) return "";
-  if (removed === 0) return `+${String(added)}`;
-  if (added === 0) return `-${String(removed)}`;
-  return `+${String(added)}/-${String(removed)}`;
-}
 
 const diffSummaryById = computed<ReadonlyMap<CellId, string>>(() => {
   const map = new Map<CellId, string>();
@@ -238,520 +69,51 @@ const diffSummaryById = computed<ReadonlyMap<CellId, string>>(() => {
   return map;
 });
 
-const activeSelection = computed<{
-  readonly selection: EditorSelection;
-  readonly pinned: boolean;
-  readonly key: string;
-} | null>(() => {
-  if (agent.pinnedSelection !== null) {
-    return {
-      selection: agent.pinnedSelection,
-      pinned: true,
-      key: selectionKey(agent.pinnedSelection),
-    };
-  }
-  const live = ui.editorSelection;
-  if (live === null) return null;
-  const key = selectionKey(live);
-  if (key === agent.dismissedSelectionKey) return null;
-  return { selection: live, pinned: false, key };
-});
-
-const activeSelectionCellLabel = computed(() => {
-  const current = activeSelection.value;
-  if (current === null) return undefined;
-  return cellMetaById.value.get(current.selection.cell)?.label ?? current.selection.cell;
-});
-
-const composerPlaceholder = computed(() =>
-  running.value
-    ? "Queue a follow-up"
-    : agent.selectedMode === "ask"
-      ? "Ask a question"
-      : agent.selectedMode === "plan"
-        ? "Describe what to plan"
-        : "Build, fix or change something",
-);
-
-const slashQuery = computed<string | null>(() => {
-  const value = draft.value;
-  if (!value.startsWith("/") || value.includes("\n")) return null;
-  const body = value.slice(1);
-  const spaceAt = body.indexOf(" ");
-  if (spaceAt !== -1) {
-    const head = body.slice(0, spaceAt).toLowerCase();
-    if (head !== "effort" && head !== "model") return null;
-  }
-  return body;
-});
-
-const slashOpen = computed(
-  () => slashQuery.value !== null && slashDismissedFor.value !== draft.value,
-);
-
-const mentionOpen = computed(
-  () =>
-    !slashOpen.value &&
-    mentionToken.value !== null &&
-    mentionDismissedAt.value !== mentionToken.value.start,
-);
-
-const allMentionCandidates = computed<readonly MentionCandidate[]>(() =>
-  buildMentionCandidates({
-    cells: store.cellsInOrder,
-    names: names.value,
-    diagnostics: store.mirror.diagnostics,
-    executions: store.mirror.executions,
-    graph: store.mirror.graph,
-    liveBindings: liveBindings.value,
-    notebooks: workspace.info?.notebooks ?? [],
-    currentPath: store.mirror.notebook?.path,
-  }),
-);
-
-const mentionPicker = computed<{
-  readonly items: readonly MentionCandidate[];
-  readonly groups: readonly MentionGroup[];
-}>(() => {
-  const token = mentionToken.value;
-  if (token === null) return { items: [], groups: [] };
-  return rankAndGroupMentions(allMentionCandidates.value, token.query);
-});
-
-const filteredMentions = computed(() => mentionPicker.value.items);
-const groupedMentions = computed(() => mentionPicker.value.groups);
-
-const activePopupOptionId = computed<string | undefined>(() => {
-  if (slashOpen.value && filteredSlashCommands.value[activeSlashIndex.value] !== undefined) {
-    return `agent-slash-option-${String(activeSlashIndex.value)}`;
-  }
-  if (mentionOpen.value && filteredMentions.value[activeMentionIndex.value] !== undefined) {
-    return `agent-mention-option-${String(activeMentionIndex.value)}`;
-  }
-  return undefined;
-});
-
-function formatEffortLabel(level: string): string {
-  if (level === "") return "";
-  if (level.toLowerCase() === "xhigh") return "XHigh";
-  return `${level[0]?.toUpperCase() ?? ""}${level.slice(1)}`;
-}
-
-const currentModelBadge = computed(() => {
-  if (agent.selectedModel === null) return "Default";
-  return (
-    providerModels.value.find((m) => m.id === agent.selectedModel)?.label ?? agent.selectedModel
-  );
-});
-
-const filteredSlashCommands = computed<readonly SlashCommandCandidate[]>(() => {
-  const query = slashQuery.value;
-  if (query === null) return [];
-
-  const spaceAt = query.indexOf(" ");
-  if (spaceAt !== -1 && query.slice(0, spaceAt).toLowerCase() === "model") {
-    const needle = query
-      .slice(spaceAt + 1)
-      .trim()
-      .toLowerCase();
-    const modelItems: SlashCommandCandidate[] = [
-      {
-        key: "model:default",
-        command: "/model default",
-        description: defaultModelLabel.value,
-        icon: "model",
-        badge: agent.selectedModel === null ? "active" : undefined,
-        active: agent.selectedModel === null,
-        searchText: `default ${defaultModelLabel.value}`.toLowerCase(),
-        action: { kind: "model", modelId: null, label: defaultModelLabel.value },
-      },
-      ...providerModels.value.map((m) => ({
-        key: `model:${m.id}`,
-        command: `/model ${m.id}`,
-        description: m.label,
-        icon: "model" as const,
-        badge: agent.selectedModel === m.id ? "active" : undefined,
-        active: agent.selectedModel === m.id,
-        searchText: `${m.id} ${m.label}`.toLowerCase(),
-        action: { kind: "model" as const, modelId: m.id, label: m.label },
-      })),
-    ];
-    return needle === ""
-      ? modelItems
-      : modelItems.filter((item) => item.searchText.includes(needle));
-  }
-
-  const baseItems: SlashCommandCandidate[] = [
-    {
-      key: "plan",
-      command: "/plan",
-      description: "Plan before changing anything",
-      icon: "plan",
-      badge: agent.selectedMode === "plan" ? "active" : undefined,
-      active: agent.selectedMode === "plan",
-      searchText: "plan mode readonly architect design",
-      action: { kind: "mode", mode: "plan" },
-    },
-    {
-      key: "ask",
-      command: "/ask",
-      description: "Ask without changing anything",
-      icon: "ask",
-      badge: agent.selectedMode === "ask" ? "active" : undefined,
-      active: agent.selectedMode === "ask",
-      searchText: "ask mode readonly question",
-      action: { kind: "mode", mode: "ask" },
-    },
-    {
-      key: "context",
-      command: "/context",
-      description: "Show what the agent is given",
-      icon: "context",
-      searchText: "context summary cells selection mentions scope",
-      action: { kind: "context" },
-    },
-  ];
-  for (const level of agent.availableEfforts) {
-    const label = formatEffortLabel(level);
-    const active = agent.selectedEffort === level;
-    baseItems.push({
-      key: `effort:${level}`,
-      command: `/effort ${level}`,
-      description: `Set reasoning effort to ${label}`,
-      icon: "effort",
-      badge: active ? "active" : undefined,
-      active,
-      searchText: `effort ${level} ${label}`.toLowerCase(),
-      action: { kind: "effort", level },
-    });
-  }
-  baseItems.push(
-    {
-      key: "model",
-      command: "/model",
-      description: "Switch agent model",
-      icon: "model",
-      badge: currentModelBadge.value,
-      searchText: "model switch provider",
-      action: { kind: "model-focus" },
-    },
-    {
-      key: "fix",
-      command: "/fix",
-      description: "Fix the last failing cell",
-      icon: "fix",
-      searchText: "fix error debug failing cell",
-      action: { kind: "fix" },
-    },
-    {
-      key: "explain",
-      command: "/explain",
-      description: "Explain the selected cell",
-      icon: "explain",
-      searchText: "explain selected cell",
-      action: { kind: "explain" },
-    },
-    {
-      key: "run",
-      command: "/run",
-      description: "Run and verify all cells",
-      icon: "run",
-      searchText: "run verify notebook cells",
-      action: { kind: "run" },
-    },
-    {
-      key: "new",
-      command: "/new",
-      description: "Start a new conversation",
-      icon: "new",
-      searchText: "new reset fresh conversation",
-      action: { kind: "new" },
-    },
-    {
-      key: "clear",
-      command: "/clear",
-      description: "Clear chat history and start fresh",
-      icon: "new",
-      searchText: "clear reset wipe conversation",
-      action: { kind: "new" },
-    },
-  );
-
-  const needle = query.trim().replace(/\s+/gu, " ").toLowerCase();
-  if (needle === "") return baseItems;
-  return baseItems.filter(
-    (item) =>
-      item.command.slice(1).toLowerCase().includes(needle) || item.searchText.includes(needle),
-  );
-});
-
-const slashEmptyText = computed(() => {
-  const q = slashQuery.value?.trim().toLowerCase() ?? "";
-  if ((q === "effort" || q.startsWith("effort ")) && agent.availableEfforts.length === 0) {
-    return "Current model does not support effort levels.";
-  }
-  return "No matching commands.";
-});
-
-const quickActions = computed<readonly QuickAction[]>(() => {
-  const actions: QuickAction[] = [];
-
-  for (let i = store.cellsInOrder.length - 1; i >= 0; i -= 1) {
-    const cell = store.cellsInOrder[i];
-    if (cell === undefined) continue;
-    const meta = cellMetaById.value.get(cell.id);
-    if (meta?.hasError === true) {
-      actions.push({
-        id: "fix-error",
-        label: `Fix ${meta.label} error`,
-        prompt: `Fix the error in ${meta.tag} and verify that the cell runs cleanly.`,
-        mentions: [{ kind: "cell", cell: cell.id }, { kind: "errors" }],
-      });
-      break;
-    }
-  }
-
-  if (activeSelection.value !== null) {
-    actions.push(
-      {
-        id: "explain-selection",
-        label: "Explain selection",
-        prompt: "Explain the selected code and how it fits into this notebook.",
-        mode: "ask",
-        useSelection: true,
-      },
-      {
-        id: "refactor-selection",
-        label: "Refactor selection",
-        prompt: "Refactor the selected code for clarity and correctness.",
-        useSelection: true,
-      },
-    );
-  }
-
-  if (actions.length === 0) {
-    actions.push(
-      {
-        id: "summarize-notebook",
-        label: "Summarize notebook",
-        prompt: "Summarize what this notebook computes and how its cells depend on each other.",
-        mode: "ask",
-      },
-      {
-        id: "run-verify",
-        label: "Run & verify all",
-        prompt:
-          "Run all cells in this notebook and verify that everything succeeds without errors.",
-      },
-    );
-  }
-
-  return actions;
-});
-
-const composerMentionChips = computed(() =>
-  selectedMentions.value.map((chip) => {
-    if (chip.mention.kind === "cell") {
-      const meta = cellMetaById.value.get(chip.mention.cell);
-      return {
-        key: chip.key,
-        kind: "cell" as const,
-        label: meta?.tag ?? `@${chip.chipLabel}`,
-        detail: meta?.title !== "" ? meta?.title : chip.detail,
-        cellType: meta?.type,
-        hasError: meta?.hasError ?? false,
-        title:
-          meta !== undefined && meta.title !== "" ? `${meta.label}: ${meta.title}` : chip.detail,
-        clickable: true,
-        cellId: chip.mention.cell,
-      };
-    }
-    if (chip.mention.kind === "errors") {
-      const errorCells = countErrorCells();
-      return {
-        key: chip.key,
-        kind: "errors" as const,
-        label: "@errors",
-        detail: errorCells > 0 ? String(errorCells) : undefined,
-        cellType: undefined,
-        hasError: errorCells > 0,
-        title: chip.detail,
-        clickable: false,
-        cellId: undefined,
-      };
-    }
-    return {
-      key: chip.key,
-      kind: chip.mention.kind,
-      label: `@${chip.chipLabel}`,
-      detail: chip.detail !== "" ? chip.detail : undefined,
-      cellType: undefined,
-      hasError: false,
-      title: chip.detail,
-      clickable: false,
-      cellId: undefined,
-    };
-  }),
-);
-
-let scopeRequestId = 0;
-async function refreshMentionVariables(): Promise<void> {
-  if (store.mirror.notebook === null) return;
-  if (store.connection !== "live" && store.connection !== "viewOnly") return;
-  const paused = store.mirror.notebook.kernel.state === "paused";
-  const hasClient = store.cellsInOrder.some((c) => c.type === "client");
-  scopeRequestId += 1;
-  const mine = scopeRequestId;
-  loadingVariables.value = true;
-  try {
-    const reads: Promise<
-      { readonly bindings: readonly Binding[] } | { readonly failed: string }
-    >[] = [];
-    if (!paused) reads.push(store.scope("server"));
-    if (hasClient) reads.push(store.scope("client"));
-    const results = await Promise.all(reads);
-    if (mine !== scopeRequestId) return;
-    const collected: Binding[] = [];
-    const seen = new Set<string>();
-    for (const res of results) {
-      if (!("bindings" in res)) continue;
-      for (const b of res.bindings) {
-        if (seen.has(b.name)) continue;
-        seen.add(b.name);
-        collected.push(b);
-      }
-    }
-    liveBindings.value = collected;
-  } finally {
-    if (mine === scopeRequestId) loadingVariables.value = false;
-  }
-}
-
-/** The cells the turns above already offer to keep or undo. */
 const inTurns = computed(
   () => new Set(turns.value.flatMap((turn) => (turn.reverted ? [] : (turn.changedCells ?? [])))),
 );
-/** What is left to review: the edits of agents outside this chat. */
-const rows = computed(() =>
-  store.cellsInOrder.flatMap((cell, at) => {
-    const edit = pendingEdit(cell.meta);
-    if (edit === null || inTurns.value.has(cell.id)) return [];
-    const when = whenOf(edit.at);
-    return [
-      {
-        id: cell.id,
-        number: at + 1,
-        name: names.value.get(cell.id) ?? "",
-        lines: linesOf(edit.review.lines),
-        who: whoOf(edit),
-        how: [overOf(edit), when].filter((part) => part !== "").join(", "),
-      },
-    ];
-  }),
-);
-const writes = computed(() => dispatcher.available("cell.markReviewed", { cell: "c_000000" }));
-const action = [wordButton, rowAction, "ui:group-data-current/row:opacity-100"];
 
-function countErrorCells(): number {
-  let count = 0;
-  for (const cell of store.cellsInOrder) {
-    const diagCount = store.mirror.diagnostics.get(cell.id)?.length ?? 0;
-    if (cellHasError(cell, diagCount) || store.lastExecutionOf(cell.id)?.error !== undefined) {
-      count += 1;
-    }
-  }
-  return count;
-}
-
-function buildContextSummary(): string {
-  const parts: string[] = [];
-  const totalCells = store.cellsInOrder.length;
-  const errorCells = countErrorCells();
-  parts.push(
-    errorCells > 0
-      ? `${plural(totalCells, "cell")} (${plural(errorCells, "error")})`
-      : plural(totalCells, "cell"),
-  );
-
-  const sel = activeSelection.value;
-  if (sel !== null) {
-    const label = activeSelectionCellLabel.value ?? sel.selection.cell;
-    parts.push(`Selection: ${label} · ${formatSelectionRange(sel.selection)}`);
-  }
-
-  if (selectedMentions.value.length > 0) {
-    const tags = selectedMentions.value.map((m) => `@${m.chipLabel}`).join(", ");
-    parts.push(`Attached: ${tags}`);
-  }
-
-  const modeWord =
-    agent.selectedMode === "plan" ? "Plan" : agent.selectedMode === "ask" ? "Ask" : "Agent";
-  const accessWord =
-    agent.selectedAccess === "full"
-      ? "Full Auto"
-      : agent.selectedAccess === "workspace"
-        ? "Workspace"
-        : "Notebook";
-  parts.push(`${modeWord}, ${accessWord}`);
-  return parts.join(" · ");
-}
-
-const modeAnnouncement = (mode: AgentMode): string =>
-  mode === "plan" ? "Plan" : mode === "ask" ? "Ask" : "Agent";
-
-function toAgentSelection(sel: EditorSelection | null | undefined): AgentSelection | undefined {
-  if (sel === null || sel === undefined) return undefined;
-  return {
-    cell: sel.cell,
-    startLine: sel.startLine,
-    endLine: sel.endLine,
-    startCol: sel.startCol,
-    endCol: sel.endCol,
-    text: sel.text,
-  };
-}
-
-function resizeTextarea(): void {
-  const el = input.value;
-  if (el === null) return;
-  if (draft.value === "") {
-    el.style.blockSize = "";
-    return;
-  }
-  el.style.blockSize = "auto";
-  if (el.scrollHeight > 0) {
-    el.style.blockSize = `${String(el.scrollHeight)}px`;
-  }
-}
-
-function isNearBottom(el: HTMLElement): boolean {
-  return el.scrollHeight - el.scrollTop - el.clientHeight <= 3 * remPx();
-}
+// The timeline follows the newest words until the user scrolls away from them.
+const timeline = ref<HTMLElement | null>(null);
+const following = ref(true);
+const isNearBottom = (el: HTMLElement): boolean =>
+  el.scrollHeight - el.scrollTop - el.clientHeight <= 3 * remPx();
 
 function onTimelineScroll(): void {
-  const el = timeline.value;
-  if (el !== null) stickToBottom.value = isNearBottom(el);
+  if (timeline.value !== null) following.value = isNearBottom(timeline.value);
 }
 
-function scrollToBottom(force = false): void {
-  const current = timeline.value;
-  if (!force && (!stickToBottom.value || (current !== null && !isNearBottom(current)))) return;
-  if (force) stickToBottom.value = true;
+function scrollToBottom(): void {
+  following.value = true;
   void nextTick(() => {
-    const el = timeline.value;
-    if (el !== null) el.scrollTop = el.scrollHeight;
+    if (timeline.value !== null) timeline.value.scrollTop = timeline.value.scrollHeight;
   });
 }
 
-function otherProviders(provider: AgentProviderId) {
-  return agent.availableProviders.filter((p) => p.id !== provider);
+onMounted(scrollToBottom);
+watch(
+  () => {
+    const last = turns.value.at(-1);
+    return `${String(turns.value.length)}:${String(last?.steps.length ?? 0)}:${String(last?.text.length ?? 0)}:${last?.status ?? ""}`;
+  },
+  () => {
+    const el = timeline.value;
+    if (following.value && (el === null || isNearBottom(el))) scrollToBottom();
+  },
+);
+
+function resetConversation(): void {
+  composer.value?.clear();
+  agent.clearQueue();
+  agent.clearPinnedSelection();
+  void agent.reset();
 }
 
 function retryWithProvider(turn: AgentTurn, provider: AgentProviderId): void {
   if (running.value) return;
   agent.selectedProvider = provider;
   agent.selectedModel = null;
-  scrollToBottom(true);
+  scrollToBottom();
   void agent.send(turn.prompt, {
     ...(turn.cell === undefined ? {} : { cell: turn.cell }),
     ...(turn.selection === undefined ? {} : { selection: turn.selection }),
@@ -763,148 +125,15 @@ function retryWithProvider(turn: AgentTurn, provider: AgentProviderId): void {
   });
 }
 
-function showSlashNotice(message: string): void {
-  slashNotice.value = message;
-  if (slashNoticeTimer !== null) clearTimeout(slashNoticeTimer);
-  slashNoticeTimer = setTimeout(() => {
-    slashNotice.value = null;
-    slashNoticeTimer = null;
-  }, 3000);
+function implementPlan(): void {
+  if (!canSend.value) return;
+  agent.setMode("agent");
+  scrollToBottom();
+  void agent.send("Implement the approved plan above.", { mode: "agent" });
 }
 
-function focusComposerAtEnd(): void {
-  void nextTick(() => {
-    const el = input.value;
-    if (el !== null) {
-      el.focus();
-      const end = el.value.length;
-      el.setSelectionRange(end, end);
-    }
-  });
-}
-
-function attachCellMention(cell: Cell, index: number): string {
-  const meta =
-    cellMetaById.value.get(cell.id) ?? cellDisplayMeta(cell, index + 1, names.value.get(cell.id));
-  const chipLabel = meta.tag.slice(1);
-  const key = `cell:${cell.id}`;
-  const detail = meta.title !== "" ? meta.title : cell.type;
-  if (!selectedMentions.value.some((m) => m.key === key)) {
-    selectedMentions.value = [
-      ...selectedMentions.value,
-      {
-        key,
-        chipLabel,
-        detail,
-        mention: { kind: "cell", cell: cell.id },
-      },
-    ];
-  }
-  return chipLabel;
-}
-
-function executeSlashCommand(item: SlashCommandCandidate): void {
-  slashDismissedFor.value = null;
-  activeSlashIndex.value = 0;
-
-  const { action: cmd } = item;
-  if (cmd.kind === "mode") {
-    agent.setMode(cmd.mode);
-    draft.value = "";
-    showSlashNotice(modeAnnouncement(cmd.mode));
-    focusComposerAtEnd();
-    return;
-  }
-  if (cmd.kind === "context") {
-    draft.value = "";
-    contextBanner.value = buildContextSummary();
-    focusComposerAtEnd();
-    return;
-  }
-  if (cmd.kind === "effort") {
-    agent.setEffort(cmd.level);
-    draft.value = "";
-    showSlashNotice(`Effort set to ${formatEffortLabel(cmd.level)}`);
-    focusComposerAtEnd();
-    return;
-  }
-  if (cmd.kind === "model-focus") {
-    draft.value = "";
-    void nextTick(() => {
-      modelMenu.value?.openMenu();
-    });
-    return;
-  }
-  if (cmd.kind === "model") {
-    agent.selectedModel = cmd.modelId;
-    draft.value = "";
-    showSlashNotice(`Model set to ${cmd.label}`);
-    focusComposerAtEnd();
-    return;
-  }
-  if (cmd.kind === "new") {
-    resetConversation();
-    focusComposerAtEnd();
-    return;
-  }
-  if (cmd.kind === "fix") {
-    let failingIndex = -1;
-    for (let i = store.cellsInOrder.length - 1; i >= 0; i -= 1) {
-      const cell = store.cellsInOrder[i];
-      if (cell === undefined) continue;
-      if (cell.status === "error" || store.lastExecutionOf(cell.id)?.error !== undefined) {
-        failingIndex = i;
-        break;
-      }
-    }
-    if (failingIndex === -1) {
-      draft.value = "";
-      showSlashNotice("No failing cells in this notebook.");
-      focusComposerAtEnd();
-      return;
-    }
-    const failingCell = store.cellsInOrder[failingIndex];
-    if (failingCell === undefined) return;
-    const chipLabel = attachCellMention(failingCell, failingIndex);
-    const error = store.lastExecutionOf(failingCell.id)?.error;
-    const errorText =
-      error === undefined
-        ? ""
-        : error.message !== ""
-          ? `${error.name}: ${error.message}`
-          : error.name;
-    draft.value =
-      errorText !== ""
-        ? `Fix the error in @${chipLabel}: ${errorText}`
-        : `Fix the error in @${chipLabel}.`;
-    focusComposerAtEnd();
-    return;
-  }
-  if (cmd.kind === "explain") {
-    const selectedId = ui.selected;
-    const selectedIndex =
-      selectedId === null ? -1 : store.cellsInOrder.findIndex((cell) => cell.id === selectedId);
-    const selectedCell = selectedIndex >= 0 ? store.cellsInOrder[selectedIndex] : undefined;
-    if (selectedCell === undefined) {
-      draft.value = "";
-      showSlashNotice("Select a cell first to explain it.");
-      focusComposerAtEnd();
-      return;
-    }
-    const chipLabel = attachCellMention(selectedCell, selectedIndex);
-    draft.value = `Explain what @${chipLabel} does and how it fits into this notebook.`;
-    focusComposerAtEnd();
-    return;
-  }
-  draft.value =
-    "Run all cells in this notebook and verify that everything succeeds without errors.";
-  focusComposerAtEnd();
-}
-
-function selectSlashCommandByKey(key: string): void {
-  const item = filteredSlashCommands.value.find((candidate) => candidate.key === key);
-  if (item !== undefined) executeSlashCommand(item);
-}
+const pendingTurn = ref<string | null>(null);
+const acceptedTurns = ref<ReadonlySet<string>>(new Set());
 
 function isTurnAccepted(turn: AgentTurn): boolean {
   if (acceptedTurns.value.has(turn.id)) return true;
@@ -916,541 +145,26 @@ function isTurnAccepted(turn: AgentTurn): boolean {
   });
 }
 
-async function onAcceptTurn(runId: string): Promise<void> {
-  if (pendingTurnAction.value !== null) return;
-  pendingTurnAction.value = runId;
+/** Keeps or undoes a turn's changes, one turn at a time. */
+async function settleTurn(id: string, how: "keep" | "undo"): Promise<void> {
+  if (pendingTurn.value !== null) return;
+  pendingTurn.value = id;
   try {
-    const ok = await agent.acceptTurn(runId);
-    if (ok) acceptedTurns.value = new Set([...acceptedTurns.value, runId]);
+    if (how === "undo") await agent.revertTurn(id);
+    else if (await agent.acceptTurn(id))
+      acceptedTurns.value = new Set([...acceptedTurns.value, id]);
   } finally {
-    pendingTurnAction.value = null;
+    pendingTurn.value = null;
   }
 }
 
-async function onRevertTurn(runId: string): Promise<void> {
-  if (pendingTurnAction.value !== null) return;
-  pendingTurnAction.value = runId;
-  try {
-    await agent.revertTurn(runId);
-  } finally {
-    pendingTurnAction.value = null;
-  }
-}
-
-function onImplementPlan(): void {
-  if (running.value || readOnly.value || !hasProvider.value) return;
-  agent.setMode("agent");
-  scrollToBottom(true);
-  void agent.send("Implement the approved plan above.", { mode: "agent" });
-}
-
-function runQuickAction(quick: QuickAction): void {
-  if (running.value || readOnly.value || !hasProvider.value) return;
-  const mode = quick.mode ?? agent.selectedMode;
-  if (quick.mode !== undefined) agent.setMode(quick.mode);
-  const sel = quick.useSelection ? toAgentSelection(activeSelection.value?.selection) : undefined;
-  if (quick.useSelection && agent.pinnedSelection !== null) agent.clearPinnedSelection();
-  scrollToBottom(true);
-  void agent.send(quick.prompt, {
-    mode,
-    ...(sel === undefined ? {} : { selection: sel }),
-    ...(quick.mentions !== undefined && quick.mentions.length > 0
-      ? { mentions: quick.mentions }
-      : {}),
-  });
-}
-
-function dismissActiveSelection(): void {
-  const current = activeSelection.value;
-  if (current === null) return;
-  if (current.pinned) {
-    agent.clearPinnedSelection();
-  } else {
-    agent.dismissSelection(current.key);
-  }
-}
-
-function syncMentionToken(): void {
-  const el = input.value;
-  if (el === null) {
-    mentionToken.value = null;
-    return;
-  }
-  const token = extractMentionToken(draft.value, el.selectionStart);
-  if (token === null) {
-    mentionToken.value = null;
-    mentionDismissedAt.value = null;
-    return;
-  }
-  if (mentionDismissedAt.value !== null && mentionDismissedAt.value !== token.start) {
-    mentionDismissedAt.value = null;
-  }
-  mentionToken.value = token;
-  activeMentionIndex.value = 0;
-}
-
-function onInput(): void {
-  historyCursor.value = null;
-  syncMentionToken();
-  resizeTextarea();
-}
-
-function insertAtTrigger(): void {
-  const el = input.value;
-  const current = draft.value;
-  const start = el?.selectionStart ?? current.length;
-  const end = el?.selectionEnd ?? current.length;
-  const before = current.slice(0, start);
-  const after = current.slice(end);
-  const needsSpace = before.length > 0 && !/\s$/u.test(before);
-  const inserted = needsSpace ? " @" : "@";
-  draft.value = `${before}${inserted}${after}`;
-  mentionDismissedAt.value = null;
-  const caret = before.length + inserted.length;
-  void nextTick(() => {
-    const target = input.value;
-    if (target !== null) {
-      target.focus();
-      target.setSelectionRange(caret, caret);
-    }
-    syncMentionToken();
-    resizeTextarea();
-  });
-}
-
-function selectMention(item: MentionCandidate): void {
-  const token = mentionToken.value;
-  if (token !== null) {
-    const before = draft.value.slice(0, token.start);
-    const after = draft.value.slice(token.end);
-    const needsSpace = after === "" || !/^\s/u.test(after);
-    const inserted = needsSpace ? `${item.label} ` : item.label;
-    draft.value = `${before}${inserted}${after}`;
-    const caret = before.length + item.label.length + 1;
-    void nextTick(() => {
-      const el = input.value;
-      if (el !== null) {
-        el.focus();
-        el.setSelectionRange(caret, caret);
-      }
-      resizeTextarea();
-    });
-  }
-  if (!selectedMentions.value.some((m) => m.key === item.key)) {
-    selectedMentions.value = [
-      ...selectedMentions.value,
-      {
-        key: item.key,
-        chipLabel: item.chipLabel,
-        detail: item.detail,
-        mention: item.mention,
-      },
-    ];
-  }
-  mentionToken.value = null;
-  mentionDismissedAt.value = null;
-}
-
-function removeMention(key: string): void {
-  selectedMentions.value = selectedMentions.value.filter((m) => m.key !== key);
-}
-
-function closeMentionMenu(): void {
-  if (mentionToken.value !== null) mentionDismissedAt.value = mentionToken.value.start;
-}
-
-function resetConversation(): void {
-  draft.value = "";
-  selectedMentions.value = [];
-  mentionToken.value = null;
-  mentionDismissedAt.value = null;
-  contextBanner.value = null;
-  agent.clearQueue();
-  agent.clearPinnedSelection();
-  void agent.reset();
-}
-
-function parseInlineSlashMode(raw: string): {
-  readonly handled: boolean;
-  readonly text: string;
-  readonly mode: AgentMode;
-} {
-  const trimmed = raw.trim();
-  if (/^\/(?:new|clear)$/iu.test(trimmed)) {
-    resetConversation();
-    return { handled: true, text: "", mode: agent.selectedMode };
-  }
-  if (/^\/context$/iu.test(trimmed)) {
-    draft.value = "";
-    contextBanner.value = buildContextSummary();
-    return { handled: true, text: "", mode: agent.selectedMode };
-  }
-  const modeMatch = /^\/(plan|ask)(?:\s+([\s\S]+))?$/iu.exec(trimmed);
-  if (modeMatch !== null) {
-    const targetMode: AgentMode = modeMatch[1]?.toLowerCase() === "plan" ? "plan" : "ask";
-    const rest = (modeMatch[2] ?? "").trim();
-    agent.setMode(targetMode);
-    if (rest === "") {
-      draft.value = "";
-      showSlashNotice(modeAnnouncement(targetMode));
-      return { handled: true, text: "", mode: targetMode };
-    }
-    return { handled: false, text: rest, mode: targetMode };
-  }
-  return { handled: false, text: trimmed, mode: agent.selectedMode };
-}
-
-function consumeComposerPayload(): {
-  readonly rawDraft: string;
-  readonly text: string;
-  readonly mode: AgentMode;
-  readonly chips: readonly SelectedMention[];
-  readonly pinnedBackup: EditorSelection | null;
-  readonly selection?: AgentSelection;
-} | null {
-  const rawDraft = draft.value;
-  if (rawDraft.trim() === "") return null;
-  const parsed = parseInlineSlashMode(rawDraft);
-  if (parsed.handled || parsed.text === "") return null;
-
-  const chips = selectedMentions.value;
-  const pinnedBackup = agent.pinnedSelection;
-  const selection = toAgentSelection(activeSelection.value?.selection);
-
-  draft.value = "";
-  selectedMentions.value = [];
-  mentionToken.value = null;
-  mentionDismissedAt.value = null;
-  historyCursor.value = null;
-  if (pinnedBackup !== null) agent.clearPinnedSelection();
-  void nextTick(resizeTextarea);
-
-  return {
-    rawDraft,
-    text: parsed.text,
-    mode: parsed.mode,
-    chips,
-    pinnedBackup,
-    ...(selection === undefined ? {} : { selection }),
-  };
-}
-
-async function submit(): Promise<void> {
-  if (readOnly.value || !hasProvider.value) return;
-  if (running.value) {
-    enqueueCurrentDraft();
-    return;
-  }
-  const payload = consumeComposerPayload();
-  if (payload === null) return;
-  scrollToBottom(true);
-  const ok = await agent.send(payload.text, {
-    mode: payload.mode,
-    ...(payload.selection === undefined ? {} : { selection: payload.selection }),
-    ...(payload.chips.length > 0 ? { mentions: payload.chips.map((c) => c.mention) } : {}),
-  });
-  if (!ok) {
-    draft.value = payload.rawDraft;
-    selectedMentions.value = payload.chips;
-    if (payload.pinnedBackup !== null) agent.pinSelection(payload.pinnedBackup);
-  }
-}
-
-function enqueueCurrentDraft(): void {
-  if (readOnly.value || !hasProvider.value) return;
-  const payload = consumeComposerPayload();
-  if (payload === null) return;
-  agent.enqueuePrompt({
-    text: payload.text,
-    mode: payload.mode,
-    ...(payload.selection === undefined ? {} : { selection: payload.selection }),
-    ...(payload.chips.length > 0 ? { mentions: payload.chips.map((c) => c.mention) } : {}),
-  });
-}
-
-async function submitNow(): Promise<void> {
-  if (readOnly.value || !hasProvider.value) return;
-  const payload = consumeComposerPayload();
-  if (payload === null) return;
-  scrollToBottom(true);
-  await agent.sendNow({
-    text: payload.text,
-    mode: payload.mode,
-    ...(payload.selection === undefined ? {} : { selection: payload.selection }),
-    ...(payload.chips.length > 0 ? { mentions: payload.chips.map((c) => c.mention) } : {}),
-  });
-}
-
-function onSendQueuedNow(id: string): void {
-  scrollToBottom(true);
-  void agent.sendNow(id);
-}
-
-function navigateHistory(direction: -1 | 1): boolean {
-  const el = input.value;
-  if (el === null) return false;
-  const prompts = turns.value.map((t) => t.prompt);
-  if (prompts.length === 0) return false;
-
-  if (direction === -1) {
-    if (el.selectionStart !== 0 || el.selectionEnd !== 0) return false;
-    if (historyCursor.value === null) {
-      stashedDraft.value = draft.value;
-      historyCursor.value = prompts.length - 1;
-    } else if (historyCursor.value > 0) {
-      historyCursor.value -= 1;
-    } else {
-      return false;
-    }
-    draft.value = prompts[historyCursor.value] ?? "";
-    void nextTick(() => {
-      const target = input.value;
-      if (target !== null) target.setSelectionRange(0, 0);
-      resizeTextarea();
-    });
-    return true;
-  }
-
-  if (historyCursor.value === null) return false;
-  if (el.selectionStart !== draft.value.length || el.selectionEnd !== draft.value.length) {
-    return false;
-  }
-  if (historyCursor.value < prompts.length - 1) {
-    historyCursor.value += 1;
-    draft.value = prompts[historyCursor.value] ?? "";
-  } else {
-    historyCursor.value = null;
-    draft.value = stashedDraft.value;
-  }
-  void nextTick(() => {
-    const target = input.value;
-    if (target !== null) {
-      const end = target.value.length;
-      target.setSelectionRange(end, end);
-    }
-    resizeTextarea();
-  });
-  return true;
-}
-
-onMounted(() => {
-  if (!readOnly.value) {
-    void nextTick(() => {
-      input.value?.focus();
-    });
-  }
-  scrollToBottom(true);
-});
-
-onBeforeUnmount(() => {
-  if (slashNoticeTimer !== null) {
-    clearTimeout(slashNoticeTimer);
-    slashNoticeTimer = null;
-  }
-});
-
-watch(draft, (value) => {
-  if (slashDismissedFor.value !== null && slashDismissedFor.value !== value) {
-    slashDismissedFor.value = null;
-  }
-  if (value !== "" && slashNotice.value !== null) {
-    slashNotice.value = null;
-  }
-  void nextTick(resizeTextarea);
-});
-
-watch(filteredSlashCommands, (items) => {
-  if (activeSlashIndex.value >= items.length) activeSlashIndex.value = 0;
-});
-
-watch(
-  () => agent.selectedProvider,
-  (provider) => {
-    if (provider !== null) void agent.loadModels(provider);
-  },
-  { immediate: true },
-);
-
-watch(mentionOpen, (isOpen, wasOpen) => {
-  if (isOpen && !wasOpen) void refreshMentionVariables();
-});
-
-watch(filteredMentions, (items) => {
-  if (activeMentionIndex.value >= items.length) activeMentionIndex.value = 0;
-});
-
-watch(
-  () => agent.focusNonce,
-  () => {
-    void nextTick(() => {
-      input.value?.focus();
-    });
-  },
-);
-
-watch(
-  () => {
-    const last = turns.value.at(-1);
-    return `${String(turns.value.length)}:${String(last?.steps.length ?? 0)}:${String(last?.text.length ?? 0)}:${last?.status ?? ""}`;
-  },
-  () => {
-    scrollToBottom();
-  },
-);
-
-function onKeydown(event: KeyboardEvent): void {
-  if (slashOpen.value) {
-    const count = filteredSlashCommands.value.length;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (count > 0) activeSlashIndex.value = (activeSlashIndex.value + 1) % count;
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (count > 0) activeSlashIndex.value = (activeSlashIndex.value - 1 + count) % count;
-      return;
-    }
-    if ((event.key === "Enter" || event.key === "Tab") && !event.isComposing) {
-      const picked = filteredSlashCommands.value[activeSlashIndex.value];
-      if (picked !== undefined) {
-        event.preventDefault();
-        executeSlashCommand(picked);
-        return;
-      }
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      slashDismissedFor.value = draft.value;
-      return;
-    }
-  }
-
-  if (mentionOpen.value) {
-    const count = filteredMentions.value.length;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (count > 0) activeMentionIndex.value = (activeMentionIndex.value + 1) % count;
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (count > 0) activeMentionIndex.value = (activeMentionIndex.value - 1 + count) % count;
-      return;
-    }
-    if ((event.key === "Enter" || event.key === "Tab") && !event.isComposing) {
-      const picked = filteredMentions.value[activeMentionIndex.value];
-      if (picked !== undefined) {
-        event.preventDefault();
-        selectMention(picked);
-        return;
-      }
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeMentionMenu();
-      return;
-    }
-  }
-
-  if (event.key === "Tab" && event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    const nextMode = agent.cycleMode();
-    showSlashNotice(modeAnnouncement(nextMode));
-    return;
-  }
-
-  if (
-    event.key === "ArrowUp" &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.metaKey &&
-    !event.ctrlKey
-  ) {
-    if (navigateHistory(-1)) {
-      event.preventDefault();
-      return;
-    }
-  }
-
-  if (
-    event.key === "ArrowDown" &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.metaKey &&
-    !event.ctrlKey
-  ) {
-    if (navigateHistory(1)) {
-      event.preventDefault();
-      return;
-    }
-  }
-
-  if (event.key === "Enter" && !event.isComposing) {
-    if (running.value && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      void submitNow();
-      return;
-    }
-    if (!event.shiftKey) {
-      event.preventDefault();
-      if (running.value) {
-        enqueueCurrentDraft();
-      } else {
-        void submit();
-      }
-    }
-  }
-}
-
-function onKeyup(event: KeyboardEvent): void {
-  if (
-    event.key === "ArrowUp" ||
-    event.key === "ArrowDown" ||
-    event.key === "Enter" ||
-    event.key === "Escape"
-  ) {
-    return;
-  }
-  syncMentionToken();
-}
-
-function onProviderSelect(id: AgentProviderId): void {
-  agent.selectedProvider = id;
-}
-
-function onModelSelect(model: string | null): void {
-  agent.selectedModel = model;
-}
-
-function onEffortSelect(effort: string): void {
-  agent.setEffort(effort);
-}
-
-function onInstallMcp(): void {
-  const provider = agent.selectedProvider;
-  if (provider !== null) void agent.installMcp(provider);
-}
-
-function openSettings(): void {
-  void dispatcher.dispatch("ui.settings.open", { query: "agent" });
-}
-
-function act(cell: string, id: string): void {
+function openDiff(cell: CellId): void {
   ui.select(cell);
-  void dispatcher.dispatch(id);
+  void dispatcher.dispatch("ui.cell.agentDiff");
 }
 
 function jumpCell(cell: string | undefined): void {
   if (cell !== undefined) void dispatcher.dispatch("ui.select", { cell });
-}
-
-function openCellDiff(cell: CellId): void {
-  act(cell, "ui.cell.agentDiff");
-}
-
-function openSecrets(): void {
-  void dispatcher.dispatch("ui.panel.open", { which: "secrets" });
 }
 </script>
 
@@ -1466,7 +180,7 @@ function openSecrets(): void {
           type="button"
           data-part="agent-reset"
           aria-label="New conversation"
-          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg"
+          :class="headButton"
           @click="resetConversation"
         >
           <SquarePen class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
@@ -1477,8 +191,8 @@ function openSecrets(): void {
           type="button"
           data-part="agent-settings"
           aria-label="Agent settings"
-          class="ui:inline-flex ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0 ui:text-muted ui:block-6 ui:inline-6 ui:hover:bg-well ui:hover:text-fg"
-          @click="openSettings"
+          :class="headButton"
+          @click="dispatcher.dispatch('ui.settings.open', { query: 'agent' })"
         >
           <Settings class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
         </button>
@@ -1487,7 +201,6 @@ function openSecrets(): void {
   </ViewHead>
 
   <div class="ui:flex ui:flex-1 ui:flex-col ui:overflow-hidden ui:min-block-0 ui:min-inline-0">
-    <!-- Scrollable chat timeline + pending edits -->
     <div
       ref="timeline"
       data-part="agent-timeline"
@@ -1502,348 +215,43 @@ function openSecrets(): void {
           :render-markdown="renderMarkdown"
           :cell-meta-by-id="cellMetaById"
           :diff-summary-by-id="diffSummaryById"
-          :other-providers="otherProviders(turn.provider)"
+          :other-providers="agent.availableProviders.filter((p) => p.id !== turn.provider)"
           :show-provider="turns[at - 1]?.provider !== turn.provider && at > 0"
           :running="running"
           :read-only="readOnly"
-          :pending-action="pendingTurnAction === turn.id"
+          :pending-action="pendingTurn === turn.id"
           :accepted="isTurnAccepted(turn)"
           @jump-cell="jumpCell"
-          @open-diff="openCellDiff"
+          @open-diff="openDiff"
           @retry-with-provider="(provider) => retryWithProvider(turn, provider)"
-          @accept-turn="onAcceptTurn(turn.id)"
-          @revert-turn="onRevertTurn(turn.id)"
-          @implement-plan="onImplementPlan"
-          @open-secrets="openSecrets"
+          @accept-turn="settleTurn(turn.id, 'keep')"
+          @revert-turn="settleTurn(turn.id, 'undo')"
+          @implement-plan="implementPlan"
+          @open-secrets="dispatcher.dispatch('ui.panel.open', { which: 'secrets' })"
         />
       </div>
-
       <div
         v-else
         class="ui:flex ui:flex-1 ui:flex-col ui:items-start ui:justify-center ui:gap-2 ui:px-1 ui:py-4 ui:text-tiny ui:text-muted"
       >
-        <div
-          v-if="!readOnly && quickActions.length > 0"
-          data-part="agent-quick-actions"
-          class="ui:flex ui:flex-wrap ui:gap-1.5 ui:pt-1"
-        >
-          <button
-            v-for="quick in quickActions"
-            :key="quick.id"
-            type="button"
-            data-part="agent-quick-action"
-            :data-action="quick.id"
-            :disabled="!hasProvider || running"
-            class="ui:inline-flex ui:cursor-pointer ui:items-center ui:gap-1 ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:px-2 ui:py-1 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-agent/60 ui:hover:text-fg ui:disabled:cursor-default ui:disabled:opacity-50 ui:motion-safe:transition-colors"
-            @click="runQuickAction(quick)"
-          >
-            {{ quick.label }}
-          </button>
-        </div>
+        <AgentQuickActions
+          v-if="!readOnly"
+          :cell-meta-by-id="cellMetaById"
+          :disabled="!canSend"
+          @sending="scrollToBottom"
+        />
       </div>
 
-      <!-- Pending edits to review (shown only when there are unreviewed agent edits) -->
-      <section
-        v-if="rows.length > 0"
-        class="ui:flex ui:flex-col ui:gap-1 ui:border-t ui:border-border ui:pt-2"
-      >
-        <div class="ui:flex ui:items-center ui:gap-2 ui:px-0.5 ui:block-7">
-          <span class="ui:font-semibold">{{ plural(rows.length, "edit") }} to review</span>
-          <button
-            type="button"
-            :aria-pressed="ui.filter === 'agentEdits'"
-            :class="[wordButton, 'ui:ms-auto ui:aria-pressed:bg-sheet']"
-            @click="dispatcher.dispatch('ui.filter.agentEdits')"
-          >
-            Show only these
-          </button>
-        </div>
-        <ul
-          aria-label="Agent edits to review"
-          class="ui:m-0 ui:flex ui:list-none ui:flex-col ui:p-0"
-        >
-          <li
-            v-for="row in rows"
-            :key="row.id"
-            :data-current="ui.selected === row.id ? '' : undefined"
-            class="ui:group/row ui:flex ui:flex-col"
-          >
-            <button
-              type="button"
-              :aria-current="ui.selected === row.id ? 'true' : undefined"
-              :class="[rowButton, 'ui:items-start ui:py-1 ui:block-auto']"
-              @click="dispatcher.dispatch('ui.select', { cell: row.id })"
-            >
-              <span
-                class="ui:shrink-0 ui:text-end ui:font-mono ui:text-tiny ui:text-muted ui:inline-4"
-                >{{ row.number }}</span
-              >
-              <span class="ui:flex ui:flex-col ui:min-inline-0">
-                <span class="ui:ellipsis ui:font-mono ui:text-fg">{{ row.name }}</span>
-                <span class="ui:text-tiny ui:font-normal ui:text-fg-2" data-part="lines">{{
-                  row.lines
-                }}</span>
-                <span class="ui:text-tiny ui:font-normal ui:text-muted" data-part="edit"
-                  ><span class="ui:text-agent">{{ row.who }}</span> {{ row.how }}</span
-                >
-              </span>
-            </button>
-            <span v-if="writes" class="ui:flex ui:gap-1 ui:ps-6.5 ui:pbe-1">
-              <button
-                type="button"
-                :class="action"
-                :aria-label="`Mark the edit of cell ${String(row.number)} reviewed`"
-                @click="act(row.id, 'cell.markReviewed')"
-              >
-                Mark reviewed
-              </button>
-              <button
-                type="button"
-                :class="action"
-                :aria-label="`Revert the edit of cell ${String(row.number)}`"
-                @click="act(row.id, 'ui.cell.revert')"
-              >
-                Revert
-              </button>
-              <button
-                type="button"
-                :class="action"
-                :aria-label="`Open the full diff of cell ${String(row.number)}`"
-                @click="act(row.id, 'ui.cell.agentDiff')"
-              >
-                Full diff
-              </button>
-            </span>
-          </li>
-        </ul>
-      </section>
+      <AgentOutsideEdits :in-turns="inTurns" />
     </div>
 
-    <div
-      v-if="!readOnly"
-      data-part="agent-composer"
-      class="ui:relative ui:flex ui:shrink-0 ui:flex-col ui:gap-1.5 ui:px-2 ui:pbe-2"
-    >
-      <!-- Queued follow-up prompts -->
-      <div
-        v-if="agent.queuedPrompts.length > 0"
-        data-part="agent-queue"
-        class="ui:flex ui:flex-col ui:gap-1"
-      >
-        <div
-          v-for="item in agent.queuedPrompts"
-          :key="item.id"
-          data-part="agent-queued-item"
-          class="ui:flex ui:items-center ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:px-1.5 ui:py-1 ui:text-tiny ui:min-inline-0"
-        >
-          <span class="ui:flex-1 ui:truncate ui:text-fg-2 ui:min-inline-0">{{ item.text }}</span>
-          <span
-            v-if="item.mode === 'plan' || item.mode === 'ask'"
-            class="ui:shrink-0 ui:rounded-control ui:bg-client-soft ui:px-1 ui:font-mono ui:text-kbd ui:text-client-text"
-          >
-            {{ item.mode === "plan" ? "Plan" : "Ask" }}
-          </span>
-          <button
-            type="button"
-            data-part="agent-queued-send-now"
-            class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:gap-0.5 ui:rounded-control ui:border ui:border-border ui:bg-sheet ui:px-1.5 ui:py-0.25 ui:text-tiny ui:font-medium ui:text-fg-2 ui:hover:border-agent/60 ui:hover:text-fg"
-            @click="onSendQueuedNow(item.id)"
-          >
-            <CornerDownLeft class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-            Send now
-          </button>
-          <button
-            type="button"
-            data-part="agent-queued-remove"
-            aria-label="Remove queued prompt"
-            class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:text-fg"
-            @click="agent.removeQueuedPrompt(item.id)"
-          >
-            <X class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      <!-- Inline /context summary banner -->
-      <div
-        v-if="contextBanner !== null"
-        data-part="agent-context-banner"
-        role="status"
-        class="ui:flex ui:items-start ui:gap-1.5 ui:rounded-control ui:border ui:border-border-2 ui:bg-ground ui:px-2 ui:py-1.5 ui:text-tiny ui:text-fg-2"
-      >
-        <Layers
-          class="ui:mt-0.5 ui:shrink-0 ui:text-agent ui:block-3 ui:inline-3"
-          aria-hidden="true"
-        />
-        <span class="ui:flex-1 ui:min-inline-0">{{ contextBanner }}</span>
-        <button
-          type="button"
-          data-part="agent-context-banner-close"
-          aria-label="Dismiss context summary"
-          class="ui:inline-flex ui:shrink-0 ui:cursor-pointer ui:items-center ui:justify-center ui:rounded-control ui:border-0 ui:bg-transparent ui:p-0.5 ui:text-muted ui:hover:text-fg"
-          @click="contextBanner = null"
-        >
-          <X class="ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-        </button>
-      </div>
-
-      <p
-        v-if="slashNotice !== null"
-        role="status"
-        aria-live="polite"
-        data-part="agent-slash-notice"
-        class="ui:m-0 ui:px-1 ui:text-tiny ui:text-muted"
-      >
-        {{ slashNotice }}
-      </p>
-
-      <div class="ui:relative">
-        <AgentSlashMenu
-          :open="slashOpen"
-          :items="filteredSlashCommands"
-          :active-index="activeSlashIndex"
-          :empty-text="slashEmptyText"
-          @select="selectSlashCommandByKey"
-          @hover="(index) => (activeSlashIndex = index)"
-        />
-        <AgentMentionMenu
-          :open="mentionOpen"
-          :groups="groupedMentions"
-          :active-index="activeMentionIndex"
-          :loading-variables="loadingVariables"
-          @select="selectMention"
-          @hover="(index) => (activeMentionIndex = index)"
-        />
-        <div
-          data-part="agent-composer-box"
-          class="ui:flex ui:flex-col ui:gap-1 ui:rounded-card ui:border ui:border-border-2 ui:bg-sheet ui:p-1.5 ui:has-[textarea:focus-visible]:border-agent/60"
-        >
-          <div
-            v-if="activeSelection !== null || composerMentionChips.length > 0"
-            data-part="agent-context-strip"
-            class="ui:flex ui:flex-wrap ui:items-center ui:gap-1"
-          >
-            <SelectionPill
-              v-if="activeSelection !== null"
-              :selection="activeSelection.selection"
-              :cell-label="activeSelectionCellLabel"
-              :pinned="activeSelection.pinned"
-              clickable
-              removable
-              @select="jumpCell(activeSelection.selection.cell)"
-              @remove="dismissActiveSelection"
-            />
-            <ContextChip
-              v-for="chip in composerMentionChips"
-              :key="chip.key"
-              :kind="chip.kind"
-              :label="chip.label"
-              :detail="chip.detail"
-              :cell-type="chip.cellType"
-              :has-error="chip.hasError"
-              :title="chip.title"
-              :clickable="chip.clickable"
-              removable
-              @select="chip.cellId !== undefined ? jumpCell(chip.cellId) : undefined"
-              @remove="removeMention(chip.key)"
-            />
-          </div>
-          <textarea
-            ref="input"
-            v-model="draft"
-            rows="2"
-            role="combobox"
-            aria-autocomplete="list"
-            :aria-expanded="slashOpen || mentionOpen"
-            :aria-controls="
-              slashOpen ? 'agent-slash-listbox' : mentionOpen ? 'agent-mention-listbox' : undefined
-            "
-            :aria-activedescendant="activePopupOptionId"
-            data-part="agent-prompt-input"
-            aria-label="Ask Nimbo agent"
-            :placeholder="composerPlaceholder"
-            class="ui:resize-none ui:overflow-y-auto ui:border-0 ui:bg-transparent ui:px-1.5 ui:py-1 ui:font-sans ui:text-ui ui:text-fg ui:max-block-36 ui:placeholder:text-muted ui:focus-visible:outline-transparent"
-            @input="onInput"
-            @click="syncMentionToken"
-            @keydown="onKeydown"
-            @keyup="onKeyup"
-          />
-          <div class="ui:flex ui:items-center ui:gap-0.5 ui:min-inline-0">
-            <template v-if="hasProvider">
-              <AgentModeMenu
-                :mode="agent.selectedMode"
-                :access="agent.selectedAccess"
-                :needs-shell="isCliFallback"
-                :can-connect="canAutoInstallMcp"
-                :connecting="agent.installingMcp"
-                @update:mode="agent.setMode"
-                @update:access="(access) => void agent.setAccess(access)"
-                @connect="onInstallMcp"
-              />
-              <AgentModelMenu
-                ref="modelMenu"
-                :providers="agent.availableProviders"
-                :provider="agent.selectedProvider"
-                :models="providerModels"
-                :model="agent.selectedModel"
-                :default-model-label="defaultModelLabel"
-                :efforts="agent.availableEfforts"
-                :effort="agent.selectedEffort"
-                :format-effort="formatEffortLabel"
-                :disabled="running"
-                @update:provider="onProviderSelect"
-                @update:model="onModelSelect"
-                @update:effort="onEffortSelect"
-              />
-            </template>
-            <button
-              v-else
-              type="button"
-              data-part="agent-configure"
-              :class="composerTrigger"
-              @click="openSettings"
-            >
-              <Settings class="ui:shrink-0 ui:block-3 ui:inline-3" aria-hidden="true" />
-              Set up an agent
-            </button>
-            <span class="ui:ms-auto" />
-            <Tip label="Add Context" side="top">
-              <button
-                type="button"
-                data-part="agent-add-context"
-                aria-label="Add context"
-                :class="[composerTrigger, 'ui:shrink-0']"
-                @click="insertAtTrigger"
-              >
-                <AtSign class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-              </button>
-            </Tip>
-            <Tip v-if="running && draft.trim() === ''" label="Stop" side="top">
-              <button
-                type="button"
-                data-part="agent-stop"
-                aria-label="Stop agent"
-                :class="[roundButton, 'ui:bg-fg ui:text-sheet']"
-                @click="agent.cancel()"
-              >
-                <Square class="ui:fill-current ui:block-2.5 ui:inline-2.5" aria-hidden="true" />
-              </button>
-            </Tip>
-            <Tip v-else :label="running ? 'Queue' : 'Send'" side="top">
-              <button
-                type="button"
-                :data-part="running ? 'agent-queue-send' : 'agent-send'"
-                :aria-label="running ? 'Queue follow-up' : 'Send message'"
-                :disabled="draft.trim() === '' || !hasProvider"
-                :class="[roundButton, 'ui:bg-agent ui:text-fill-fg']"
-                @click="submit"
-              >
-                <ArrowUp class="ui:block-3.5 ui:inline-3.5" aria-hidden="true" />
-              </button>
-            </Tip>
-          </div>
-        </div>
-      </div>
-    </div>
+    <AgentComposer
+      ref="composer"
+      :cell-meta-by-id="cellMetaById"
+      :running="running"
+      :read-only="readOnly"
+      @sending="scrollToBottom"
+      @reset="resetConversation"
+    />
   </div>
 </template>

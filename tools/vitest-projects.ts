@@ -60,7 +60,7 @@ const narrowed: Readonly<
   Record<string, Pick<Project, "exclude" | "heavy" | "tailwind" | "viewerScope" | "paced">>
 > = {
   "kernel-node": { exclude: ["src/**/*.built.integration.test.ts"] },
-  server: { exclude: ["src/**/*.built.integration.test.ts"] },
+  server: { exclude: ["src/**/*.built.integration.test.ts", "src/**/*.agents.test.ts"] },
   cli: { exclude: ["src/**/*.built.integration.test.ts"] },
   mcp: { exclude: ["src/**/*.built.integration.test.ts"] },
   ui: { exclude: ["src/**/*.contract.test.ts"] },
@@ -103,6 +103,14 @@ export const projects: readonly Project[] = [
     root: "packages/server",
     kind: "node",
     include: ["src/**/*.built.integration.test.ts"],
+  },
+  // The agent CLIs installed on this machine: every flag nimbo starts them with is still in their own help. They change
+  // on their own schedule, so this runs in a workflow of its own (.github/workflows/agent-clis.yml), not in CI.
+  {
+    name: "server:agents",
+    root: "packages/server",
+    kind: "node",
+    include: ["src/**/*.agents.test.ts"],
   },
   // cli's built bin, dist/main.js as a shell runs it (its help, a call against a running daemon, exit 3 with none, the
   // start forking the server's built entry): after `build` and outside the coverage pool, as server:integration does.

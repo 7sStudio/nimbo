@@ -20,6 +20,7 @@
     "test:integration": "node tools/stage.mjs vitest integration",
     "test:contract": "node tools/stage.mjs vitest contract",
     "test:security": "node tools/stage.mjs vitest security",
+    "test:agents": "node tools/stage.mjs vitest agents",
     "test:browser": "node tools/stage.mjs playwright browser",
     "test:acceptance": "node tools/stage.mjs playwright acceptance",
     "size": "node tools/size.mjs",

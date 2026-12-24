@@ -45,7 +45,7 @@ jobs:
       - run: pnpm test:contract
 
   verify-node:
-    name: verify node, dom & integration tests
+    name: verify node & dom tests
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -56,11 +56,25 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: ./node_modules/.bin/vitest run --project core --project tokens --project transform --project language --project query-json --project client --project cli --project mcp --project output-view-model --project output-view --project output-view-tests --project ui --project test-tools --project style-gate --project eslint-rules --project kernel-node
+      - run: ./node_modules/.bin/vitest run --project core --project tokens --project transform --project language --project query-json --project client --project cli --project mcp --project output-view-model --project output-view --project output-view-tests --project ui --project test-tools --project style-gate --project eslint-rules
+
+  verify-kernel:
+    name: verify kernel & integration tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: ./node_modules/.bin/vitest run --project kernel-node
       - run: pnpm test:integration
 
   verify-browser:
-    name: verify server & browser tests
+    name: verify browser tests
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -82,11 +96,38 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
       - run: pnpm build
       - run: ./node_modules/.bin/vitest run --project runtime-web --project query-json-browser --project output-view-browser --project ui-browser
-      - run: ./node_modules/.bin/vitest run --project server
+
+  verify-server:
+    name: verify server tests (${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v6
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+      - run: pnpm exec playwright install-deps chromium
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+      - run: pnpm build
+      - run: ./node_modules/.bin/vitest run --project server --shard=${{ matrix.shard }}
 
   release:
     name: pack & publish release
-    needs: [verify-static, verify-node, verify-browser]
+    needs: [verify-static, verify-node, verify-kernel, verify-browser, verify-server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

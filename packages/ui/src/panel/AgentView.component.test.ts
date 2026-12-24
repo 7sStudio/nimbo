@@ -131,6 +131,21 @@ describe("AgentView header", () => {
   });
 });
 
+describe("AgentView composer", () => {
+  it("keeps the draft while the page is view only, and shows it again after", async () => {
+    const { wrapper, notebook } = setupAgentPanel();
+    await wrapper.get('[data-part="agent-prompt-input"]').setValue("half a thought");
+    notebook.setAttach({ state: "viewOnly" });
+    await nextTick();
+    expect(wrapper.find('[data-part="agent-prompt-input"]').exists()).toBe(false);
+    notebook.setAttach({ state: "attached" });
+    await nextTick();
+    expect(wrapper.get<HTMLTextAreaElement>('[data-part="agent-prompt-input"]').element.value).toBe(
+      "half a thought",
+    );
+  });
+});
+
 describe("AgentView dynamic effort picker", () => {
   it("shows, updates, preserves/resets, and hides the Effort submenu in the model menu per selected model", async () => {
     const { wrapper, agent } = setupAgentPanel({ selectedModel: null });

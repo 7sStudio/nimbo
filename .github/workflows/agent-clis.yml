@@ -1,0 +1,45 @@
+# The agent CLIs nimbo starts change their flags on their own schedule. Every day this installs the latest of each and
+# checks that its help still knows every flag nimbo passes; GitHub mails the owner when it fails.
+name: Agent CLIs
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - packages/server/src/agent/**
+      - .github/workflows/agent-clis.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-clis
+  cancel-in-progress: true
+
+jobs:
+  flags:
+    name: flags nimbo passes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the latest agent CLIs
+        run: |
+          set -euo pipefail
+          npm install --global @anthropic-ai/claude-code @openai/codex @google/gemini-cli @xai-official/grok opencode-ai
+          curl -fsSL --retry 3 https://cursor.com/install | bash
+          curl -fsSL --retry 3 https://antigravity.google/cli/install.sh | bash
+      - run: pnpm test:agents
+        env:
+          NIMBO_AGENT_CLIS: all

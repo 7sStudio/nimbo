@@ -14,8 +14,7 @@ import {
 } from "@lucide/vue";
 import { nextTick, ref, watch } from "vue";
 
-export type SlashCommandIcon =
-  "plan" | "ask" | "context" | "effort" | "model" | "fix" | "explain" | "run" | "new";
+import type { SlashCommandIcon } from "./agent/useSlashCommands";
 
 type SlashCommandOption = {
   readonly key: string;
