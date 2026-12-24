@@ -338,8 +338,9 @@ Where next: run `nimbo` with no arguments to open Home, then start the [tutorial
   move, format, search and run cells, read outputs as JSON, query them, type-check, rename, install packages, and check
   secrets. MCP serves a curated core set by default; `--tools=readonly` only looks and `--tools=all` serves everything.
 - Each cell records who edited it last: you (the page, or the CLI with no agent named) or an agent (Live Agent, MCP, or
-  the CLI naming one). An agent's edit that you have not reviewed keeps the code it replaced, marks the changed lines
-  and offers **Mark reviewed**, **Revert** and **Full diff**; the Agent view streams live tool steps, surfaces missing
+  the CLI naming one). An agent's edit that you have not reviewed keeps the code it replaced, shows both in the cell,
+  removed lines in red over the added ones in green, with **Keep** and **Undo** on each change (`Alt+Shift+Y`,
+  `Alt+Shift+N`) and on the whole cell; the Agent view streams live tool steps, surfaces missing
   secrets with one-click **Add secret**, and lists every edit to review.
 - Each run keeps who asked for it, saved with the outputs: an agent's badge beside the execution count, `"run by
 claude-code over MCP"` in `nimbo outputs` and HTML exports.
@@ -347,7 +348,7 @@ claude-code over MCP"` in `nimbo outputs` and HTML exports.
   text, its sanitised HTML with `--html`, and a PNG of it with `--image`, drawn by the tab or the headless page holding
   it. With `nimbo config set realm.headless true`, an agent working alone runs client cells in headless Chrome/Chromium.
 
-<img alt="The Agent chat: a question answered in one line, then a request to count paid orders only; under it, Cell 3 with 4 lines added and 2 removed, Keep and Undo; in the notebook the changed lines carry a purple bar." src="docs/assets/readme/agent-edit-review.png">
+<img alt="The Agent chat asks for paid orders only, a product filter and the biggest region first. In the notebook, cell 3 shows three changes: removed lines in red over the added lines in green, each with a check to keep it and an arrow to undo it; the row under the code does the same for the whole cell. A new cell with a product menu waits for review too." src="docs/assets/readme/agent-edit-review.png">
 
 ### Plain-text files and exports
 

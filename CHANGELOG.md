@@ -2,6 +2,12 @@
 
 All notable changes to **nimbo** are documented in this file.
 
+## [Unreleased]
+
+### New
+
+- **Keep or undo an agent's edit change by change**, right in the code: the lines it removed show in red over the lines it added in green, each change with a check to keep it and an arrow to undo it (`Alt+Shift+Y`, `Alt+Shift+N` at the caret), and the same for the whole cell under its code. `Cmd/Ctrl+Z` takes an undone change back, and **Undo** in the chat still undoes the whole turn. Agents and scripts have `nimbo cell review-change`.
+
 ## [0.9.2]
 
 ### Improved
