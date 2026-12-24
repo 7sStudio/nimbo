@@ -95,6 +95,13 @@ describe("Realm.handle, failed runs", () => {
     expect(world.realm.containerOf(cell)).toBeUndefined();
   });
 
+  it("reports what display drew once: a chart as the last line is no value besides", async () => {
+    const result = await world.run(
+      'display.chart([{ x: "a", y: 1 }], { type: "bar", x: "x", y: "y" })',
+    );
+    expect(result.outputs.map((output) => output.kind)).toEqual(["dom"]);
+  });
+
   it("shows no value for undefined, on() needs a name and a function, and dispose(42) is InvalidDisposer", async () => {
     expect((await world.run("undefined")).outputs).toEqual([]);
     const on = await world.run("on('paid', 5)");

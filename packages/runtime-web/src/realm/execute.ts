@@ -85,8 +85,11 @@ async function evaluate(run: Run, fn: CellFunction): Promise<Outcome> {
   }
 }
 
-/** Auto-mounts a returned React element or detached DOM node into the cell's container. */
+/** Whether a returned value is shown in the cell's container: a React element or a detached DOM node is put there, and
+ * what display drew (`display.chart(…)` as a last line) is there already. */
 async function tryAutoMount(state: RealmState, run: Run, value: unknown): Promise<boolean> {
+  if (value instanceof Node && state.containers.get(run.cell)?.contains(value) === true)
+    return true;
   if (isReactElement(value)) {
     run.flags.usedContainer = true;
     const container = state.containers.ensure(run.cell);
