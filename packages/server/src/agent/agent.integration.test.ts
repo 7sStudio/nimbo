@@ -59,7 +59,7 @@ describe("agent prompt builder", () => {
       userPrompt: "Build a dashboard",
       diagnostics: [],
       errors: [],
-      scope: "notebook",
+      access: "notebook",
     });
     expect(prompt).toContain(`id=c_000001, textHash=${textHash("")}`);
     expect(prompt).toContain("Reuse or replace it cleanly");
@@ -91,7 +91,7 @@ describe("agent prompt builder", () => {
       userPrompt: "Fix error",
       diagnostics: [],
       errors: [],
-      scope: "notebook",
+      access: "notebook",
     });
     expect(sys).toContain("MANDATORY DEBUG LOOP");
     expect(sys).toContain("notebook_diagnostics");
@@ -152,7 +152,7 @@ describe("agent prompt builder", () => {
           },
         },
       ],
-      scope: "notebook",
+      access: "notebook",
     });
     expect(turn).toContain(
       "line 1, col 7 [error]: Type 'string' is not assignable to type 'number'.",
@@ -392,7 +392,7 @@ describe("live HTTP agent driver", () => {
             notebook: "agent-test.nimbo.ts",
             runId: started.runId,
           }),
-        ).toEqual({ reverted: 0 });
+        ).toMatchObject({ reverted: 0 });
 
         await daemon.client.call(agentReset, { notebook: "agent-test.nimbo.ts" });
         const afterReset = await daemon.client.call(agentState, {
@@ -409,10 +409,12 @@ describe("live HTTP agent driver", () => {
     }
   });
 
-  it("discovers HTTP models, honors per-turn model override, hydrates @mentions, and reverts edits/deletions", async () => {
+  it("discovers HTTP models, honors per-turn model override, hydrates @mentions, and undoes the agent's edits but not the user's", async () => {
     const receivedModels: string[] = [];
     const receivedPrompts: string[] = [];
     let callIdx = 0;
+    /** What the user does while the agent works: awaited before the model's last answer. */
+    let meanwhile = (): Promise<unknown> => Promise.resolve();
 
     const mockLlm = createServer((req, res) => {
       if (req.method === "GET" && req.url === "/v1/models") {
@@ -487,18 +489,10 @@ describe("live HTTP agent driver", () => {
           );
           return;
         }
-        res.end(
-          JSON.stringify({
-            choices: [
-              {
-                message: {
-                  role: "assistant",
-                  content: "Updated revenue and removed the helper cell.",
-                },
-              },
-            ],
-          }),
-        );
+        const answer = JSON.stringify({
+          choices: [{ message: { role: "assistant", content: "Done." } }],
+        });
+        void meanwhile().then(() => res.end(answer));
       });
     });
 
@@ -545,6 +539,23 @@ describe("live HTTP agent driver", () => {
           type: "server",
           source: "const helper = 'keep me';",
         });
+        const { cell: mine } = await daemon.client.cell.add({
+          notebook: "mentions-test.nimbo.ts",
+          type: "server",
+          source: "const mine = 1;",
+        });
+        meanwhile = async () => {
+          await daemon.client.cell.update({
+            notebook: "mentions-test.nimbo.ts",
+            cell: mine.id,
+            source: "const mine = 2;",
+          });
+          await daemon.client.cell.add({
+            notebook: "mentions-test.nimbo.ts",
+            type: "markdown",
+            source: "written while the agent worked",
+          });
+        };
 
         const started = await daemon.client.call(agentPrompt, {
           notebook: "mentions-test.nimbo.ts",
@@ -583,6 +594,7 @@ describe("live HTTP agent driver", () => {
         expect(turn?.model).toBe("corp-smart");
         expect(turn?.changedCells).toContain(c1.id);
         expect(turn?.changedCells).toContain(c2.id);
+        expect(turn?.changedCells).toHaveLength(2);
 
         // Revert restores c1's original source AND re-adds deleted c2!
         const rev = await daemon.client.call(agentRevertTurn, {
@@ -597,6 +609,9 @@ describe("live HTTP agent driver", () => {
           "const revenue = 123;\nrevenue;",
         );
         expect(nbAfter.cells.find((c) => c.id === c2.id)?.source).toBe("const helper = 'keep me';");
+        const sources = nbAfter.cells.map((c) => c.source);
+        expect(sources).toContain("const mine = 2;");
+        expect(sources).toContain("written while the agent worked");
       });
     } finally {
       await new Promise<void>((resolve) => {
@@ -934,7 +949,7 @@ describe("live HTTP agent driver", () => {
           notebook: "plan-selection.nimbo.ts",
           prompt: "Plan how to fix the selected throw",
           provider: "http",
-          tools: "all",
+          access: "notebook",
           mode: "plan",
           selection: {
             cell: cell.id,
@@ -966,7 +981,7 @@ describe("live HTTP agent driver", () => {
         expect(seenTurn).toContain("### @errors");
         expect(seenTurn).toContain("selection boom");
 
-        // Even with tools: "all", plan mode exposes only read-only tools
+        // Even with access: "notebook", plan mode exposes only read-only tools
         expect(seenTools).toContain("notebook_get");
         expect(seenTools).not.toContain("cell_update");
         expect(seenTools).not.toContain("cell_add");

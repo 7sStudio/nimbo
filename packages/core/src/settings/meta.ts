@@ -106,7 +106,7 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
   ),
   "outputs.save": stable(
     "Save outputs",
-    "Store each cell's last run in the notebook file: auto keeps them in a file that has them, always in every file, never in none.",
+    "Keep each cell's last run for the next time the notebook opens. A .nimbo.ts keeps them beside it in .nimbo/state (never in the file) unless this is never; a .jsnb keeps them in the file: auto when it has them, always, or never.",
   ),
   "query.timeoutMs": stable(
     "Query timeout",
@@ -231,13 +231,9 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "On agent provider switch",
     "What happens when switching to another provider mid-notebook: 'carryContext' starts a fresh session with prior conversation summary; 'new' starts a blank conversation.",
   ),
-  "agent.scope": userOnly(
-    "Agent tool scope",
-    "Default tool scope for local CLI agents: 'notebook' restricts to Nimbo MCP tools; 'workspace' also allows shell/file tools.",
-  ),
-  "agent.tools": userOnly(
-    "Agent tools",
-    "Which Nimbo tools the in-UI agent may call: 'core' exposes the curated safe core tools; 'all' exposes all public tools.",
+  "agent.access": userOnly(
+    "Agent access",
+    "How far the in-UI agent may go: 'notebook' uses the notebook's tools; 'workspace' also reads and edits the workspace's files; 'full' does anything without asking, in Ask and Plan too.",
   ),
   "agent.http.baseUrl": userOnly(
     "Agent HTTP base URL",

@@ -15,11 +15,10 @@ export const AgentProviderId = z.enum([
 ]);
 export type AgentProviderId = z.infer<typeof AgentProviderId>;
 
-export const AgentScope = z.enum(["notebook", "workspace"]);
-export type AgentScope = z.infer<typeof AgentScope>;
-
-export const AgentToolMode = z.enum(["core", "all"]);
-export type AgentToolMode = z.infer<typeof AgentToolMode>;
+/** How far the agent may go: the notebook's own tools; the workspace's files too; or everything, without asking and in
+ * every mode. */
+export const AgentAccess = z.enum(["notebook", "workspace", "full"]);
+export type AgentAccess = z.infer<typeof AgentAccess>;
 
 export const AgentMode = z.enum(["agent", "plan", "ask"]);
 export type AgentMode = z.infer<typeof AgentMode>;
@@ -94,7 +93,7 @@ export const AgentTurn = z
     provider: AgentProviderId,
     model: z.string().optional(),
     effort: z.string().optional(),
-    scope: AgentScope,
+    access: AgentAccess.default("notebook"),
     status: AgentTurnStatus,
     startedAt: z.string(),
     endedAt: z.string().optional(),

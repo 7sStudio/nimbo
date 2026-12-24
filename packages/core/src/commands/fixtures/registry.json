@@ -9990,8 +9990,7 @@
             "agent.provider",
             "agent.model",
             "agent.onProviderSwitch",
-            "agent.scope",
-            "agent.tools",
+            "agent.access",
             "agent.http.baseUrl",
             "agent.http.model",
             "agent.http.format",
@@ -10112,8 +10111,7 @@
             "agent.provider",
             "agent.model",
             "agent.onProviderSwitch",
-            "agent.scope",
-            "agent.tools",
+            "agent.access",
             "agent.http.baseUrl",
             "agent.http.model",
             "agent.http.format",
@@ -11311,13 +11309,9 @@
               "type": "null"
             }
           ]
-        },
-        "defaultScope": {
-          "type": "string",
-          "enum": ["notebook", "workspace"]
         }
       },
-      "required": ["providers", "defaultProvider", "defaultScope"],
+      "required": ["providers", "defaultProvider"],
       "additionalProperties": false
     }
   },
@@ -11590,9 +11584,10 @@
               "effort": {
                 "type": "string"
               },
-              "scope": {
+              "access": {
+                "default": "notebook",
                 "type": "string",
-                "enum": ["notebook", "workspace"]
+                "enum": ["notebook", "workspace", "full"]
               },
               "status": {
                 "type": "string",
@@ -11665,7 +11660,7 @@
               "id",
               "prompt",
               "provider",
-              "scope",
+              "access",
               "status",
               "startedAt",
               "steps",
@@ -11813,13 +11808,9 @@
             ]
           }
         },
-        "scope": {
+        "access": {
           "type": "string",
-          "enum": ["notebook", "workspace"]
-        },
-        "tools": {
-          "type": "string",
-          "enum": ["core", "all"]
+          "enum": ["notebook", "workspace", "full"]
         },
         "mode": {
           "type": "string",
@@ -11839,12 +11830,12 @@
           "type": "string",
           "enum": ["claude", "antigravity", "cursor", "codex", "gemini", "opencode", "grok", "http"]
         },
-        "scope": {
+        "access": {
           "type": "string",
-          "enum": ["notebook", "workspace"]
+          "enum": ["notebook", "workspace", "full"]
         }
       },
-      "required": ["runId", "provider", "scope"],
+      "required": ["runId", "provider", "access"],
       "additionalProperties": false
     }
   },
@@ -11917,7 +11908,7 @@
   },
   {
     "name": "agent.revertTurn",
-    "description": "Revert every notebook cell change made during an agent turn.",
+    "description": "Undo the agent's own cell changes of a turn; cells changed since, and the user's edits, are kept.",
     "tags": {
       "mutating": true,
       "destructive": false,
@@ -11948,9 +11939,17 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "kept": {
+          "readOnly": true,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^c_[0-9a-z]{6}$"
+          }
         }
       },
-      "required": ["reverted"],
+      "required": ["reverted", "kept"],
       "additionalProperties": false
     }
   },

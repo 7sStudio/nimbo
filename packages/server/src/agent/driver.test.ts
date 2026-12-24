@@ -11,9 +11,9 @@ import { describe, expect, it } from "vitest";
 import type { DriverCallbacks, StreamOutcome } from "./cliDriver.js";
 import {
   buildCliArgs,
-  effectiveMcpToolMode,
   handleAntigravityLine,
   handleClaudeLine,
+  mcpToolMode,
   runCliAgent,
 } from "./cliDriver.js";
 import { detectProviders, resetProviderCache } from "./detect.js";
@@ -302,121 +302,71 @@ describe("handleClaudeLine", () => {
 
 describe("buildCliArgs", () => {
   const mcp = { command: "node", args: ["/path/to/mcp.js"] };
-
-  it("forwards --model and --dangerously-skip-permissions to antigravity", () => {
-    const args = buildCliArgs(
+  type Input = Parameters<typeof buildCliArgs>[0];
+  const argsOf = (input: Partial<Input> & Pick<Input, "provider">): string =>
+    buildCliArgs(
       {
-        provider: "antigravity",
         systemPrompt: "SYS",
         turnPrompt: "USER",
-        scope: "notebook",
-        model: "gemini-2.5-pro",
-        sessionId: "agy-1",
+        access: "notebook",
+        mode: "agent",
+        sessionId: null,
+        ...input,
       },
       "/tmp/mcp.json",
       mcp,
+    ).join(" ");
+
+  it("passes the model, the effort and the session each CLI's own way", () => {
+    expect(argsOf({ provider: "claude", model: "sonnet", effort: "high" })).toMatch(
+      /--model sonnet --effort high/,
     );
-    expect(args).toContain("--dangerously-skip-permissions");
-    expect(args).toContain("--output-format");
-    expect(args).toContain("stream-json");
-    expect(args).toContain("--model");
-    expect(args).toContain("gemini-2.5-pro");
-    expect(args).toContain("--resume");
-    expect(args).toContain("agy-1");
+    expect(argsOf({ provider: "claude" })).not.toContain("--resume");
+    expect(argsOf({ provider: "antigravity", sessionId: "agy-1" })).toContain("--resume agy-1");
+    expect(argsOf({ provider: "codex", effort: "high" })).toContain(
+      "-c model_reasoning_effort=high",
+    );
+    expect(argsOf({ provider: "opencode", model: "a/b", effort: "high" })).toContain(
+      "--model a/b#high",
+    );
   });
 
-  it("forwards --model to claude and omits --resume when sessionId is null", () => {
-    const args = buildCliArgs(
-      {
-        provider: "claude",
-        systemPrompt: "SYS",
-        turnPrompt: "USER",
-        scope: "notebook",
-        model: "claude-sonnet-4-6",
-        sessionId: null,
-      },
-      "/tmp/mcp.json",
-      mcp,
+  const letsLoose =
+    /--force|--auto\b|yolo|acceptEdits|dangerously|workspace-write|--full-auto|--mode auto/;
+  const providers = ["claude", "antigravity", "cursor", "codex", "gemini", "opencode"] as const;
+
+  it("runs Ask and Plan in the CLI's own read-only mode, whatever the agent may do otherwise", () => {
+    for (const provider of providers)
+      for (const mode of ["ask", "plan"] as const)
+        for (const access of ["notebook", "workspace"] as const)
+          expect(argsOf({ provider, mode, access }), `${provider} ${mode} ${access}`).not.toMatch(
+            letsLoose,
+          );
+    expect(argsOf({ provider: "claude", mode: "ask", access: "workspace" })).toContain(
+      "--tools Read,Grep,Glob",
     );
-    expect(args).toContain("--model");
-    expect(args).toContain("claude-sonnet-4-6");
-    expect(args).not.toContain("--resume");
   });
 
-  it("uses --mode auto for antigravity in notebook scope when MCP is configured, else --dangerously-skip-permissions", () => {
-    const mcpNotebook = buildCliArgs(
-      {
-        provider: "antigravity",
-        systemPrompt: "SYS",
-        turnPrompt: "USER",
-        scope: "notebook",
-        mcpConfigured: true,
-        sessionId: null,
-      },
-      "/tmp/mcp.json",
-      mcp,
-    );
-    expect(mcpNotebook).toContain("--mode");
-    expect(mcpNotebook).toContain("auto");
-    expect(mcpNotebook).not.toContain("--dangerously-skip-permissions");
-
-    const mcpWorkspace = buildCliArgs(
-      {
-        provider: "antigravity",
-        systemPrompt: "SYS",
-        turnPrompt: "USER",
-        scope: "workspace",
-        mcpConfigured: true,
-        sessionId: null,
-      },
-      "/tmp/mcp.json",
-      mcp,
-    );
-    expect(mcpWorkspace).toContain("--dangerously-skip-permissions");
-    expect(mcpWorkspace).not.toContain("--mode");
+  it("lifts every limit with full access, in Ask and Plan too", () => {
+    for (const provider of providers)
+      for (const mode of ["agent", "ask", "plan"] as const)
+        expect(argsOf({ provider, mode, access: "full" }), `${provider} ${mode}`).toMatch(
+          letsLoose,
+        );
+    expect(argsOf({ provider: "claude", access: "full" })).not.toContain("--strict-mcp-config");
   });
 
-  it("forwards --effort to claude and -c model_reasoning_effort=... to codex", () => {
-    const claudeArgs = buildCliArgs(
-      {
-        provider: "claude",
-        systemPrompt: "SYS",
-        turnPrompt: "USER",
-        scope: "notebook",
-        model: "sonnet",
-        effort: "high",
-        sessionId: null,
-      },
-      "/tmp/mcp.json",
-      mcp,
-    );
-    expect(claudeArgs).toContain("--effort");
-    expect(claudeArgs).toContain("high");
-
-    const codexArgs = buildCliArgs(
-      {
-        provider: "codex",
-        systemPrompt: "SYS",
-        turnPrompt: "USER",
-        scope: "notebook",
-        model: "o3",
-        effort: "high",
-        sessionId: null,
-      },
-      "/tmp/mcp.json",
-      mcp,
-    );
-    expect(codexArgs).toContain("-c");
-    expect(codexArgs).toContain("model_reasoning_effort=high");
+  it("keeps an agent with Nimbo's MCP to the notebook's tools", () => {
+    expect(argsOf({ provider: "claude" })).toContain("--tools  --allowedTools mcp__nimbo__*");
+    expect(argsOf({ provider: "codex" })).toContain("--sandbox read-only");
+    expect(argsOf({ provider: "antigravity", mcpConfigured: true })).not.toContain("dangerously");
   });
 
-  it("enforces readonly MCP tool mode in plan and ask modes via effectiveMcpToolMode and runCliAgent", async () => {
-    expect(effectiveMcpToolMode("core", "agent")).toBe("core");
-    expect(effectiveMcpToolMode("all", "agent")).toBe("all");
-    expect(effectiveMcpToolMode("core", "plan")).toBe("readonly");
-    expect(effectiveMcpToolMode("all", "plan")).toBe("readonly");
-    expect(effectiveMcpToolMode("core", "ask")).toBe("readonly");
-    expect(effectiveMcpToolMode("all", "ask")).toBe("readonly");
+  it("enforces readonly MCP tool mode in plan and ask modes and passes it to the CLI", async () => {
+    expect(mcpToolMode("notebook", "agent")).toBe("core");
+    expect(mcpToolMode("workspace", "ask")).toBe("readonly");
+    expect(mcpToolMode("notebook", "plan")).toBe("readonly");
+    expect(mcpToolMode("full", "ask")).toBe("all");
 
     // Verify the actual mcp-config.json written by runCliAgent for a real spawned CLI process.
     const ws = await mkdtemp(join(tmpdir(), "nimbo-cli-ro-"));
@@ -449,9 +399,8 @@ describe("buildCliArgs", () => {
           notebookPath: "demo.nimbo.ts",
           systemPrompt: "SYS",
           turnPrompt: mode,
-          scope: "notebook",
+          access: "notebook",
           mode,
-          toolMode: "all",
           sessionId: null,
           signal: new AbortController().signal,
           callbacks: out.callbacks,
@@ -474,9 +423,8 @@ describe("buildCliArgs", () => {
         notebookPath: "demo.nimbo.ts",
         systemPrompt: "SYS",
         turnPrompt: "edit",
-        scope: "notebook",
+        access: "notebook",
         mode: "agent",
-        toolMode: "all",
         sessionId: null,
         signal: new AbortController().signal,
         callbacks: agentOut.callbacks,
@@ -486,9 +434,9 @@ describe("buildCliArgs", () => {
         args: string[];
         mcpEnv: string;
       };
-      expect(agentCfg.env).toBe("all");
-      expect(agentCfg.mcpEnv).toBe("all");
-      expect(agentCfg.args).toContain("--tools=all");
+      expect(agentCfg.env).toBe("core");
+      expect(agentCfg.mcpEnv).toBe("core");
+      expect(agentCfg.args).toContain("--tools=core");
     } finally {
       await rm(ws, { recursive: true, force: true });
     }
@@ -500,7 +448,7 @@ describe("resolveSessionAction", () => {
     id: "ag_1",
     prompt: "create an addition function",
     provider: "claude",
-    scope: "notebook",
+    access: "notebook",
     status: "ok",
     startedAt: "2026-01-01T00:00:00.000Z",
     steps: [],
@@ -600,7 +548,7 @@ describe("agent settings & prompts", () => {
       userPrompt: "create add",
       diagnostics: [],
       errors: [],
-      scope: "notebook",
+      access: "notebook",
       provider: "antigravity",
       cliCommand: "nimbo",
     });
@@ -611,7 +559,7 @@ describe("agent settings & prompts", () => {
     expect(sys).toContain("notebook_search");
     expect(sys).toContain("kernel_scope");
     expect(sys).toContain("live inside the Nimbo notebook app");
-    expect(sys).toContain("do NOT paste the full code or repeat raw execution outputs");
+    expect(sys).toContain("ONE short sentence");
     expect(sys).toContain("@types/react");
 
     const turn = buildTurnPrompt({
@@ -620,13 +568,13 @@ describe("agent settings & prompts", () => {
       userPrompt: "now multiply too",
       diagnostics: [],
       errors: [],
-      scope: "notebook",
+      access: "notebook",
       priorTurns: [
         {
           id: "ag_1",
           prompt: "create add",
           provider: "claude",
-          scope: "notebook",
+          access: "notebook",
           status: "ok",
           startedAt: "2026-01-01T00:00:00.000Z",
           steps: [],
@@ -919,7 +867,7 @@ describe("agent state persistence", () => {
         id: "ag_p1",
         prompt: "Use SUPER_SECRET_999",
         provider: "http",
-        scope: "notebook",
+        access: "notebook",
         status: "running",
         startedAt: "2026-01-01T00:00:00.000Z",
         steps: [{ id: "s1", tool: "cell_add", summary: "Added SUPER_SECRET_999", status: "ok" }],

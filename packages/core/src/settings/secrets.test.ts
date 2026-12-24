@@ -209,22 +209,21 @@ describe("noteProblem", () => {
 describe("the secrets settings", () => {
   const secretKeys = settingsKeys.filter((name) => name.startsWith("secrets."));
 
-  it("are every one user-only (alongside agent.scope, agent.tools, agent.http.* and updates.mode)", () => {
+  it("are every one user-only (alongside agent.access, agent.http.* and updates.mode)", () => {
     const userOnlyKeys = settingsKeys.filter(
       (name) =>
         name.startsWith("secrets.") ||
-        name === "agent.scope" ||
-        name === "agent.tools" ||
+        name === "agent.access" ||
         name.startsWith("agent.http.") ||
         name === "updates.mode",
     );
     expect(settingsKeys.filter(isUserOnly)).toEqual(userOnlyKeys);
-    expect(settingsDefaults()["agent.tools"]).toBe("core");
-    expect(validateSetting("agent.tools", "all", "user")).toEqual({ ok: true, value: "all" });
-    expect(validateSetting("agent.tools", "all", "workspace").ok).toBe(false);
+    expect(settingsDefaults()["agent.access"]).toBe("notebook");
+    expect(validateSetting("agent.access", "full", "user")).toEqual({ ok: true, value: "full" });
+    expect(validateSetting("agent.access", "full", "workspace").ok).toBe(false);
     const { properties } = settingsJsonSchema();
     expect(secretKeys.map((name) => properties[name]?.scope)).toEqual(secretKeys.map(() => "user"));
-    expect(properties["agent.tools"]?.scope).toBe("user");
+    expect(properties["agent.access"]?.scope).toBe("user");
     expect(properties["ui.theme"]).not.toHaveProperty("scope");
   });
 

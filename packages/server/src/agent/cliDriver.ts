@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { AgentMode, AgentProviderId, AgentScope, AgentStep, CellId } from "@jsnb/core";
+import type { AgentAccess, AgentMode, AgentProviderId, AgentStep, CellId } from "@jsnb/core";
 
 import { extractCellId, normalizeToolName, summarizeToolCall } from "./steps.js";
 import type { McpCommand } from "./mcpConfig.js";
@@ -22,15 +22,16 @@ export type DriverCallbacks = {
   readonly onActiveCell: (cell: CellId | null) => void;
 };
 
-export type AgentToolMode = "core" | "all";
 export type McpToolMode = "core" | "readonly" | "all";
 
-/** Resolves the effective MCP tool mode: Plan and Ask turns hard-enforce `readonly` at the protocol layer. */
-export function effectiveMcpToolMode(
-  toolMode: AgentToolMode = "core",
-  mode: AgentMode = "agent",
-): McpToolMode {
-  return mode === "agent" ? toolMode : "readonly";
+/** Ask and Plan change nothing, unless the user gave the agent full access. */
+export const isReadOnly = (access: AgentAccess, mode: AgentMode): boolean =>
+  mode !== "agent" && access !== "full";
+
+/** The Nimbo tools a turn gets, held to by the MCP server itself. */
+export function mcpToolMode(access: AgentAccess, mode: AgentMode): McpToolMode {
+  if (access === "full") return "all";
+  return mode === "agent" ? "core" : "readonly";
 }
 
 export type CliRunInput = {
@@ -40,9 +41,8 @@ export type CliRunInput = {
   readonly notebookPath: string;
   readonly systemPrompt: string;
   readonly turnPrompt: string;
-  readonly scope: AgentScope;
-  readonly mode?: AgentMode;
-  readonly toolMode?: AgentToolMode;
+  readonly access: AgentAccess;
+  readonly mode: AgentMode;
   readonly mcpConfigured?: boolean;
   readonly model?: string | null;
   readonly effort?: string | null;
@@ -427,32 +427,65 @@ function handleGenericJsonLine(
   }
 }
 
+type ArgsInput = Pick<
+  CliRunInput,
+  | "provider"
+  | "systemPrompt"
+  | "turnPrompt"
+  | "access"
+  | "mode"
+  | "mcpConfigured"
+  | "model"
+  | "effort"
+  | "sessionId"
+>;
+
+/**
+ * What each CLI is told it may do. A read-only turn runs in the CLI's own read-only mode; an agent without Nimbo's MCP
+ * works through the `nimbo` command in its shell, so it has to be let run commands to do anything at all.
+ */
+function permissionArgs(input: ArgsInput): string[] {
+  const { access, mode } = input;
+  const full = access === "full";
+  const readOnly = isReadOnly(access, mode);
+  switch (input.provider) {
+    case "claude":
+      if (full) return ["--dangerously-skip-permissions"];
+      if (access === "notebook") return ["--tools", "", "--allowedTools", "mcp__nimbo__*"];
+      if (readOnly) return ["--tools", "Read,Grep,Glob", "--allowedTools", "mcp__nimbo__*"];
+      return ["--permission-mode", "acceptEdits", "--allowedTools", "mcp__nimbo__*"];
+    case "antigravity":
+      if (readOnly) return ["--mode", "plan"];
+      if (access === "notebook" && input.mcpConfigured === true) return ["--mode", "auto"];
+      return ["--dangerously-skip-permissions"];
+    case "cursor":
+      if (readOnly) return ["--mode", mode === "plan" ? "plan" : "ask"];
+      return ["--force"];
+    case "codex":
+      if (full) return ["--dangerously-bypass-approvals-and-sandbox"];
+      return ["--sandbox", access === "workspace" && !readOnly ? "workspace-write" : "read-only"];
+    case "gemini":
+      return ["--approval-mode", readOnly ? "plan" : "yolo"];
+    case "opencode":
+      return readOnly ? ["--agent", "plan"] : ["--auto"];
+    case "grok":
+      return [];
+  }
+}
+
 /** Builds provider-specific CLI arguments, including optional `--model`, `--effort`, and `--resume`. */
-export function buildCliArgs(
-  input: Pick<
-    CliRunInput,
-    | "provider"
-    | "systemPrompt"
-    | "turnPrompt"
-    | "scope"
-    | "mcpConfigured"
-    | "model"
-    | "effort"
-    | "sessionId"
-  >,
-  mcpConfigPath: string,
-  mcp: McpCommand,
-): string[] {
+export function buildCliArgs(input: ArgsInput, mcpConfigPath: string, mcp: McpCommand): string[] {
   const combinedPrompt = `${input.systemPrompt}\n\n${input.turnPrompt}`;
   const model = input.model?.trim() ?? "";
-  const hasModel = model !== "";
   const effort = input.effort?.trim() ?? "";
-  const hasEffort = effort !== "";
   const sessionId = input.sessionId ?? "";
+  const permissions = permissionArgs(input);
+  const modelArgs = model === "" ? [] : ["--model", model];
+  const resumeArgs = sessionId === "" ? [] : ["--resume", sessionId];
 
   switch (input.provider) {
-    case "claude": {
-      const args = [
+    case "claude":
+      return [
         "-p",
         input.turnPrompt,
         "--output-format",
@@ -460,74 +493,54 @@ export function buildCliArgs(
         "--verbose",
         "--mcp-config",
         mcpConfigPath,
-        "--strict-mcp-config",
+        // full access is the user's own Claude Code, with the MCP servers they set up
+        ...(input.access === "full" ? [] : ["--strict-mcp-config"]),
         "--append-system-prompt",
         input.systemPrompt,
+        ...modelArgs,
+        ...(effort === "" ? [] : ["--effort", effort]),
+        ...permissions,
+        ...resumeArgs,
       ];
-      if (hasModel) args.push("--model", model);
-      if (hasEffort) args.push("--effort", effort);
-      if (input.scope === "notebook") {
-        args.push("--tools", "", "--allowedTools", "mcp__nimbo__*");
-      } else {
-        args.push("--permission-mode", "acceptEdits", "--allowedTools", "mcp__nimbo__*");
-      }
-      if (sessionId !== "") {
-        args.push("--resume", sessionId);
-      }
-      return args;
-    }
-    case "antigravity": {
-      const useMcpMode = input.mcpConfigured === true && input.scope === "notebook";
-      const args = [
+    case "antigravity":
+      return [
         "-p",
         combinedPrompt,
         "--output-format",
         "stream-json",
-        ...(useMcpMode ? ["--mode", "auto"] : ["--dangerously-skip-permissions"]),
+        ...permissions,
+        ...modelArgs,
+        ...resumeArgs,
       ];
-      if (hasModel) args.push("--model", model);
-      if (sessionId !== "") {
-        args.push("--resume", sessionId);
-      }
-      return args;
-    }
-    case "cursor": {
-      const args = ["-p", "--output-format", "stream-json", "--force"];
-      if (hasModel) args.push("--model", model);
-      if (hasEffort) args.push("-c", `model_reasoning_effort=${effort}`);
-      args.push(combinedPrompt);
-      return args;
-    }
-    case "codex": {
-      const mcpArgsLiteral = JSON.stringify([...mcp.args]);
-      const args = [
+    case "cursor":
+      return ["-p", "--output-format", "stream-json", ...permissions, ...modelArgs, combinedPrompt];
+    case "codex":
+      return [
         "exec",
         "--json",
         "-c",
         `mcp_servers.nimbo.command=${JSON.stringify(mcp.command)}`,
         "-c",
-        `mcp_servers.nimbo.args=${mcpArgsLiteral}`,
-        ...(input.scope === "notebook" ? ["--sandbox", "read-only"] : ["--full-auto"]),
+        `mcp_servers.nimbo.args=${JSON.stringify([...mcp.args])}`,
+        ...permissions,
+        ...modelArgs,
+        ...(effort === "" ? [] : ["-c", `model_reasoning_effort=${effort}`]),
+        combinedPrompt,
       ];
-      if (hasModel) args.push("--model", model);
-      if (hasEffort) args.push("-c", `model_reasoning_effort=${effort}`);
-      args.push(combinedPrompt);
-      return args;
-    }
-    case "gemini": {
-      const args = ["-p", combinedPrompt, "--output-format", "stream-json"];
-      if (hasModel) args.push("--model", model);
-      return args;
-    }
-    case "grok": {
+    case "gemini":
+      return ["-p", combinedPrompt, "--output-format", "stream-json", ...permissions, ...modelArgs];
+    case "grok":
       return ["-p", combinedPrompt];
-    }
     case "opencode": {
-      const args = ["run", "--format", "json"];
-      if (hasModel) args.push("--model", model);
-      if (hasEffort) args.push("-c", `model_reasoning_effort=${effort}`);
-      args.push(combinedPrompt);
-      return args;
+      const variant = model !== "" && effort !== "" ? `${model}#${effort}` : model;
+      return [
+        "run",
+        "--format",
+        "json",
+        ...permissions,
+        ...(variant === "" ? [] : ["--model", variant]),
+        combinedPrompt,
+      ];
     }
   }
 }
@@ -550,14 +563,14 @@ function signalTree(child: ChildProcess, signal: NodeJS.Signals): void {
 
 /** Runs a local authenticated CLI agent against this workspace's Nimbo daemon / MCP server. */
 export async function runCliAgent(input: CliRunInput): Promise<void> {
-  const mcpToolMode = effectiveMcpToolMode(input.toolMode, input.mode);
-  const mcp = resolveMcpCommand(mcpToolMode);
+  const toolMode = mcpToolMode(input.access, input.mode);
+  const mcp = resolveMcpCommand(toolMode);
   const tempDir = await mkdtemp(join(tmpdir(), "nimbo-agent-"));
   const mcpConfigPath = join(tempDir, "mcp-config.json");
   const mcpEnv: Record<string, string> = {
     NIMBO_NOTEBOOK: input.notebookPath,
     NIMBO_AGENT: input.provider,
-    NIMBO_MCP_TOOLS: mcpToolMode,
+    NIMBO_MCP_TOOLS: toolMode,
   };
   const mcpJson = {
     mcpServers: {
@@ -586,7 +599,7 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
           ...process.env,
           NIMBO_NOTEBOOK: input.notebookPath,
           NIMBO_AGENT: input.provider,
-          NIMBO_MCP_TOOLS: mcpToolMode,
+          NIMBO_MCP_TOOLS: toolMode,
         },
         stdio: ["ignore", "pipe", "pipe"],
       });

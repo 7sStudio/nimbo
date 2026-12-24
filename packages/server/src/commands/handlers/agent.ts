@@ -28,19 +28,7 @@ export function agentHandlers({ agent }: Services): readonly Bound[] {
     }),
     bind(
       agentPrompt,
-      ({
-        notebook,
-        prompt,
-        cell,
-        selection,
-        provider,
-        model,
-        effort,
-        mentions,
-        scope,
-        tools,
-        mode,
-      }) =>
+      ({ notebook, prompt, cell, selection, provider, model, effort, mentions, access, mode }) =>
         agent.prompt({
           notebook,
           prompt,
@@ -50,14 +38,16 @@ export function agentHandlers({ agent }: Services): readonly Bound[] {
           ...(model === undefined ? {} : { model }),
           ...(effort === undefined ? {} : { effort }),
           ...(mentions === undefined ? {} : { mentions }),
-          ...(scope === undefined ? {} : { scope }),
-          ...(tools === undefined ? {} : { tools }),
+          ...(access === undefined ? {} : { access }),
           ...(mode === undefined ? {} : { mode }),
         }),
     ),
     bind(agentCancel, ({ notebook }) => agent.cancel(notebook)),
     bind(agentReset, ({ notebook }) => agent.reset(notebook)),
-    bind(agentRevertTurn, ({ notebook, runId }) => agent.revertTurn(notebook, runId)),
+    bind(agentRevertTurn, async ({ notebook, runId }) => {
+      const { reverted, kept } = await agent.revertTurn(notebook, runId);
+      return { reverted, kept: [...kept] };
+    }),
     bind(agentAcceptTurn, ({ notebook, runId }) => agent.acceptTurn(notebook, runId)),
     bind(agentInstallMcp, ({ provider }) => agent.installMcp(provider)),
   ];

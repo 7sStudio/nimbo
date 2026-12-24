@@ -82,7 +82,7 @@ describe("agent prompt security and accuracy", () => {
     const prompt = buildSystemPrompt({
       notebook: sampleNotebook([]),
       workspaceRoot: "/tmp/ws",
-      scope: "notebook",
+      access: "notebook",
       diagnostics: [],
       errors: [],
       userPrompt: "help",
@@ -98,7 +98,7 @@ describe("agent prompt security and accuracy", () => {
     const prompt = buildTurnPrompt({
       notebook: sampleNotebook([cell]),
       workspaceRoot: "/tmp/ws",
-      scope: "notebook",
+      access: "notebook",
       targetCell: "c_aaaaaa",
       errors: [
         {
@@ -130,7 +130,7 @@ describe("agent prompt security and accuracy", () => {
           id: "ag_1",
           prompt: `check ${SECRET}`,
           provider: "http",
-          scope: "notebook",
+          access: "notebook",
           status: "ok",
           startedAt: "2026-01-01T00:00:00.000Z",
           steps: [],
@@ -284,7 +284,7 @@ describe("agent prompt security and accuracy", () => {
     const turnPrompt = buildTurnPrompt({
       notebook: sampleNotebook([bigCell]),
       workspaceRoot: "/tmp/ws",
-      scope: "notebook",
+      access: "notebook",
       targetCell: "c_big001",
       selection: {
         cell: "c_big001",
@@ -311,7 +311,7 @@ describe("agent prompt security and accuracy", () => {
     const sysAgentSel = buildSystemPrompt({
       notebook: sampleNotebook([bigCell]),
       workspaceRoot: "/tmp/ws",
-      scope: "notebook",
+      access: "notebook",
       mode: "agent",
       selection: { cell: "c_big001", startLine: 10, endLine: 10, text: "const v10 = 10;" },
       diagnostics: [],
@@ -323,7 +323,7 @@ describe("agent prompt security and accuracy", () => {
     const sysAsk = buildSystemPrompt({
       notebook: sampleNotebook([bigCell]),
       workspaceRoot: "/tmp/ws",
-      scope: "notebook",
+      access: "notebook",
       mode: "ask",
       cliCommand: "nimbo",
       diagnostics: [],
@@ -337,7 +337,7 @@ describe("agent prompt security and accuracy", () => {
     const sysPlan = buildSystemPrompt({
       notebook: sampleNotebook([bigCell]),
       workspaceRoot: "/tmp/ws",
-      scope: "notebook",
+      access: "notebook",
       mode: "plan",
       cliCommand: "nimbo",
       diagnostics: [],
@@ -350,8 +350,8 @@ describe("agent prompt security and accuracy", () => {
   });
 });
 
-describe("httpDriver staging and toolMode", () => {
-  it("exposes 26 core tools in core mode and all public tools in all mode", async () => {
+describe("httpDriver staging and access", () => {
+  it("gives the core tools, and every public one with full access", async () => {
     const seenToolCounts: Record<string, number> = {};
     const fetchMock: typeof fetch = (_url, init) => {
       const body = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as {
@@ -369,13 +369,13 @@ describe("httpDriver staging and toolMode", () => {
       );
     };
 
-    const runOnce = (toolMode: "core" | "all") =>
+    const runOnce = (access: "notebook" | "full") =>
       runHttpAgent({
         settings: httpSettings,
         model: "test-model",
         systemPrompt: "sys",
         turnPrompt: "hi",
-        toolMode,
+        access,
         conversation: { messages: [] },
         dispatch: () => Promise.resolve({ ok: true, result: {} }),
         signal: new AbortController().signal,
@@ -383,16 +383,16 @@ describe("httpDriver staging and toolMode", () => {
         fetchImpl: fetchMock,
       });
 
-    await runOnce("core");
-    await runOnce("all");
+    await runOnce("notebook");
+    await runOnce("full");
     expect(seenToolCounts.core).toBe(29);
     expect((seenToolCounts.all ?? 0) > 29).toBe(true);
   });
 
-  it("mechanically excludes mutating and destructive commands in plan and ask modes even with tools=all", async () => {
+  it("mechanically excludes mutating and destructive commands in plan and ask modes without full access", async () => {
     for (const mode of ["plan", "ask"] as const) {
-      for (const toolMode of ["core", "all"] as const) {
-        const cmds = commandsForMode(toolMode, mode);
+      for (const access of ["notebook", "workspace"] as const) {
+        const cmds = commandsForMode(access, mode);
         expect(cmds.length).toBe(16);
         expect(cmds.every((c) => !c.tags.mutating && !c.tags.destructive)).toBe(true);
         const names = cmds.map((c) => c.name);
@@ -429,7 +429,7 @@ describe("httpDriver staging and toolMode", () => {
       model: "test-model",
       systemPrompt: "sys",
       turnPrompt: "plan it",
-      toolMode: "all",
+      access: "workspace",
       mode: "plan",
       conversation: { messages: [] },
       dispatch: () => Promise.resolve({ ok: true, result: {} }),
@@ -487,7 +487,7 @@ describe("httpDriver staging and toolMode", () => {
         model: "test-model",
         systemPrompt: "sys",
         turnPrompt: "do work",
-        toolMode: "core",
+        access: "notebook",
         conversation,
         dispatch: () => {
           controller.abort();
@@ -551,7 +551,7 @@ describe("agent state and checkpoint persistence", () => {
             mentions: [{ kind: "errors" }],
             mode: "plan",
             provider: "claude",
-            scope: "notebook",
+            access: "notebook",
             status: "ok",
             startedAt: "2026-01-01T00:00:00.000Z",
             steps: [],
@@ -577,6 +577,8 @@ describe("agent state and checkpoint persistence", () => {
     expect(loaded?.state.turns[0]?.mode).toBe("plan");
     expect(loaded?.checkpoints.size).toBe(1);
     expect(loaded?.checkpoints.get("ag_1")?.beforeCells[0]?.source).not.toContain(SECRET);
+    // masked code is never put back in the cell
+    expect(loaded?.checkpoints.get("ag_1")?.beforeCells[0]?.redacted).toBe(true);
     expect(loaded?.checkpoints.get("ag_1")?.afterStamps?.c_aaaaaa?.hash).toBe("abc123");
 
     await movePersistedAgentState(root, "old.nimbo.ts", "renamed.nimbo.ts");

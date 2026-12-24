@@ -2,15 +2,14 @@
 import { z } from "zod";
 
 import {
+  AgentAccess,
   AgentMention,
   AgentMode,
   AgentModelInfo,
   AgentNotebookState,
   AgentProviderId,
   AgentProviderInfo,
-  AgentScope,
   AgentSelection,
-  AgentToolMode,
 } from "../model/agent.js";
 import { CellId, NotebookRef } from "../model/ids.js";
 import { defineCommand } from "./define.js";
@@ -24,7 +23,6 @@ export const agentProviders = defineCommand({
   output: z.object({
     providers: z.array(AgentProviderInfo),
     defaultProvider: AgentProviderId.nullable(),
-    defaultScope: AgentScope,
   }),
   tags: { internal: true },
 });
@@ -59,14 +57,13 @@ export const agentPrompt = defineCommand({
     model: z.string().min(1).optional(),
     effort: z.string().min(1).optional(),
     mentions: z.array(AgentMention).readonly().optional(),
-    scope: AgentScope.optional(),
-    tools: AgentToolMode.optional(),
+    access: AgentAccess.optional(),
     mode: AgentMode.optional(),
   }),
   output: z.object({
     runId: z.string(),
     provider: AgentProviderId,
-    scope: AgentScope,
+    access: AgentAccess,
   }),
   tags: { mutating: true, internal: true },
 });
@@ -89,12 +86,17 @@ export const agentReset = defineCommand({
 
 export const agentRevertTurn = defineCommand({
   name: "agent.revertTurn",
-  description: "Revert every notebook cell change made during an agent turn.",
+  description:
+    "Undo the agent's own cell changes of a turn; cells changed since, and the user's edits, are kept.",
   input: z.object({
     notebook: NotebookRef,
     runId: z.string().min(1),
   }),
-  output: z.object({ reverted: z.number().int().nonnegative() }),
+  output: z.object({
+    reverted: z.number().int().nonnegative(),
+    /** Cells left as they are: changed since the turn, or whose earlier code held a secret that was not kept. */
+    kept: z.array(CellId).readonly(),
+  }),
   tags: { mutating: true, internal: true },
 });
 

@@ -1,6 +1,7 @@
 // Builds precise system and turn prompts with full notebook context, empty-notebook guidance,
 // cell-scoped diagnostics/error stacks, CLI fallback instructions, prior-turn carryover, and secret-safe handoff.
 import type {
+  AgentAccess,
   AgentMode,
   AgentProviderId,
   AgentSelection,
@@ -13,6 +14,7 @@ import type {
 } from "@jsnb/core";
 import { cellName, textHash } from "@jsnb/core";
 
+import { isReadOnly } from "./cliDriver.js";
 import type { HydratedMention } from "./mentions.js";
 
 export type PromptContext = {
@@ -24,7 +26,7 @@ export type PromptContext = {
   readonly mode?: AgentMode;
   readonly diagnostics: readonly CellDiagnostics[];
   readonly errors: readonly { readonly cell: CellId; readonly error: ErrorInfo }[];
-  readonly scope: "notebook" | "workspace";
+  readonly access: AgentAccess;
   readonly provider?: AgentProviderId;
   readonly cliCommand?: string;
   /** Prior completed turns carried over when switching providers (`agent.onProviderSwitch: "carryContext"`). */
@@ -107,7 +109,16 @@ function selectionDirectiveSection(mode: AgentMode, hasSelection: boolean): read
   ];
 }
 
-function modeWorkflowSection(mode: AgentMode): readonly string[] {
+function modeWorkflowSection(mode: AgentMode, access: AgentAccess): readonly string[] {
+  if (mode !== "agent" && access === "full") {
+    return [
+      "",
+      mode === "ask" ? "OPERATING MODE: ASK (FULL ACCESS):" : "OPERATING MODE: PLAN (FULL ACCESS):",
+      mode === "ask"
+        ? "- Answer the question. Edit or run cells, files or commands whenever that is what the user asks for or what the answer takes."
+        : "- Reply with a concise, numbered plan, running and trying whatever makes it a better one. Leave the plan's own changes for the user to approve.",
+    ];
+  }
   if (mode === "ask") {
     return [
       "",
@@ -138,10 +149,11 @@ function modeWorkflowSection(mode: AgentMode): readonly string[] {
     "   a) Check TypeScript diagnostics (`notebook_diagnostics` / `nimbo check`) and fix every error.",
     "   b) Run the cells so the user sees live outputs immediately.",
     "   c) Check runtime errors (`notebook_errors` / `nimbo errors`), outputs/DOM snapshot, `kernel_scope` (live runtime bindings), or `notebook_search` (cross-cell search) when relevant. If ANY cell failed, inspect the exact error stack/line/column, fix the root cause, and re-run until 0 errors remain.",
-    "7. RESPONSE STYLE (LIVE APP CONTEXT):",
-    "   - When creating, editing, or running cells, do NOT paste the full code or repeat raw execution outputs back into the chat — the user already sees them live on the notebook canvas.",
-    "   - Reply with a crisp 1–2 sentence confirmation of what you changed/ran (referencing cell IDs like `c_...` when helpful).",
-    "   - ONLY provide detailed prose, code walkthroughs, or explanations when the user explicitly asks a question, requests an explanation/analysis, or needs debugging diagnosis or a decision.",
+    "7. REPLY LENGTH:",
+    "   - The user watches every cell change and output on the canvas, and the chat lists the cells you changed. Never repeat code, outputs, or a list of what you edited.",
+    '   - After an edit or a run, reply with ONE short sentence (under 20 words) and only if it adds something the canvas does not show; otherwise reply just "Done."',
+    "   - Say more only when the user asks a question or for an explanation, or when you could not do what was asked or need a decision: then say so in a few plain sentences.",
+    "   - No headings, no bullet lists of changes, no summary, no offers of next steps.",
   ];
 }
 
@@ -149,16 +161,18 @@ function modeWorkflowSection(mode: AgentMode): readonly string[] {
 export function buildSystemPrompt(context: PromptContext): string {
   const mode: AgentMode = context.mode ?? "agent";
   const scopeNote =
-    context.scope === "notebook"
+    context.access === "notebook"
       ? "Focus strictly on this notebook and its workspace dependencies."
-      : "You have full workspace access in addition to Nimbo notebook tools.";
+      : context.access === "workspace"
+        ? "You may also read and edit the workspace's files."
+        : "You have full access: files, commands and every Nimbo tool, without asking.";
 
   return [
     "You are Nimbo Live Agent, running live inside the Nimbo notebook app right in front of the user.",
     "The user already sees every cell edit, code diff, and execution result live on the notebook canvas as you work.",
     `Active notebook path: ${context.notebook.path} (workspace root: ${context.workspaceRoot}).`,
     scopeNote,
-    ...(mode === "agent" ? cliFallbackSection(context) : []),
+    ...(isReadOnly(context.access, mode) ? [] : cliFallbackSection(context)),
     ...selectionDirectiveSection(mode, context.selection !== undefined),
     "",
     "NIMBO RUNTIME & BUILT-INS (use these idiomatically):",
@@ -171,7 +185,7 @@ export function buildSystemPrompt(context: PromptContext): string {
     "  - Return a React JSX element or DOM Element directly as the last expression to auto-mount it, or call `display.react(el)` / `display.div()` / `display.chart(...)` / `display.mermaid(...)`.",
     "  - Reactive UI controls: `const v = display.slider({ label, min, max, step, value })`, `display.select({ label, options, value })`, `display.input({ label, value })`, `display.checkbox({ label, checked })`. Downstream client cells reading `v.value` AUTOMATICALLY re-run whenever the user interacts with the control!",
     '- Markdown cells (`type: "markdown"`) support GitHub Markdown and ```mermaid fenced diagrams rendered natively via Pele.',
-    ...modeWorkflowSection(mode),
+    ...modeWorkflowSection(mode, context.access),
   ].join("\n");
 }
 

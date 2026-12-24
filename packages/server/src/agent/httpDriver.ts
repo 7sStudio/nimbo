@@ -1,26 +1,25 @@
 // Built-in HTTP agent driver (OpenAI-compatible / Ollama / corporate gateways & Anthropic Messages API)
 // executing Nimbo's curated commands in-process through the daemon dispatcher.
 import { commandJsonSchema, coreToolCommands, publicCommands } from "@jsnb/core";
-import type { AgentMode, AnyCommand, Settings } from "@jsnb/core";
+import type { AgentAccess, AgentMode, AnyCommand, Settings } from "@jsnb/core";
 
 import type { Dispatch } from "../commands/dispatch.js";
-import type { AgentToolMode, DriverCallbacks } from "./cliDriver.js";
+import type { DriverCallbacks } from "./cliDriver.js";
+import { mcpToolMode } from "./cliDriver.js";
 import { extractCellId, summarizeToolCall } from "./steps.js";
 
 const toolName = (name: string): string => name.replace(".", "_");
 
-/** Filters public commands by tool access (`core`/`all`) and enforces read-only core tools outside `agent` mode. */
+/** The commands a turn gets as tools: the same ones the MCP server would give it. */
 export function commandsForMode(
-  toolMode: AgentToolMode,
+  access: AgentAccess,
   mode: AgentMode = "agent",
 ): readonly AnyCommand[] {
   const all = publicCommands();
-  if (mode !== "agent") {
-    return all.filter(
-      (c) => coreToolCommands.has(c.name) && !c.tags.mutating && !c.tags.destructive,
-    );
-  }
-  return toolMode === "all" ? all : all.filter((c) => coreToolCommands.has(c.name));
+  const tools = mcpToolMode(access, mode);
+  if (tools === "all") return all;
+  const core = all.filter((c) => coreToolCommands.has(c.name));
+  return tools === "core" ? core : core.filter((c) => !c.tags.mutating && !c.tags.destructive);
 }
 
 const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);
@@ -32,7 +31,9 @@ const asStr = (obj: object | null, key: string): string | undefined => {
   return typeof v === "string" ? v : undefined;
 };
 
-const maxToolRounds = 20;
+const maxToolRounds = 60;
+const maxOutputTokens = 8192;
+const stoppedEarly = `The agent stopped after ${String(maxToolRounds)} rounds of tools. Send "continue" to go on.`;
 const maxResultChars = 32_000;
 const maxRetainedMessages = 60;
 const maxRetainedChars = 400_000;
@@ -87,7 +88,7 @@ export type HttpConversation = {
 export type HttpRunInput = {
   readonly settings: Settings;
   readonly model?: string | null;
-  readonly toolMode?: AgentToolMode;
+  readonly access?: AgentAccess;
   readonly mode?: AgentMode;
   readonly systemPrompt: string;
   readonly turnPrompt: string;
@@ -159,7 +160,7 @@ async function runOpenAiLoop(
       : undefined) ??
     input.settings["agent.model"] ??
     input.settings["agent.http.model"];
-  const cmds = commandsForMode(input.toolMode ?? "core", input.mode ?? "agent");
+  const cmds = commandsForMode(input.access ?? "notebook", input.mode ?? "agent");
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {
     const schema = commandJsonSchema(c);
@@ -240,6 +241,7 @@ async function runOpenAiLoop(
     }
   }
   commit();
+  throw new Error(stoppedEarly);
 }
 
 async function runAnthropicLoop(
@@ -253,7 +255,7 @@ async function runAnthropicLoop(
       : undefined) ??
     input.settings["agent.model"] ??
     input.settings["agent.http.model"];
-  const cmds = commandsForMode(input.toolMode ?? "core", input.mode ?? "agent");
+  const cmds = commandsForMode(input.access ?? "notebook", input.mode ?? "agent");
   const byTool = new Map(cmds.map((c) => [toolName(c.name), c]));
   const tools = cmds.map((c) => {
     const schema = commandJsonSchema(c);
@@ -287,7 +289,7 @@ async function runAnthropicLoop(
       headers,
       body: JSON.stringify({
         model,
-        max_tokens: 4096,
+        max_tokens: maxOutputTokens,
         system: input.systemPrompt,
         messages: staged,
         tools,
@@ -325,6 +327,9 @@ async function runAnthropicLoop(
       commit();
       return;
     }
+    // the last call was cut in the middle: run, it would write half a cell
+    if (asStr(asObj(payload), "stop_reason") === "max_tokens")
+      throw new Error("The model's answer was cut at its length limit. Ask for a smaller change.");
 
     const toolResults: unknown[] = [];
     for (const tu of toolUses) {
@@ -347,6 +352,7 @@ async function runAnthropicLoop(
     staged.push({ role: "user", content: toolResults });
   }
   commit();
+  throw new Error(stoppedEarly);
 }
 
 /** Runs one turn against a configured OpenAI-compatible or Anthropic HTTP endpoint. */

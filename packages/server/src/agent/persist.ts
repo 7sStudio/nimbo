@@ -43,6 +43,7 @@ const CellSnapshotEntrySchema = z.object({
   type: CellTypeSchema,
   source: z.string(),
   meta: CellMetaSchema,
+  redacted: z.boolean().optional(),
 });
 
 const AfterCellStampSchema = z.object({
@@ -63,6 +64,8 @@ export type CellSnapshotEntry = {
   readonly type: CellType;
   readonly source: string;
   readonly meta: CellMeta;
+  /** The stored source is not the cell's own: a secret in it was masked. */
+  readonly redacted?: boolean | undefined;
 };
 
 export type AfterCellStamp = {
@@ -121,11 +124,13 @@ function redactCheckpoint(
   return {
     beforeCells: checkpoint.beforeCells.map((entry) => {
       const metaParsed = CellMetaSchema.safeParse(redactJsonValue(entry.meta, redact));
+      const source = redact(entry.source);
       return {
         id: entry.id,
         type: entry.type,
-        source: redact(entry.source),
+        source,
         meta: metaParsed.success ? metaParsed.data : {},
+        ...(source === entry.source && entry.redacted !== true ? {} : { redacted: true }),
       };
     }),
     addedIds: [...checkpoint.addedIds],

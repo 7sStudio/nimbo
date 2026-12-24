@@ -122,8 +122,8 @@ export function cellHandlers({ workspace }: Services): readonly Bound[] {
     bind(cellMove, async ({ notebook, cell, after }) => ({
       order: [...(await session(notebook)).move(cell, after)],
     })),
-    bind(cellDelete, async ({ notebook, cell }) => {
-      (await session(notebook)).remove(cell);
+    bind(cellDelete, async ({ notebook, cell }, { declaration }) => {
+      (await session(notebook)).remove(cell, declaration);
       return {};
     }),
     bind(cellFormat, async ({ notebook, cell }, { declaration }) => {
