@@ -159,12 +159,12 @@ describe("Realm.handle, realm.event", () => {
     ]);
     const many = Array.from({ length: 300 }, (_, i) => event("n", i));
     await world.realm.handle("realm.event", { events: many });
+    // the note that the rest are left out comes last, after the 500 events and the error
     await expect
-      .poll(() => world.transport.outputsOf(listening.execution).length)
-      .toBeGreaterThanOrEqual(501);
+      .poll(() => world.transport.outputsOf(listening.execution))
+      .toContainEqual(expect.objectContaining({ kind: "stream", stream: "stderr" }));
     const outputs = world.transport.outputsOf(listening.execution);
     expect(outputs.filter((output) => output.kind === "event")).toHaveLength(500);
     expect(outputs).toContainEqual(expect.objectContaining({ kind: "error" }));
-    expect(outputs).toContainEqual(expect.objectContaining({ kind: "stream", stream: "stderr" }));
   });
 });
