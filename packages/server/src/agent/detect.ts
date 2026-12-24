@@ -8,7 +8,7 @@ import { delimiter, join } from "node:path";
 
 import type { AgentProviderId, AgentProviderInfo, Settings } from "@jsnb/core";
 
-import { detectProviderMcp } from "./mcpConfig.js";
+import { detectProviderMcp, isConfined } from "./mcpConfig.js";
 
 type CliDef = {
   readonly id: Exclude<AgentProviderId, "http">;
@@ -266,6 +266,7 @@ export async function detectProviders(
           detail: `${format} · ${baseUrl}`,
           transport: httpMcp.transport,
           mcpConfigured: httpMcp.mcpConfigured,
+          confined: true,
         }
       : {
           id: "http",
@@ -279,7 +280,7 @@ export async function detectProviders(
 
   const providers: AgentProviderInfo[] = [
     ...cliItems.map((item): AgentProviderInfo => {
-      const mcp = detectProviderMcp(item.id, process.env);
+      const mcp = detectProviderMcp(item.id, process.env, item.version);
       return {
         id: item.id,
         name: item.name,
@@ -289,6 +290,7 @@ export async function detectProviders(
         ...(item.detail === undefined ? {} : { detail: item.detail }),
         transport: mcp.transport,
         mcpConfigured: mcp.mcpConfigured,
+        confined: isConfined(item.id, item.version),
       };
     }),
     httpInfo,

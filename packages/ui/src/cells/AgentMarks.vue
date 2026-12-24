@@ -1,4 +1,4 @@
-<!-- AgentMarks: around a cell's code, the agent edit no one reviewed yet: the editor draws its changes, each to keep or undo (none while something typed is unsent, the text then differing from what the edit describes), and a row under the code settles them all at once or opens the whole diff. With a single change the code's own buttons say it all: the row then shows only while the keyboard's focus is in it, the editor's buttons being out of the tab order. -->
+<!-- AgentMarks: around a cell's code, the agent edit no one reviewed yet: the editor draws its changes, each to keep or undo (none while something typed is unsent, the text then differing from what the edit describes), and a row under the code settles them all at once or opens the whole diff. With a single change of the code alone, the code's own buttons say it all: the row then shows only while the keyboard's focus is in it, the editor's buttons being out of the tab order. -->
 <script setup lang="ts">
 import { reviewChanges } from "@jsnb/core";
 import { Bot, Check, CheckCheck, FileDiff, Undo2 } from "@lucide/vue";
@@ -56,7 +56,18 @@ const about = computed(() => {
     ? ""
     : [whoOf(edit), overOf(edit), whenOf(edit.at)].filter((part) => part !== "").join(" ");
 });
-const single = computed(() => changes.value.length === 1);
+/** The agent changed the cell's type too, which no line of the code shows. */
+const typed = computed(
+  () => pending.value !== null && pending.value.review.previousType !== props.cell.type,
+);
+const single = computed(() => changes.value.length === 1 && !typed.value);
+const several = computed(() => changes.value.length + (typed.value ? 1 : 0) > 1);
+const summary = computed(() => {
+  const from = pending.value?.review.previousType ?? "";
+  const type = typed.value ? `${from} \u2192 ${props.cell.type}` : "";
+  const lines = changes.value.length === 0 ? "" : plural(changes.value.length, "change");
+  return [type, lines].filter((part) => part !== "").join(", ");
+});
 </script>
 
 <template>
@@ -74,24 +85,24 @@ const single = computed(() => changes.value.length === 1);
     >
       <span class="ui:me-1 ui:inline-flex ui:items-center ui:gap-1.5" :title="about">
         <Bot class="ui:shrink-0 ui:text-agent ui:block-3.25 ui:inline-3.25" aria-hidden="true" />
-        {{ changes.length === 0 ? "Type changed" : plural(changes.length, "change") }}
+        {{ summary }}
       </span>
       <template v-if="!props.off">
         <IconButton
-          :label="changes.length > 1 ? 'Keep All' : 'Keep'"
+          :label="several ? 'Keep All' : 'Keep'"
           side="top"
           data-part="agent-keep"
           class="ui:block-6 ui:inline-6"
           @click="emit('command', 'cell.markReviewed')"
         >
           <component
-            :is="changes.length > 1 ? CheckCheck : Check"
+            :is="several ? CheckCheck : Check"
             class="ui:block-3.5 ui:inline-3.5"
             aria-hidden="true"
           />
         </IconButton>
         <IconButton
-          :label="changes.length > 1 ? 'Undo All' : 'Undo'"
+          :label="several ? 'Undo All' : 'Undo'"
           side="top"
           data-part="agent-undo"
           class="ui:block-6 ui:inline-6"

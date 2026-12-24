@@ -77,6 +77,8 @@ const emit = defineEmits<{
   chatSelection: [selection: EditorSelectionSpan];
 }>();
 
+/** Kept clear around the prompt when its line is brought into view, in px as measured. */
+const promptMargin = 24;
 const host = ref<HTMLElement | null>(null);
 const cmHost = ref<HTMLElement | null>(null);
 /** True once the CodeMirror EditorView has been mounted into `cmHost`. */
@@ -272,7 +274,17 @@ onMounted(() => {
         view?.contentDOM.focus({ preventScroll: true });
       },
       promptSpace: (space) => {
-        view?.dispatch({ effects: setPromptSpace.of(space) });
+        if (view === undefined) return;
+        const effects = [setPromptSpace.of(space)];
+        view.dispatch({ effects });
+        // the line it stands over comes into view with it: a selection made downwards leaves its first line above
+        if (space !== null)
+          view.dispatch({
+            effects: EditorView.scrollIntoView(Math.min(space.at, view.state.doc.length), {
+              y: "nearest",
+              yMargin: space.height + promptMargin,
+            }),
+          });
       },
       selectionRect: (from, to) => {
         if (view === undefined) return null;
@@ -283,6 +295,7 @@ onMounted(() => {
         if (start === null) return null;
         const end = view.coordsAtPos(safeTo) ?? start;
         const hostRect = view.dom.getBoundingClientRect();
+        const page = view.dom.closest("#page")?.getBoundingClientRect();
         return {
           top: start.top,
           bottom: Math.max(start.bottom, end.bottom),
@@ -290,6 +303,8 @@ onMounted(() => {
           right: end.right,
           editorLeft: hostRect.left,
           editorRight: hostRect.right,
+          viewTop: page?.top ?? 0,
+          viewBottom: page?.bottom ?? window.innerHeight,
         };
       },
     });

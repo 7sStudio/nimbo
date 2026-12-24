@@ -4,7 +4,14 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 
 import type { AgentTurn } from "@jsnb/core";
-import { agentPrompt, agentReset, agentRevertTurn, agentState, settingsSet } from "@jsnb/core";
+import {
+  agentAcceptTurn,
+  agentPrompt,
+  agentReset,
+  agentRevertTurn,
+  agentState,
+  settingsSet,
+} from "@jsnb/core";
 import type { Workspace } from "@jsnb/test-tools/workspace";
 import { withWorkspace } from "@jsnb/test-tools/workspace";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -184,6 +191,53 @@ it("undoes a turn the chat no longer has the notebook of, and leaves what you ch
     expect(await sources(later)).toEqual(["a", "b\n2\n3", "c", "D, mine"]);
     const [last] = (await later.client.history.list({ notebook })).versions;
     expect(last).toMatchObject({ by: "user", kind: "undo" });
+  }));
+
+it("undoes a turn whole after one of its changes was undone and that taken back", () =>
+  withChat(async (daemon) => {
+    const you = daemon.socket({ client: "ui" });
+    const { cell } = await you.cell.add({ notebook, type: "server", source: "a\n-\nb" });
+    const ref = { notebook, cell: cell.id };
+    const turn = await ask(daemon, "both", [
+      { name: "cell_update", input: { cell: cell.id, source: "A\n-\nB" } },
+    ]);
+    await you.cell.reviewChange({ ...ref, line: 1, decision: "undo" });
+    await you.cell.update({ ...ref, source: "A\n-\nB" });
+    const done = await daemon.client.call(agentRevertTurn, { notebook, runId: turn.id });
+    expect(done).toEqual({ reverted: 1, kept: [] });
+    expect(await sources(daemon)).toEqual(["a\n-\nb"]);
+  }));
+
+it("a turn already put back by hand is undone, not kept", () =>
+  withChat(async (daemon) => {
+    const you = daemon.socket({ client: "ui" });
+    const { cell } = await you.cell.add({ notebook, type: "server", source: "a" });
+    const turn = await ask(daemon, "change it", [
+      { name: "cell_update", input: { cell: cell.id, source: "b" } },
+    ]);
+    await you.cell.update({ notebook, cell: cell.id, source: "a" });
+    const done = await daemon.client.call(agentRevertTurn, { notebook, runId: turn.id });
+    expect(done).toEqual({ reverted: 0, kept: [] });
+    expect((await turnsOf(daemon))[0]?.reverted).toBe(true);
+  }));
+
+it("keeping a turn leaves an edit made outside the chat since to review", () =>
+  withChat(async (daemon) => {
+    const you = daemon.socket({ client: "ui" });
+    const { cell } = await you.cell.add({ notebook, type: "server", source: "a" });
+    const { cell: other } = await you.cell.add({ notebook, type: "server", source: "x" });
+    const turn = await ask(daemon, "change both", [
+      { name: "cell_update", input: { cell: cell.id, source: "b" } },
+      { name: "cell_update", input: { cell: other.id, source: "y" } },
+    ]);
+    await new Promise((done) => setTimeout(done, 20));
+    const outside = daemon.http({ client: "cli", agent: "codex" });
+    await outside.cell.update({ notebook, cell: cell.id, source: "c" });
+    expect(await daemon.client.call(agentAcceptTurn, { notebook, runId: turn.id })).toEqual({
+      accepted: 1,
+    });
+    const now = (await daemon.client.cell.get({ notebook, cell: cell.id })).cell;
+    expect(now.meta.lastEdit).toMatchObject({ agent: "codex", review: { previousSource: "a" } });
   }));
 
 it("keeps its versions when the chat is cleared", () =>

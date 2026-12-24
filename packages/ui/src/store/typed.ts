@@ -12,6 +12,9 @@ export type SelectionRect = {
   readonly right: number;
   readonly editorLeft: number;
   readonly editorRight: number;
+  /** The part of the page the notebook scrolls in, top and bottom. */
+  readonly viewTop: number;
+  readonly viewBottom: number;
 };
 
 type Editor = {

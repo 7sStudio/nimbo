@@ -15,6 +15,9 @@ type Entry = {
 
 export type TurnJournal = {
   readonly record: (change: CellChange) => void;
+  /** Part of what the agent did to a cell was undone, or put back, by the user while the turn runs: `was` is the code
+   * the cell had until then. What the turn left there is the code it has now. */
+  readonly follow: (cell: CellId, was: string, now: string) => void;
   /** The cells the agent changed for good, and what undoing it needs; undefined when it changed none. */
   readonly checkpoint: () =>
     { readonly changedCells: readonly CellId[]; readonly checkpoint: TurnCheckpoint } | undefined;
@@ -48,6 +51,10 @@ export function createTurnJournal(
         after: change.after,
         previous: change.previous ?? null,
       });
+    },
+    follow: (cell, was, now) => {
+      const entry = entries.get(cell);
+      if (entry?.after?.source === was) entry.after = { ...entry.after, source: now };
     },
     checkpoint: () => {
       const addedIds: CellId[] = [];

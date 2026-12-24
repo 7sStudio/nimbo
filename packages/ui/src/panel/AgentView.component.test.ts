@@ -20,6 +20,7 @@ const claudeProvider: AgentProviderInfo = {
   available: true,
   transport: "mcp",
   mcpConfigured: true,
+  confined: true,
 };
 
 const claudeModels: readonly AgentModelInfo[] = [
@@ -438,6 +439,39 @@ describe("AgentView review, mentions, acceptance, scroll, and ARIA", () => {
     });
     await flushPromises();
     expect(wrapper.text()).toContain("1 edit to review");
+  });
+
+  it("offers Keep for a turn's edits, those it made in the file too, and lists a later one from outside", async () => {
+    const review = { previousSource: "", previousType: "server" as const, lines: [] };
+    const edit = (at: string, more: object) =>
+      cellOf("c_1", "const a = 1;", {
+        meta: { lastEdit: { by: "agent", client: "mcp", at, review, ...more } },
+      });
+    const turns = [makeTurn({ changedCells: ["c_1"] })];
+    const during = "2026-01-01T00:00:01.000Z";
+    const later = "2026-01-02T00:00:00.000Z";
+    for (const more of [{}, { by: "external", client: "file" }]) {
+      const { wrapper } = setupAgentPanel({ cells: [edit(during, more)], turns });
+      await flushPromises();
+      expect(wrapper.find('[data-part="agent-accept-turn"]').exists()).toBe(true);
+      expect(wrapper.text()).not.toContain("to review");
+      wrapper.unmount();
+    }
+    const { wrapper } = setupAgentPanel({ cells: [edit(later, { agent: "codex" })], turns });
+    await flushPromises();
+    expect(wrapper.find('[data-part="agent-accept-turn"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("1 edit to review");
+  });
+
+  it("shows Workspace for an agent that has a shell whatever it is told", async () => {
+    const { wrapper, agent } = setupAgentPanel();
+    const access = () => wrapper.get('[data-part="agent-mode-trigger"]').attributes("data-access");
+    await flushPromises();
+    expect(access()).toBe("notebook");
+    agent.providers = [{ ...claudeProvider, id: "cursor", name: "Cursor", confined: false }];
+    agent.selectedProvider = "cursor";
+    await flushPromises();
+    expect(access()).toBe("workspace");
   });
 
   it("keeps @label inline in draft when picking an @mention and wires combobox ARIA attributes", async () => {

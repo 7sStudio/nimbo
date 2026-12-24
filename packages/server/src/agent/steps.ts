@@ -5,7 +5,7 @@ import { CellId as CellIdSchema } from "@jsnb/core";
 const prop = (obj: object, key: string): unknown => Reflect.get(obj, key);
 
 export function normalizeToolName(raw: string): string {
-  return raw.replace(/^mcp__nimbo__/u, "").replace(/\./gu, "_");
+  return raw.replace(/^(?:mcp__nimbo__|nimbo_)/u, "").replace(/\./gu, "_");
 }
 
 export function extractCellId(input: unknown): CellId | undefined {

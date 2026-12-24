@@ -71,13 +71,22 @@ function followUndone(
   stamps: Map<CellId, AfterCellStamp>,
 ): void {
   const settled = new Set<CellId>();
+  /** The codes of each cell that are the turn's, in part or whole: an undo taken back comes back to one. */
+  const ends = new Map([...stamps].map(([cell, { hash }]) => [cell, new Set([hash])]));
   for (const version of store.after(notebook, after)) {
     const cells = store.cells(version.id);
     for (const { cell } of store.changes(version.id)) {
       const now = cells.find((each) => each.id === cell);
-      if (version.kind === "undo" && now !== undefined && stamps.has(cell) && !settled.has(cell))
+      const back = now !== undefined && ends.get(cell)?.has(now.stamp) === true;
+      if (
+        now !== undefined &&
+        stamps.has(cell) &&
+        (back || (version.kind === "undo" && !settled.has(cell)))
+      ) {
         stamps.set(cell, { hash: now.stamp, type: now.type });
-      else settled.add(cell);
+        ends.set(cell, new Set([...(ends.get(cell) ?? []), now.stamp]));
+        settled.delete(cell);
+      } else settled.add(cell);
     }
   }
 }

@@ -82,7 +82,8 @@ watch(
   },
   { immediate: true },
 );
-const folded = computed(() => props.cell.folded);
+/** An app shows its text: it has no header row to fold to, nor a way to unfold. */
+const folded = computed(() => props.cell.folded && props.page.app !== true);
 /** Folded, the name column says what is inside. */
 const about = computed(() => (folded.value ? props.cell.inside : props.cell.about));
 const collapsed = computed(() => props.cell.meta.headingCollapsed === true);

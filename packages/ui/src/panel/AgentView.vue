@@ -2,6 +2,7 @@
      left to review, and the composer under them. -->
 <script setup lang="ts">
 import type { AgentProviderId, AgentTurn, CellId } from "@jsnb/core";
+import { isEditOfTurn } from "@jsnb/core";
 import { Settings, SquarePen } from "@lucide/vue";
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 
@@ -69,9 +70,16 @@ const diffSummaryById = computed<ReadonlyMap<CellId, string>>(() => {
   return map;
 });
 
-const inTurns = computed(
-  () => new Set(turns.value.flatMap((turn) => (turn.reverted ? [] : (turn.changedCells ?? [])))),
-);
+/** The cells of `turn` whose edit still waits for review and is the turn's own, not one made outside the chat since. */
+function openCells(turn: AgentTurn): readonly CellId[] {
+  if (turn.reverted === true) return [];
+  return (turn.changedCells ?? []).filter((id) => {
+    const cell = store.byId.get(id);
+    const edit = cell === undefined ? null : pendingEdit(cell.meta);
+    return edit !== null && isEditOfTurn(turn, edit);
+  });
+}
+const inTurns = computed(() => new Set(turns.value.flatMap(openCells)));
 
 // The timeline follows the newest words until the user scrolls away from them.
 const timeline = ref<HTMLElement | null>(null);
@@ -133,17 +141,8 @@ function implementPlan(): void {
 }
 
 const pendingTurn = ref<string | null>(null);
-const acceptedTurns = ref<ReadonlySet<string>>(new Set());
-
-function isTurnAccepted(turn: AgentTurn): boolean {
-  if (acceptedTurns.value.has(turn.id)) return true;
-  const changed = turn.changedCells;
-  if (changed === undefined || changed.length === 0) return false;
-  return !changed.some((id) => {
-    const edit = store.byId.get(id)?.meta.lastEdit;
-    return edit !== undefined && edit.by !== "external" && edit.review !== undefined;
-  });
-}
+const isTurnAccepted = (turn: AgentTurn): boolean =>
+  (turn.changedCells ?? []).length > 0 && openCells(turn).length === 0;
 
 /** Keeps or undoes a turn's changes, one turn at a time. */
 async function settleTurn(id: string, how: "keep" | "undo"): Promise<void> {
@@ -151,8 +150,7 @@ async function settleTurn(id: string, how: "keep" | "undo"): Promise<void> {
   pendingTurn.value = id;
   try {
     if (how === "undo") await agent.revertTurn(id);
-    else if (await agent.acceptTurn(id))
-      acceptedTurns.value = new Set([...acceptedTurns.value, id]);
+    else await agent.acceptTurn(id);
   } finally {
     pendingTurn.value = null;
   }

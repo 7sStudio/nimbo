@@ -37,4 +37,10 @@ test("an agent's edit is kept and undone change by change in the code", async ({
   await card.locator(".cm-line").first().click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(code).toEqual(["const a = 2;", "//", "const b = 2;"]);
+  // taken back, the change is there to decide again; the kept one stays kept
+  await expect(changes).toHaveCount(1);
+  await expect(card.locator(".cm-reviewRemoved")).toHaveText(["const b = 1;"]);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(code).toEqual(["const a = 2;", "//", "const b = 1;"]);
+  await expect(changes).toHaveCount(0);
 });

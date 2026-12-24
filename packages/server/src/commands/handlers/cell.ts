@@ -16,10 +16,25 @@ import {
 } from "@jsnb/core";
 import { formatCode } from "@jsnb/language";
 
+import type { CellId } from "@jsnb/core";
 import type { Session } from "../../notebook/session/session.js";
 import type { Bound } from "../bind.js";
 import { bind } from "../bind.js";
 import type { Services } from "../services.js";
+
+/** Applies an edit of `cell`; the turn that made a change follows it when the user undoes one and takes that back. */
+export async function followed(
+  { agent }: Pick<Services, "agent">,
+  open: Session,
+  cell: CellId,
+  edit: () => void,
+): Promise<void> {
+  const was = open.cell(cell).source;
+  edit();
+  const now = open.cell(cell);
+  if (now.source !== was && open.isRecalled(cell))
+    await agent.changeFollowed(open.ref, { was, cell: now });
+}
 
 /** cell.update's answer: the cell, and a notice for an edit sent without base over the file's source. */
 function updated(
@@ -104,9 +119,14 @@ export function cellHandlers({ workspace, agent }: Services): readonly Bound[] {
       const found = (await session(notebook)).cell(cell);
       return { cell: found, textHash: textHash(found.source) };
     }),
-    bind(cellUpdate, async ({ notebook, ...input }, { declaration }) =>
-      updated(await session(notebook), input, declaration),
-    ),
+    bind(cellUpdate, async ({ notebook, ...input }, { declaration }) => {
+      const open = await session(notebook);
+      let result: ReturnType<typeof updated> | undefined;
+      await followed({ agent }, open, input.cell, () => {
+        result = updated(open, input, declaration);
+      });
+      return result ?? { cell: open.cell(input.cell) };
+    }),
     bind(cellPatch, async ({ notebook, cell, base, edits }, { declaration }) => {
       const open = await session(notebook);
       const current = open.cell(cell);
@@ -127,7 +147,7 @@ export function cellHandlers({ workspace, agent }: Services): readonly Bound[] {
         input.decision === "undo"
           ? workspace.history.grouped(open, { kind: "undo" }, review)
           : review();
-      if (cell.source !== was) await agent.changeUndone(open.ref, { was, cell });
+      if (cell.source !== was) await agent.changeFollowed(open.ref, { was, cell });
       return { cell };
     }),
     bind(cellMarkReviewed, async ({ notebook, cell }) => ({

@@ -17,6 +17,7 @@ import { formatCode } from "@jsnb/language";
 import type { Bound } from "../bind.js";
 import { bind } from "../bind.js";
 import type { Services } from "../services.js";
+import { followed } from "./cell.js";
 
 type ValueAt = {
   readonly cell: CellId;
@@ -43,13 +44,16 @@ function valueIndex(last: Execution | null, at: ValueAt): number {
   return index;
 }
 
-export function runHandlers({ workspace }: Services): readonly Bound[] {
+export function runHandlers({ workspace, agent }: Services): readonly Bound[] {
   const session = (notebook: string) => workspace.notebooks.require(notebook);
   return [
     bind(cellRun, async ({ notebook, cell, source, base, ...waiting }, { declaration }) => {
       const open = await session(notebook);
       const notice = source === undefined ? undefined : open.diskNotice({ cell, source, base });
-      if (source !== undefined) open.update({ cell, source, base }, declaration);
+      if (source !== undefined)
+        await followed({ agent }, open, cell, () => {
+          open.update({ cell, source, base }, declaration);
+        });
       const currentSettings = workspace.settings.current();
       if (currentSettings["editor.formatOnRun"]) {
         const record = open.cell(cell);

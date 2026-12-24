@@ -94,7 +94,12 @@ function measureFloating(): void {
 
   const barHeight =
     bar.value !== null && bar.value.offsetHeight > 0 ? bar.value.offsetHeight : FALLBACK_BAR_HEIGHT;
-  floatingPlacement.value = { top: rect.top - barHeight - FLOATING_GAP, left, width };
+  // over its line while that is in view, else at the nearer edge of the notebook: never over the tabs or off the page
+  const top = Math.max(
+    rect.viewTop + EDGE_MARGIN,
+    Math.min(rect.top - barHeight - FLOATING_GAP, rect.viewBottom - barHeight - EDGE_MARGIN),
+  );
+  floatingPlacement.value = { top, left, width };
 }
 
 /** The room the bar has in the editor: made for its height, measured again once it is there. */

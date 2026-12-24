@@ -20,6 +20,7 @@ import type { AddCell, UpdateCell, ReviewChangeInput } from "./edits.js";
 import {
   addCell,
   deleteCell,
+  isRecalled,
   markReviewed,
   moveCell,
   revertCell,
@@ -74,6 +75,8 @@ export type Session = SessionRuns & {
   readonly revert: (cell: CellId, editor: Editor) => Cell;
   /** cell.reviewChange: one change of those edits kept, or undone as an edit by `editor`. */
   readonly reviewChange: (input: ReviewChangeInput, editor: Editor) => Cell;
+  /** The cell's code came back, by the editor's undo or redo, to one its review went through. */
+  readonly isRecalled: (cell: CellId) => boolean;
   readonly markReviewed: (cell: CellId) => Cell;
   readonly move: (cell: CellId, after: CellId | null, editor: Editor) => readonly CellId[];
   readonly remove: (cell: CellId, editor: Editor) => void;
@@ -154,6 +157,7 @@ function edits(context: SessionContext, state: ExternalState) {
       const record = reviewChange(context, input, editor);
       return api(input.decision === "undo" ? own(record) : record);
     },
+    isRecalled: (cell: CellId) => isRecalled(context, cell),
     markReviewed: (cell: CellId) => api(markReviewed(context, cell)),
     move: (cell: CellId, after: CellId | null, editor: Editor) =>
       moveCell(context, cell, after, editor),

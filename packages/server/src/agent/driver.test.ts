@@ -3,8 +3,9 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import type { AgentStep, AgentTurn, NotebookState } from "@jsnb/core";
+import type { AgentAccess, AgentMode, AgentStep, AgentTurn, NotebookState } from "@jsnb/core";
 import { isUserOnly, settingsDefaults, settingsSchema } from "@jsnb/core";
 import { describe, expect, it } from "vitest";
 
@@ -17,7 +18,7 @@ import {
   runCliAgent,
 } from "./cliDriver.js";
 import { detectProviders, resetProviderCache } from "./detect.js";
-import { detectProviderMcp, installProviderMcp } from "./mcpConfig.js";
+import { detectProviderMcp, installProviderMcp, isConfined } from "./mcpConfig.js";
 import { isSecretFilePath, readWorkspaceFileSafe } from "./mentions.js";
 import {
   groupModelVariants,
@@ -450,6 +451,110 @@ describe("buildCliArgs", () => {
   });
 });
 
+describe("OpenCode 2", () => {
+  const fixture = new URL("../fixtures/opencode.jsonl", import.meta.url);
+  /** Runs a turn on a stand-in that says what a real run said and writes down how it was started. */
+  async function run(access: AgentAccess, mode: AgentMode, says = fixture) {
+    const ws = await mkdtemp(join(tmpdir(), "nimbo-oc-"));
+    try {
+      const bin = join(ws, "opencode");
+      const seen = join(ws, "seen.json");
+      const code = `const fs = require("fs");
+        fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ args: process.argv.slice(1), config: process.env.OPENCODE_CONFIG_CONTENT }));
+        process.stdout.write(fs.readFileSync(${JSON.stringify(fileURLToPath(says))}, "utf8"));`;
+      await writeFile(join(ws, "code.cjs"), code);
+      await writeFile(
+        bin,
+        `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(join(ws, "code.cjs"))} "$@"\n`,
+        { mode: 0o755 },
+      );
+      const out = makeHarness();
+      const failure = await runCliAgent({
+        provider: "opencode",
+        binary: bin,
+        workspaceRoot: ws,
+        notebookPath: "demo.nimbo.ts",
+        systemPrompt: "SYS",
+        turnPrompt: "TURN",
+        access,
+        mode,
+        confined: true,
+        sessionId: null,
+        signal: new AbortController().signal,
+        callbacks: out.callbacks,
+      }).catch((error: unknown) => error);
+      const started = JSON.parse(await readFile(seen, "utf8")) as {
+        args: string[];
+        config: string;
+      };
+      return {
+        out,
+        failure,
+        args: started.args,
+        config: JSON.parse(started.config) as {
+          permissions: { action: string; effect: string }[];
+          mcp: { servers: { nimbo: { command: string[]; environment: Record<string, string> } } };
+        },
+      };
+    } finally {
+      await rm(ws, { recursive: true, force: true });
+    }
+  }
+  const rules = ({ config }: Awaited<ReturnType<typeof run>>) =>
+    config.permissions.map(({ action, effect }) => `${effect} ${action}`);
+
+  it("with notebook access has nimbo's tools and nothing else, in a server of its own", async () => {
+    for (const mode of ["agent", "ask", "plan"] as const) {
+      const turn = await run("notebook", mode);
+      expect(turn.args).toContain("--standalone");
+      expect(turn.args).not.toContain("--auto");
+      expect(rules(turn)).toEqual(["deny *", "allow nimbo_*"]);
+      const { command, environment } = turn.config.mcp.servers.nimbo;
+      expect(command).toContain(mode === "agent" ? "--tools=core" : "--tools=readonly");
+      expect(environment.NIMBO_AGENT).toBe("opencode");
+    }
+    const wide = await run("workspace", "agent");
+    expect(wide.args).toContain("--auto");
+    expect(rules(wide)).toEqual(["allow nimbo_*"]);
+    expect((await run("workspace", "plan")).args.join(" ")).toContain("--agent plan");
+  });
+
+  it("is read: its answer, its steps and how they ended", async () => {
+    const { out, failure } = await run("notebook", "agent");
+    expect(failure).toBeUndefined();
+    expect(out.getText()).toContain("has one server cell");
+    expect(out.getText()).not.toContain("I'll look");
+    expect(out.steps.map(({ tool }) => tool)).toEqual(["notebook_get", "cell_get"]);
+    expect(out.stepDone.map(({ status }) => status)).toEqual(["ok", "error"]);
+    expect(out.stepDone[1]?.detail).toContain("c_zzzzzz");
+    expect(out.activeCells).toEqual(["c_zzzzzz"]);
+  });
+
+  it("says why it failed", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "nimbo-oc-says-"));
+    const says = join(dir, "says.jsonl");
+    await writeFile(
+      says,
+      `${JSON.stringify({ type: "error", error: { type: "provider.auth", message: "invalid x-api-key", status: 401 } })}\n`,
+    );
+    const { failure } = await run("notebook", "agent", pathToFileURL(says));
+    expect(String(failure)).toContain("invalid x-api-key");
+    await rm(dir, { recursive: true });
+  });
+});
+
+it("knows which agents it can hold to the notebook", () => {
+  const held = (["claude", "codex", "http"] as const).map((provider) => isConfined(provider));
+  expect(held).toEqual([true, true, true]);
+  for (const provider of ["antigravity", "cursor", "gemini", "grok"] as const)
+    expect(isConfined(provider, "9.9.9")).toBe(false);
+  expect(
+    ["2.6.7", "v2.0.0", "opencode v10.1", "1.14.0", undefined].map((version) =>
+      isConfined("opencode", version),
+    ),
+  ).toEqual([true, true, true, false, false]);
+});
+
 describe("resolveSessionAction", () => {
   const priorTurn: AgentTurn = {
     id: "ag_1",
@@ -838,6 +943,17 @@ describe("MCP config detection & installation", () => {
       const agy = detected.providers.find((p) => p.id === "antigravity");
       expect(agy?.transport).toBe("mcp");
       expect(agy?.mcpConfigured).toBe(true);
+
+      // an entry an upgrade left without its files connects nothing
+      await writeFile(
+        agyConfig,
+        JSON.stringify({
+          mcpServers: { nimbo: { command: "node", args: [join(fakeHome, "0.6.0", "main.js")] } },
+        }),
+      );
+      expect(detectProviderMcp("antigravity", process.env).mcpConfigured).toBe(false);
+      expect((await installProviderMcp("antigravity", process.env)).ok).toBe(true);
+      expect(detectProviderMcp("antigravity", process.env).mcpConfigured).toBe(true);
 
       // OpenCode installs under `mcp.nimbo`
       const ocRes = await installProviderMcp("opencode", process.env);

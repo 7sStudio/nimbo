@@ -70,14 +70,16 @@ const mentionOpen = computed(() => !slashOpen.value && mentions.open.value);
 const hasProvider = computed(() => agent.availableProviders.length > 0);
 const canSend = computed(() => !props.readOnly && hasProvider.value);
 
-/** Without nimbo's MCP the CLI works through its shell; three CLIs can have the MCP set up from here. */
-const needsShell = computed(() => {
-  const info = agent.availableProviders.find((p) => p.id === agent.selectedProvider);
-  return info?.transport === "cli" && info.mcpConfigured === false;
-});
+const provider = computed(() =>
+  agent.availableProviders.find((p) => p.id === agent.selectedProvider),
+);
+/** The CLI has a shell whatever it is told, with nimbo's MCP or through it. */
+const needsShell = computed(() => provider.value !== undefined && provider.value.confined !== true);
+/** Three CLIs can have nimbo's MCP set up from here. */
 const canConnect = computed(
   () =>
-    needsShell.value &&
+    provider.value?.transport === "cli" &&
+    provider.value.mcpConfigured === false &&
     ["antigravity", "cursor", "opencode"].includes(agent.selectedProvider ?? ""),
 );
 

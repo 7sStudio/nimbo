@@ -2,15 +2,18 @@
 // `meta.lastEdit` stamped from the connection when the code changed; a null key removed), revert and mark
 // reviewed (an agent's edits no one reviewed yet), move and delete; each emits its event, recomputes the stale flags
 // (cells.stale when they changed) and schedules the autosave.
-import type { CellId, CellType, FileEditInfo, Reviewed, StaleMap } from "@jsnb/core";
+import type { CellId, CellType, FileEditInfo, ReviewChange, Reviewed, StaleMap } from "@jsnb/core";
 import {
+  actorOf,
   afterDelete,
   afterEdit,
+  changeAt,
   decideChange,
   FileCellMeta,
   InvalidParams,
   isPlainTextNotebook,
   isTransientMetaKey,
+  reviewChanges,
   textHash,
 } from "@jsnb/core";
 
@@ -40,6 +43,43 @@ export type UpdateCell = {
   readonly base?: string | undefined;
   readonly type?: CellType | undefined;
   readonly meta?: Readonly<Record<string, unknown>> | undefined;
+};
+
+/** A state a review went through as its changes were undone one by one: the editor's undo and redo come back to it. */
+type Passed = Pick<CellRecord, "source" | "type"> & { readonly lastEdit: FileEditInfo | undefined };
+
+const passedLimit = 20;
+const passedOf = new WeakMap<SessionContext, Map<CellId, readonly Passed[]>>();
+
+const passedBy = (context: SessionContext): Map<CellId, readonly Passed[]> => {
+  const known = passedOf.get(context) ?? new Map<CellId, readonly Passed[]>();
+  passedOf.set(context, known);
+  return known;
+};
+
+const passed = ({ source, type, meta }: CellRecord): Passed => ({
+  source,
+  type,
+  lastEdit: meta.lastEdit,
+});
+
+/** Notes the states of `cell` around an undone change. */
+function notePassed(context: SessionContext, cell: CellId, states: readonly Passed[]): void {
+  const all = passedBy(context);
+  all.set(cell, [...(all.get(cell) ?? []), ...states].slice(-passedLimit));
+}
+
+/** The user's edit put the cell back in a state its review went through: its stamp then, so what was open is open. */
+const recalled = (context: SessionContext, record: CellRecord): Passed | undefined =>
+  passedBy(context)
+    .get(record.id)
+    ?.findLast(({ source, type }) => source === record.source && type === record.type);
+
+/** Whether the cell's code is one its review went through, come back with the review it had. */
+export const isRecalled = (context: SessionContext, cell: CellId): boolean => {
+  const record = context.cells.get(cell);
+  const state = record === undefined ? undefined : recalled(context, record);
+  return state !== undefined && state.lastEdit === record?.meta.lastEdit;
 };
 
 /** Sets the stale flags and emits cells.stale (the whole list) when the set changed. */
@@ -140,8 +180,11 @@ export function updateCell(
   // the stamp says who last changed the code: a preference (collapse, a pinned query) leaves it alone
   if (code) {
     const at = context.now().toISOString();
+    const back = actorOf(editor) === "user" ? recalled(context, record) : undefined;
     const lastEdit =
-      open ?? stamped(record.meta.lastEdit, editor, at, { before: was, after: record });
+      open ??
+      back?.lastEdit ??
+      stamped(record.meta.lastEdit, editor, at, { before: was, after: record });
     record.meta = { ...record.meta, lastEdit };
     record.analysis = analysisOf(record.type, record.source);
   }
@@ -189,7 +232,9 @@ function restamp(context: SessionContext, record: CellRecord, lastEdit: FileEdit
 export function markReviewed(context: SessionContext, cell: CellId): CellRecord {
   const record = context.cells.require(cell);
   const edit = record.meta.lastEdit;
-  return edit?.review === undefined ? record : restamp(context, record, reviewed(edit));
+  if (edit?.review === undefined) return record;
+  passedBy(context).delete(cell);
+  return restamp(context, record, reviewed(edit));
 }
 
 /** As cell.reviewChange's parsed input carries it. */
@@ -221,12 +266,42 @@ export function reviewChange(
     decision,
   );
   if (next === null) return record;
+  const changeKept = changeAt(reviewChanges(previousSource, record.source), line);
+  // a type the agent changed too is still to review once every line is settled
   const open =
-    next.previousSource === next.source
+    next.previousSource === next.source && previousType === record.type
       ? undefined
       : { ...edit, review: { previousSource: next.previousSource, previousType } };
-  if (decision === "keep") return restamp(context, record, open ?? reviewed(edit));
-  return updateCell(context, { cell, source: next.source }, editor, open);
+  if (decision === "keep") {
+    keepInPassed(context, cell, changeKept);
+    return restamp(context, record, open ?? reviewed(edit));
+  }
+  const before = passed(record);
+  const done = updateCell(context, { cell, source: next.source }, editor, open);
+  notePassed(context, cell, [before, passed(done)]);
+  return done;
+}
+
+/** A change kept is kept in the states the review went through as well: coming back to one does not open it again. */
+function keepInPassed(context: SessionContext, cell: CellId, kept: ReviewChange | undefined): void {
+  const all = passedBy(context);
+  const states = all.get(cell);
+  if (states === undefined) return;
+  const text = ({ removed, added }: ReviewChange): string => JSON.stringify([removed, added]);
+  all.set(
+    cell,
+    states.map((state) => {
+      const { lastEdit, source } = state;
+      if (lastEdit?.review === undefined || kept === undefined) return state;
+      const { previousSource, previousType } = lastEdit.review;
+      const same = reviewChanges(previousSource, source).find((each) => text(each) === text(kept));
+      const next =
+        same === undefined ? null : decideChange({ previousSource, source }, same.line, "keep");
+      if (next === null) return state;
+      const review = { previousSource: next.previousSource, previousType };
+      return { ...state, lastEdit: { ...lastEdit, review } };
+    }),
+  );
 }
 
 export function moveCell(

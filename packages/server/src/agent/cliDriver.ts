@@ -44,6 +44,8 @@ export type CliRunInput = {
   readonly access: AgentAccess;
   readonly mode: AgentMode;
   readonly mcpConfigured?: boolean;
+  /** Notebook access holds it to the notebook's tools (mcpConfig.ts isConfined). */
+  readonly confined?: boolean;
   readonly model?: string | null;
   readonly effort?: string | null;
   readonly sessionId: string | null;
@@ -365,6 +367,40 @@ export function handleAntigravityLine(
   }
 }
 
+/** OpenCode's events carry a `part`: a whole message, or a tool call once it ended. */
+function handleOpenCodePart(
+  part: object,
+  callbacks: DriverCallbacks,
+  outcome: StreamOutcome,
+): void {
+  const type = asStr(part, "type");
+  if (type === "text") {
+    const text = asStr(part, "text") ?? "";
+    if (text === "") return;
+    outcome.hasOutput = true;
+    callbacks.onText(text, false);
+    return;
+  }
+  const name = asStr(part, "tool");
+  if (type !== "tool" || name === undefined) return;
+  const state = asObj(prop(part, "state"));
+  const input = state === null ? undefined : prop(state, "input");
+  const cell = extractCellId(input);
+  if (cell !== undefined) callbacks.onActiveCell(cell);
+  outcome.hasSteps = true;
+  const id = asStr(part, "id") ?? asStr(part, "callID") ?? name;
+  const failed = asStr(state, "status") === "error";
+  callbacks.onStepStart({
+    id,
+    tool: normalizeToolName(name),
+    summary: summarizeToolCall(name, input),
+    ...(cell === undefined ? {} : { cell }),
+    status: "running",
+  });
+  const detail = failed ? extractStepErrorDetail(prop(state ?? {}, "error")) : undefined;
+  callbacks.onStepDone(id, failed ? "error" : "ok", detail);
+}
+
 /** Parses generic JSONL lines emitted by Codex, Cursor, Gemini CLI, Grok, or OpenCode. */
 function handleGenericJsonLine(
   line: string,
@@ -393,8 +429,17 @@ function handleGenericJsonLine(
 
   const type = asStr(obj, "type") ?? "";
   if (type === "error") {
-    const msg = asStr(obj, "message") ?? asStr(obj, "error");
+    const msg =
+      asStr(obj, "message") ??
+      asStr(obj, "error") ??
+      asStr(asObj(prop(obj, "error")), "message") ??
+      asStr(asObj(prop(asObj(prop(obj, "error")) ?? {}, "data")), "message");
     if (msg !== undefined && msg !== "") outcome.error = msg;
+    return;
+  }
+  const part = asObj(prop(obj, "part"));
+  if (part !== null) {
+    handleOpenCodePart(part, callbacks, outcome);
     return;
   }
   if (type.includes("tool") || type === "item.started") {
@@ -435,6 +480,7 @@ type ArgsInput = Pick<
   | "access"
   | "mode"
   | "mcpConfigured"
+  | "confined"
   | "model"
   | "effort"
   | "sessionId"
@@ -466,11 +512,30 @@ function permissionArgs(input: ArgsInput): string[] {
       return ["--sandbox", access === "workspace" && !readOnly ? "workspace-write" : "read-only"];
     case "gemini":
       return ["--approval-mode", readOnly ? "plan" : "yolo"];
-    case "opencode":
-      return readOnly ? ["--agent", "plan"] : ["--auto"];
+    case "opencode": {
+      // the config of its own server says what it may do (openCodeConfig)
+      const own = input.confined === true ? ["--standalone"] : [];
+      if (own.length > 0 && access === "notebook") return own;
+      return [...own, ...(readOnly ? ["--agent", "plan"] : ["--auto"])];
+    }
     case "grok":
       return readOnly ? ["--permission-mode", "plan"] : ["--always-approve"];
   }
+}
+
+/** What OpenCode's own server is given for a turn: nimbo's MCP server, and with notebook access nothing besides. */
+function openCodeConfig(
+  access: AgentAccess,
+  mcp: McpCommand,
+  environment: Readonly<Record<string, string>>,
+): string {
+  const rule = (action: string, effect: "allow" | "deny") => ({ action, resource: "*", effect });
+  return JSON.stringify({
+    permissions: [...(access === "notebook" ? [rule("*", "deny")] : []), rule("nimbo_*", "allow")],
+    mcp: {
+      servers: { nimbo: { type: "local", command: [mcp.command, ...mcp.args], environment } },
+    },
+  });
 }
 
 /** Where each CLI documents the flags a turn is started with. */
@@ -613,6 +678,9 @@ export async function runCliAgent(input: CliRunInput): Promise<void> {
           NIMBO_NOTEBOOK: input.notebookPath,
           NIMBO_AGENT: input.provider,
           NIMBO_MCP_TOOLS: toolMode,
+          ...(input.provider === "opencode" && input.confined === true
+            ? { OPENCODE_CONFIG_CONTENT: openCodeConfig(input.access, mcp, mcpEnv) }
+            : {}),
         },
         stdio: ["ignore", "pipe", "pipe"],
       });

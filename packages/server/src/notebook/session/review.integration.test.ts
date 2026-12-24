@@ -227,3 +227,77 @@ describe("a review in the file", () => {
     });
   });
 });
+
+describe("a change undone, then taken back by the editor's undo", () => {
+  const start = async (daemon: Parameters<Parameters<typeof withDaemon>[0]>[0]) => {
+    await daemon.client.notebook.create({ path: notebook });
+    const agent = daemon.socket({ client: "mcp", agent: "claude" });
+    const user = daemon.socket({ client: "ui" });
+    const { cell } = await user.cell.add({ notebook, type: "server", source: "a\n-\nb\n-\nc" });
+    const ref = { notebook, cell: cell.id };
+    await agent.cell.update({ ...ref, source: "A\n-\nB\n-\nC" });
+    const now = async () => (await user.cell.get(ref)).cell;
+    const open = async () =>
+      (await now()).meta.lastEdit?.review?.lines.map((line) => line.from) ?? [];
+    /** What ⌘Z and ⇧⌘Z send: the text, typed. */
+    const type = (source: string) => user.cell.update({ ...ref, source });
+    return { agent, user, ref, now, open, type };
+  };
+
+  it("is open again with the others, by its agent; and so on through undo and redo", () =>
+    withDaemon(async (daemon) => {
+      const { user, ref, now, open, type } = await start(daemon);
+      await user.cell.reviewChange({ ...ref, line: 3, decision: "undo" });
+      expect(await open()).toEqual([1, 5]);
+      await type("A\n-\nB\n-\nC");
+      expect(await open()).toEqual([1, 3, 5]);
+      expect((await now()).meta.lastEdit).toMatchObject({ by: "agent", agent: "claude" });
+      await type("A\n-\nb\n-\nC");
+      expect(await open()).toEqual([1, 5]);
+      // any other text is the user's own
+      await type("A\n-\nmine\n-\nC");
+      expect((await now()).meta.lastEdit).toMatchObject({ by: "user" });
+      expect(await open()).toEqual([]);
+    }));
+
+  it("leaves a change kept meanwhile kept, and nothing open after Keep All", () =>
+    withDaemon(async (daemon) => {
+      const { user, ref, open, type } = await start(daemon);
+      await user.cell.reviewChange({ ...ref, line: 3, decision: "undo" });
+      await user.cell.reviewChange({ ...ref, line: 1, decision: "keep" });
+      await type("A\n-\nB\n-\nC");
+      expect(await open()).toEqual([3, 5]);
+      await user.cell.reviewChange({ ...ref, line: 5, decision: "undo" });
+      await user.cell.markReviewed(ref);
+      await type("A\n-\nB\n-\nC");
+      expect(await open()).toEqual([]);
+    }));
+
+  it("opens the last one again too", () =>
+    withDaemon(async (daemon) => {
+      const { user, ref, open, type } = await start(daemon);
+      for (const line of [1, 3, 5])
+        await user.cell.reviewChange({ ...ref, line, decision: "undo" });
+      expect(await open()).toEqual([]);
+      await type("a\n-\nb\n-\nC");
+      expect(await open()).toEqual([5]);
+    }));
+});
+
+describe("an agent's change of the type and of a line", () => {
+  for (const decision of ["undo", "keep"] as const)
+    it(`the line settled (${decision}), the type is still to review`, () =>
+      withDaemon(async (daemon) => {
+        await daemon.client.notebook.create({ path: notebook });
+        const agent = daemon.socket({ client: "mcp", agent: "claude" });
+        const user = daemon.socket({ client: "ui" });
+        const { cell } = await user.cell.add({ notebook, type: "server", source: "a\nb" });
+        const ref = { notebook, cell: cell.id };
+        await agent.cell.update({ ...ref, source: "a\nB", type: "client" });
+        const left = (await user.cell.reviewChange({ ...ref, line: 2, decision })).cell;
+        expect(left.type).toBe("client");
+        expect(left.meta.lastEdit?.review).toMatchObject({ previousType: "server", lines: [] });
+        const back = (await user.cell.revert(ref)).cell;
+        expect([back.type, back.meta.lastEdit?.review]).toEqual(["server", undefined]);
+      }));
+});

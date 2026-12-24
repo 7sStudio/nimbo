@@ -16,7 +16,7 @@ import type {
   Cell,
   CellId,
 } from "@jsnb/core";
-import { JsnbError, emptyAgentState, textHash } from "@jsnb/core";
+import { JsnbError, emptyAgentState, isEditOfTurn, textHash } from "@jsnb/core";
 
 import type { Dispatch } from "../commands/dispatch.js";
 import type { EventBus } from "../events/bus.js";
@@ -28,6 +28,7 @@ import { detectProviders, resetProviderCache } from "./detect.js";
 import type { HttpConversation } from "./httpDriver.js";
 import { runHttpAgent } from "./httpDriver.js";
 import { turnCheckpoint } from "./historyTurn.js";
+import type { TurnJournal } from "./journal.js";
 import { createTurnJournal } from "./journal.js";
 import { installProviderMcp } from "./mcpConfig.js";
 import { hydrateMentions } from "./mentions.js";
@@ -75,8 +76,9 @@ export type AgentService = {
     runId: string,
   ) => Promise<{ readonly reverted: number; readonly kept: readonly CellId[] }>;
   readonly acceptTurn: (notebook: string, runId: string) => Promise<{ readonly accepted: number }>;
-  /** One change of an agent's edit was undone, `was` the cell's code until then: the turn can still be undone whole. */
-  readonly changeUndone: (
+  /** One change of an agent's edit was undone, or that taken back, `was` the cell's code until then: the turn can still
+   * be undone whole. */
+  readonly changeFollowed: (
     notebook: string,
     change: { readonly was: string; readonly cell: Cell },
   ) => Promise<void>;
@@ -95,6 +97,8 @@ type NotebookSlot = {
   runningPromise: Promise<void> | null;
   httpConversation: HttpConversation;
   checkpoints: Map<string, TurnCheckpoint>;
+  /** What the running turn has done so far. */
+  journal: TurnJournal | null;
   saveGen: number;
   saveQueue: Promise<void>;
   /** A prompt is being prepared: it takes the notebook before its turn shows as running. */
@@ -189,6 +193,7 @@ export function createAgentService(options: {
       runningPromise: null,
       httpConversation: { messages: [] },
       checkpoints: new Map(restored?.checkpoints ?? []),
+      journal: null,
       saveGen: 0,
       saveQueue: Promise.resolve(),
       starting: false,
@@ -319,9 +324,7 @@ export function createAgentService(options: {
     const notebookState = session.state();
     const readOnly = isReadOnly(access, mode);
     const writesFiles =
-      provider !== "http" &&
-      !readOnly &&
-      (access !== "notebook" || providerInfo.mcpConfigured !== true);
+      provider !== "http" && !readOnly && (access !== "notebook" || providerInfo.confined !== true);
     const journal = createTurnJournal(snapshotCells(notebookState.cells), writesFiles);
     const diagnostics = await options.workspace.language.diagnostics(nbRef).catch(() => []);
     const { errors } = session.errors();
@@ -448,7 +451,12 @@ export function createAgentService(options: {
       },
     };
 
-    const stopJournal = session.onChange(journal.record);
+    const stopListening = session.onChange(journal.record);
+    slot.journal = journal;
+    const stopJournal = (): void => {
+      stopListening();
+      if (slot.journal === journal) slot.journal = null;
+    };
     /** The cells the turn changed, what undoing them needs kept; an edit of the notebook's file is taken in first. */
     const recordCheckpoint = async (): Promise<readonly CellId[]> => {
       if (writesFiles && settings["files.mergeExternalChanges"])
@@ -494,6 +502,7 @@ export function createAgentService(options: {
           access,
           mode,
           mcpConfigured,
+          confined: providerInfo.confined === true,
           model: resolved.cliModel ?? null,
           effort: resolved.cliEffort ?? null,
           sessionId: sessionPlan.resumeSessionId,
@@ -519,6 +528,7 @@ export function createAgentService(options: {
             access,
             mode,
             mcpConfigured,
+            confined: providerInfo.confined === true,
             model: resolved.cliModel ?? null,
             effort: resolved.cliEffort ?? null,
             sessionId: null,
@@ -535,8 +545,8 @@ export function createAgentService(options: {
       .then(
         async () => {
           if (!isActiveRun()) return;
-          const finishedAt = options.now().toISOString();
           const changedCells = await recordCheckpoint();
+          const finishedAt = options.now().toISOString(); // the edits taken in from the file are the turn's too
           if (!isActiveRun()) return;
           const turns = slot.state.turns.map((t) => {
             if (t.id !== runId) return t;
@@ -574,8 +584,8 @@ export function createAgentService(options: {
           const message = error instanceof Error ? error.message : String(error);
           if (!cancelled)
             options.log.warn({ err: error, notebook: slot.notebook, provider }, "agent run failed");
-          const finishedAt = options.now().toISOString();
           const changedCells = await recordCheckpoint();
+          const finishedAt = options.now().toISOString();
           if (!isActiveRun()) return;
           const finalStepStatus: "ok" | "error" = cancelled ? "ok" : "error";
           const finalTurnStatus: "cancelled" | "error" = cancelled ? "cancelled" : "error";
@@ -665,6 +675,7 @@ export function createAgentService(options: {
         runningPromise: null,
         httpConversation: { messages: [] },
         checkpoints: new Map(restored.checkpoints),
+        journal: null,
         saveGen: 0,
         saveQueue: Promise.resolve(),
         starting: false,
@@ -783,6 +794,7 @@ export function createAgentService(options: {
           const before = beforeById.get(id);
           const current = currentById.get(id);
           if (before === undefined || current === undefined) continue;
+          if (current.source === before.source && current.type === before.type) continue; // put back by hand already
           const stamp = afterStamps?.[id];
           if (
             before.redacted === true ||
@@ -847,7 +859,8 @@ export function createAgentService(options: {
       let accepted = 0;
       for (const id of turn.changedCells ?? []) {
         const current = currentById.get(id);
-        if (current?.meta.lastEdit?.review !== undefined) {
+        const edit = current?.meta.lastEdit;
+        if (edit?.review !== undefined && isEditOfTurn(turn, edit)) {
           session.markReviewed(id);
           accepted += 1;
         }
@@ -858,8 +871,9 @@ export function createAgentService(options: {
       return { accepted };
     },
 
-    changeUndone: async (notebook, { was, cell }) => {
+    changeFollowed: async (notebook, { was, cell }) => {
       const slot = slotOf(notebook);
+      slot.journal?.follow(cell.id, was, cell.source);
       const hash = textHash(was);
       let changed = false;
       for (const [runId, checkpoint] of slot.checkpoints) {

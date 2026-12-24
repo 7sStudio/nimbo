@@ -28,7 +28,7 @@ import { composerTrigger } from "./rows";
 const props = defineProps<{
   mode: AgentMode;
   access: AgentAccess;
-  /** The agent reaches the notebook through its shell: it cannot be kept to the notebook's tools. */
+  /** The agent has a shell of its own: it cannot be kept to the notebook's tools. */
   needsShell?: boolean;
   canConnect?: boolean;
   connecting?: boolean;
@@ -149,7 +149,7 @@ const pickAccess = (value: unknown) => {
           />
           {{ each.label }}
           <DropdownMenuShortcut :class="hint">{{
-            each.id === "notebook" && props.needsShell === true ? "needs MCP" : each.hint
+            each.id === "notebook" && props.needsShell === true ? "not available" : each.hint
           }}</DropdownMenuShortcut>
         </DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>

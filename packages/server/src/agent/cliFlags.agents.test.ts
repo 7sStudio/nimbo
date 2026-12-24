@@ -39,13 +39,18 @@ function flagsOf(provider: Provider): ReadonlyMap<string, ReadonlySet<string>> {
   const flags = new Map<string, Set<string>>();
   for (const mode of ["agent", "plan", "ask"] as const)
     for (const access of ["notebook", "workspace", "full"] as const)
-      for (const mcpConfigured of [true, false]) {
+      for (const [mcpConfigured, confined] of [
+        [true, true],
+        [true, false],
+        [false, false],
+      ] as const) {
         const args = buildCliArgs(
           {
             provider,
             mode,
             access,
             mcpConfigured,
+            confined,
             systemPrompt: "SYSTEM",
             turnPrompt: "TURN",
             model: "MODEL",

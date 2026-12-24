@@ -1,3 +1,4 @@
+import { textHash } from "@jsnb/core";
 import { describe, expect, it } from "vitest";
 
 import type { CellChange, CellSnapshot } from "../notebook/session/changes.js";
@@ -57,5 +58,22 @@ describe("the journal of an agent's turn", () => {
       journal.record(change({ client: "file" }, "c_00000a", "a", "z"));
       expect(journal.checkpoint() !== undefined).toBe(writes);
     }
+  });
+
+  it("follows a change of its own the user undoes meanwhile, and what the agent does after it", () => {
+    const journal = createTurnJournal([cell("c_000001", "a\nb")], false);
+    journal.record(change(agent, "c_000001", "a\nb", "A\nB"));
+    journal.follow("c_000001", "A\nB", "a\nB");
+    journal.record(change(user, "c_000001", "A\nB", "a\nB"));
+    expect(journal.checkpoint()?.checkpoint.afterStamps).toMatchObject({
+      c_000001: { hash: textHash("a\nB") },
+    });
+    journal.record(change(agent, "c_000001", "a\nB", "a\nB\nC"));
+    const done = journal.checkpoint()?.checkpoint;
+    expect(done?.beforeCells[0]?.source).toBe("a\nb");
+    expect(done?.afterStamps?.c_000001?.hash).toBe(textHash("a\nB\nC"));
+    journal.follow("c_000009", "x", "y");
+    journal.follow("c_000001", "not its text", "y");
+    expect(journal.checkpoint()?.checkpoint).toEqual(done);
   });
 });

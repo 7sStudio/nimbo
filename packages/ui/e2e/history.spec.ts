@@ -9,6 +9,18 @@ import { agentAdds, axeClean, cell, cells, settled, tipsClean } from "./cells.js
 import { test as homeTest } from "./home.js";
 import { expect, rest, setTheme, test, toasts } from "./world.js";
 
+/** axe once nothing fades any more (a toast, the theme's colours), which it would read as poor contrast. */
+const axeSettled = async (page: Page): Promise<void> => {
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((each) => each.effect?.getComputedTiming().iterations !== Infinity)
+        .map((each) => each.finished),
+    ),
+  );
+  await axeClean(page);
+};
 const versions = (page: Page) => page.locator('[data-part="version"]');
 /** What each version says, without its lines and its time. */
 const said = async (page: Page): Promise<string[]> =>
@@ -66,7 +78,7 @@ test("what was deleted, changed or lost comes back, and going back is undone", a
   const change = page.locator("[data-change]");
   await expect(change).toHaveCount(1);
   await expect(change).toContainText("Modified");
-  await axeClean(page);
+  await axeSettled(page);
   await change.hover();
   await change.getByRole("button", { name: "Restore Cell" }).click();
   await expect(page.getByTestId("diff-summary")).toHaveText("No cell changes");
@@ -88,17 +100,13 @@ test("what was deleted, changed or lost comes back, and going back is undone", a
   await expect.poll(async () => (await said(page))[0]).toMatch(/^You: Went back to \d\d:\d\d$/u);
   await toasts(page, "Notebook restored").getByRole("button", { name: "Undo" }).click();
   await expect(cells(page)).toHaveCount(2);
-  await axeClean(page);
+  await axeSettled(page);
   const dismiss = page.getByRole("button", { name: "Dismiss" });
   while ((await dismiss.count()) > 0) await dismiss.first().click();
   await rest(page);
   await tipsClean(page);
   await setTheme(page, "Dark");
-  // the colours fade into the theme: axe reads them once they are there
-  await page.evaluate(() =>
-    Promise.allSettled(document.getAnimations().map((each) => each.finished)),
-  );
-  await axeClean(page);
+  await axeSettled(page);
 });
 
 test("typing is one version while the list is read, and a cell and a text find their own", async ({

@@ -45,6 +45,8 @@ export const AgentProviderInfo = z
     detail: z.string().optional(),
     transport: z.enum(["mcp", "cli"]).optional(),
     mcpConfigured: z.boolean().optional(),
+    /** With notebook access it has the notebook's tools and nothing else; without this it has a shell all the same. */
+    confined: z.boolean().optional(),
   })
   .readonly();
 export type AgentProviderInfo = z.infer<typeof AgentProviderInfo>;
@@ -108,6 +110,12 @@ export const AgentTurn = z
   })
   .readonly();
 export type AgentTurn = z.infer<typeof AgentTurn>;
+
+/** Whether a cell's last edit was made while `turn` ran: its own, not one an agent outside the chat made since. */
+export const isEditOfTurn = (
+  turn: Pick<AgentTurn, "startedAt" | "endedAt">,
+  edit: { readonly at: string },
+): boolean => edit.at >= turn.startedAt && (turn.endedAt === undefined || edit.at <= turn.endedAt);
 
 export const AgentNotebookState = z.object({
   running: z.boolean(),

@@ -151,6 +151,8 @@ describe("CellPromptBar", () => {
       right: 680,
       editorLeft: 320,
       editorRight: 960,
+      viewTop: 100,
+      viewBottom: 900,
     };
     const unregister = addTypedEditor("c_sel1", {
       write: () => undefined,
@@ -183,6 +185,18 @@ describe("CellPromptBar", () => {
       expect(Number.parseFloat(floatingBar?.style.top ?? "0")).toBe(currentRect.top - 70 - 8);
       expect(rooms).toEqual([86]);
       expect(Number.parseFloat(floatingBar?.style.left ?? "0")).toBeGreaterThanOrEqual(320);
+
+      // the line scrolled out of the notebook: the bar stays at its edge, off the tabs above and the panel below
+      const topAt = async (top: number): Promise<number> => {
+        currentRect.top = top;
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((done) => requestAnimationFrame(done));
+        await nextTick();
+        return Number.parseFloat(floatingBar?.style.top ?? "0");
+      };
+      expect(await topAt(-300)).toBe(100 + 8);
+      expect(await topAt(5000)).toBe(900 - 70 - 8);
+      expect(await topAt(520)).toBe(520 - 70 - 8);
 
       // Focus inside the teleported floating bar stays with the owning cell (never exits edit mode).
       const floatingInput = floatingBar?.querySelector("input") ?? null;

@@ -2,10 +2,11 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { lstat, mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { AgentProviderId } from "@jsnb/core";
+import { productName } from "@jsnb/core";
 
 import { isSymlink, writeFileAtomically } from "./atomicFile.js";
 
@@ -47,6 +48,19 @@ export function resolveMcpCommand(toolMode?: "core" | "readonly" | "all"): McpCo
   return { command: "nimbo", args: ["mcp", ...toolArg] };
 }
 
+/** The command a config file keeps: an installed nimbo's launcher, which an upgrade leaves where it is, unlike the
+ * folder of the version that runs now. */
+function lastingMcpCommand(env: NodeJS.ProcessEnv): McpCommand {
+  const now = resolveMcpCommand();
+  if (now.args[0]?.includes("node_modules") !== true) return now;
+  const launcher = (env.PATH ?? "")
+    .split(delimiter)
+    .filter((folder) => isAbsolute(folder))
+    .map((folder) => join(folder, productName))
+    .find((path) => existsSync(path));
+  return launcher === undefined ? now : { command: launcher, args: ["mcp"] };
+}
+
 function targetFor(provider: AgentProviderId, env: NodeJS.ProcessEnv): McpConfigTarget | null {
   const home = resolveHomeDir(env);
   if (provider === "antigravity") {
@@ -76,6 +90,12 @@ function targetFor(provider: AgentProviderId, env: NodeJS.ProcessEnv): McpConfig
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Whether what the entry starts exists: an upgrade that removed the version it was written by leaves it dead. */
+function stillThere(entry: Record<string, unknown>): boolean {
+  const words = [entry.command, entry.args].flat();
+  return words.every((word) => typeof word !== "string" || !isAbsolute(word) || existsSync(word));
+}
+
 function hasNimboEntrySync(target: McpConfigTarget): boolean {
   try {
     const stats = lstatSync(target.path);
@@ -84,20 +104,34 @@ function hasNimboEntrySync(target: McpConfigTarget): boolean {
     if (!isRecord(raw)) return false;
     const container = raw[target.containerKey];
     if (!isRecord(container)) return false;
-    return isRecord(container.nimbo);
+    return isRecord(container.nimbo) && stillThere(container.nimbo);
   } catch {
     return false;
   }
 }
 
+/** OpenCode from 2.0 on runs a turn in a server of its own, with the MCP servers and the permissions it is given. */
+const isOpenCode2 = (provider: AgentProviderId, version: string | undefined): boolean =>
+  provider === "opencode" && Number(/(\d+)\./u.exec(version ?? "")?.[1] ?? 0) >= 2;
+
+/**
+ * Whether nimbo can keep `provider` to the notebook's tools. The others run what they like once they may act without
+ * asking, which a turn with no one at its terminal needs: Antigravity's auto mode writes files, Cursor, Gemini and Grok
+ * take all or nothing.
+ */
+export const isConfined = (provider: AgentProviderId, version?: string): boolean =>
+  provider === "claude" ||
+  provider === "codex" ||
+  provider === "http" ||
+  isOpenCode2(provider, version);
+
 /** Detects whether a provider communicates over Nimbo MCP or falls back to the Nimbo CLI. */
 export function detectProviderMcp(
   provider: AgentProviderId,
   env: NodeJS.ProcessEnv = process.env,
+  version?: string,
 ): ProviderMcpStatus {
-  if (provider === "claude" || provider === "codex" || provider === "http") {
-    return { transport: "mcp", mcpConfigured: true };
-  }
+  if (isConfined(provider, version)) return { transport: "mcp", mcpConfigured: true };
   const target = targetFor(provider, env);
   if (target === null) {
     return { transport: "cli", mcpConfigured: false };
@@ -177,7 +211,7 @@ export async function installProviderMcp(
     };
   }
 
-  const mcp = resolveMcpCommand();
+  const mcp = lastingMcpCommand(env);
   const entry =
     target.format === "opencode"
       ? { type: "local", command: [mcp.command, ...mcp.args], enabled: true }
