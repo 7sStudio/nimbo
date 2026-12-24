@@ -2,7 +2,7 @@
 
 All notable changes to **nimbo** are documented in this file.
 
-## [Unreleased]
+## [0.9.3]
 
 ### New
 
