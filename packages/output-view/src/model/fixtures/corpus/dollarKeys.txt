@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Object, 5 keys, 58 B
+summary: Object, 5 keys
 rows:
 ▾ Object
     $type: "user"

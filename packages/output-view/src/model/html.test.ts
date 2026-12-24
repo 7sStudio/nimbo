@@ -25,7 +25,7 @@ describe("toHTML page", () => {
     expect(html).toContain("--nimbo-ansi-3:#727400");
     expect(html).toContain("--nimbo-ansi-0:#818181");
     expect(body(html)).toContain(
-      '<header><b data-part="summary-name">Object</b><span>1 key, 7 B</span></header>',
+      '<header><b data-part="summary-name">Object</b><span>1 key</span></header>',
     );
     expect(html).not.toMatch(/<script/i);
   });
@@ -87,8 +87,8 @@ describe("toHTML grids and escaping", () => {
 
 describe("toHTML stream header", () => {
   it("counts a stream's lines as a terminal shows them", () => {
-    expect(toHTML({ kind: "stream", stream: "stdout", text: "a\nb\n" })).toContain(
-      '<header><b data-part="summary-name">Output</b><span>2 lines</span></header>',
+    expect(toHTML({ kind: "stream", stream: "stdout", text: "a\n".repeat(12) })).toContain(
+      '<header><b data-part="summary-name">Output</b><span>12 lines</span></header>',
     );
   });
 });

@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Object, 11 keys, 521 B
+summary: Object, 11 keys
 rows:
 ▾ Object
   ▾ map: Map(1)

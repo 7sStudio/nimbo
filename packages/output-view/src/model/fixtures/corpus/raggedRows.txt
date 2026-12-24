@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Array, 2 items, 11 B
+summary: Array, 2 items
 rows:
 ▾ Array(2)
   ▾ 0: Array(2)

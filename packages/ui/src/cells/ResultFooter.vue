@@ -1,4 +1,4 @@
-<!-- ResultFooter: the row under a long result. Capped, it says which lines are in view ("Lines 1 to 7 of 42, scrolls in place") with icon buttons (and hover tooltips) for Pin to inspector (P), Expand and Fold; expanded, that every line shows and that the cell header stays in view while the page scrolls through it, with Pin to inspector and Cap height. Fold hides the result (O), as the cell menu's does. -->
+<!-- ResultFooter: the row under a long result. Capped, it says which lines are in view ("Lines 1–7 of 42") with icon buttons (and hover tooltips) for Pin to inspector (P), Expand and Fold; expanded, how many there are, with Pin to inspector and Cap height. Fold hides the result (O), as the cell menu's does. -->
 <script setup lang="ts">
 import { FoldVertical, Maximize2, Minimize2, Pin } from "@lucide/vue";
 import { computed } from "vue";
@@ -29,13 +29,9 @@ const heightLabel = computed(() =>
     class="ui:flex ui:items-center ui:gap-4 ui:text-tiny ui:text-muted ui:min-block-5.5"
   >
     <span data-testid="result-lines" class="ui:ellipsis ui:min-inline-0">
-      <template v-if="props.expanded"
-        >All {{ props.lines.total }} lines shown. The header stays in view while the result
-        scrolls.</template
-      >
+      <template v-if="props.expanded">{{ props.lines.total }} lines</template>
       <template v-else
-        >Lines {{ props.lines.first }} to {{ props.lines.last }} of {{ props.lines.total }}, scrolls
-        in place</template
+        >Lines {{ props.lines.first }}–{{ props.lines.last }} of {{ props.lines.total }}</template
       >
     </span>
     <span class="ui:ms-auto ui:flex ui:shrink-0 ui:items-center ui:gap-1">

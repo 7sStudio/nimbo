@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Object, 1 key, 121 B, truncated
+summary: Object, 1 key, truncated
 rows:
 ▾ Object
   ▾ child: Object

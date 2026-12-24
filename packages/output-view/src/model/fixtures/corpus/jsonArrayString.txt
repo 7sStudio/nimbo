@@ -1,5 +1,5 @@
 view: primitive (switch: none)
-summary: string, 9 characters
+summary: string
 rows:
   "[1, 2, 3]"
 hints:

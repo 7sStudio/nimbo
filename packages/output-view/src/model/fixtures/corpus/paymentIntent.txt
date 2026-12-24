@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Object, 10 keys, 340 B
+summary: Object, 10 keys
 rows:
 ▾ Object
     id: "pi_3Q4fK2Lk9XyT1a0b"

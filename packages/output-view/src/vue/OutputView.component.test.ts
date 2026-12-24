@@ -22,7 +22,7 @@ describe("header", () => {
       "data-height": "capped",
       style: "--default-cap: 400px; --max-height: 400px;",
     });
-    expect(wrapper.get('[data-part="summary"]').text()).toBe("Object10 keys, 340 B");
+    expect(wrapper.get('[data-part="summary"]').text()).toBe("Object10 keys");
     const labels = wrapper
       .findAll('[data-part="tools"] [aria-label]')
       .map((tool) => tool.attributes("aria-label"));
@@ -46,7 +46,7 @@ describe("header", () => {
     const output = { ...valueOutput("classInstance"), truncated: true };
     const { wrapper } = mountOutput({ output, options: { notTransferable: true } });
     expect(wrapper.get('[data-part="summary-parts"]').text()).toBe(
-      "object, 3 keys, 69 B, truncated, not transferable",
+      "object, 3 keys, truncated, not transferable",
     );
     expect(wrapper.find('[data-part="badge"]').exists()).toBe(false);
   });

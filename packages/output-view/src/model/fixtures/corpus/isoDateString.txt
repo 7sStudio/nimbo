@@ -1,5 +1,5 @@
 view: primitive (switch: none)
-summary: string, 24 characters
+summary: string
 rows:
   "2026-10-10T14:02:11.000Z"
 hints:

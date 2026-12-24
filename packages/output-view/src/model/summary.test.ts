@@ -20,7 +20,8 @@ describe("summarize values", () => {
       line(value(1)),
       line(value({ $type: "number", value: "NaN" })),
       line(value({ $type: "date", iso: null })),
-    ]).toEqual(["string, 5 characters", "string, 1 character", "number", "number", "Date"]);
+    ]).toEqual(["string", "string", "number", "number", "Date"]);
+    expect(line(value("x".repeat(1200)))).toBe("string, 1,200 characters");
     expect(line(value({ $type: "bytes", length: 16, base64: "" }))).toBe("bytes, 16 B");
     expect([
       line(value({ $type: "error", name: "TypeError" })),
@@ -30,13 +31,12 @@ describe("summarize values", () => {
 
   it("labels, counts and sizes containers", () => {
     expect(line(value({ $class: "PaymentIntent", id: "pi_1" }))).toBe(
-      "PaymentIntent, object, 1 key, 38 B",
+      "PaymentIntent, object, 1 key",
     );
-    expect(line(value([{ a: 1 }, { a: 2 }]))).toBe("Array, 2 rows, 1 column, 17 B");
-    expect(line(value([1, 2, 3]))).toBe("Array, 3 items, 7 B");
-    expect(line(value({ $type: "map", entries: [] }, true))).toBe(
-      "Map, 0 entries, 28 B, truncated",
-    );
+    expect(line(value([{ a: 1 }, { a: 2 }]))).toBe("Array, 2 rows, 1 column");
+    expect(line(value([1, 2, 3]))).toBe("Array, 3 items");
+    expect(line(value(["x".repeat(2000)]))).toBe("Array, 1 item, 2.0 KB");
+    expect(line(value({ $type: "map", entries: [] }, true))).toBe("Map, 0 entries, truncated");
   });
 
   it("names a plain object, a set and a function in words", () => {
@@ -45,19 +45,19 @@ describe("summarize values", () => {
       line(value({ $type: "set", values: [1, 2] })),
       line(value({ $type: "function", name: "dispose" })),
       line(value({ $type: "function", name: "" })),
-    ]).toEqual(["Object, 1 key, 7 B", "Set, 2 values, 30 B", "dispose, function", "function"]);
+    ]).toEqual(["Object, 1 key", "Set, 2 values", "dispose, function", "function"]);
     expect(summaryParts(summarize(value({ $class: "Balance", a: 1 }, true)))).toBe(
-      "object, 1 key, 26 B, truncated",
+      "object, 1 key, truncated",
     );
   });
 });
 
 describe("summarize other outputs", () => {
   it("counts stream lines and names the rest", () => {
-    expect(line({ kind: "stream", stream: "stderr", text: "a\nb\n" })).toBe(
-      "Error output, 2 lines",
+    expect(line({ kind: "stream", stream: "stderr", text: "a\nb\n" })).toBe("Error output");
+    expect(line({ kind: "stream", stream: "stdout", text: "x\n".repeat(12) })).toBe(
+      "Output, 12 lines",
     );
-    expect(line({ kind: "stream", stream: "stdout", text: "ready\n" })).toBe("Output, 1 line");
     const error = { name: "TypeError", message: "", frames: [], raw: "" };
     expect(line({ kind: "error", error, when: "run" })).toBe("TypeError, ended the run");
     expect(line({ kind: "error", error, when: "during" })).toBe("TypeError, during the run");
@@ -65,10 +65,9 @@ describe("summarize other outputs", () => {
     expect(line({ kind: "error", error })).toBe("TypeError");
     expect(line({ kind: "display", mime: "text/html", data: "<b>" })).toBe("text/html");
     expect(line({ kind: "display", mime: "application/json", data: "[1]" })).toBe(
-      "application/json, Array, 1 item, 3 B",
+      "application/json, Array, 1 item",
     );
-    expect(line({ kind: "dom", html: "<p>hi</p>", text: "hi" })).toBe("Page, 2 characters of text");
-    expect(line({ kind: "dom", html: "<p>!</p>", text: "!" })).toBe("Page, 1 character of text");
+    expect(line({ kind: "dom", html: "<p>hi</p>", text: "hi" })).toBe("Page");
     expect(line({ kind: "event", name: "POST /webhook", data: null, at: "" })).toBe(
       "POST /webhook",
     );

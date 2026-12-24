@@ -2,6 +2,17 @@
 
 All notable changes to **nimbo** are documented in this file.
 
+## [Unreleased]
+
+### Improved
+
+- **Quieter outputs**: a result says its count or size only when you cannot see it yourself. No more "12 characters", "2 lines", "38 B" or "Page, 40 characters of text" over a short output, and the line under a long one is just "Lines 1–7 of 42".
+
+### Fixed
+
+- **Codex** runs in a folder that is not a git repository, and takes the effort you pick the way its current version expects.
+- **Grok** gets the model you pick, runs Ask and Plan in its own read-only mode, and lists its current models.
+
 ## [0.9.1]
 
 ### Improved

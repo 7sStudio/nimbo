@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Set, 3 values, 42 B
+summary: Set, 3 values
 rows:
 ▾ Set(3)
     "pi"

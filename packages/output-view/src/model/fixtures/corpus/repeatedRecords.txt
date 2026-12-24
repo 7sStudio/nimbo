@@ -1,5 +1,5 @@
 view: grid (switch: tree, grid, raw)
-summary: Array, 3 rows, 2 columns, 75 B
+summary: Array, 3 rows, 2 columns
 rows:
 ▾ Array(3)
   ▾ 0: Object

@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: PaymentIntent, object, 3 keys, 69 B
+summary: PaymentIntent, object, 3 keys
 rows:
 ▾ PaymentIntent
     id: "pi_1"

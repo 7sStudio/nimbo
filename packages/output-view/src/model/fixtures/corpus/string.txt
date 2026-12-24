@@ -1,5 +1,5 @@
 view: primitive (switch: none)
-summary: string, 5 characters
+summary: string
 rows:
   "hello"
 hints:

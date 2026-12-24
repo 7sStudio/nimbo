@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Map, 2 entries, 63 B
+summary: Map, 2 entries
 rows:
 ▾ Map(2)
     { id: 1 } => "first"

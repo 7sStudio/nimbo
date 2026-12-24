@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Stripe, object, 2 keys, 100 B
+summary: Stripe, object, 2 keys
 rows:
 ▾ Stripe
     apiVersion: "2026-09-30"

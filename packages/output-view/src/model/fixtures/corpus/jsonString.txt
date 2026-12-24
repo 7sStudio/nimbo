@@ -1,5 +1,5 @@
 view: primitive (switch: none)
-summary: string, 93 characters
+summary: string
 rows:
   "{\"type\":\"invoice.paid\",\"id\":\"evt_1Q4eZ1\",\"data\":{\"object\":{\"amount_paid\":12900,\"$type\":\"x\"}}}"
 hints:

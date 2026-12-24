@@ -1,5 +1,5 @@
 view: tree (switch: tree, raw)
-summary: Object, 0 keys, 2 B
+summary: Object, 0 keys
 rows:
   {}
 hints:

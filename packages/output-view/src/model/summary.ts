@@ -1,5 +1,6 @@
 // The summary line every output shows (always visible), in words: what the result is called, then its kind,
-// count and size, `Balance, object, 6 keys, 1.2 KB`, `Output, 5 lines`. No pill and no dot between the words.
+// count and size, `Balance, object, 6 keys, 1.2 KB`. A count or a size is left out while the output itself shows it at
+// a glance: a short text's characters, a few lines, a few bytes. No pill and no dot between the words.
 import { chartMime, parseChartPayload } from "./chartSpec.js";
 import { displayJson, tableMime } from "./detect.js";
 import { bytesLength } from "./leaf.js";
@@ -20,6 +21,9 @@ export type Summary = {
 };
 
 const count = thousands;
+
+/** Below these the output says its size by itself. */
+const glance = { characters: 200, lines: 10, bytes: 1024 };
 
 /** When an error was raised, after its name: the run's own, or a callback's during or after the run. */
 const errorWhen = {
@@ -54,6 +58,7 @@ const leafNames: Readonly<Record<string, string>> = {
 
 /** The names of a primitive's summary, which a toolbar can leave unsaid. */
 export const primitiveNames: ReadonlySet<string> = new Set([
+  "string",
   "number",
   "boolean",
   "null",
@@ -64,10 +69,12 @@ export const primitiveNames: ReadonlySet<string> = new Set([
 
 type Named = { readonly name: string; readonly parts: readonly string[] };
 
-/** A leaf: `string, 58 characters`, `bytes, 16 B`, `TypeError`, `createIntent, function`, `number`, `Date`. */
+/** A leaf: `string`, `string, 5,800 characters`, `bytes, 16 B`, `TypeError`, `createIntent, function`, `number`, `Date`. */
 function leafSummary(json: unknown, kind: WireKind): Named {
-  if (typeof json === "string")
-    return { name: "string", parts: [plural(json.length, "character", "characters")] };
+  if (typeof json === "string") {
+    const long = json.length >= glance.characters;
+    return { name: "string", parts: long ? [plural(json.length, "character", "characters")] : [] };
+  }
   if (kind === "bytes") return { name: "bytes", parts: [formatBytes(bytesLength(json))] };
   if (kind === "error") return { name: textField(json, "name") ?? "Error", parts: [] };
   if (kind === "function") {
@@ -90,8 +97,9 @@ function containerSummary(json: unknown, kind: WireKind, name: string): Named {
   const counted = grid
     ? [plural(grid.rows.length, "row", "rows"), plural(grid.columns.length, "column", "columns")]
     : [countLabel(json, kind) ?? ""].filter((part) => part !== "");
-  const size = formatBytes(jsonBytes(json));
-  return { name, parts: [...(kind === "instance" ? ["object"] : []), ...counted, size] };
+  const bytes = jsonBytes(json);
+  const size = bytes >= glance.bytes ? [formatBytes(bytes)] : [];
+  return { name, parts: [...(kind === "instance" ? ["object"] : []), ...counted, ...size] };
 }
 
 /** What a value is called and what it is. */
@@ -131,11 +139,13 @@ function named(input: ViewInput): Named {
   switch (input.kind) {
     case "value":
       return valueSummary(input.json);
-    case "stream":
+    case "stream": {
+      const lines = streamLines(input.text).length;
       return {
         name: input.stream === "stderr" ? "Error output" : "Output",
-        parts: [plural(streamLines(input.text).length, "line", "lines")],
+        parts: lines >= glance.lines ? [plural(lines, "line", "lines")] : [],
       };
+    }
     case "error":
       return {
         name: input.error.name,
@@ -144,10 +154,7 @@ function named(input: ViewInput): Named {
     case "display":
       return displayNamed(input);
     case "dom":
-      return {
-        name: "Page",
-        parts: [`${plural(input.text.length, "character", "characters")} of text`],
-      };
+      return { name: "Page", parts: [] };
     case "event":
       return { name: input.name, parts: [] };
   }

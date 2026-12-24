@@ -1,5 +1,5 @@
 // How many lines a cell's result has and which of them are in view: a long result stops at
-// seven lines and scrolls in place, its footer saying "Lines 1 to 7 of 42"; expanded, the page scrolls through it and
+// seven lines and scrolls in place, its footer saying "Lines 1–7 of 42"; expanded, the page scrolls through it and
 // the cell header stays in view. The lines are the rows the output viewer draws: the tree's (1.25rem each), the grid's
 // (1.5rem, under its header row) or the raw text's and a stream's lines, read from the view's scroller
 // (`[data-part="tree"]` and its siblings, the viewer's own parts that the page already reads).
