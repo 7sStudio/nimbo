@@ -10212,6 +10212,9 @@
             "files.autoSaveMaxWait",
             "files.autoSaveInterval",
             "files.mergeExternalChanges",
+            "history.enabled",
+            "history.keepDays",
+            "history.maxMegabytes",
             "kernel.nodePath",
             "kernel.restartOnDeath",
             "packages.manager",
@@ -10333,6 +10336,9 @@
             "files.autoSaveMaxWait",
             "files.autoSaveInterval",
             "files.mergeExternalChanges",
+            "history.enabled",
+            "history.keepDays",
+            "history.maxMegabytes",
             "kernel.nodePath",
             "kernel.restartOnDeath",
             "packages.manager",
@@ -11394,6 +11400,1080 @@
     }
   },
   {
+    "name": "history.list",
+    "description": "List the notebook's earlier versions, the latest first. Each says when, who (user, agent or another program) and what changed. cell keeps those that changed it, query those whose changed or deleted code holds that text; before pages back.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell": {
+          "type": "string",
+          "pattern": "^c_[0-9a-z]{6}$"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "before": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "versions": {
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["first", "edit", "restore", "undo"]
+              },
+              "by": {
+                "type": "string",
+                "enum": ["user", "agent", "external"]
+              },
+              "agent": {
+                "type": "string"
+              },
+              "run": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "from": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "previous": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "changes": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "cell": {
+                      "type": "string",
+                      "pattern": "^c_[0-9a-z]{6}$"
+                    },
+                    "change": {
+                      "type": "string",
+                      "enum": ["added", "edited", "deleted"]
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": ["server", "client", "markdown"]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "added": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "removed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["cell", "change", "type", "name", "added", "removed"],
+                  "additionalProperties": false
+                }
+              },
+              "moved": {
+                "type": "boolean"
+              },
+              "latest": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "at", "kind", "by", "previous", "changes", "moved", "latest"],
+            "additionalProperties": false
+          }
+        },
+        "more": {
+          "type": "boolean"
+        }
+      },
+      "required": ["versions", "more"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "history.diff",
+    "description": "Show what a version changed, or how it differs from the notebook now. Compared with the version before it, or with against now, with the notebook as it is: what restoring that version would undo. The hunks say what changed; content adds each cell's whole source.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "against": {
+          "default": "previous",
+          "type": "string",
+          "enum": ["previous", "now"]
+        },
+        "cell": {
+          "type": "string",
+          "pattern": "^c_[0-9a-z]{6}$"
+        },
+        "content": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["notebook", "version"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "version": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "at": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": ["first", "edit", "restore", "undo"]
+            },
+            "by": {
+              "type": "string",
+              "enum": ["user", "agent", "external"]
+            },
+            "agent": {
+              "type": "string"
+            },
+            "run": {
+              "type": "string"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "from": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "previous": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "changes": {
+              "readOnly": true,
+              "type": "array",
+              "items": {
+                "readOnly": true,
+                "type": "object",
+                "properties": {
+                  "cell": {
+                    "type": "string",
+                    "pattern": "^c_[0-9a-z]{6}$"
+                  },
+                  "change": {
+                    "type": "string",
+                    "enum": ["added", "edited", "deleted"]
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["server", "client", "markdown"]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "added": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["cell", "change", "type", "name", "added", "removed"],
+                "additionalProperties": false
+              }
+            },
+            "moved": {
+              "type": "boolean"
+            },
+            "latest": {
+              "type": "boolean"
+            }
+          },
+          "required": ["id", "at", "kind", "by", "previous", "changes", "moved", "latest"],
+          "additionalProperties": false
+        },
+        "against": {
+          "type": "string",
+          "enum": ["previous", "now"]
+        },
+        "notebook": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "header": {
+              "readOnly": true,
+              "type": "array",
+              "items": {
+                "readOnly": true,
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "from": {},
+                  "to": {}
+                },
+                "required": ["key"],
+                "additionalProperties": false
+              }
+            },
+            "rows": {
+              "readOnly": true,
+              "type": "array",
+              "items": {
+                "readOnly": true,
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["unchanged", "added", "removed", "modified"]
+                  },
+                  "moved": {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "number"
+                      },
+                      "to": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["from", "to"],
+                    "additionalProperties": false
+                  },
+                  "before": {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["server", "client", "markdown"]
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "meta": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": ["id", "index", "type", "meta"],
+                    "additionalProperties": false
+                  },
+                  "after": {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["server", "client", "markdown"]
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "meta": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": ["id", "index", "type", "meta"],
+                    "additionalProperties": false
+                  },
+                  "changes": {
+                    "readOnly": true,
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "hunks": {
+                            "readOnly": true,
+                            "type": "array",
+                            "items": {
+                              "readOnly": true,
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "readOnly": true,
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "same"
+                                      },
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "before": {
+                                        "type": "number"
+                                      },
+                                      "after": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "text", "before", "after"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "readOnly": true,
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "removed"
+                                      },
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "before": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "text", "before"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "readOnly": true,
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "added"
+                                      },
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "after": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "text", "after"],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "added": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "removed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["hunks", "added", "removed"],
+                        "additionalProperties": false
+                      },
+                      "type": {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "enum": ["server", "client", "markdown"]
+                          },
+                          "to": {
+                            "type": "string",
+                            "enum": ["server", "client", "markdown"]
+                          }
+                        },
+                        "required": ["from", "to"],
+                        "additionalProperties": false
+                      },
+                      "meta": {
+                        "readOnly": true,
+                        "type": "array",
+                        "items": {
+                          "readOnly": true,
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "from": {},
+                            "to": {}
+                          },
+                          "required": ["key"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "outputs": {
+                        "readOnly": true,
+                        "type": "object",
+                        "properties": {
+                          "before": {
+                            "type": "string",
+                            "enum": ["idle", "queued", "running", "ok", "error", "interrupted"]
+                          },
+                          "after": {
+                            "type": "string",
+                            "enum": ["idle", "queued", "running", "ok", "error", "interrupted"]
+                          },
+                          "comparison": {
+                            "type": "object",
+                            "properties": {
+                              "same": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "type": "object",
+                                "properties": {
+                                  "before": {
+                                    "type": "string",
+                                    "enum": [
+                                      "idle",
+                                      "queued",
+                                      "running",
+                                      "ok",
+                                      "error",
+                                      "interrupted"
+                                    ]
+                                  },
+                                  "after": {
+                                    "type": "string",
+                                    "enum": [
+                                      "idle",
+                                      "queued",
+                                      "running",
+                                      "ok",
+                                      "error",
+                                      "interrupted"
+                                    ]
+                                  }
+                                },
+                                "required": ["before", "after"],
+                                "additionalProperties": false
+                              },
+                              "durationMs": {
+                                "type": "object",
+                                "properties": {
+                                  "before": {
+                                    "type": "number"
+                                  },
+                                  "after": {
+                                    "type": "number"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "changes": {
+                                        "readOnly": true,
+                                        "type": "array",
+                                        "items": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "added"
+                                                },
+                                                "path": {
+                                                  "type": "string"
+                                                },
+                                                "after": {}
+                                              },
+                                              "required": ["kind", "path", "after"],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "removed"
+                                                },
+                                                "path": {
+                                                  "type": "string"
+                                                },
+                                                "before": {}
+                                              },
+                                              "required": ["kind", "path", "before"],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "changed"
+                                                },
+                                                "path": {
+                                                  "type": "string"
+                                                },
+                                                "before": {},
+                                                "after": {}
+                                              },
+                                              "required": ["kind", "path", "before", "after"],
+                                              "additionalProperties": false
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "more": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "truncated": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": ["changes", "more", "truncated"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "text": {
+                                "readOnly": true,
+                                "type": "array",
+                                "items": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "same"
+                                        },
+                                        "text": {
+                                          "type": "string"
+                                        },
+                                        "before": {
+                                          "type": "number"
+                                        },
+                                        "after": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": ["kind", "text", "before", "after"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "removed"
+                                        },
+                                        "text": {
+                                          "type": "string"
+                                        },
+                                        "before": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": ["kind", "text", "before"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "added"
+                                        },
+                                        "text": {
+                                          "type": "string"
+                                        },
+                                        "after": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": ["kind", "text", "after"],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              },
+                              "error": {
+                                "type": "object",
+                                "properties": {
+                                  "before": {
+                                    "type": "string"
+                                  },
+                                  "after": {
+                                    "type": "string"
+                                  }
+                                },
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": ["same", "status", "durationMs", "value", "text", "error"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["comparison"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["status", "changes"],
+                "additionalProperties": false
+              }
+            },
+            "stats": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "added": {
+                  "type": "number"
+                },
+                "removed": {
+                  "type": "number"
+                },
+                "modified": {
+                  "type": "number"
+                },
+                "moved": {
+                  "type": "number"
+                },
+                "unchanged": {
+                  "type": "number"
+                }
+              },
+              "required": ["added", "removed", "modified", "moved", "unchanged"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["header", "rows", "stats"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["version", "against", "notebook"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "history.restore",
+    "description": "Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history hides a secret in them.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": true
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cells": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^c_[0-9a-z]{6}$"
+          }
+        }
+      },
+      "required": ["notebook", "version"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^c_[0-9a-z]{6}$"
+          }
+        },
+        "kept": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^c_[0-9a-z]{6}$"
+          }
+        },
+        "masked": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^c_[0-9a-z]{6}$"
+          }
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["changed", "kept", "masked", "version"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "history.deletedCells",
+    "description": "List the cells deleted from the notebook, the latest first. Each with its code and the last version that held it: history.restore with that version and the cell brings it back.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cells": {
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "cell": {
+                "type": "string",
+                "pattern": "^c_[0-9a-z]{6}$"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["server", "client", "markdown"]
+              },
+              "name": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string",
+                "enum": ["user", "agent", "external"]
+              },
+              "agent": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["cell", "type", "name", "source", "at", "by", "version"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["cells"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "history.deletedNotebooks",
+    "description": "List the workspace's deleted notebooks that history still holds. The latest first, those deleted outside nimbo included.",
+    "tags": {
+      "mutating": false,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebooks": {
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "path": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "cells": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["id", "path", "at", "cells"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["notebooks"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "history.restoreNotebook",
+    "description": "Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["id"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "history.clear",
+    "description": "Erase the notebook's history. The notebook itself stays as it is.",
+    "tags": {
+      "mutating": false,
+      "destructive": true,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "history.forgetNotebook",
+    "description": "Erase a deleted notebook from history, for good.",
+    "tags": {
+      "mutating": false,
+      "destructive": true,
+      "internal": true,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["id"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "language.lsp",
     "description": "Pass one language-server message from the page. Called by the page over its WebSocket: one LSP JSON-RPC message; the reply answers a request, null a notification.",
     "tags": {
@@ -11926,6 +13006,11 @@
               },
               "reverted": {
                 "type": "boolean"
+              },
+              "before": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": [

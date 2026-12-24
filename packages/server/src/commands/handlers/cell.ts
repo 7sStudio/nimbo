@@ -114,21 +114,27 @@ export function cellHandlers({ workspace, agent }: Services): readonly Bound[] {
       const result = updated(open, { cell, source: next, base }, declaration);
       return { ...result, textHash: textHash(result.cell.source) };
     }),
-    bind(cellRevert, async ({ notebook, cell }, { declaration }) => ({
-      cell: (await session(notebook)).revert(cell, declaration),
-    })),
+    bind(cellRevert, async ({ notebook, cell }, { declaration }) => {
+      const open = await session(notebook);
+      const revert = () => open.revert(cell, declaration);
+      return { cell: workspace.history.grouped(open, { kind: "undo" }, revert) };
+    }),
     bind(cellReviewChange, async ({ notebook, ...input }, { declaration }) => {
       const open = await session(notebook);
       const was = open.cell(input.cell).source;
-      const cell = open.reviewChange(input, declaration);
+      const review = () => open.reviewChange(input, declaration);
+      const cell =
+        input.decision === "undo"
+          ? workspace.history.grouped(open, { kind: "undo" }, review)
+          : review();
       if (cell.source !== was) await agent.changeUndone(open.ref, { was, cell });
       return { cell };
     }),
     bind(cellMarkReviewed, async ({ notebook, cell }) => ({
       cell: (await session(notebook)).markReviewed(cell),
     })),
-    bind(cellMove, async ({ notebook, cell, after }) => ({
-      order: [...(await session(notebook)).move(cell, after)],
+    bind(cellMove, async ({ notebook, cell, after }, { declaration }) => ({
+      order: [...(await session(notebook)).move(cell, after, declaration)],
     })),
     bind(cellDelete, async ({ notebook, cell }, { declaration }) => {
       (await session(notebook)).remove(cell, declaration);

@@ -89,6 +89,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       facts: { root, serverVersion, pid: process.pid, startedAt },
       jsnb,
       userConfigDir: resolved.userConfigDir,
+      historyDir: resolved.historyDir,
       bus,
       log,
       redactor,

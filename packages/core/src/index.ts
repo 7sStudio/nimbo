@@ -35,6 +35,7 @@ export * from "./model/keybinding.js";
 export * from "./model/packageQuery.js";
 export * from "./model/update.js";
 export * from "./model/agent.js";
+export * from "./model/history.js";
 
 // errors
 export * from "./errors/jsnbError.js";
@@ -48,6 +49,7 @@ export * from "./errors/builtins.js";
 export * from "./errors/format.js";
 export * from "./errors/analysis.js";
 export * from "./errors/language.js";
+export * from "./errors/history.js";
 
 // serialize (the wire form and its codecs; the walker and its helpers stay internal)
 export * from "./serialize/form.js";
@@ -112,5 +114,6 @@ export * from "./commands/keybindings.js";
 export * from "./commands/bridge.js";
 export * from "./commands/language.js";
 export * from "./commands/agent.js";
+export * from "./commands/history.js";
 export * from "./commands/registry.js";
 export * from "./commands/jsonSchema.js";

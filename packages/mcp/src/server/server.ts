@@ -49,7 +49,8 @@ const instructions =
   "Debug loop: call notebook_diagnostics for TypeScript errors, notebook_run or cell_run to execute, then notebook_errors " +
   "and cell_outputs (full stack traces & logs) or cell_snapshot (rendered client DOM) to fix every error until green. " +
   "When updating an existing cell, prefer cell_patch for surgical edits (or cell_update for full rewrites) passing textHash as base; reuse an existing empty cell instead of " +
-  "leaving blank cells behind. Use notebook_search to find code across cells and kernel_scope to inspect live bindings.";
+  "leaving blank cells behind. Use notebook_search to find code across cells and kernel_scope to inspect live bindings. " +
+  "To get back a deleted cell or an earlier version, use history_list and history_restore instead of rewriting it.";
 
 /** Rejects with the JSON-RPC error for a request that is no tool call. */
 const answering = async <T>(work: Promise<T>): Promise<T> => {

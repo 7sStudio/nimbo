@@ -25,7 +25,7 @@ import { loadDocument, savesOutputs } from "./fileForm.js";
 import type { Editor } from "./provenance.js";
 import { stamped } from "./provenance.js";
 import type { CellRecord } from "./records.js";
-import { announceFileChanges, snapshotOf } from "./changes.js";
+import { announceFileChanges, snapshotOf, touched } from "./changes.js";
 import { applyRecords } from "./reload.js";
 
 type Code = { readonly source: string; readonly type: CellType };
@@ -259,6 +259,7 @@ export async function reconcileExternal(
   const before = context.cells.list().map(snapshotOf);
   const { changed, added, removed } = applyRecords(context, next, removing);
   announceFileChanges(context, before);
+  touched(context, { client: "file" }); // a move or a title is no change of code
   if (merged.conflicts.length > 0)
     return holding(context, state, { merged, base: baseDoc, text: read.text });
   // a clean merge: the conflict, if any, is over, and the file's text is the base; ours' edits on top, ids the file

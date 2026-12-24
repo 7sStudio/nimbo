@@ -81,6 +81,11 @@ export function summarizeToolCall(rawTool: string, input: unknown): string {
       const query = str("query");
       return query === undefined ? "Searching notebook" : `Searching for "${query.slice(0, 40)}"`;
     }
+    case "history_list":
+    case "history_diff":
+      return "Looking through earlier versions";
+    case "history_restore":
+      return "Bringing back an earlier version";
     case "notebook_bridge":
       return "Inspecting server/client bridge";
     case "notebook_save":

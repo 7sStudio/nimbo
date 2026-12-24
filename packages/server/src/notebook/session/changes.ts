@@ -29,6 +29,21 @@ export type CellChange = {
 type Heard = (change: CellChange) => void;
 
 const listeners = new WeakMap<SessionContext, Set<Heard>>();
+const touchListeners = new WeakMap<SessionContext, Set<(editor: Editor) => void>>();
+
+/** Hears that `editor` changed something of what the file keeps of the cells: code, order, a title; once it did. */
+export function onTouch(context: SessionContext, heard: (editor: Editor) => void): () => void {
+  const all = touchListeners.get(context) ?? new Set();
+  touchListeners.set(context, all);
+  all.add(heard);
+  return () => {
+    all.delete(heard);
+  };
+}
+
+export function touched(context: SessionContext, editor: Editor): void {
+  for (const heard of touchListeners.get(context) ?? []) heard(editor);
+}
 
 export const snapshotOf = ({ id, type, source, meta }: CellRecord): CellSnapshot => ({
   id,
@@ -48,6 +63,7 @@ export function onChange(context: SessionContext, heard: Heard): () => void {
 
 export function announce(context: SessionContext, change: CellChange): void {
   for (const heard of listeners.get(context) ?? []) heard(change);
+  touched(context, change.editor);
 }
 
 /** The changes another program made in the file, once the session took them: `before` as its cells were. */

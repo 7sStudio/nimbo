@@ -37,6 +37,16 @@ import { cacheClear } from "./cache.js";
 import { appAbout, appUpdateCheck } from "./update.js";
 import { gitDiff, gitInfo } from "./git.js";
 import {
+  historyClear,
+  historyDeletedCells,
+  historyDeletedNotebooks,
+  historyDiff,
+  historyForgetNotebook,
+  historyList,
+  historyRestore,
+  historyRestoreNotebook,
+} from "./history.js";
+import {
   kernelInterrupt,
   kernelLog,
   kernelRestart,
@@ -180,6 +190,14 @@ export const commands: readonly AnyCommand[] = [
   appUpdateCheck,
   gitInfo,
   gitDiff,
+  historyList,
+  historyDiff,
+  historyRestore,
+  historyDeletedCells,
+  historyDeletedNotebooks,
+  historyRestoreNotebook,
+  historyClear,
+  historyForgetNotebook,
   languageLsp,
   languageRename,
   agentProviders,
@@ -237,4 +255,7 @@ export const coreToolCommands: ReadonlySet<string> = new Set([
   "packages.list",
   "packages.add",
   "secrets.list",
+  "history.list",
+  "history.diff",
+  "history.restore",
 ]);

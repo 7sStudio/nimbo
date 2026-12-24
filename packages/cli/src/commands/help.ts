@@ -102,6 +102,7 @@ const areaSummaries: Readonly<Record<string, string>> = {
   examples: "list and copy the example notebooks",
   cache: "clear the cache of package bundles",
   sql: "check or install DuckDB, for SQL queries from the CLI and agents",
+  history: "earlier versions of a notebook: list, compare, bring back",
   language: "rename a name across the notebook's cells",
   app: "which nimbo runs and on what",
 };

@@ -27,6 +27,7 @@ import { isReadOnly, resolveNimboCliCommand, runCliAgent } from "./cliDriver.js"
 import { detectProviders, resetProviderCache } from "./detect.js";
 import type { HttpConversation } from "./httpDriver.js";
 import { runHttpAgent } from "./httpDriver.js";
+import { turnCheckpoint } from "./historyTurn.js";
 import { createTurnJournal } from "./journal.js";
 import { installProviderMcp } from "./mcpConfig.js";
 import { hydrateMentions } from "./mentions.js";
@@ -366,6 +367,13 @@ export function createAgentService(options: {
 
     const { systemPrompt, turnPrompt } = buildPrompts(sessionPlan.carryTurns);
 
+    const recorded = options.workspace.history.beginTurn(session, {
+      run: runId,
+      prompt: request.prompt,
+      agent: provider,
+      writesFiles,
+    });
+
     const newTurn: AgentTurn = {
       id: runId,
       prompt: request.prompt,
@@ -383,6 +391,7 @@ export function createAgentService(options: {
       startedAt: options.now().toISOString(),
       steps: [],
       text: "",
+      ...(recorded.before === null ? {} : { before: recorded.before }),
     };
     const abort = new AbortController();
     slot.abort = abort;
@@ -447,6 +456,7 @@ export function createAgentService(options: {
           options.log.warn({ err: error, notebook: slot.notebook }, "the agent's file edits wait");
         });
       stopJournal();
+      recorded.end();
       const made = journal.checkpoint();
       if (made === undefined) return [];
       slot.checkpoints.set(runId, made.checkpoint);
@@ -607,6 +617,7 @@ export function createAgentService(options: {
       )
       .finally(() => {
         stopJournal();
+        recorded.end();
         if (slot.runningPromise === runPromise) slot.runningPromise = null;
       });
     slot.runningPromise = runPromise;
@@ -728,7 +739,9 @@ export function createAgentService(options: {
       }
       if (turn.reverted === true) return { reverted: 0, kept: [] };
 
-      const checkpoint = slot.checkpoints.get(runId);
+      const checkpoint =
+        slot.checkpoints.get(runId) ??
+        options.workspace.history.read(session, (store, row) => turnCheckpoint(store, row, runId));
       if (checkpoint === undefined) return { reverted: 0, kept: turn.changedCells ?? [] };
 
       const editor = { client: "ui" as const };

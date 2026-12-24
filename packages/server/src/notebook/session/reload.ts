@@ -7,6 +7,7 @@ import { afterDelete, afterEdit, isPlainTextNotebook, NotebookNotFound } from "@
 import { identityOf } from "../../files/atomicWrite.js";
 import { readNotebook } from "../../files/notebooks/notebookFile.js";
 import { mergeTransientMeta, readSidecarState } from "../../files/notebooks/sidecarState.js";
+import { touched } from "./changes.js";
 import type { SessionContext } from "./context.js";
 import { loadDocument } from "./fileForm.js";
 import { restale } from "./edits.js";
@@ -147,5 +148,6 @@ export async function reloadSession(context: SessionContext): Promise<void> {
   for (const warning of loaded.warnings) context.log.warn({ notebook: context.ref }, warning);
   context.header = loaded.header;
   applyRecords(context, plan(context.cells.list(), loaded.records, plainText));
+  touched(context, { client: "file" });
   context.autosave.reloaded(read.text, loaded.dirty);
 }

@@ -45,6 +45,7 @@ export const eventTypes = [
   "keybindings.changed",
   "notebooks.changed",
   "agent.state",
+  "history.changed",
 ] as const;
 export type EventType = (typeof eventTypes)[number];
 
@@ -129,6 +130,8 @@ export const eventData = {
   "keybindings.changed": keybindingFilesSchema.readonly(),
   "notebooks.changed": z.object({ notebooks: NotebookList }).readonly(),
   "agent.state": AgentNotebookState,
+  /** Local history has a new version of the notebook (`latest`), or none any more. */
+  "history.changed": z.object({ latest: z.number().int().positive().nullable() }).readonly(),
 } as const satisfies Record<EventType, z.ZodType>;
 
 const envelope = <T extends EventType>(type: T) =>
@@ -171,6 +174,7 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   envelope("keybindings.changed"),
   envelope("notebooks.changed"),
   envelope("agent.state"),
+  envelope("history.changed"),
 ]);
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 

@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { ExitCode } from "../errors/exit.js";
 import { exitCodes } from "../errors/exit.js";
 import { outline } from "./outline.js";
+import { historyText } from "./history.js";
 import { secretsText } from "./secrets.js";
 import { executionText, runLineLimit } from "./outputs.js";
 import { firstLine } from "./table.js";
@@ -144,7 +145,7 @@ function snapshotText(output: unknown): string | undefined {
 }
 
 function readable(name: string, output: unknown): string {
-  const own = secretsText(name, output);
+  const own = secretsText(name, output) ?? historyText(name, output);
   if (own !== undefined) return own;
   const runs = executionsOf(output);
   if (name === "cell.outputs" && runs.length === 0) return "The cell has not run yet.\n";

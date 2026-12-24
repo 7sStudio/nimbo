@@ -28,6 +28,9 @@ export const settingsShape = {
   "files.autoSaveMaxWait": int("files.autoSaveMaxWait", 10_000),
   "files.autoSaveInterval": int("files.autoSaveInterval", 120_000),
   "files.mergeExternalChanges": flag("files.mergeExternalChanges", true),
+  "history.enabled": flag("history.enabled", true),
+  "history.keepDays": int("history.keepDays", 30),
+  "history.maxMegabytes": int("history.maxMegabytes", 100),
   "kernel.nodePath": describe("kernel.nodePath", z.string().nullable().default(null)),
   "kernel.restartOnDeath": flag("kernel.restartOnDeath", false),
   "packages.manager": describe(

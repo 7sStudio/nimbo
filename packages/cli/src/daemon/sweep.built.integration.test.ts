@@ -19,6 +19,7 @@ const envOf = (ws: Workspace) => ({
   PATH: process.env.PATH,
   HOME: process.env.HOME,
   XDG_CONFIG_HOME: ws.path(".user-config"),
+  XDG_DATA_HOME: ws.path(".user-data"),
 });
 
 /** `nimbo <argv>` from the built bin in `ws`; its exit code. */

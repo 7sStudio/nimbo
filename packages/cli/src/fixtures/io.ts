@@ -73,6 +73,7 @@ const testEnv = (cwd: string): Record<string, string | undefined> => ({
   PATH: process.env.PATH,
   HOME: process.env.HOME,
   XDG_CONFIG_HOME: `${cwd}/.user-config`,
+  XDG_DATA_HOME: `${cwd}/.user-data`,
 });
 
 /** An Io over strings and recorders. */

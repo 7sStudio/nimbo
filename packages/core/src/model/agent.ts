@@ -103,6 +103,8 @@ export const AgentTurn = z
     missingSecrets: z.array(z.string()).readonly().optional(),
     changedCells: z.array(CellId).readonly().optional(),
     reverted: z.boolean().optional(),
+    /** The notebook in local history as the turn found it. */
+    before: z.number().int().positive().optional(),
   })
   .readonly();
 export type AgentTurn = z.infer<typeof AgentTurn>;

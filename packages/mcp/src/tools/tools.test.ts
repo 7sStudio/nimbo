@@ -9,7 +9,7 @@ describe("MCP tools curation", () => {
   it("exposes the curated core set by default, omits outputSchema, and stays under 20 KiB", () => {
     const core = tools();
     expect(core.length).toBe(coreToolCommands.size);
-    expect(core.length).toBe(29);
+    expect(core.length).toBe(32);
     const names = core.map((t) => t.name);
     expect(names).toContain("cell_patch");
     expect(names).toContain("notebook_search");
@@ -28,7 +28,7 @@ describe("MCP tools curation", () => {
       (c) => coreToolCommands.has(c.name) && !c.tags.mutating && !c.tags.destructive,
     );
     expect(readonly.length).toBe(expectedReadonly.length);
-    expect(readonly.length).toBe(16);
+    expect(readonly.length).toBe(18);
     const names = readonly.map((t) => t.name);
     expect(names).toContain("notebook_search");
     expect(names).toContain("kernel_scope");

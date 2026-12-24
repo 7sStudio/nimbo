@@ -36,10 +36,14 @@ function annotationsOf(command: AnyCommand): ToolAnnotations {
 /** One command as its tool; omits outputSchema so tools/list stays compact for LLM context windows. */
 function toolOf(command: AnyCommand): Tool {
   const schema = commandJsonSchema(command);
+  // every tool list is context an agent pays for: the dialect is the one MCP assumes when a schema names none
+  const inputSchema = Object.fromEntries(
+    Object.entries(schema.inputSchema).filter(([key]) => key !== "$schema"),
+  );
   return {
     name: toolName(command),
     description: schema.description,
-    inputSchema: ToolSchema.shape.inputSchema.parse(schema.inputSchema),
+    inputSchema: ToolSchema.shape.inputSchema.parse(inputSchema),
     annotations: annotationsOf(command),
   };
 }

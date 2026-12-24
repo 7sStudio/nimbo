@@ -26,6 +26,7 @@ describe("nimbo run --param (built CLI)", () => {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
         XDG_CONFIG_HOME: ws.path(".user-config"),
+        XDG_DATA_HOME: ws.path(".user-data"),
       };
 
       const first = await execFileAsync(

@@ -385,15 +385,15 @@ describe("httpDriver staging and access", () => {
 
     await runOnce("notebook");
     await runOnce("full");
-    expect(seenToolCounts.core).toBe(29);
-    expect((seenToolCounts.all ?? 0) > 29).toBe(true);
+    expect(seenToolCounts.core).toBe(32);
+    expect((seenToolCounts.all ?? 0) > 32).toBe(true);
   });
 
   it("mechanically excludes mutating and destructive commands in plan and ask modes without full access", async () => {
     for (const mode of ["plan", "ask"] as const) {
       for (const access of ["notebook", "workspace"] as const) {
         const cmds = commandsForMode(access, mode);
-        expect(cmds.length).toBe(16);
+        expect(cmds.length).toBe(18);
         expect(cmds.every((c) => !c.tags.mutating && !c.tags.destructive)).toBe(true);
         const names = cmds.map((c) => c.name);
         expect(names).toContain("notebook.get");

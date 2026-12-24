@@ -26,6 +26,12 @@ import {
   examplesList,
   gitDiff,
   gitInfo,
+  historyDeletedCells,
+  historyDeletedNotebooks,
+  historyDiff,
+  historyList,
+  historyRestore,
+  historyRestoreNotebook,
   kernelInterrupt,
   kernelLog,
   kernelRestart,
@@ -279,6 +285,22 @@ const git = (call: Caller) =>
     diff: bind(call, gitDiff),
   }) as const;
 
+const history = (call: Caller) =>
+  ({
+    /** List the notebook's earlier versions, the latest first. Each says when, who (user, agent or another program) and what changed. cell keeps those that changed it, query those whose changed or deleted code holds that text; before pages back. */
+    list: bind(call, historyList),
+    /** Show what a version changed, or how it differs from the notebook now. Compared with the version before it, or with against now, with the notebook as it is: what restoring that version would undo. The hunks say what changed; content adds each cell's whole source. */
+    diff: bind(call, historyDiff),
+    /** Bring back the notebook, or some of its cells, as a version had them. Makes a new version, so it can be undone. cells: only those, a deleted one put back in its place. kept: left as they are, history hides a secret in them. */
+    restore: bind(call, historyRestore),
+    /** List the cells deleted from the notebook, the latest first. Each with its code and the last version that held it: history.restore with that version and the cell brings it back. */
+    deletedCells: bind(call, historyDeletedCells),
+    /** List the workspace's deleted notebooks that history still holds. The latest first, those deleted outside nimbo included. */
+    deletedNotebooks: bindOptional(call, historyDeletedNotebooks, {}),
+    /** Write a deleted notebook's file again, as it last was. Its id comes from the list of deleted notebooks. The path is its old one, or to; a number is added when a file is there. */
+    restoreNotebook: bind(call, historyRestoreNotebook),
+  }) as const;
+
 const language = (call: Caller) =>
   ({
     /** Rename a name across the notebook's cells and the bridge. As F2 does in the editor; answers the cells it changed. Name it with `name` (the cell that declares it is found when `cell` is left out) or with `cell` and a 0-based `position` on it. Refused (RenameRefused) for a package's or a built-in's name. */
@@ -302,6 +324,7 @@ export const bindCommands = (call: Caller) =>
     cache: cache(call),
     app: app(call),
     git: git(call),
+    history: history(call),
     language: language(call),
   }) as const;
 

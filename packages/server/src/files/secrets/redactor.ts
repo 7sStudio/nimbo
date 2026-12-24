@@ -35,6 +35,8 @@ export type DaemonRedactor = {
   readonly redact: (text: string) => string;
   /** What `consumer` gets under the settings of the moment (the function reads them at each call). */
   readonly view: (consumer: SecretsConsumer) => (text: string) => string;
+  /** The values `.env` holds now, by name. */
+  readonly values: () => Readonly<Record<string, string>>;
   /** The current settings' and flags' decision. */
   readonly policy: () => SecretsPolicy;
   /** What a kernel is sent: the page's view, the rules and flags, and the token and page key to mask always. */
@@ -181,6 +183,10 @@ export function createDaemonRedactor(
       if (policy.reveals(consumer)) return token(text);
       current();
       return policy.showsFlagged(consumer) ? flagged(text) : full(text);
+    },
+    values: () => {
+      current();
+      return latest;
     },
     policy: () => {
       current();

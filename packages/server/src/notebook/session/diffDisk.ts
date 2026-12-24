@@ -11,7 +11,7 @@ const strip = (side: DiffCellSide | undefined): DiffCellSide | undefined =>
     ? undefined
     : { id: side.id, index: side.index, type: side.type, meta: side.meta };
 
-function withoutSources(diff: NotebookDiff): NotebookDiff {
+export function withoutSources(diff: NotebookDiff): NotebookDiff {
   return {
     ...diff,
     rows: diff.rows.flatMap((row) => {

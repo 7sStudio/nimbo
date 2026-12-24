@@ -75,7 +75,7 @@ export type Session = SessionRuns & {
   /** cell.reviewChange: one change of those edits kept, or undone as an edit by `editor`. */
   readonly reviewChange: (input: ReviewChangeInput, editor: Editor) => Cell;
   readonly markReviewed: (cell: CellId) => Cell;
-  readonly move: (cell: CellId, after: CellId | null) => readonly CellId[];
+  readonly move: (cell: CellId, after: CellId | null, editor: Editor) => readonly CellId[];
   readonly remove: (cell: CellId, editor: Editor) => void;
   /** Hears every change of a cell's code, with who made it; answers the way to stop. */
   readonly onChange: (heard: (change: CellChange) => void) => () => void;
@@ -155,7 +155,8 @@ function edits(context: SessionContext, state: ExternalState) {
       return api(input.decision === "undo" ? own(record) : record);
     },
     markReviewed: (cell: CellId) => api(markReviewed(context, cell)),
-    move: (cell: CellId, after: CellId | null) => moveCell(context, cell, after),
+    move: (cell: CellId, after: CellId | null, editor: Editor) =>
+      moveCell(context, cell, after, editor),
   };
 }
 

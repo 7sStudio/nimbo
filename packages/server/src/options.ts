@@ -4,11 +4,11 @@
 // and the daemon's own timeouts for a route request and a /npm/ build (30 s each by default).
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { IdGenerator } from "@jsnb/core";
-import { InvalidParams, productConfigDir, randomIds } from "@jsnb/core";
+import { InvalidParams, productConfigDir, productHistoryDir, randomIds } from "@jsnb/core";
 import type { KernelEntry } from "@jsnb/kernel-node";
 import { z } from "zod";
 
@@ -26,6 +26,8 @@ export type ServerOptions = {
   readonly port?: number;
   /** Where the user settings file lives. */
   readonly userConfigDir?: string;
+  /** Where local history lives; default in the user's data folder, or in `userConfigDir` when that is one of its own. */
+  readonly historyDir?: string;
   /** The built UI (`packages/ui/dist`), served at /ui/; without it /ui/ answers a page naming the missing build. */
   readonly uiDir?: string;
   /** The kernel script; default kernel-node's built `dist/main.js`. */
@@ -62,6 +64,7 @@ export type ResolvedOptions = {
   readonly workspace: string;
   readonly port: number;
   readonly userConfigDir: string;
+  readonly historyDir: string;
   readonly uiDir: string | undefined;
   readonly kernelEntry: KernelEntry | undefined;
   readonly ids: IdGenerator;
@@ -83,6 +86,7 @@ const Plain = z.object({
   workspace: z.string().min(1),
   port: z.number().int().min(0).max(65_535).optional(),
   userConfigDir: z.string().min(1).optional(),
+  historyDir: z.string().min(1).optional(),
   uiDir: z.string().min(1).optional(),
   kernelEntry: z
     .object({ path: z.string().min(1), execArgv: z.array(z.string()).readonly().optional() })
@@ -120,6 +124,16 @@ export function defaultUserConfigDir(env: NodeJS.ProcessEnv = process.env): stri
   return productConfigDir(env, env.HOME ?? homedir(), process.platform);
 }
 
+/** Local history's folder. A daemon given a config folder of its own keeps its history there too, apart from the
+ * user's. */
+function historyDirOf(options: ServerOptions): string {
+  if (options.historyDir !== undefined) return options.historyDir;
+  const { userConfigDir } = options;
+  return userConfigDir === undefined || userConfigDir === defaultUserConfigDir()
+    ? productHistoryDir(process.env, process.env.HOME ?? homedir(), process.platform)
+    : join(userConfigDir, "history");
+}
+
 /** The daemon's own limits: 30 s for a route and for a bundle, 10 minutes for an install, 10 s for a kernel's or a
  * page's answer, 1 MiB of daemon.log. */
 const limitsOf = (options: ServerOptions) => ({
@@ -143,6 +157,7 @@ export function resolveOptions(options: ServerOptions): ResolvedOptions {
     workspace: options.workspace,
     port: options.port ?? 0,
     userConfigDir: options.userConfigDir ?? withLegacyConfigMoved(defaultUserConfigDir()),
+    historyDir: historyDirOf(options),
     uiDir: options.uiDir,
     kernelEntry: options.kernelEntry,
     ids: options.ids ?? randomIds(),

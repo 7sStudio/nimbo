@@ -43,6 +43,15 @@ export const settingsMeta: Readonly<Record<SettingsKey, SettingMeta>> = {
     "Merge external changes",
     "Merge edits made to an open notebook's file outside nimbo (an editor, git) into the page; off shows Changed on disk at the next save.",
   ),
+  "history.enabled": stable(
+    "Local history",
+    "Keep earlier versions of each notebook on this machine, to look back at and bring back; off keeps no new ones.",
+  ),
+  "history.keepDays": stable("Days to keep", "How long a version stays in local history."),
+  "history.maxMegabytes": stable(
+    "Size limit (MB)",
+    "How large a workspace's history may grow; the oldest versions go first.",
+  ),
   "kernel.nodePath": stable(
     "Node path",
     "The Node binary that runs kernels; null means the Node that runs the daemon.",

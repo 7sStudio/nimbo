@@ -101,6 +101,8 @@ it("the tags mark the mutating commands", () => {
     ...["keybindings.set", "keybindings.reset", "keybindings.writeFile"],
     "examples.copy",
     "cache.clear",
+    "history.restore",
+    "history.restoreNotebook",
     "language.rename",
     "agent.prompt",
     "agent.cancel",
@@ -116,7 +118,13 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
   const workspace = ["workspace.stop", "workspace.open"];
   const destructive = [...workspace, "notebook.close", "notebook.delete", "cell.delete"];
   const restarts = ["kernel.restart", "realm.restart"];
-  expect(tagged("destructive")).toEqual([...destructive, ...restarts, "secrets.remove"]);
+  expect(tagged("destructive")).toEqual([
+    ...destructive,
+    ...restarts,
+    "secrets.remove",
+    "history.clear",
+    "history.forgetNotebook",
+  ]);
   const internal = [
     "workspace.uploadFile",
     "realm.attach",
@@ -131,6 +139,8 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "keybindings.rules",
     "keybindings.file",
     "keybindings.writeFile",
+    "history.clear",
+    "history.forgetNotebook",
     "language.lsp",
     "agent.providers",
     "agent.models",
@@ -157,6 +167,7 @@ it("the tags mark destructive, internal, streaming and idempotent commands", () 
     "keybindings.set",
     "keybindings.reset",
     "cache.clear",
+    "history.restore",
     "agent.reset",
   ]);
 });
@@ -172,7 +183,7 @@ describe("commandByName and publicCommands", () => {
 
   it("keeps coreToolCommands as a valid subset of public commands", () => {
     const publicNames = new Set(publicCommands().map((c) => c.name));
-    expect(coreToolCommands.size).toBe(29);
+    expect(coreToolCommands.size).toBe(32);
     for (const name of coreToolCommands) {
       expect(publicNames.has(name), name).toBe(true);
     }

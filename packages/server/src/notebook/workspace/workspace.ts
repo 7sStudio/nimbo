@@ -21,6 +21,8 @@ import type { Language, LanguageOptions } from "../language/language.js";
 import { createLanguage } from "../language/language.js";
 import type { JsonEngines } from "../query/engines.js";
 import { createJsonEngines } from "../query/engines.js";
+import type { History } from "../history/service.js";
+import { openHistory } from "../history/service.js";
 import type { HeadlessService } from "../realm/headlessService.js";
 import { createHeadlessService } from "../realm/headlessService.js";
 import { serialClear } from "./cacheClear.js";
@@ -58,6 +60,8 @@ export type Workspace = {
   readonly secrets: SecretsService;
   readonly packages: PackagesService;
   readonly notebooks: Notebooks;
+  /** Every notebook's earlier versions. */
+  readonly history: History;
   /** The JSON query engines the notebooks share. */
   readonly engines: JsonEngines;
   /** The daemon's redaction, under the secrets.* settings. */
@@ -77,6 +81,8 @@ export type WorkspaceOptions = {
   readonly jsnb: JsnbDir;
   /** `$XDG_CONFIG_HOME/nimbo` or `~/.config/nimbo`: where the user settings file lives. */
   readonly userConfigDir: string;
+  /** Where local history lives, outside the workspace. */
+  readonly historyDir: string;
   readonly bus: EventBus;
   readonly log: Log;
   readonly ids: IdGenerator;
@@ -230,7 +236,19 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
   const readNodeVersion = binaryNodeVersion();
   const kernelNodePath = (): string | null => settings.current()["kernel.nodePath"];
   const listChanged = announcer(facts.root, () => notebooks.openRefs(), bus, log); // read once created
+  const history = await openHistory({
+    dir: options.historyDir,
+    root: facts.root,
+    jsnbDir: jsnb.dir,
+    bus,
+    log,
+    now: options.now,
+    ids: options.ids,
+    settings: settings.current,
+    secrets: { redact: redactor.view("file"), values: redactor.values },
+  });
   const notebooks = createNotebooks({
+    history,
     root: facts.root,
     logsDir: jsnb.logs,
     bus,
@@ -289,6 +307,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
     secrets,
     packages,
     notebooks,
+    history,
     engines,
     redactor,
     language,
@@ -311,6 +330,7 @@ export async function openWorkspace(options: WorkspaceOptions): Promise<Workspac
       await language.close();
       await packages.close();
       await notebooks.closeAll();
+      history.close();
       await headless?.stop();
       await engines.dispose();
       settings.close();

@@ -35,6 +35,7 @@ export async function openTestWorkspace(folder: Folder): Promise<Workspace> {
     facts: { root, serverVersion: "0.0.0", pid: process.pid, startedAt: "s" },
     jsnb,
     userConfigDir,
+    historyDir: folder.path(".user", "history"),
     bus: createEventBus(now),
     log: quiet,
     ids: createIds(1),

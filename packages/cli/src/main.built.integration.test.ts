@@ -30,6 +30,7 @@ const jsnbBin = (
       PATH: process.env.PATH,
       HOME: process.env.HOME,
       XDG_CONFIG_HOME: ws.path(".user-config"),
+      XDG_DATA_HOME: ws.path(".user-data"),
       ...extra,
     };
     execFile(process.execPath, [bin, ...argv], { cwd: ws.dir, env }, (error, out, err) => {

@@ -22,6 +22,7 @@ function pipeline(ws: Workspace, args: readonly string[], headArgs: string) {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
       XDG_CONFIG_HOME: ws.path(".user-config"),
+      XDG_DATA_HOME: ws.path(".user-data"),
       NIMBO_TEST_ERR: ws.path("bin-stderr.txt"),
     },
     stdio: "ignore",

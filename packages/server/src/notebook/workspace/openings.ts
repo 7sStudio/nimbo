@@ -16,6 +16,7 @@ import type { KeptRuns } from "../../files/notebooks/savedRuns.js";
 import { readKeptRuns } from "../../files/notebooks/savedRuns.js";
 import type { SidecarCellMap } from "../../files/notebooks/sidecarState.js";
 import { readSidecarState } from "../../files/notebooks/sidecarState.js";
+import type { History } from "../history/service.js";
 import type { JsonEngines } from "../query/engines.js";
 import type { RealmDeps } from "../realm/state.js";
 import { emptyHeader, loadDocument, textOf } from "../session/fileForm.js";
@@ -43,6 +44,8 @@ export type NotebooksOptions = {
   readonly listChanged: () => Promise<void>;
   /** Where the notebooks' recovery copies live. */
   readonly recoveryDir?: string;
+  /** Records what changes in the notebooks. */
+  readonly history?: History;
   /** How often each open notebook's file is checked for a move (moves.ts) and stat'ed for an external edit
    * (watch.ts); 2 s by default, 0 for never. */
   readonly moveCheckMs?: number;
@@ -103,6 +106,7 @@ export async function load(options: NotebooksOptions, ref: string, path: string)
     : {};
   const session = start(options, ref, path, read.text, beside);
   await session.opened; // a recovery copy is a conflict before anyone reads the notebook
+  options.history?.attach(session);
   return session;
 }
 
@@ -140,7 +144,9 @@ export async function startCreated(
   text: string,
 ): Promise<Session> {
   try {
-    return start(options, where.ref, where.path, text);
+    const session = start(options, where.ref, where.path, text);
+    options.history?.attach(session);
+    return session;
   } catch (error) {
     await rm(where.path, { force: true });
     throw error;

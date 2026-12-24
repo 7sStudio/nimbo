@@ -43,6 +43,7 @@ export function cleanEnv(dir: string): Record<string, string> {
   return {
     ...Object.fromEntries(kept),
     XDG_CONFIG_HOME: join(dir, ".config-home"),
+    XDG_DATA_HOME: join(dir, ".data-home"),
     NIMBO_AGENT: "claude-code",
   };
 }

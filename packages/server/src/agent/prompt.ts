@@ -89,6 +89,7 @@ function cliFallbackSection(context: PromptContext): readonly string[] {
     `  - Run cells: \`${cli}${agentFlag} run -n ${nb} --all\` or \`${cli}${agentFlag} cell run -n ${nb} --cell <id>\``,
     `  - Check TS errors & runtime errors: \`${cli} check -n ${nb}\` and \`${cli} errors -n ${nb}\``,
     `  - Install packages: \`${cli} add <pkg...>\` and list cells: \`${cli} ls -n ${nb}\``,
+    `  - Earlier versions: \`${cli} history list -n ${nb}\` and \`${cli}${agentFlag} history restore -n ${nb} --version <id>\``,
     "- Do NOT edit the `.nimbo.ts` file directly with raw file-write tools unless you also reload it—using Nimbo MCP tools or the `nimbo` CLI updates the live browser tab and runs cells immediately.",
   ];
 }
@@ -145,6 +146,7 @@ function modeWorkflowSection(mode: AgentMode, access: AgentAccess): readonly str
     "3. Packages: list installed packages first, then install any needed npm packages (for React JSX install `react`, `react-dom`, and `@types/react`). Never ask the user to run `npm install`.",
     "4. Secrets: check secret names before using `env.KEY`. NEVER ask the user to paste API keys in chat. If a required secret is missing, include a clear line `Missing secret: ENV_VAR_NAME` so Nimbo's UI offers a 1-click button to add it safely to `.env`.",
     "5. Editing existing cells: prefer `cell_patch` for surgical or selection edits on larger cells (and `cell_update` for full rewrites), always passing `base` (the cell's current `textHash`).",
+    "   Earlier code (a deleted cell, the notebook before a change): find it with `history_list` and bring it back with `history_restore`; never rewrite it from memory.",
     "6. MANDATORY DEBUG LOOP: after writing or editing cells:",
     "   a) Check TypeScript diagnostics (`notebook_diagnostics` / `nimbo check`) and fix every error.",
     "   b) Run the cells so the user sees live outputs immediately.",

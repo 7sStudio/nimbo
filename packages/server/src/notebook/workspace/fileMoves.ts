@@ -59,7 +59,9 @@ export function deleteClosed(options: NotebooksOptions, table: Table, ref: strin
   return underGate(options, table, ref, async () => {
     const path = await plainNotebookFile(options.root, ref, "path");
     await refuseOpen(table, ref, path);
+    await options.history?.deleting(ref, path);
     await unlink(path);
+    options.history?.deleted(ref);
     await removeSidecarState(options.root, ref);
     await removeKeptRuns(options.root, ref);
     await removeKernelLog(options.logsDir, ref, logLeft(options, ref));
@@ -153,6 +155,7 @@ export function renameNotebook(
     await moveTo(from, target, to);
     await moveSidecarState(options.root, ref, to);
     await moveKeptRuns(options.root, ref, to);
+    options.history?.moved(ref, to);
     // the kernel log follows the notebook, once the file has moved
     await moveKernelLog(
       options.logsDir,

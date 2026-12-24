@@ -70,3 +70,12 @@ export function productConfigDir(env: Env, home: string, platform: string): stri
 export function productDataDir(env: Env, home: string): string {
   return `${xdgDir(env, "XDG_DATA_HOME", home)}/${productName}`;
 }
+
+/** Where local history lives, outside every workspace: `%LOCALAPPDATA%\nimbo` on Windows, else the data folder. */
+export function productHistoryDir(env: Env, home: string, platform: string): string {
+  if (platform === "win32") {
+    const local = env.LOCALAPPDATA ?? "";
+    return `${local === "" ? `${home}\\AppData\\Local` : local}\\${productName}\\history`;
+  }
+  return `${productDataDir(env, home)}/history`;
+}

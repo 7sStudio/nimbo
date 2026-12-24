@@ -16,7 +16,7 @@ import {
 
 import { writeSidecarState } from "../../files/notebooks/sidecarState.js";
 import { analysisOf } from "./analysis.js";
-import { announce, snapshotOf } from "./changes.js";
+import { announce, snapshotOf, touched } from "./changes.js";
 import type { SessionContext } from "./context.js";
 import type { Editor } from "./provenance.js";
 import { reviewed, stamped } from "./provenance.js";
@@ -153,6 +153,8 @@ export function updateCell(
     restale(context, afterEdit(context.cells.graph(), old, record.id));
     context.hooks.edited(record.id, before);
   }
+  if (!code && (record.meta.title !== was.meta.title || record.meta.manual !== was.meta.manual))
+    touched(context, editor);
   if (isPlainTextNotebook(context.ref) && isTransientOnlyUpdate(input, code)) {
     persistSidecar(context);
   } else {
@@ -231,10 +233,12 @@ export function moveCell(
   context: SessionContext,
   cell: CellId,
   after: CellId | null,
+  editor: Editor,
 ): readonly CellId[] {
   context.cells.move(cell, after);
   const order = context.cells.order();
   context.emit("cell.moved", { order: [...order] });
+  touched(context, editor);
   context.autosave.touched();
   return order;
 }
