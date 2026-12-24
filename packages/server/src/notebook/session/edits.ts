@@ -2,13 +2,16 @@
 // `meta.lastEdit` stamped from the connection when the code changed; a null key removed), revert and mark
 // reviewed (an agent's edits no one reviewed yet), move and delete; each emits its event, recomputes the stale flags
 // (cells.stale when they changed) and schedules the autosave.
-import type { CellId, CellType, StaleMap } from "@jsnb/core";
+import type { CellId, CellType, FileEditInfo, Reviewed, StaleMap } from "@jsnb/core";
 import {
   afterDelete,
   afterEdit,
+  decideChange,
   FileCellMeta,
+  InvalidParams,
   isPlainTextNotebook,
   isTransientMetaKey,
+  textHash,
 } from "@jsnb/core";
 
 import { writeSidecarState } from "../../files/notebooks/sidecarState.js";
@@ -118,7 +121,13 @@ function persistSidecar(context: SessionContext): void {
     });
 }
 
-export function updateCell(context: SessionContext, input: UpdateCell, editor: Editor): CellRecord {
+/** `open` is the stamp of a review the edit leaves open: undoing one change of an agent's edit is no edit of the rest. */
+export function updateCell(
+  context: SessionContext,
+  input: UpdateCell,
+  editor: Editor,
+  open?: FileEditInfo,
+): CellRecord {
   const record = context.cells.require(input.cell);
   const before = context.cells.graph();
   const code =
@@ -131,7 +140,8 @@ export function updateCell(context: SessionContext, input: UpdateCell, editor: E
   // the stamp says who last changed the code: a preference (collapse, a pinned query) leaves it alone
   if (code) {
     const at = context.now().toISOString();
-    const lastEdit = stamped(record.meta.lastEdit, editor, at, { before: was, after: record });
+    const lastEdit =
+      open ?? stamped(record.meta.lastEdit, editor, at, { before: was, after: record });
     record.meta = { ...record.meta, lastEdit };
     record.analysis = analysisOf(record.type, record.source);
   }
@@ -161,12 +171,9 @@ export function revertCell(context: SessionContext, cell: CellId, editor: Editor
   return updateCell(context, { cell, source, type }, editor);
 }
 
-/** cell.markReviewed: the code stays and its stamp loses the review; a cell with none is left as it is. */
-export function markReviewed(context: SessionContext, cell: CellId): CellRecord {
-  const record = context.cells.require(cell);
-  const edit = record.meta.lastEdit;
-  if (edit?.review === undefined) return record;
-  record.meta = { ...record.meta, lastEdit: reviewed(edit) };
+/** Sets the stamp of a cell whose code stays as it is. */
+function restamp(context: SessionContext, record: CellRecord, lastEdit: FileEditInfo): CellRecord {
+  record.meta = { ...record.meta, lastEdit };
   context.emit("cell.updated", { cell: context.cells.api(record) });
   if (isPlainTextNotebook(context.ref)) {
     persistSidecar(context);
@@ -174,6 +181,50 @@ export function markReviewed(context: SessionContext, cell: CellId): CellRecord 
     context.autosave.touched();
   }
   return record;
+}
+
+/** cell.markReviewed: the code stays and its stamp loses the review; a cell with none is left as it is. */
+export function markReviewed(context: SessionContext, cell: CellId): CellRecord {
+  const record = context.cells.require(cell);
+  const edit = record.meta.lastEdit;
+  return edit?.review === undefined ? record : restamp(context, record, reviewed(edit));
+}
+
+/** As cell.reviewChange's parsed input carries it. */
+export type ReviewChangeInput = {
+  readonly cell: CellId;
+  readonly line: number;
+  readonly decision: "keep" | "undo";
+  readonly base?: string | undefined;
+};
+
+/** cell.reviewChange: one change of the agent edits no one reviewed is kept (it joins the code before) or undone (its
+ * lines go back, an edit by `editor`); the review stays open while others are left. */
+export function reviewChange(
+  context: SessionContext,
+  { cell, line, decision, base }: ReviewChangeInput,
+  editor: Editor,
+): CellRecord {
+  const record = context.cells.require(cell);
+  if (base !== undefined && base !== textHash(record.source))
+    throw new InvalidParams({
+      issues: [{ path: ["base"], message: "The cell's code changed since; read it again." }],
+    });
+  const edit = record.meta.lastEdit;
+  if (edit?.review === undefined) return record;
+  const { previousSource, previousType } = edit.review;
+  const next: Reviewed | null = decideChange(
+    { previousSource, source: record.source },
+    line,
+    decision,
+  );
+  if (next === null) return record;
+  const open =
+    next.previousSource === next.source
+      ? undefined
+      : { ...edit, review: { previousSource: next.previousSource, previousType } };
+  if (decision === "keep") return restamp(context, record, open ?? reviewed(edit));
+  return updateCell(context, { cell, source: next.source }, editor, open);
 }
 
 export function moveCell(

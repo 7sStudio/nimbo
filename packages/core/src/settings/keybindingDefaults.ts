@@ -100,6 +100,9 @@ export const defaultKeybindings: readonly DefaultBinding[] = [
   ...row(["Mod+L"], "ui.agent.focus", nb),
   ...row(["Mod+Shift+K"], "ui.agent.inline", nb),
   ...row(["Alt+Shift+F"], "ui.cell.format", nb),
+  // Y and N, as VS Code's chat edits have them; Cmd N is the browser's
+  ...row(["Alt+Shift+Y"], "ui.cell.keepChange", nb),
+  ...row(["Alt+Shift+N"], "ui.cell.undoChange", nb),
   // P: pin the selected cell's result to the inspector, or unpin it (JupyterLab's command mode leaves P free)
   ...row(["P"], "ui.cell.pin", nbCommand),
   ...row(["I I"], "kernel.interrupt", nbCommand),

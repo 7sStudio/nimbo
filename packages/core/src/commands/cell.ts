@@ -100,6 +100,20 @@ export const cellRevert = defineCommand({
   tags: { mutating: true, idempotent: true },
 });
 
+export const cellReviewChange = defineCommand({
+  name: "cell.reviewChange",
+  description:
+    "Keep or undo one change of a cell's unreviewed agent edits. The others stay to review. The line is any one the change covers (meta.lastEdit.review.lines lists them); a line with no change leaves the cell as it is. Pass base (textHash) to refuse when the code changed since.",
+  input: z.object({
+    ...ref,
+    line: z.number().int().positive(),
+    decision: z.enum(["keep", "undo"]),
+    base: z.string().min(1).optional(),
+  }),
+  output: z.object({ cell: Cell }),
+  tags: { mutating: true },
+});
+
 export const cellMarkReviewed = defineCommand({
   name: "cell.markReviewed",
   description:

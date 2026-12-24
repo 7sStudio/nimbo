@@ -79,7 +79,7 @@ it("the tags mark the mutating commands", () => {
     "notebook.run",
     "notebook.clearOutputs",
   ];
-  const reviews = ["cell.revert", "cell.markReviewed"];
+  const reviews = ["cell.revert", "cell.reviewChange", "cell.markReviewed"];
   const cells = [
     "cell.add",
     "cell.update",

@@ -5839,6 +5839,278 @@
     }
   },
   {
+    "name": "cell.reviewChange",
+    "description": "Keep or undo one change of a cell's unreviewed agent edits. The others stay to review. The line is any one the change covers (meta.lastEdit.review.lines lists them); a line with no change leaves the cell as it is. Pass base (textHash) to refuse when the code changed since.",
+    "tags": {
+      "mutating": true,
+      "destructive": false,
+      "internal": false,
+      "streaming": false,
+      "idempotent": false
+    },
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "notebook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell": {
+          "type": "string",
+          "pattern": "^c_[0-9a-z]{6}$"
+        },
+        "line": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["keep", "undo"]
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["notebook", "cell", "line", "decision"]
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cell": {
+          "readOnly": true,
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^c_[0-9a-z]{6}$"
+            },
+            "type": {
+              "type": "string",
+              "enum": ["server", "client", "markdown"]
+            },
+            "source": {
+              "type": "string"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "meta": {
+              "readOnly": true,
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "showBindings": {
+                  "type": "boolean"
+                },
+                "collapsed": {
+                  "type": "boolean"
+                },
+                "headingCollapsed": {
+                  "type": "boolean"
+                },
+                "outputsHidden": {
+                  "type": "boolean"
+                },
+                "outputView": {
+                  "type": "string",
+                  "enum": ["auto", "tree", "grid", "raw"]
+                },
+                "outputQuery": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": ["filter", "jsonpath"]
+                    },
+                    "query": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["mode", "query"],
+                  "additionalProperties": false
+                },
+                "outputHeight": {
+                  "type": "string",
+                  "enum": ["capped", "fit"]
+                },
+                "outputColumns": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "hidden": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "order": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "manual": {
+                  "type": "boolean"
+                },
+                "lastEdit": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "by": {
+                      "type": "string",
+                      "enum": ["user", "agent", "external"]
+                    },
+                    "client": {
+                      "type": "string",
+                      "enum": ["ui", "cli", "mcp", "file"]
+                    },
+                    "agent": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "review": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "previousSource": {
+                          "type": "string"
+                        },
+                        "previousType": {
+                          "type": "string",
+                          "enum": ["server", "client", "markdown"]
+                        },
+                        "lines": {
+                          "readOnly": true,
+                          "type": "array",
+                          "items": {
+                            "readOnly": true,
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "to": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["from", "to"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["previousSource", "previousType", "lines"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["by", "client", "at"],
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "status": {
+              "type": "string",
+              "enum": ["idle", "queued", "running", "ok", "error", "interrupted"]
+            },
+            "stale": {
+              "type": "boolean"
+            },
+            "staleWhy": {
+              "type": "string"
+            },
+            "lastExecution": {
+              "anyOf": [
+                {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^x_[0-9a-z]{8}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["idle", "queued", "running", "ok", "error", "interrupted"]
+                    },
+                    "startedAt": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "durationMs": {
+                      "type": "number"
+                    },
+                    "hasError": {
+                      "type": "boolean"
+                    },
+                    "defines": {
+                      "readOnly": true,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "requestedBy": {
+                      "readOnly": true,
+                      "type": "object",
+                      "properties": {
+                        "client": {
+                          "type": "string",
+                          "enum": ["ui", "cli", "mcp", "file"]
+                        },
+                        "agent": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["client"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "status", "startedAt", "hasError", "defines"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["id", "type", "source", "index", "meta", "status", "stale", "lastExecution"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["cell"],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "cell.markReviewed",
     "description": "Mark a cell's unreviewed agent edits as reviewed. The code stays; meta.lastEdit loses its review.",
     "tags": {

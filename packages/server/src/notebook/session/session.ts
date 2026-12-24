@@ -16,8 +16,16 @@ import { contextOf } from "./assemble.js";
 import type { CellChange } from "./changes.js";
 import { onChange } from "./changes.js";
 import type { SessionContext } from "./context.js";
-import type { AddCell, UpdateCell } from "./edits.js";
-import { addCell, deleteCell, markReviewed, moveCell, revertCell, updateCell } from "./edits.js";
+import type { AddCell, UpdateCell, ReviewChangeInput } from "./edits.js";
+import {
+  addCell,
+  deleteCell,
+  markReviewed,
+  moveCell,
+  revertCell,
+  reviewChange,
+  updateCell,
+} from "./edits.js";
 import type { Editor } from "./provenance.js";
 import type { ExportRequest } from "./exported.js";
 import { compareCell, exportNotebook } from "./exported.js";
@@ -64,6 +72,8 @@ export type Session = SessionRuns & {
   readonly diskNotice: (input: UpdateCell) => string | undefined;
   /** cell.revert: the code from before the agent edits no one reviewed, put back as an edit by `editor`. */
   readonly revert: (cell: CellId, editor: Editor) => Cell;
+  /** cell.reviewChange: one change of those edits kept, or undone as an edit by `editor`. */
+  readonly reviewChange: (input: ReviewChangeInput, editor: Editor) => Cell;
   readonly markReviewed: (cell: CellId) => Cell;
   readonly move: (cell: CellId, after: CellId | null) => readonly CellId[];
   readonly remove: (cell: CellId, editor: Editor) => void;
@@ -140,6 +150,10 @@ function edits(context: SessionContext, state: ExternalState) {
       return api(input.source === undefined && input.type === undefined ? record : own(record));
     },
     revert: (cell: CellId, editor: Editor) => api(own(revertCell(context, cell, editor))),
+    reviewChange: (input: ReviewChangeInput, editor: Editor) => {
+      const record = reviewChange(context, input, editor);
+      return api(input.decision === "undo" ? own(record) : record);
+    },
     markReviewed: (cell: CellId) => api(markReviewed(context, cell)),
     move: (cell: CellId, after: CellId | null) => moveCell(context, cell, after),
   };

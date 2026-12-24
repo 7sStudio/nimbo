@@ -70,6 +70,7 @@ export * from "./analysis/stale.js";
 export * from "./analysis/autoRun.js";
 export * from "./analysis/selection.js";
 export * from "./analysis/lineDiff.js";
+export * from "./analysis/review.js";
 export * from "./analysis/cellName.js";
 export * from "./analysis/summary.js";
 export * from "./analysis/lastResult.js";

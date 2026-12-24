@@ -74,6 +74,11 @@ export type AgentService = {
     runId: string,
   ) => Promise<{ readonly reverted: number; readonly kept: readonly CellId[] }>;
   readonly acceptTurn: (notebook: string, runId: string) => Promise<{ readonly accepted: number }>;
+  /** One change of an agent's edit was undone, `was` the cell's code until then: the turn can still be undone whole. */
+  readonly changeUndone: (
+    notebook: string,
+    change: { readonly was: string; readonly cell: Cell },
+  ) => Promise<void>;
   readonly installMcp: (
     provider: AgentProviderId,
   ) => Promise<{ readonly ok: boolean; readonly detail: string }>;
@@ -834,6 +839,23 @@ export function createAgentService(options: {
         await persistState(slot, slot.state);
       }
       return { accepted };
+    },
+
+    changeUndone: async (notebook, { was, cell }) => {
+      const slot = slotOf(notebook);
+      const hash = textHash(was);
+      let changed = false;
+      for (const [runId, checkpoint] of slot.checkpoints) {
+        const stamp = checkpoint.afterStamps?.[cell.id];
+        if (stamp?.hash !== hash || stamp.type !== cell.type) continue;
+        const now = { ...stamp, hash: textHash(cell.source) };
+        slot.checkpoints.set(runId, {
+          ...checkpoint,
+          afterStamps: { ...checkpoint.afterStamps, [cell.id]: now },
+        });
+        changed = true;
+      }
+      if (changed) await persistState(slot, slot.state);
     },
 
     installMcp: async (provider) => {

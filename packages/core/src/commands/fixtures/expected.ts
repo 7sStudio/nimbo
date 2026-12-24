@@ -30,6 +30,7 @@ export const expected: readonly string[] = [
   "cell.update",
   "cell.patch",
   "cell.revert",
+  "cell.reviewChange",
   "cell.markReviewed",
   "cell.move",
   "cell.delete",

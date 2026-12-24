@@ -143,6 +143,56 @@ describe("cell.revert by an agent", () => {
   });
 });
 
+describe("cell.reviewChange", () => {
+  it("keeps one change and undoes another, the rest still to review, until none is left", async () => {
+    await withDaemon(async (daemon) => {
+      await daemon.client.notebook.create({ path: notebook });
+      const agent = daemon.socket({ client: "mcp", agent: "claude-code" });
+      const user = daemon.socket({ client: "ui" });
+      const source = "const a = 1;\n//\nconst b = 1;\n//\nconst c = 1;";
+      const { cell } = await user.cell.add({ notebook, type: "server", source });
+      const ref = { notebook, cell: cell.id };
+      const reader = (await user.cell.add({ notebook, type: "server", source: "a + b" })).cell;
+      await agent.cell.update({ ...ref, source: source.replaceAll("= 1", "= 2") });
+
+      const kept = await user.cell.reviewChange({ ...ref, line: 1, decision: "keep" });
+      expect(kept.cell.source).toBe(source.replaceAll("= 1", "= 2"));
+      expect(kept.cell.meta.lastEdit).toMatchObject({
+        by: "agent",
+        review: {
+          previousSource: source.replace("a = 1", "a = 2"),
+          lines: [
+            { from: 3, to: 3 },
+            { from: 5, to: 5 },
+          ],
+        },
+      });
+      // decided already: nothing is there to keep or undo again
+      const again = await user.cell.reviewChange({ ...ref, line: 1, decision: "undo" });
+      expect(again.cell).toEqual(kept.cell);
+
+      const undone = await user.cell.reviewChange({ ...ref, line: 3, decision: "undo" });
+      expect(undone.cell.source).toBe("const a = 2;\n//\nconst b = 1;\n//\nconst c = 2;");
+      expect(undone.cell.meta.lastEdit).toMatchObject({
+        by: "agent",
+        agent: "claude-code",
+        review: { lines: [{ from: 5, to: 5 }] },
+      });
+      await daemon.events.until("cells.stale", (e) => e.data.cells.includes(reader.id));
+
+      const base = "0".repeat(8);
+      await expect(
+        user.cell.reviewChange({ ...ref, line: 5, decision: "undo", base }),
+      ).rejects.toMatchObject({ name: "InvalidParams" });
+
+      const last = await user.cell.reviewChange({ ...ref, line: 5, decision: "undo" });
+      expect(last.cell.source).toBe(source.replace("a = 1", "a = 2"));
+      expect(last.cell.meta.lastEdit).toMatchObject({ by: "user", client: "ui" });
+      expect(last.cell.meta.lastEdit?.review).toBeUndefined();
+    });
+  });
+});
+
 describe("a review in the file", () => {
   it("keeps the code before, never the derived lines, and survives a reload from disk", async () => {
     await withDaemon(async (daemon, ws) => {

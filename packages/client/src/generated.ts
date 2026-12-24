@@ -18,6 +18,7 @@ import {
   cellOutputs,
   cellPatch,
   cellRevert,
+  cellReviewChange,
   cellRun,
   cellSnapshot,
   cellUpdate,
@@ -150,6 +151,8 @@ const cell = (call: Caller) =>
     patch: bind(call, cellPatch),
     /** Put back the code an agent's edits replaced. The source and type before the first edit no one reviewed come back as an edit of its own; a cell with no such edit is left as it is. */
     revert: bind(call, cellRevert),
+    /** Keep or undo one change of a cell's unreviewed agent edits. The others stay to review. The line is any one the change covers (meta.lastEdit.review.lines lists them); a line with no change leaves the cell as it is. Pass base (textHash) to refuse when the code changed since. */
+    reviewChange: bind(call, cellReviewChange),
     /** Mark a cell's unreviewed agent edits as reviewed. The code stays; meta.lastEdit loses its review. */
     markReviewed: bind(call, cellMarkReviewed),
     /** Move a cell after another, or to the top with after null. */

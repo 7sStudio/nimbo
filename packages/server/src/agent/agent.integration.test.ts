@@ -466,7 +466,7 @@ describe("live HTTP agent driver", () => {
                           arguments: JSON.stringify({
                             notebook: "mentions-test.nimbo.ts",
                             cell: uniqueIds[0],
-                            source: "const revenue = 999;\nrevenue;",
+                            source: "const revenue = 999;\nrevenue;\n// checked",
                           }),
                         },
                       },
@@ -595,6 +595,15 @@ describe("live HTTP agent driver", () => {
         expect(turn?.changedCells).toContain(c1.id);
         expect(turn?.changedCells).toContain(c2.id);
         expect(turn?.changedCells).toHaveLength(2);
+
+        // one change of c1 undone by hand, the turn can still be undone whole
+        const { cell: partly } = await daemon.client.cell.reviewChange({
+          notebook: "mentions-test.nimbo.ts",
+          cell: c1.id,
+          line: 3,
+          decision: "undo",
+        });
+        expect(partly.source).toBe("const revenue = 999;\nrevenue;");
 
         // Revert restores c1's original source AND re-adds deleted c2!
         const rev = await daemon.client.call(agentRevertTurn, {

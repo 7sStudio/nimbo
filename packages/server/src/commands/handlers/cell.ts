@@ -9,6 +9,7 @@ import {
   cellMove,
   cellPatch,
   cellRevert,
+  cellReviewChange,
   cellUpdate,
   InvalidParams,
   textHash,
@@ -83,7 +84,7 @@ function applyPatchEdits(
   return next;
 }
 
-export function cellHandlers({ workspace }: Services): readonly Bound[] {
+export function cellHandlers({ workspace, agent }: Services): readonly Bound[] {
   const session = (notebook: string) => workspace.notebooks.require(notebook);
   return [
     bind(cellAdd, async ({ notebook, type, source, after, id, run }, { declaration }) => {
@@ -116,6 +117,13 @@ export function cellHandlers({ workspace }: Services): readonly Bound[] {
     bind(cellRevert, async ({ notebook, cell }, { declaration }) => ({
       cell: (await session(notebook)).revert(cell, declaration),
     })),
+    bind(cellReviewChange, async ({ notebook, ...input }, { declaration }) => {
+      const open = await session(notebook);
+      const was = open.cell(input.cell).source;
+      const cell = open.reviewChange(input, declaration);
+      if (cell.source !== was) await agent.changeUndone(open.ref, { was, cell });
+      return { cell };
+    }),
     bind(cellMarkReviewed, async ({ notebook, cell }) => ({
       cell: (await session(notebook)).markReviewed(cell),
     })),
