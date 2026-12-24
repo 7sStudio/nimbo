@@ -20,8 +20,7 @@
 <a href="#features">Features</a> ·
 <a href="#use-it-with-your-coding-agent">Agents</a> ·
 <a href="#cli-at-a-glance">CLI</a> ·
-<a href="#how-it-works">How it works</a> ·
-<a href="docs/ARCHITECTURE.md">Architecture</a>
+<a href="#how-it-works">How it works</a>
 </p>
 
 </div>
@@ -350,6 +349,23 @@ claude-code over MCP"` in `nimbo outputs` and HTML exports.
 
 <img alt="The Agent chat asks for paid orders only, a product filter and the biggest region first. In the notebook, cell 3 shows three changes: removed lines in red over the added lines in green, each with a check to keep it and an arrow to undo it; the row under the code does the same for the whole cell. A new cell with a product menu waits for review too." src="docs/assets/readme/agent-edit-review.png">
 
+### Go back in time
+
+- **Local history** keeps every version of a notebook by itself, no commits: what you typed, what an agent changed and
+  what another program wrote to the file, by day, each with who made it and, for an agent, what it was asked. A click
+  shows what changed; an arrow brings back the whole notebook or one cell, and that can be undone too.
+- **Deleted cells** and, on Home, **deleted notebooks** wait to be restored. Search finds code that is long gone, and
+  **Cell History** in a cell's menu shows one cell alone.
+- In the chat, the clock on any message shows the notebook as it was **before that message**, to compare or go back to.
+- Agents have it as well (`nimbo history`, `history_list`, `history_diff`, `history_restore`): ask one to bring back the
+  cell you deleted yesterday. None of them can erase it.
+- It stays on your machine, outside the project (`~/.local/share/nimbo/history`), so `git clean` or a fresh clone does not
+  lose it and it is never shared with the folder. Versions go after 30 days, or past 100 MB a workspace, the oldest first
+  (`history.keepDays`, `history.maxMegabytes`, `history.enabled`). Outputs are not kept, and values from `.env` are never
+  written to it.
+
+<img alt="The History view lists a notebook's versions of the day: cells you added and deleted, what Claude was asked, an edit made by another program, each with its lines added and removed. One of Claude's versions is open beside it, the old code of a cell on the left and the new on the right. A deleted cell waits below the list." src="docs/assets/readme/local-history.png">
+
 ### Plain-text files and exports
 
 - A **`.nimbo.ts`** notebook is a valid plain-text TypeScript file separated by `// %% [server]`, `// %% [client]`, and
@@ -459,6 +475,7 @@ nimbo examples copy --name 06-app-dashboard && nimbo open 06-app-dashboard.nimbo
 | `nimbo check`                                     | Type errors, without running anything                           |
 | `nimbo add <package>`                             | Install npm packages into the workspace                         |
 | `nimbo search <query>`                            | Search the npm registry                                         |
+| `nimbo history list` · `restore --version <n>`    | Earlier versions of a notebook, and bringing one back           |
 | `nimbo export page.html [--app \| --ts]`          | Export as standalone HTML, App Mode HTML, or plain TypeScript   |
 | `nimbo config set ui.theme dark`                  | Change a setting (`--user` or `--workspace`)                    |
 | `nimbo mcp [--tools=core\|readonly\|all]`         | Run the MCP server over stdio (the core tools by default)       |
@@ -496,8 +513,6 @@ flowchart LR
   daemon <--> k2
   daemon --- files
 ```
-
-Architecture notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Security and privacy
 
@@ -549,7 +564,7 @@ brew upgrade 7sStudio/nimbo/nimbo
 brew uninstall nimbo
 ```
 
-Neither touches your notebooks.
+Neither touches your notebooks, nor their local history in `~/.local/share/nimbo/history`.
 
 ## Requirements
 
